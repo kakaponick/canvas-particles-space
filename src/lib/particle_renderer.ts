@@ -2330,7 +2330,7 @@ export function createParticleRenderer (
       discSized: false,
       finishSized: false,
       field: fieldView,
-      layers: createBodyLayers(gl, pointed, () => system.openGas()),
+      layers: createBodyLayers(gl, pointed, () => system.openGas(), () => system.openTint()),
       system: systemOf({
         trails: sceneTexture, frontTrails: frontScene.texture, fresh: freshTexture, freshFront: freshFrontTexture, lines: lines.texture, frontLines: frontLines.texture
       }),

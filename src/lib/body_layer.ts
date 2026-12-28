@@ -138,6 +138,8 @@ export interface BodyLayers {
   openBehind: () => void
   /** Binds the layer of a star system's own bodies, blending over what it holds, for a body that goes among them (system_pass.ts); whether it is to be laid there */
   openSystem: () => boolean
+  /** Binds the same layer to be multiplied, its cover left, for the Earth's air before them (earth_pass.ts); whether it is to be */
+  openTint: () => boolean
   /** The screen again, and the page's blending */
   close: () => void
   /** Points the composite program in use at the layer under the trails, or at the trails while it holds nothing */
@@ -158,8 +160,8 @@ const CLEAR = new Float32Array([0, 0, 0, 1])
 /** What each composite program was last pointed at (`point`), one for all the views' layers */
 export type Pointed = Map<WebGLProgram, { at: WebGLUniformLocation | null, unit: number }>
 
-/** `openSystem`: BodyLayers', the system's own hand on its layer */
-export function createBodyLayers (gl: WebGL2RenderingContext, pointed: Pointed, openSystem: () => boolean): BodyLayers {
+/** `openSystem`, `openTint`: BodyLayers', the system's own hand on its layer */
+export function createBodyLayers (gl: WebGL2RenderingContext, pointed: Pointed, openSystem: () => boolean, openTint: () => boolean): BodyLayers {
   let texture: WebGLTexture | null = null
   let made = false
   // By the far part a pass draws into: that part and the near layer; the near layer alone, and the far half alone
@@ -287,6 +289,10 @@ export function createBodyLayers (gl: WebGL2RenderingContext, pointed: Pointed, 
     openSystem: () => {
       gl.enable(gl.BLEND)
       return openSystem()
+    },
+    openTint: () => {
+      gl.enable(gl.BLEND)
+      return openTint()
     },
     close () {
       gl.enable(gl.BLEND)

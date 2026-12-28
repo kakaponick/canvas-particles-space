@@ -27,6 +27,6 @@ The scene reads no network: the page reads `public/maps/earth.jpg` the first tim
 
 Reads: unit `planetMap`, mipmapped, wrapping in longitude, by the planet's own program alone.
 
-Changes with it: the real Earth ([earth.md](earth.md)) stands in the hole's stead by its own size and share of a hole's mass (`layStead`), by laws of the main body that take a mass (`massShare`, `s_holeMass`).
+Changes with it: a real Earth of the list that is not painted ([earth.md](earth.md)) wears this map and look, turned as the Earth is (`wearsMap`).
 
 Gated: its program is started by the first frame that shows such a body (`looks.planet` of `system_pass.ts`), a part of its own in `PROGRAM_PARTS`.

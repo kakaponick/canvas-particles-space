@@ -51,8 +51,16 @@ export function flipCategory (category: SettingsCategory) {
       const less = withoutFace(starSystem, face)
       stoodAt.set(`with ${face}`, starSystem)
       stoodAt.set(`less ${face}`, less)
-      useParticleStore.setState({ starSystem: less })
-    } else useParticleStore.setState({ starSystem: typeof stood === 'string' && before === starSystem ? stood : withFace(state, face) })
+      // What gave way to it comes back, where nothing has been put there since
+      const gaveWay = turn.inStead && less === '' && !(state[turn.inStead] > 0) ? stoodAt.get(`for ${face}`) : undefined
+      stoodAt.delete(`for ${face}`)
+      useParticleStore.setState({ starSystem: less, ...(gaveWay === undefined ? {} : { [turn.inStead!]: gaveWay }) } as Partial<ParticleState>)
+    } else {
+      const yields = turn.inStead !== undefined && starSystem === '' && state[turn.inStead] > 0
+      if (yields) stoodAt.set(`for ${face}`, state[turn.inStead!])
+      const given = yields ? { [turn.inStead!]: 0 } : {}
+      useParticleStore.setState({ ...given, starSystem: typeof stood === 'string' && before === starSystem ? stood : withFace({ ...state, ...given }, face) } as Partial<ParticleState>)
+    }
     return
   }
   const keys = [turn.key, ...(turn.also ?? [])]

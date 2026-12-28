@@ -3,7 +3,7 @@
 // text is run for one pixel, so the sky, a hole's edge and the field's layer are read as a frame reads them.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl, table } from '../mirrors/glsl_run.mjs'
-import { AT_REST, frameOf } from './stand_in.mjs'
+import { AT_REST, frameOf, realEarth } from './stand_in.mjs'
 
 const RADIAN = Math.PI / 180
 const unit = v => v.map(x => x / Math.hypot(...v))
@@ -174,7 +174,7 @@ export default function motion ({ law }, m) {
     t.within('at the slider\'s 180 degrees a second, held under light\'s', Math.hypot(...seen({ cameraSpin: 180 }, { frames: 300 }).slice(0, 3)), 0.99, 1e-6)
     t.is('by default', seen({ cameraSpin: 18, cameraOwnSpeed: m.simulation_specs.SIMULATION_SETTING_SPECS.cameraOwnSpeed.default }).some(x => x !== 0), false)
     t.is('turned by a hand', seen({ cameraYaw: 30 }).some(x => x !== 0), false)
-    const flight = seen({ earth: 1, earthHeight: 419 })
+    const flight = seen({ ...realEarth(m), earthHeight: 419 })
     t.within('the station\'s 7.66 km/s, shares of light\'s', Math.hypot(...flight.slice(0, 3)), 7.66 / 299792.458, 0.002)
     // A film's keys: 60 degrees in 4 s on a straight line, a cut at 2 s among them
     const { planFilm } = m.film

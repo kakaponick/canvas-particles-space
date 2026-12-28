@@ -45,8 +45,7 @@ its body's turn, as light that covers nothing.
 A simplification, its three facts and its yes at the head of `src/lib/sun_pass.ts`: a body's gas is laid whole before or behind another
 body, by which middle is nearer.
 
-Changes with it: a new face with gas round it lays it at its body's turn; a body of its own pass that becomes a row of the list (the
-Earth from a spacecraft, its air) lays its picture there and takes its place in the depth by its disc.
+Changes with it: a new face with gas round it lays it at its body's turn.
 
 Checked: stills of a world before the face, behind the limb and beside it, in white light and in 171 Å; one before the hole whose
 corona goes over a world behind it.
@@ -72,6 +71,7 @@ The Earth, or a star before its blast and the fireball until it clears, is one b
 - **A stroke ends at the ball's edge** as the camera sees it. What the Earth's shadow darkens is the Earth's alone (`STEP_EARTH`).
 - **With no hole matter is parted at the ball's edge** (`sortByCentre`), at the middle of a blast that hides nothing: what is nearer goes to the layers in front ([front.md](front.md)). With a hole there the hole parts it.
 - **A body of a star system goes behind it** by the plane through that edge (`pastBall`), so a moon sets behind the Earth.
+- **The real Earth is a row whose picture lies in the shared layer before the centre** ([earth.md](earth.md)), wherever the row stands: a body past its edge goes under that layer whatever hole is there, and its ball is laid where the row is. It leaves out a body that stands before a hole and behind the Earth at once: it is drawn under both. That holds but where the three lie on one line of sight; nature's would be a layer of its own, some 17 MB at 1080p and a read in the composite.
 - **A body of the list lays no ball**: the strokes and the lines are tested against its depth.
 
 Changes with it: a new law of the step that draws a stroke past `seenStroke` hides it by `ballOver`.

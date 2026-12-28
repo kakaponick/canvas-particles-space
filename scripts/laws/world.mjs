@@ -5,7 +5,7 @@
 // radii of the well's throat a film's track moves, whose pace 1 is the world's light over the throat.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { readGlsl } from '../mirrors/glsl_run.mjs'
-import { AT_REST, frameOf, sceneOf, steadStar } from './stand_in.mjs'
+import { AT_REST, frameOf, sceneOf, steadStar, realEarth } from './stand_in.mjs'
 
 export default function world ({ law }, m) {
   const { LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII } = m.units
@@ -72,7 +72,7 @@ export default function world ({ law }, m) {
     'the default scene': {},
     'a spinning pair whose waves close it, with stars and bodies': { blackHoleSpin: 0.6, companionSize: 0.5, companionInspiral: 30, orbitCount: 3, starSystem: LISTED },
     'a pulsar in the hole\'s place': { ...steadStar(m, 0.5), neutronBeam: 1, blackHoleSpin: 0.2 },
-    'the Earth': { earth: 1 },
+    'the Earth': realEarth(m),
     'a galaxy with a blast': { galaxy: 1, blast: 1, blackHoleSize: 0 }
   }
 
@@ -113,7 +113,7 @@ export default function world ({ law }, m) {
     }
     const star = frameAt({ ...steadStar(m, 0.5), blackHoleMass: 1e8 }, 1920, 1080).measured.life
     t.within('a neutron star in the hole\'s place: a Schwarzschild radius, km', star.rsKm, PULSAR_RS_KM, 1e-12)
-    const earth = frameAt({ earth: 1, earthTime: 60, blackHoleMass: 1e8 }, 1920, 1080).measured.life
+    const earth = frameAt({ ...realEarth(m), earthTime: 60, blackHoleMass: 1e8 }, 1920, 1080).measured.life
     t.within('the Earth: its radius, km', earth.shadowKm, EARTH_KM, 1e-12)
     t.is('and its second, at Earth\'s Time 60', earth.pace, 60)
     const { bodies: [sun] } = frameAt({ blackHoleMass: 1e6, starSystem: LISTED }, 1920, 1080).measured.system
@@ -480,7 +480,7 @@ export default function world ({ law }, m) {
   law('The interface names what the scene draws at the hole\'s place and why no hole is there, and says its place moves something only where something stands by it', t => {
     const { fullNameOf, nameOf, placeMoves, steadOf, turnWords, whyNoHole } = m.stead_words
     const empty = {
-      blackHoleSize: 0, blackHoleFormed: 1, whiteHole: 0, earth: 0, earthPlace: 0, blast: 0, star: 0, galaxy: 0, cluster: 0, starSystem: '',
+      blackHoleSize: 0, blackHoleFormed: 1, companionSize: 0, whiteHole: 0, earthFlight: 1, earthPlace: 0, blast: 0, star: 0, galaxy: 0, cluster: 0, starSystem: '',
       orbitCount: 0, flowA: 0, flowB: 0, flowC: 0, gridSheet: 0, gridLattice: 0, gridSky: 0, fieldEnabled: true, fieldAtHole: 0, skyCenter: 0
     }
     const hole = { ...empty, blackHoleSize: 8 }
@@ -491,8 +491,9 @@ export default function world ({ law }, m) {
       ['a planet in its stead', { ...hole, starSystem: '[{"name":"Earth","face":"planet","stead":"main"}]' }, 'body|planet|planet|circle the planet|a planet is in its place|true'],
       ['a planet alone', { ...empty, starSystem: '[{"name":"Earth","face":"planet"}]' }, '|planet|planet|circle the planet|raise Black Hole Size|true'],
       ['a neutron star', { ...hole, ...steadStar(m, 1.4) }, 'body|star|neutron star|circle the star|a neutron star is in its place|true'],
-      ['the whole Earth', { ...empty, earth: 1 }, '|Earth|Earth|circle the Earth|the Earth is in its place|false'],
-      ['a place of the Earth, over a hole\'s size', { ...hole, earth: 1, earthPlace: 2 }, '|Earth|Earth|look round|the Earth is in its place|false'],
+      ['the whole Earth flown round', { ...empty, ...realEarth(m) }, '|Earth|Earth|circle the Earth|the camera flies round the Earth|false'],
+      ['a place of the Earth flown round, beside a hole', { ...realEarth(m), ...hole, starSystem: realEarth(m).starSystem, earthPlace: 2 }, '|Earth|Earth|look round|the camera flies round the Earth|false'],
+      ['the Earth before the scene\'s own camera', { ...empty, ...realEarth(m), earthFlight: 0 }, '|planet|planet|circle the planet|raise Black Hole Size|true'],
       ['a star before its hole has formed', { ...unborn, star: 1 }, '|star|star|circle the star|raise Black Hole Formed|true'],
       ['a blast that has left none', { ...unborn, star: 1, blast: 3 }, '|blast|blast|circle the blast|raise Black Hole Formed|true'],
       ['a galaxy', { ...empty, galaxy: 1 }, '|galaxy|galaxy|circle the galaxy|raise Black Hole Size|true'],

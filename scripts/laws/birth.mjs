@@ -19,7 +19,7 @@ import process from 'node:process'
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
 import { NONE, chanceFaster, chancePast, countsOf, joinBins } from './chance.mjs'
-import { frameOf, sceneOf } from './stand_in.mjs'
+import { frameOf, sceneOf, realEarth } from './stand_in.mjs'
 import { RECORD, ROOT_WORD, stepModel } from './step_model.mjs'
 
 export default function birth ({ law, waiting }, m) {
@@ -2541,13 +2541,13 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  // The Earth weighs 5e-6 of a hole its size, so the laws of an orbit are taken there some 10^6 of its Schwarzschild radii out,
+  // The Earth weighs 5e-4 of a hole its size, so the laws of an orbit are taken there some 10^6 of its Schwarzschild radii out,
   // where a difference of two near numbers keeps few digits. No spin turns there
   law('Round the Earth matter in orbit asks the past of its longest orbit, 2 pi sqrt(a^3 / GM): the circle at its farthest birth R where all are born on circles, and where their speeds stray by a share s, one of a half axis between R and R / (2 - (1 + s)^2)', t => {
     const { ORBIT_CARRIED, orbitKind, orbitSpan } = m.orbit_age
     const { SHADOW_RADII } = m.units
     for (const fieldOrbitScatter of [0, 0.05]) {
-      const { scene, input } = sceneOf(m, { earth: 1, fieldOrbit: 1, fieldOrbitThick: 0, fieldCollisions: 0, fieldViscosity: 0, fieldOrbitScatter, gravityFalloff: 2, gravityRelativity: 1 })
+      const { scene, input } = sceneOf(m, { ...realEarth(m), fieldOrbit: 1, fieldOrbitThick: 0, fieldCollisions: 0, fieldViscosity: 0, fieldOrbitScatter, gravityFalloff: 2, gravityRelativity: 1 })
       scene.advance(0, input, false)
       const { step } = scene.frame
       t.is(`the kind of its past, speeds straying by ${fieldOrbitScatter}`, orbitKind(step), ORBIT_CARRIED)

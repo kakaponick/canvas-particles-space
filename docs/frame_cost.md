@@ -368,11 +368,17 @@ node scripts/bench.mjs passes dist --readback 8 --readback-passes "composite,sun
 
 ## The Earth
 
-`earth_pass.ts` and `earth_painter.ts` (`docs/scene/earth.md`). RTX 3070, Vulkan, a pod, 1080p, 27.12.2026. The pass that lays the
-pictures, read back beside the composite's 169 µs, takes **87 µs** a frame:
+`earth_pass.ts` and `earth_painter.ts` (`docs/scene/earth.md`). RTX A4500, Vulkan, a pod, 1080p, 28.12.2026. The pass that lays
+the pictures, read back beside the composite, by the scene it is laid in; the first is the command below, the second gives the
+list a moon whose shadow is on the ground and a near Sun:
+
+| **Now** | The composite, µs | The pass, µs |
+|---|---|---|
+| The Earth alone | 159 | **68** |
+| Its moon's shadow taken off the print and the air's edge laid over the list's bodies | 167 | **122** |
 
 ```
-node scripts/bench.mjs passes --readback 8 --readback-passes "composite,earth" --rate 60 --seconds 3 --set '{"fieldEnabled":false,"lensingEnabled":false,"ringEnabled":false,"blackHoleSize":0,"starsBrightness":0,"earth":1}'
+node scripts/bench.mjs passes --readback 8 --readback-passes "composite,earth" --rate 60 --seconds 3 --set '{"fieldEnabled":false,"lensingEnabled":false,"ringEnabled":false,"blackHoleSize":0,"starsBrightness":0,"starSystem":[{"name":"Earth","face":"earth","mass":0.00052,"radius":1}]}'
 ```
 
 A whole picture, by `scripts/globe_cost.mjs` over a film's globe of the same view, and the strip of it the page paints a frame:

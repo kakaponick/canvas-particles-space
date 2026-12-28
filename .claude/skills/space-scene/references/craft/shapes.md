@@ -75,7 +75,7 @@
   of it by a larger `width`, from an `orbit` by a smaller `angle`, brighter by `exposure`; the blue of its edge at a low sun is the ozone's and fades as `ozone`
   falls (`films/it_wakes/clips/09_air.js`). Facing Africa its sands take their real colour from `photo` `films/pictures/earth_colour.jpg`, colour alone, so it
   stays on under any sun and as the globe turns (the call of `08_earth.js`; credit "NASA EPIC").
-- **An Earth that fills the shot is the scene's own** (`earth`, knobs/earth.md): the same laws and maps, flown by gravity, with a preset for each photograph
+- **An Earth that fills the shot is the scene's own** (a body with the `face` of `earth`, knobs/earth.md): the same laws and maps, flown by gravity, with a preset for each photograph
   below; `earthTime` 0 holds its camera still. A `globe` is for one among other shapes, or for Sinai's finer piece below, which the scene does not wear.
 - **The Earth from an orbit** (`globe` with `orbit`, and `air` 1, without which no cloud and no sea is drawn) keeps `src`
   `earth_map.jpg` and wears a place's maps from `films/pictures/`: `near` `<place>_ground.jpg`, bare of clouds; `clouds`

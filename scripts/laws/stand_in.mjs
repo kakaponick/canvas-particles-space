@@ -75,6 +75,11 @@ export const steadStar = (m, rim, more = {}) => ({
   starSystem: m.star_system.starSystemText([{ name: 'Star', face: 'neutron', stead: 'main', radius: 1 / (m.ray_image.surfaceDepth(rim) * m.units.SHADOW_RADII), ...more }])
 })
 
+/** The real Earth alone, a Radius of 1 wide and as heavy as matter needs that falls to it, flown round; `others` go round it, and `more` of its fields */
+export const realEarth = (m, others = [], more = {}) => ({
+  blackHoleSize: 0, starSystem: m.star_system.starSystemText([{ name: 'Earth', face: 'earth', mass: m.earth.EARTH_MATTER_MASS, radius: 1, ...more }, ...others])
+})
+
 // The camera straight on and still: it looks along the line of flight, and the scene's own axes are the picture's
 export const AT_REST = { cameraYaw: 0, cameraPitch: 0, cameraFloat: 0 }
 

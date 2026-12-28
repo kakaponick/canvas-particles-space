@@ -4,7 +4,7 @@
 // turns each gate on alone, after frames enough for a pair to move and a shape to form.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
-import { sceneOf, standIn } from './stand_in.mjs'
+import { sceneOf, standIn, realEarth } from './stand_in.mjs'
 
 // A card for the shape's census, which draws nothing: every program links, and one is asked for its numbers by
 // name, a program made here without the shape's text answering none (the driver's word for a uniform it left out)
@@ -29,7 +29,8 @@ export default function gates ({ law }, m) {
     ['Particles on Sheet 0.5', { gridRide: 0.5 }],
     ['a star system', { starSystem: LIST }],
     ['Orbital Force -40', { orbitalStrength: -40 }],
-    ['the Earth', { earth: 1 }],
+    ['the Earth', realEarth(m)],
+    ['the Earth beside a hole, seen by the scene\'s own camera', { starSystem: m.star_system.starSystemText([{ name: 'Earth', face: 'earth', closest: 9, tilt: 60 }]), earthFlight: 0 }],
     ['a star seen near', { starSystem: m.star_system.starSystemText([{ name: 'Sun', face: 'sun' }]) }],
     ['a star before its blast', { supernova: 1, star: 1 }],
     ['a spinning pair and the sheet with no field', { fieldEnabled: false, companionSize: 1, blackHoleSpin: 0.9, gridRide: 0.5 }]
@@ -48,7 +49,7 @@ export default function gates ({ law }, m) {
   ]
 
   law('A scene takes its variant of the step from its settings alone: the same settings take the same gates whatever the seed and whatever the scene ran before, so a film or a seed run again steps with the same text', t => {
-    const every = { companionSize: 1, expansion: 1, blackHoleSpin: 0.9, gridRide: 0.5, shape: 1, shapeShare: 0.6, starSystem: LIST, orbitalStrength: 40, earth: 1 }
+    const every = { companionSize: 1, expansion: 1, blackHoleSpin: 0.9, gridRide: 0.5, shape: 1, shapeShare: 0.6, starSystem: LIST, orbitalStrength: 40 }
     for (const [what, sets] of SCENES) {
       const fresh = sceneOf(m, sets)
       fresh.scene.reseed(7)

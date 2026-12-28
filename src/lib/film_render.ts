@@ -39,7 +39,7 @@ import { createPastPace, followPast, pastWords, type PastPace } from './past_pac
 import { note, type PlanNote } from './plan_notes'
 import { fieldOf, glErrors, tilesTold, watchFilm, watchTiles, type TileNumbers } from './film_watch'
 import type { FilmPart } from './picture_numbers'
-import { hasFace } from './star_system'
+import { hasFace, wearsMap } from './star_system'
 
 // A film waits for its faces: a title in a fallback face would be a different video
 const FONT_WAIT_MS = 8000
@@ -107,7 +107,7 @@ const ZOOM_RANGE = SIMULATION_SETTING_SPECS.cameraZoom
 const FRAME_KEYS = ['duration', 'fps', 'frames', 'width', 'height', 'scale', 'seed', 'warmup', 'settle', 'loop'] as const
 // The settings whose tracks something is made from before the first frame (the title's sprites, a planet's
 // map): a change to one of these tracks needs a new player
-const PREPARED_KEYS = new Set<string>([...TITLE_DRAWN_KEYS, 'earth', 'earthPlace'])
+const PREPARED_KEYS = new Set<string>([...TITLE_DRAWN_KEYS, 'starSystem', 'earthPlace'])
 
 // Warm-up steps a looping film's second scene takes for each frame of the film before the blend, where the
 // film has room for them; a shorter film crowds them into the frames it has
@@ -349,10 +349,10 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     if (plan.graphics.length > 0) images = await loadGraphicImages(plan, imageUrls)
     // A planet's map too, for a film that ever shows one (planet_map.ts)
     const lists = [plan.settings.starSystem, ...plan.tracks.filter(track => track.key === 'starSystem').flatMap(track => track.words ?? [])]
-    if (lists.some(list => hasFace(list, 'planet'))) planetMap = await readPlanetMap()
+    const valuesOf = (key: 'blackHoleSize' | 'earthPlace') => [plan.settings[key], ...plan.tracks.filter(track => track.key === key && track.target === 'settings').flatMap(track => [...track.values])]
+    if (lists.some(list => wearsMap(list, valuesOf('blackHoleSize').some(size => size > 0)))) planetMap = await readPlanetMap()
     // The Earth's maps too, whole, those of every place the film shows it over (earth_load.ts)
-    const valuesOf = (key: 'earth' | 'earthPlace') => [plan.settings[key], ...plan.tracks.filter(track => track.key === key && track.target === 'settings').flatMap(track => [...track.values])]
-    if (valuesOf('earth').some(value => value > 0)) {
+    if (lists.some(list => hasFace(list, 'earth'))) {
       for (const place of new Set(valuesOf('earthPlace').map(Math.round))) earths.push(await readEarth(place, measure))
     }
     // A twisted star's magnetosphere too, for a film whose star is ever twisted (magnetosphere_load.ts)

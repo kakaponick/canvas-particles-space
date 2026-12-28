@@ -47,7 +47,7 @@ A neutron star's face is another program on the same lattice ([neutron_star.md](
 
 ## A world shows the light of the system's stars alone
 
-Each star throws R^2 light Y(T) / d^2 on it, Y the black body's brightness, over the ground's horizon as much of the star's disc as stands there (`starOver`), less what another body covers (`discsOver`): the terminator, the phases, the penumbra and the eclipses are one sum (`litBy`).
+Each star throws R^2 light Y(T) / d^2 on it, Y the black body's brightness, over the ground's horizon as much of the star's disc as stands there (`starOver` of `world_light.ts`), less what another body covers (`discsOver`): the terminator, the phases, the penumbra and the eclipses are one sum (`litBy`).
 
 - **Its level is an exposure of its own** (`shineLevel`): 1 for the list's brightest star at the least Closest of the dark bodies that go round it, or of those round the centre where it has none. The brightest star's Light is in that level, so it moves the star's face and leaves its worlds as bright; a dimmer star's moves what it throws too; a world is brightened beside its star by its own Light. Brightness raises every face alike.
 - **Which bodies may shade a world** the main thread says (`shadesOf`), those that reach into the cone that touches the star and the world, so a pixel asks no other.

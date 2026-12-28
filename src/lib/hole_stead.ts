@@ -1,10 +1,10 @@
-// What stands in a hole's stead, a body of the list (Stands of star_system.ts) or the real Earth (earth.ts), in numbers: its surface,
+// What stands in a hole's stead, a body of the list (Stands of star_system.ts) or, with no hole, the real Earth (earth.ts), in numbers: its surface,
 // its mass, and what of the scene goes by that mass. advance (scene.ts) works them out each frame; here, apart from it, Node can hold them as
 // laws (scripts/laws/).
 //
 // Black Hole Size stays the unit of every length under either body: a shadow of that size is still drawn under it, its
 // radius the "shadow radius" here. A body changes the mass. One of the list has the hole's, so the lens and the well are
-// a hole's and only its surface is new. The Earth has its own share, its own radius the unit, which the main body's laws take:
+// a hole's and only its surface is new. An Earth that is the list's first row where no hole is has its row's Mass, which the main body's laws take:
 // - lens: a ray passes a lighter body as a hole that many times smaller, seen by the same camera: the camera stands
 //   that many times farther in the body's own Schwarzschild radii (massCamera), and the Einstein ring is those rays'
 //   (massEinstein), narrower by the root of the mass from a camera far away
@@ -88,7 +88,7 @@ export function stepMass (mass: number) {
   return Math.max(mass, LEAST_MASS)
 }
 
-// What a frame lays of the hole's stead (Flown of scene.ts holds it): the Earth's surface (planetAt), the rim (starSeen) and the
+// What a frame lays of the hole's stead (Flown of scene.ts holds it): the surface of an Earth at the centre (planetAt), the rim (starSeen) and the
 // surface (starAt) of a body of the list there in shadow radii, the same rim where the body is a world, no star (worldAt), whose
 // face the sheet's lines are kept off, and the surface of one in the second hole's stead (secondAt) in that hole's; massShare of the hole's, and as the step is handed it (stepMass); captureRadius, the
 // title dust's circle, CSS pixels
@@ -103,9 +103,9 @@ export interface SteadLaid {
   captureRadius: number
 }
 
-/** Lays the stead of a hole whose shadow now is `horizon` CSS pixels into `laid`, or the Earth's, where it stands */
-export function layStead (laid: SteadLaid, state: SimulationSettings, horizon: number, earth: { light: number, mass: number, takes: number }) {
-  if (earth.light > 0) {
+/** Lays the stead of a hole whose shadow now is `horizon` CSS pixels into `laid`, or the Earth's, where it is the main body */
+export function layStead (laid: SteadLaid, state: SimulationSettings, horizon: number, earth: { central: boolean, mass: number, takes: number }) {
+  if (earth.central) {
     laid.planetAt = earth.takes
     laid.starSeen = 0
     laid.starAt = 0

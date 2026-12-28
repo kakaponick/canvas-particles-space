@@ -40,7 +40,7 @@ import { PER_WHITE, STAR_WHITE } from './black_body'
 import { MODERN_VERTEX } from './gl_program'
 import { LIGHT_TIME_GLSL } from './light_time'
 import { SHIFT_GLSL } from './shift_light'
-import { SYSTEM_MOST } from './star_system'
+import { WORLD_LIGHT_GLSL } from './world_light'
 import { MOTION_LIGHT_GLSL } from './step_light'
 import { LIGHT_DELAY_GLSL } from './step_retarded'
 import { ORDER_GLSL, SYSTEM_SPOTS } from './system_light'
@@ -291,37 +291,6 @@ ${MOTION_LIGHT_GLSL}${ORDER_GLSL}
   }
 `
 
-export const SYSTEM_SKY_GLSL = `  // The light a star's disc of the angular radius of the sine "sine" lays on a ground whose zenith stands from its
-  // middle at the angle of the cosine "cosine", 1 for the whole star overhead: the integral of cos over the part of the
-  // disc above the horizon, over pi sine^2
-  float starOver (float cosine, float sine) {
-    if (cosine >= sine) return cosine;
-    if (cosine <= -sine) return 0.0;
-    if (sine < 0.05) {
-      // A small one is flat, and a card's arc tangent too coarse for the whole sum
-      float high = cosine / sine;
-      float wide = sqrt(1.0 - high * high);
-      return sine * 0.31830989 * (high * (acos(-high) + high * wide) + 0.66666667 * wide * wide * wide);
-    }
-    float across = sqrt(max(1.0 - cosine * cosine, 0.000001));
-    float x = sqrt(max(1.0 / (sine * sine) - 1.0, 0.0));
-    float y = clamp(-x * cosine / across, -1.0, 1.0);
-    float root = sqrt(max(1.0 - y * y, 0.0));
-    float area = (cosine * acos(y) - x * across * root) * sine * sine + atan(across * root, x);
-    return max(area / (3.14159265 * sine * sine), 0.0);
-  }
-
-  // The share of a disc of the radius "star" that another of the radius "other" covers, their middles "apart"
-  float discsOver (float star, float other, float apart) {
-    if (apart >= star + other) return 0.0;
-    if (apart <= abs(star - other)) return other >= star ? 1.0 : (other * other) / (star * star);
-    float a = acos(clamp((apart * apart + star * star - other * other) / (2.0 * apart * star), -1.0, 1.0));
-    float b = acos(clamp((apart * apart + other * other - star * star) / (2.0 * apart * other), -1.0, 1.0));
-    float kite = 0.5 * sqrt(max((star + other - apart) * (apart + star - other) * (apart + other - star) * (apart + star + other), 0.0));
-    return clamp((star * star * a + other * other * b - kite) / (3.14159265 * star * star), 0.0, 1.0);
-  }
-`
-
 const SYSTEM_FACE_GLSL = `  // How far round the ball from the middle of its seen face a ray left its ground, radians: one that left at the sine
   // "leaves" and the cosine "up" from the zenith and reached a far eye past the bend of the ball's own mass, "deep" its
   // Schwarzschild radius over the ball's. It is the ray's path over x = sqrt(1 - R / r), 2 leaves / sqrt(1 - deep) times the
@@ -485,29 +454,6 @@ export const BODY_GROUND_GLSL = `${BODY_PIXEL_GLSL}
     vec3 aside = side * rim;
 ${BODY_NORMAL_MAIN}    lift = up;
     return normal;
-  }
-`
-
-/** What a world is lit by: the stars and the bodies before them as it sees them, and the share of a star no body covers */
-export const WORLD_LIGHT_GLSL = `
-  uniform vec4 u_bodyOthers[${SYSTEM_MOST}];    // the other bodies as a world sees them: the place from its middle, the radius
-  uniform vec2 u_bodyShine[${SYSTEM_MOST}];     // what each star throws on it at a distance of 1, over a black body's light (0: no star), and the heat it is seen there at; the world's own place holds a sun of no list
-  uniform int u_bodyCount;
-  uniform int u_bodyShades;                     // a bit for each body that may stand before a star
-
-${SYSTEM_SKY_GLSL}
-  // The share of star j's disc no other body covers, seen from "ground" on the world: the star "away" off the way "to", "sine" its disc's
-  float starOpen (int j, vec3 ground, vec3 to, float away, float sine) {
-    float open = 1.0;
-    for (int k = 0; k < u_bodyCount && open > 0.0; k++) {
-      if (((u_bodyShades >> k) & 1) == 0 || k == j) continue;
-      vec3 past = u_bodyOthers[k].xyz - ground;
-      float near = length(past);
-      if (near >= away) continue;
-      float apart = 2.0 * asin(min(0.5 * length(past / near - to), 1.0));
-      open *= 1.0 - discsOver(asin(sine), asin(min(u_bodyOthers[k].w / near, 1.0)), apart);
-    }
-    return open;
   }
 `
 

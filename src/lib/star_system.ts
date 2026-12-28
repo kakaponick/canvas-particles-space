@@ -29,7 +29,7 @@ export const SYSTEM_TEXT_LIMIT = 20_000
 export const NAME_MOST = 24
 
 /** What a body's face is: a star or a world by its Temperature, or a look of its own. */
-export type SystemFace = 'plain' | 'neutron' | 'planet' | 'donor' | 'sun'
+export type SystemFace = 'plain' | 'neutron' | 'planet' | 'donor' | 'sun' | 'earth'
 /** Where a body stands: on its orbit, or in the main or the second hole's stead. */
 export type SystemStead = 'orbit' | 'main' | 'second'
 
@@ -101,7 +101,7 @@ const number = (
 // a straight line; the hottest white dwarfs' faces
 export const SYSTEM_FIELDS = {
   name: { kind: 'name', label: 'Name', default: '', hint: 'Shown in other bodies\' Goes Round list' },
-  face: { kind: 'choice', label: 'Face', default: 'plain', options: { plain: 'star or world', neutron: 'neutron star', planet: 'mapped planet', donor: 'neighbour star', sun: 'near star' }, hint: 'What it is to look at' } as SystemChoice<SystemFace>,
+  face: { kind: 'choice', label: 'Face', default: 'plain', options: { plain: 'star or world', neutron: 'neutron star', planet: 'mapped planet', donor: 'neighbour star', sun: 'near star', earth: 'real Earth' }, hint: 'What it is to look at' } as SystemChoice<SystemFace>,
   mass: number('Mass', 0, 100, 0.0001, 0.001, 'times', 4, 'In masses of the main black hole', 6),
   radius: number('Radius', 0, 1000, 0.01, 0.3, 'radii', 2, 'How large it is, in hole radii', 5),
   stead: {
@@ -293,17 +293,44 @@ export function bodyInStead (written: string, stead: SystemStead) {
 }
 
 /** Whether a body gives no light of its own: a planet or a moon, whatever face it wears. */
-export const isWorld = (body: SystemBody) => body.face === 'planet' || (body.face !== 'neutron' && body.face !== 'sun' && body.heat === 0)
+export const isWorld = (body: SystemBody) => body.face === 'planet' || body.face === 'earth' || (body.face !== 'neutron' && body.face !== 'sun' && body.heat === 0)
 
-/** What a gate asks of a list whose planets the sun of their own lights (planet_turn.ts): a mapped planet, and no star. */
-const SUNLESS = 'planet without a star'
+/** What a gate asks of a list whose worlds of a face a sun of their own lights, a mapped planet's (planet_turn.ts) or the real
+ *  Earth's (earth.ts), which lights the list before a planet's: a body of that face, and no star. */
+const SUNLESS = / without a star$/
 
 /** Whether a body of the list written as `written` has a face of the kind `face`. */
 export function hasFace (written: string, face: string) {
   if (written === '') return false
   const bodies = readStarSystem(written)
-  if (face === SUNLESS) return bodies.some(body => body.face === 'planet') && bodies.every(isWorld)
+  if (SUNLESS.test(face)) {
+    const world = face.replace(SUNLESS, '')
+    return bodies.some(body => body.face === world) && bodies.every(isWorld) && (world === 'earth' || !bodies.some(body => body.face === 'earth'))
+  }
   for (let i = 0; i < bodies.length; i++) if (bodies[i].face === face) return true
+  return false
+}
+
+/**
+ * The row of the list that is the real Earth, painted by its own painter and flown round: the first of that face that stands in the
+ * stead of no hole there is; -1 where none does. One in a hole's stead has the hole's mass, whose bend of light the painter does not
+ * know: it wears a planet's map.
+ */
+export function flownEarth (state: { readonly starSystem: string, readonly blackHoleSize: number, readonly companionSize: number }) {
+  if (state.starSystem === '') return -1
+  const bodies = readStarSystem(state.starSystem)
+  for (let i = 0; i < bodies.length; i++) {
+    const { face, stead } = bodies[i]
+    if (face === 'earth' && !(state.blackHoleSize > 0 && (stead === 'main' || (stead === 'second' && state.companionSize > 0)))) return i
+  }
+  return -1
+}
+
+/** Whether a body of the list may wear a planet's map: a mapped planet, a second real Earth, or one beside a hole, in its stead or behind it. */
+export function wearsMap (written: string, holed: boolean) {
+  if (written === '') return false
+  let earths = holed ? 1 : 0
+  for (const { face } of readStarSystem(written)) if (face === 'planet' || (face === 'earth' && ++earths > 1)) return true
   return false
 }
 

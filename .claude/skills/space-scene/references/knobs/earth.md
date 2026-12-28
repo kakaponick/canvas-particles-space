@@ -1,10 +1,11 @@
 # The Earth from a spacecraft
 
-Needs `earth` above 0. The real Earth in the hole's stead, with its own size and pull, painted by a film's globe's laws and flown
-over as a satellite flies: an Earth that must look real and fills the shot, or that matter falls to and circles. One held among
-other shapes, or beside the hole, is a film's globe (craft/shapes.md).
+A body of `starSystem` with the `face` of `earth` (star-system.md): the real Earth with its row's size and pull, painted by a film's
+globe's laws and flown round as a satellite flies: an Earth that must look real and fills the shot, that the Moon and the Sun rise
+over, or that matter falls to and circles. One held among other shapes is a film's globe (craft/shapes.md); one small beside a hole,
+its `light`, place, `radius` and `mass` its row's as any body's, is seen by the scene's own camera at `earthFlight` 0.
 
-Keys: `earth`, its light; whose maps `earthPlace`; the camera `earthLatitude`, `earthLongitude`, `earthHeight`, `earthLens`,
+Keys: whose camera, `earthFlight`; whose maps `earthPlace`; the camera `earthLatitude`, `earthLongitude`, `earthHeight`, `earthLens`,
 `earthDown`, `earthHeading`, `earthRoll`; its flight `earthCourse`, `earthTime`, `earthStretch`, `earthDissolve`; the sun
 `earthSunAt`, `earthSunUp`; what stands over the ground `earthClouds`, `earthWind`, `earthAir`, `earthOzone`, `earthPhoto`,
 `earthNight`; its camera's print `earthExposure`, `earthWhite`, `earthContrast`, `earthColor`, `earthClear`, `earthFalloff`.
@@ -18,9 +19,15 @@ Start from the preset nearest the shot: `Nile Delta`, `Red Sea`, `Pacific Dawn`,
 | Another side of the world | `Whole Earth` with `earthLongitude`; `earthTime` 0 holds it there |
 | Grains rising over the horizon at a station's height | `Nile Delta` with `fieldEnabled` true |
 
-- **Matter obeys it as it does a hole**: the field (`fieldEnabled`), matter in orbit (`fieldOrbit`, over the equator) and the
+- **The Moon and the Sun as they are** go round an Earth that is the list's first, `blackHoleSize` 0 (the film below). Their orbits' angles
+  are told as the lens stands when the flight starts, so another heading or look down needs others: `cameraLookYaw`,
+  `cameraLookPitch` and `cameraZoom` aim closer with the sky kept. A Moon on the line from the ground to the Sun throws its shadow
+  there. A star in the list puts out the sun of `earthSunAt` and `earthSunUp`, which else lights the list's other worlds too.
+- **The row's `mass` is the scene's light**: under `earthTime` a heavy row has a slow one. 1.45e-10 at a `radius` of 0.04 is nature's,
+  for a sky with no matter; matter needs 0.00052 at a `radius` of 1, the presets' own.
+- **Matter obeys it as it does a hole**, where it is the list's first body and `blackHoleSize` is 0: the field (`fieldEnabled`), matter in orbit (`fieldOrbit`, over the equator) and the
   orbiting stars fall to it by its real G M, end in its air, go out of sight behind it and dark in its shadow. Lengths told in hole
-  radii are the Earth's: `fieldOrbitRadius` 6.6 is a satellite's that stands over one place. `blackHoleSize` does nothing.
+  radii are the Earth's at a `radius` of 1: `fieldOrbitRadius` 6.6 is a satellite's that stands over one place.
 - **`earthTime` is gravity's clock too**: at 1 a fall takes minutes, so matter seen from afar needs 100 to 600. A stream's own
   speed is `baseSpeed`: seen in life's kilometers a second it is that pace over `earthTime`.
 - **The field comes from where the camera looks as the flight starts**, so a camera that looks down sees what passes the Earth's
@@ -50,3 +57,17 @@ Start from the preset nearest the shot: `Nile Delta`, `Red Sea`, `Pacific Dawn`,
   clear (`blast` 2.3 at the defaults): the Earth then shows through the gas. While the
   camera falls (`cameraFall`) the Earth is not drawn.
 - Its credit: "NASA; NASA/JSC, Earth Science and Remote Sensing Unit".
+
+Five sixths of a lap (a whole one takes 55 s), looking out to the side, square to the way flown: the Moon's shadow crosses North
+Africa at 11 s, the Sun goes behind the edge at 30, red as it sets, and the two come out at 41 and 42:
+
+```json
+{ "duration": 46, "warmup": 0, "preset": "Whole Earth", "settings": {
+  "earthLatitude": 0, "earthLongitude": -60, "earthHeight": 400, "earthCourse": 45, "earthHeading": 135, "earthDown": 4,
+  "earthLens": 62, "earthTime": 100, "earthNight": 0.004,
+  "starSystem": [
+    { "name": "Earth", "face": "earth", "mass": 1.447e-10, "radius": 0.04 },
+    { "name": "Moon", "mass": 1.78e-12, "radius": 0.010908, "closest": 2.41344, "tilt": 69.03, "phase": -109.819, "color": "#9a9590" },
+    { "name": "Sun", "face": "sun", "mass": 4.8173e-5, "radius": 4.36792, "closest": 939.243, "tilt": 69.31, "phase": -108.902, "heat": 5772 }
+  ] } }
+```

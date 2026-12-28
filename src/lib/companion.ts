@@ -10,6 +10,7 @@
 //   strongest as the two become one. From then on it is the ringing of the hole they leave: a spinning one, which rings
 //   higher and longer than a hole without spin, as SEOBNRv5HM's merger-ringdown rings, its modes about the orbit's axis
 //   carried about its own spin (merger_ring.ts).
+import { flownEarth } from './star_system'
 import { finalMass, peakFrequency } from './merger_fits'
 import {
   type Remnant, REMNANT_FITS, REMNANT_KICK, REMNANT_MASS, REMNANT_SPIN, REMNANT_TRAINED, WAVE_REACH, leftAsMet, mirrorShare, remnantShare,
@@ -1172,15 +1173,17 @@ export function stepTwoHoles (
 ) {
   const { own, kickAsked, kickFrom, held, pair, pairPlane, spins } = parts
   const { shadowShare, pairTime } = out
-  // The Earth's turn moves no space round it that a picture shows
-  const mainSpin = state.earth > 0 ? 0 : state.blackHoleSpin
+  // An Earth where no hole is turns no space round it that a picture shows, and has no second hole
+  const alone = !(state.blackHoleSize > 0) && flownEarth(state) >= 0
+  const mainSpin = alone ? 0 : state.blackHoleSpin
+  const companionSize = alone ? 0 : state.companionSize
   // The holes' spins on the scene's axes (y down, z away from the camera), as Spin Tilt, Spin Axis and the second
   // hole's own set them straight on
   const ownTilt = state.spinTilt * DEGREE
   const ownAxis = state.spinAxis * DEGREE
   const secondTilt = state.companionSpinTilt * DEGREE
   const secondAxis = state.companionSpinAxis * DEGREE
-  const secondSpin = state.companionSize > 0 && pairTime > 0 ? state.companionOwnSpin : 0
+  const secondSpin = companionSize > 0 && pairTime > 0 ? state.companionOwnSpin : 0
   spins[0] = -mainSpin * Math.sin(ownTilt) * Math.sin(ownAxis)
   spins[1] = -mainSpin * Math.sin(ownTilt) * Math.cos(ownAxis)
   spins[2] = -mainSpin * Math.cos(ownTilt)
@@ -1191,7 +1194,7 @@ export function stepTwoHoles (
   // start; the orbit's sense is Orbit Speed's
   const floorSense = state.companionSpeed > 0 ? 1 : -1
   stepPair(
-    pair, state.companionSize, state.companionDistance, state.companionSpeed, state.companionWaves, pairTime, dt, own.time,
+    pair, companionSize, state.companionDistance, state.companionSpeed, state.companionWaves, pairTime, dt, own.time,
     state.companionClosest, state.companionInspiral, state.companionPhase * DEGREE, state.merger, mainSpin, state.companionOwnSpin,
     spinAlong(pair.carried, CARRIED.first, floorSense, pairPlane[6], pairPlane[7], pairPlane[8], spins[0], spins[1], spins[2]),
     spinAlong(pair.carried, CARRIED.second, floorSense, pairPlane[6], pairPlane[7], pairPlane[8], spins[3], spins[4], spins[5])

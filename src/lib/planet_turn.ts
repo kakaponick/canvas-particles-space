@@ -1,6 +1,7 @@
 // How the planets of the list are turned and what lights them (Face "planet" of star_system.ts): the place of the map each shows
 // a camera at rest, the turn on its axis, and the sun of its own that lights a list with no star in it. planet_map.ts reads the
 // map; planet_shaders.ts draws the face. One look for every planet of the list.
+import type { EarthFrame } from './earth'
 import { readSceneColor, type SceneColor, createSceneColor } from './scene_color'
 import { SCREEN_GAMMA } from './shift_light'
 import type { SimulationSettings } from './simulation_presets'
@@ -16,13 +17,14 @@ export interface PlanetLook {
 }
 export const createPlanetLook = (): PlanetLook => ({ night: 0, air: 0, from: 0, full: 1, color: new Float32Array(3) })
 
-/** What the scene hands the list of its planets beside the settings: how far they have turned, degrees, and how far a viewer's tilt swings the camera round them, to the right and up, degrees. */
+/** What the scene hands the list of its planets beside the settings: how far they have turned, degrees, and how far a viewer's tilt swings the camera round them, to the right and up, degrees; and the real Earth, whose own turn and sun are its flight's (earth.ts). */
 export interface PlanetSky {
   turned: number
   swingX: number
   swingY: number
+  earth: EarthFrame | null
 }
-export const PLANETS_AT_REST: PlanetSky = { turned: 0, swingX: 0, swingY: 0 }
+export const PLANETS_AT_REST: PlanetSky = { turned: 0, swingX: 0, swingY: 0, earth: null }
 
 const ink: SceneColor = createSceneColor()
 

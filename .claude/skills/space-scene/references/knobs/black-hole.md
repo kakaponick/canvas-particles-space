@@ -13,8 +13,9 @@ has 6.5 billion, a hole a star left 5 to 100 (GW150914: `blackHoleMass` 36 and `
 - A real object's film sets it in "settings"; on a track it rescales the words and nothing else.
 - After a merger every one of these numbers is still the main hole's from before it: the merged hole's own radius in a
   caption is written by hand, `shadowKm` times the growth measure() gives under "pair".
-- It is not read under a neutron star in the hole's place, 1.4 suns by itself, or with `earth` above 0. Any other body
-  of the list, with a hole or without, is measured by it: the Sun's true size wants 90 670 suns over the body's
+- It is not read under a neutron star in the hole's place, 1.4 suns by itself, or with a body of the
+  `face` of `earth` that the camera flies round (`earthFlight` 1) or that has no hole beside it (`blackHoleSize` 0): its row then
+  measures the whole list, its `radius` being 6371 km. Any other list, with a hole or without, is measured by it: the Sun's true size wants 90 670 suns over the body's
   `radius`, the Earth's 830. That mass is then a ruler for lengths alone: no caption says it, nor a second it gives.
   In the hole's stead the body is told as heavy as the hole, so a true Sun or Earth stands alone, `blackHoleSize` 0 and
   its own `mass` 0, as in the `Sun` and `Earth` presets.

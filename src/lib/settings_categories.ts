@@ -7,6 +7,7 @@ import type { ParticleState } from '../store/particle_store'
 import { FLOW_KEYS } from './flows'
 import type { SettingsCategoryId, SimulationSliderKey, SimulationSwitchKey, SimulationSystemKey } from './simulation_specs'
 import { lobeShare } from './donor'
+import { EARTH_MATTER_MASS } from './earth'
 import { SYSTEM_MOST, bodyInStead, hasFace, readStarSystem, starSystemText, writeStarSystem, type SystemBody, type SystemFace } from './star_system'
 
 // One category of settings: a row of its family's menu in the bar (deck/bar.tsx) and the SettingsSection of the
@@ -49,30 +50,33 @@ export interface CategoryList {
 }
 
 // A category that is the look of the list's bodies with one face: its switch takes them out of the list and brings them back, or
-// puts in the first (withFace)
+// puts in the first (withFace). `inStead`: the strength of what gives way to the first body of an empty list, and comes back with the switch
 export interface CategoryFace {
   face: SystemFace
+  inStead?: SimulationSliderKey
 }
 
 // The first body of a face, by what the category's name says it is: a neutron star with its rim at 1.4 of its hole's shadow, a planet
-// twice as wide as it, a star like the Sun, light for its size, so that its own mass bends nothing
+// twice as wide as it, the real Earth one radius wide, as heavy as matter needs that falls to it (earth.ts), a star like the Sun, light for its size, so that its own mass bends nothing
 const FACED: Partial<Record<Exclude<SystemFace, 'donor'>, Partial<SystemBody>>> = {
   neutron: { name: 'Neutron Star', radius: 1.14, mass: 0.5 },
   planet: { name: 'Earth', radius: 2, mass: 0.001 },
-  sun: { name: 'Sun', radius: 3, mass: 0.01, heat: 5772 }
+  sun: { name: 'Sun', radius: 3, mass: 0.01, heat: 5772 },
+  earth: { name: 'Earth', radius: 1, mass: EARTH_MATTER_MASS }
 }
 
 /**
  * The list with a body of the face `face` put in: in the black hole's place where one is and nothing of the list stands
  * there, at the center where there is none and the list is empty, else round the center past the others; the same where it is full.
- * A near star goes round the center wherever a hole is. A neighbour star goes round the center, large enough to feed what stands there
+ * A near star goes round the center wherever a hole is, and so does the real Earth, which would have the hole's mass in its place.
+ * A neighbour star goes round the center, large enough to feed what stands there
  */
 export function withFace (state: ParticleState, face: SystemFace) {
   const bodies = readStarSystem(state.starSystem)
   if (face === 'donor') return withNeighbour(state, bodies)
   const own = FACED[face]
   if (!own || bodies.length >= SYSTEM_MOST) return state.starSystem
-  const stands = face !== 'sun' && state.blackHoleSize > 0 && !bodyInStead(state.starSystem, 'main')
+  const stands = face !== 'sun' && face !== 'earth' && state.blackHoleSize > 0 && !bodyInStead(state.starSystem, 'main')
   const name = freeName(bodies, own.name!)
   const orbit = orbitPast(state, bodies, 7)
   const alone = bodies.length === 0 && !(state.blackHoleSize > 0)
@@ -157,7 +161,7 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
     { id: 'black-hole', title: 'Black Hole', icon: Eclipse, help: 'The hole, its spin, its pull and its place' },
     { id: 'neutron-star', title: 'Neutron Star', icon: Atom, help: 'The look of the system\'s neutron stars', on: state => hasFace(state.starSystem, 'neutron'), turn: { face: 'neutron' } },
     { id: 'planet', title: 'Planet', icon: Earth, help: 'The look of the system\'s mapped planets', on: state => hasFace(state.starSystem, 'planet'), turn: { face: 'planet' } },
-    { id: 'earth', title: 'Earth', icon: Satellite, help: 'The real Earth: it pulls, hides, shades', on: state => state.earth > 0, turn: { key: 'earth', on: 1 } },
+    { id: 'earth', title: 'Earth', icon: Satellite, help: 'The look of the real Earth, and the flight', on: state => hasFace(state.starSystem, 'earth'), turn: { face: 'earth', inStead: 'blackHoleSize' } },
     { id: 'sun', title: 'Sun', icon: SunDim, help: 'The look of a star seen near: the Sun, a giant', on: state => hasFace(state.starSystem, 'sun'), turn: { face: 'sun' } },
     { id: 'companion', title: 'Second Black Hole', icon: Blend, help: 'A second hole in orbit, and the merger', on: state => state.companionSize > 0, turn: { key: 'companionSize', on: 0.8 } },
     { id: 'photon-ring', title: 'Photon Ring', icon: Torus, help: 'The thin ring of light round the shadow', on: state => state.ringEnabled, turn: 'ringEnabled' },

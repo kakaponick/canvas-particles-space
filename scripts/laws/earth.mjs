@@ -4,7 +4,7 @@
 // lays it is judged by stills beside a film's globe.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
-import { AT_REST, sceneOf } from './stand_in.mjs'
+import { AT_REST, realEarth, sceneOf } from './stand_in.mjs'
 
 const RADIAN = Math.PI / 180
 const EARTH = 6371
@@ -73,7 +73,7 @@ export default function earth ({ law }, m) {
   })
 
   law('A flight past its stretch starts over, the last view flying on while the first comes in over it, and the camera and what is round it go on as they went', t => {
-    const settings = { ...defaults, earth: 1, earthTime: 10, earthStretch: 360, earthDissolve: 2 }
+    const settings = { ...m.particle_store.useParticleStore.getState(), ...realEarth(m), earthTime: 10, earthStretch: 360, earthDissolve: 2 }
     const lap = 360 / earthPace(419) / 10
     const frame = createEarthFrame()
     const world = m.units.createWorld()
@@ -85,7 +85,9 @@ export default function earth ({ law }, m) {
       const laid = { yaw: 0, pitch: 0, roll: 0, lookYaw: 0, lookPitch: 0, moveRight: 0, moveUp: 0, moveIn: 0, pivot }
       m.earth.carryCamera(frame, laid)
       m.camera_pose.cameraPose(laid.yaw, laid.pitch, laid.roll, laid.lookYaw, laid.lookPitch, laid.moveRight, laid.moveUp, laid.moveIn, pivot, pose)
-      layEarth(frame, new Float32Array(8), state, pose, pivot * frame.head[2], pivot * frame.head[5], pivot * frame.head[8], pivot)
+      const middle = [pivot * frame.head[2], pivot * frame.head[5], pivot * (frame.head[8] - 1)]
+      for (let k = 0; k < 3; k++) frame.middle[k] = pose[3 * k] * middle[0] + pose[3 * k + 1] * middle[1] + pose[3 * k + 2] * middle[2] + pose[9 + k]
+      layEarth(frame, new Float32Array(8), state, pose)
     }
     // Along its own directions the Earth's middle stands still, for the lens keeps its angle to the way flown: the way itself tells how far it is
     const apart = (view, seconds) => Math.max(...stands({}, seconds * 10).view.turn.map((v, k) => Math.abs(v - view.turn[k])))
@@ -113,7 +115,7 @@ export default function earth ({ law }, m) {
   const { STEP_SLOTS, STEP_VECTOR_COUNT, fillStepNumbers } = m.field_step
   const text = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
   const flownScene = (settings, frames) => {
-    const { scene, input } = sceneOf(m, { fieldEnabled: true, numParticles: 100, earth: 1, cameraFloat: 0, ...settings })
+    const { scene, input } = sceneOf(m, { fieldEnabled: true, numParticles: 100, ...realEarth(m), cameraFloat: 0, ...settings })
     for (let frame = 0; frame < frames; frame++) scene.advance(1 / 60, input)
     const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
     fillStepNumbers(numbers, scene.frame.step, 400, 0)
@@ -164,7 +166,7 @@ export default function earth ({ law }, m) {
       t.below(`${what}: the way to the sun`, apart(flip(seen(earth.sun)), [...view.sun]), 1e-6)
       const middle = [...step.ball.slice(0, 3)].map(v => v * earth.unit)
       t.below(`${what}: the Earth's middle, shares of its distance`, apart(flip(middle), [...view.eye].map(v => -v)) / Math.hypot(...middle), 1e-6)
-      t.within(`${what}: the focal length, CSS pixels`, step.focal, 540 / earth.lens, 1e-9)
+      t.within(`${what}: the focal length, CSS pixels`, step.focal, 540 / Math.tan((sets.earthLens ?? defaults.earthLens) * RADIAN / 2), 1e-9)
     }
   })
 
@@ -185,7 +187,7 @@ export default function earth ({ law }, m) {
   // What goes round with the camera: the circle's rate in the scene and the pull there are of one G M. The camera's place is read off
   // its pose, q = A (p - c) + b
   law('Matter that circles the Earth at the camera\'s height keeps beside the camera', t => {
-    const { scene, input } = sceneOf(m, { ...AT_REST, earth: 1, earthTime: 300, earthStretch: 0 })
+    const { scene, input } = sceneOf(m, { ...AT_REST, ...realEarth(m), earthTime: 300, earthStretch: 0 })
     const { step } = scene.frame
     const { frame } = scene
     // The camera from the Earth's middle, CSS pixels at its distance
@@ -250,5 +252,205 @@ export default function earth ({ law }, m) {
     earth[7] = 0.25
     const deep = middle.map((v, k) => v - sun[k] * 2 * radius)
     t.near('and in the middle of the shadow what Night Light keeps', lit({}, '', [`earthLit(vec3(${deep.map(v => v.toFixed(5)).join(', ')}))`], { u_ball: earth })[0], 0.25, 1e-4)
+  })
+
+  // The Earth, the Moon and the Sun as they are, on the Earth's own mass: r_s over its radius 1.39e-9 (GM above), and the others' by
+  // theirs (IAU 2015, DE440): a Moon of 1/81.3 of it 384 400 km off, a Sun of 332 946 of them an astronomical unit off
+  const WIDE = 0.04
+  const LIGHT = 299792.458
+  const own = 2 * GM / (LIGHT ** 2 * EARTH) * WIDE * m.units.SHADOW_RADII
+  const MOON = { name: 'Moon', mass: own * 0.0123, radius: WIDE * 1737.4 / EARTH, closest: WIDE * 384400 / EARTH, tilt: 40, phase: 30 }
+  const SUN = { name: 'Sun', face: 'sun', mass: own * 332946, radius: WIDE * 695700 / EARTH, closest: WIDE * 149597870.7 / EARTH, tilt: 50, phase: 100, heat: 5772 }
+  const skies = (settings = {}) => ({ ...realEarth(m, [MOON, SUN], { mass: own, radius: WIDE }), fieldEnabled: false, cameraFloat: 0, earthStretch: 0, ...settings })
+  const flown = (settings, frames, dt = 1 / 30) => {
+    const { scene, input } = sceneOf(m, settings)
+    scene.advance(0, input)
+    for (let k = 0; k < frames; k++) scene.advance(dt, input)
+    return scene
+  }
+
+  law('The list keeps the flight\'s clock: of the Earth\'s own mass its light goes as fast as nature\'s, the Moon goes round it in its month and the Earth round the Sun in its year, while the camera goes round in a satellite\'s time', t => {
+    const time = 3000
+    const scene = flown(skies({ earthTime: time }), 0)
+    const { earth, step } = scene.frame
+    t.within('kilometres a second of life the scene\'s light goes', step.light * 60 * step.holeDepth / step.focal * earth.unit / time, LIGHT, 1e-6)
+    const places = () => [0, 1, 2].map(i => [...scene.system.place.slice(3 * i, 3 * i + 3)])
+    const from = places()
+    const { input } = sceneOf(m, skies({ earthTime: time }))
+    const seconds = 4
+    for (let k = 0; k < 60 * seconds; k++) scene.advance(1 / 60, input)
+    const to = places()
+    const turned = (a, b) => Math.acos(Math.min((a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (Math.hypot(...a) * Math.hypot(...b)), 1))
+    const days = angle => seconds * time * 2 * Math.PI / angle / 86400
+    // From Kepler's third law with both masses; the year's is the Gaussian one
+    t.within('the Moon\'s month, days', days(turned(from[1], to[1])), 2 * Math.PI * Math.sqrt(384400 ** 3 / (GM * 1.0123)) / 86400, 2e-3)
+    t.within('the year, days', days(turned(from[2], to[2])), 365.2568983, 2e-3)
+  })
+
+  law('A camera that flies round the Earth goes with its row: with the Sun at the centre and the Earth on its orbit it sees the ground, the Moon and the Sun where it does with the Earth at the centre, and its height stays', t => {
+    const settings = { earthTime: 200, earthHeight: 400 }
+    // The same three laid from the Sun: the Earth stands off it the other way
+    const turned = skies(settings)
+    const list = [{ ...SUN, closest: undefined, tilt: undefined, phase: undefined }, { name: 'Earth', face: 'earth', mass: own, radius: WIDE, closest: SUN.closest, tilt: SUN.tilt, phase: SUN.phase - 180 }, { ...MOON, round: 'Earth' }]
+      .map(body => Object.fromEntries(Object.entries(body).filter(([, value]) => value !== undefined)))
+    const one = flown(turned, 90).frame
+    const other = flown({ ...turned, starSystem: m.star_system.starSystemText(list) }, 90).frame
+    const apart = (a, b) => Math.max(...Array.from(a, (v, k) => Math.abs(v - b[k])))
+    t.below('the directions of the ground apart', apart(one.earth.views[0].turn, other.earth.views[0].turn), 1e-6)
+    t.below('the camera\'s place over it, km', apart(one.earth.views[0].eye, other.earth.views[0].eye), 0.01)
+    t.near('its height, km', Math.hypot(...other.earth.views[0].eye) - EARTH, 400, 0.01)
+    // By 1e-4 of a radian, the angle the Earth goes on by while the Sun's light is on its way (20 arcseconds)
+    t.below('the way to the sun', apart(one.earth.views[0].sun, other.earth.views[0].sun), 2e-4)
+    const toward = (frame, i) => { const p = frame.system.images[0].place[i]; const far = Math.hypot(p[0], p[1], p[2]); return [p[0] / far, p[1] / far, p[2] / far] }
+    t.below('the way to the Moon as it is drawn', apart(toward(one, 1), toward(other, 2)), 2e-4)
+    t.below('and to the Sun', apart(toward(one, 2), toward(other, 0)), 2e-4)
+  })
+
+  law('The list\'s star is the Earth\'s sun: its light on the ground comes from where it is drawn, matter\'s shadow with it, it sets where the ground hides it, and its strength is a black body\'s of its size and distance', t => {
+    const scene = flown(skies({ earthTime: 100 }), 0)
+    const { input } = sceneOf(m, skies({ earthTime: 100 }))
+    let [behind, wrong, off] = [0, 0, 0]
+    for (let k = 0; k < 120; k++) {
+      scene.advance(0.5, input)
+      const { earth, system, step } = scene.frame
+      const image = system.images[0]
+      const at = system.seen.slice(12, 15)
+      const far = Math.hypot(at[0], at[1], at[2])
+      const { sun } = earth.views[0]
+      off = Math.max(off, Math.hypot(at[0] / far - sun[0], at[1] / far + sun[1], at[2] / far + sun[2]), Math.hypot(...[0, 1, 2].map(c => step.ball[4 + c] - at[c] / far)))
+      const down = [...earth.middle].map(v => v * earth.unit)
+      const away = Math.hypot(...down)
+      const from = Math.acos((at[0] * down[0] + at[1] * down[1] + at[2] * down[2]) / (far * away))
+      const hidden = from < Math.asin(EARTH / away)
+      if (hidden) behind++
+      // Behind the plane through the edge it is under the Earth's layer, whether the ground hides it or the air is before it
+      if (hidden && [...image.order.slice(0, image.count)].includes(2) && !image.behind[2]) wrong++
+    }
+    t.below('radians between the ground\'s sun and the one drawn, at most: its light late by 8 minutes and the ground 400 km under the camera', off, 2e-4)
+    t.above('of 120 places of a lap, those the ground hides it at', behind, 20)
+    t.is('of them drawn before the Earth', wrong, 0)
+    const strengthAt = more => [...flown(skies(more), 0).frame.earth.sunlit]
+    const [, usual] = strengthAt({})
+    const starred = (star) => [...flown({ ...skies(), ...realEarth(m, [MOON, { ...SUN, ...star }], { mass: own, radius: WIDE }) }, 0).frame.earth.sunlit]
+    // (the level is counted by the brightest star's own place, so a wider one there is as bright; an orbit that comes nearer is not)
+    t.within('light at the Earth\'s distance from a sun of the Sun\'s heat', usual, 1, 0.03)
+    t.within('at twice its nearest, a quarter', starred({ eccentricity: 1 / 3, phase: 180 })[1] / starred({ eccentricity: 1 / 3, phase: 0 })[1], 0.25, 0.002)
+    const cold = starred({ heat: 3500 })
+    t.below('a colder star\'s blue over its red, over the Sun\'s', cold[2] / cold[0], 0.5)
+  })
+
+  const { EARTH_LIGHT_GLSL } = m.earth_light
+  const lightText = `uniform float u_day_unit; uniform float u_day_contrast; uniform vec3 u_earthNowNewer; uniform int u_earthStar; uniform int u_earthBefore;
+${EARTH_LIGHT_GLSL.replaceAll('u_earthDay_', 'u_day_')}`
+  const lightOf = name => readGlsl(cutFunction(lightText, name).text, CARD)
+
+  // Tried another way: the star's disc point by point, each against the moon's ball on the line from the ground
+  law('The Moon\'s shadow falls where the star\'s disc is covered as the ground sees it, through the half shade and into the dark', t => {
+    const opened = lightOf('openAt')
+    const unit = 1e-3
+    const middle = [0, 0, -6771]
+    const now = [0, 0, 6771]
+    const sun = [0, 0.5, -Math.sqrt(0.75)]
+    const sunAt = 149597870.7
+    const others = new Float32Array(4 * m.star_system.SYSTEM_MOST)
+    const flip = v => [v[0], -v[1], -v[2]]
+    // The ground straight under the camera, and a Moon so far off the line from it to the Sun
+    const ground = [0, 0, EARTH]
+    for (const aside of [0, 80, 1500, 3000, 3600]) {
+      const moon = ground.map((v, k) => v - sun[k] * 376000 + (k === 0 ? aside : 0))
+      others.set([...flip(moon).map(v => v * unit), 1737.4 * unit], 4)
+      others.set([...flip(sun.map(v => -v * sunAt)).map(v => v * unit), 695700 * unit], 8)
+      let [open, all] = [0, 0]
+      const to = sun.map((v, k) => -v * sunAt - ground[k])
+      const far = Math.hypot(...to)
+      const way = to.map(v => v / far)
+      const side = [1, 0, 0]
+      const up = [way[1] * side[2] - way[2] * side[1], way[2] * side[0] - way[0] * side[2], way[0] * side[1] - way[1] * side[0]]
+      for (let x = -0.99; x < 1; x += 0.02) {
+        for (let y = -0.99; y < 1; y += 0.02) {
+          if (x * x + y * y >= 1) continue
+          all++
+          const p = to.map((v, k) => v + 695700 * (x * side[k] + y * up[k]))
+          const long = Math.hypot(...p)
+          const ray = p.map(v => v / long)
+          const off = moon.map((v, k) => v - ground[k])
+          const along = off[0] * ray[0] + off[1] * ray[1] + off[2] * ray[2]
+          if (Math.hypot(...off.map((v, k) => v - along * ray[k])) > 1737.4) open++
+        }
+      }
+      const [said] = opened({}, '', ['openAt(vec2(0.0))'], { u_day_unit: unit, u_earthNowNewer: now, u_earthStar: 2, u_bodyCount: 3, u_bodyShades: 2, u_bodyOthers: others })
+      t.near(`the Moon ${aside} km off the line: the share of the disc open`, said, open / all, 0.01)
+    }
+    t.is('and the camera stood over that ground', middle[2] + now[2], 0)
+  })
+
+  // The print is the globe's own text at the two lights
+  law('A print brought down by the pass is the print the globe makes under so much less light', t => {
+    const text = cutFunction(m.globe_shader.GLOBE_FRAGMENT, 'developed', ['light', 'falls', 'told', 'veil', 'lens', 'print', 'bright']).text
+    const print = readGlsl(`uniform vec4 u_look; uniform vec3 u_print; uniform vec4 u_camera; vec3 v_veil = vec3(0.0); vec2 v_at = vec2(0.0);\n${text}`, CARD)
+    const looks = { u_look: [0, 1, 0, 1.4], u_print: [1.3, 0, 1.45], u_camera: [1.05, 1, 0.94, 0] }
+    const brought = lightOf('shaded')
+    let worst = 0
+    for (const base of [[0.05, 0.08, 0.15], [0.3, 0.25, 0.2], [0.9, 0.85, 0.8]]) {
+      for (const lit of [0.9, 0.5, 0.1, 0.01]) {
+        const at = share => ['x', 'y', 'z'].map(c => `developed(vec3(${base.map(v => (v * share).toFixed(7)).join(', ')}), 0.0, vec3(1.0)).${c}`)
+        const whole = print({}, '', at(1), looks)
+        const less = print({}, '', at(lit), looks)
+        const said = brought({}, '', ['x', 'y', 'z'].map(c => `shaded(vec3(${whole.map(v => (v ** 2.2).toFixed(8)).join(', ')}), vec3(${lit.toFixed(3)})).${c}`), { u_day_contrast: 1.3 })
+        worst = Math.max(worst, ...said.map((v, k) => Math.abs(Math.max(v, 0) ** (1 / 2.2) - less[k])))
+      }
+    }
+    t.below('the two apart at most, of the screen\'s white', worst, 0.004)
+  })
+
+  // Along the grazing ray of an air that thins by e every H the molecules' depth is the vertical one times sqrt(2 pi r / H) (Chapman); H at
+  // 30 km is 6.7 km by the standard atmosphere's densities at 25 and 35
+  law('A star behind the Earth\'s air is dimmed by each colour\'s own share: by Chapman\'s grazing depth high up, bluer than the sun through the ozone and red over the ground, and none past the ground', t => {
+    const { EDGE_KM, EDGE_KNOTS, layAirEdge, throughEdge } = m.air_edge
+    const { airBands, AIR_BANDS, AIR_KNOTS } = m.air_light
+    const table = new Float32Array(4 * EDGE_KNOTS)
+    layAirEdge(table, 1, 1)
+    const leaves = lightOf('edgeLeaves')
+    const said = low => leaves({}, '', ['x', 'y', 'z'].map(c => `edgeLeaves(${low.toFixed(3)}).${c}`), { u_airEdge: table })
+    const direct = new Float64Array(3)
+    const bands = airBands(1, 1)
+    let worst = 0
+    for (let low = 1; low < 108; low += 3.1) {
+      throughEdge(low, bands, direct)
+      said(low).forEach((v, c) => { worst = Math.max(worst, Math.abs(v - Math.min(Math.max(direct[c], 0), 1))) })
+    }
+    t.below(`the share read between heights ${EDGE_KM} km apart, off the ray's own sum`, worst, 0.02)
+    // Molecules alone at 30 km
+    const bare = { ...bands, aerosol: new Float32Array(AIR_BANDS), ozone: new Float32Array(AIR_BANDS) }
+    throughEdge(30, bare, direct)
+    const { density, km } = AIR_KNOTS
+    const thins = 2 * km / Math.log(density[25 / km] / density[35 / km])
+    const thick = density[30 / km] / density[0] * Math.sqrt(2 * Math.PI * (EARTH + 30) * thins)
+    let green = 0
+    for (let band = 0; band < AIR_BANDS; band++) green += bands.seen[AIR_BANDS + band] * Math.exp(-bands.molecules[band] * thick)
+    t.within('green light past the molecules at 30 km', direct[1], green, 0.01)
+    const [red30, , blue30] = said(26)
+    t.above('blue over red 26 km up, by the ozone', blue30 / red30, 1.5)
+    const [red6, green6] = said(6)
+    t.above('red over green 6 km up', red6 / green6, 3)
+    t.is('and past the ground', said(-1).join(), '0,0,0')
+  })
+
+  law('Of two real Earths the painter\'s is the one the camera is nearest, the other wears a planet\'s map turned as it is; one in a hole\'s place wears it too', t => {
+    const two = [{ name: 'Far', face: 'earth', radius: 0.5, closest: 12, tilt: 90, phase: 90 }, { name: 'Near', face: 'earth', radius: 0.5, closest: 6, tilt: 90, phase: -90 }]
+    const { FACE_PLANET, FACE_GLOBE } = m.system_light
+    const listed = (bodies, more = {}) => flown({ ...AT_REST, fieldEnabled: false, earthFlight: 0, starSystem: m.star_system.starSystemText(bodies), ...more }, 1).frame
+    const faces = frame => [...frame.system.faces.slice(0, 2)].join()
+    const frame = listed(two)
+    const [far, near] = [0, 1].map(i => frame.system.seen[6 * i + 2])
+    t.is('the nearer of the two', frame.earth.row, near < far ? 1 : 0)
+    t.is('their faces', faces(frame), near < far ? [FACE_PLANET, FACE_GLOBE].join() : [FACE_GLOBE, FACE_PLANET].join())
+    t.is('in the hole\'s place it is a mapped planet', faces(listed([{ name: 'Earth', face: 'earth', stead: 'main', radius: 2 }])).split(',')[0], String(FACE_PLANET))
+    // With no flight the ground told stands in the middle of what the resting camera sees
+    const alone = listed([{ name: 'Earth', face: 'earth', mass: 0.00052, radius: 1 }], { blackHoleSize: 0, earthLatitude: 20, earthLongitude: 50 })
+    const { turn, eye } = alone.earth.views[0]
+    const place = [0, 1, 2].map(k => turn[3 * k] * eye[0] + turn[3 * k + 1] * eye[1] + turn[3 * k + 2] * eye[2])
+    t.near('the latitude under the camera', Math.asin(place[2] / Math.hypot(...place)) / RADIAN, 20, 0.5)
+    t.near('and the longitude', Math.atan2(place[1], place[0]) / RADIAN, 50, 0.5)
   })
 }

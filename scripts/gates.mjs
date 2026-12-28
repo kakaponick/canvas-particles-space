@@ -112,7 +112,6 @@ const OPEN = {
   neutronLoopLight: 1,
   neutronBeam: 1,
   whiteHole: 1,
-  earth: 1,
   nebula: 1,
   galaxy: 1,
   galaxyFront: 24,
@@ -139,7 +138,9 @@ const FACED = {
   donor: '[{"name":"Neighbour","face":"donor","mass":0.7,"radius":3,"closest":6,"tilt":60,"phase":-50,"heat":4100}]',
   planet: '[{"name":"Earth","face":"planet","stead":"main","radius":2}]',
   'planet without a star': '[{"name":"Earth","face":"planet","stead":"main","radius":2}]',
-  sun: '[{"name":"Sun","face":"sun","radius":2,"heat":5772,"closest":6}]'
+  sun: '[{"name":"Sun","face":"sun","radius":2,"heat":5772,"closest":6}]',
+  earth: '[{"name":"Earth","face":"earth","mass":0.00052,"radius":1,"closest":9}]',
+  'earth without a star': '[{"name":"Earth","face":"earth","mass":0.00052,"radius":1,"closest":9}]'
 }
 
 // What else an opened key needs to be seen: a title lit by the light front waits for a blast, so the title
@@ -153,6 +154,7 @@ const OPEN_WITH = {
 const NEAR_SUN = { blackHoleSize: 0, gridLatticeUnit: 0.01, sunPace: 0, cameraYaw: 0, cameraPitch: 0, cameraFloat: 0 }
 
 // What a setting needs to be seen that no gate names: something behind the hole, matter reaching it
+const EARTH_ALONE = { blackHoleSize: 0, fieldEnabled: false }
 const SHEET_SEEN = { gridSheet: 0.6, cameraPitch: 50 }
 const SCENES = {
   // The poles its gas falls on are a neutron star's, clear of whose surface the disc ends
@@ -186,10 +188,13 @@ const SCENES = {
   sunRays: { ...NEAR_SUN, cameraZoom: 11, systemSpeed: 0, starSystem: '[{"name":"Sun","face":"sun","mass":0.0001,"radius":2},{"name":"Moon","mass":0,"radius":1.05,"closest":44.4,"tilt":90,"phase":90}]' },
   // The Earth's flight starts over within a still's two seconds only where it flies fast; a photograph's light shows near its place; what
   // its night side keeps, by night
-  earthStretch: { earthTime: 3000 },
-  earthDissolve: { earthTime: 60, earthStretch: 400 },
-  earthPhoto: { earthLatitude: 25.76, earthLongitude: 28.51, earthSunAt: 169.3, earthSunUp: 69.4 },
-  earthNight: { earthSunUp: -40 },
+  // (flown at life's pace, and alone: beside a hole the field's past is hours of life, and settles for minutes)
+  ...Object.fromEntries(['earthFlight', 'earthPlace', 'earthLatitude', 'earthLongitude', 'earthHeight', 'earthLens', 'earthDown', 'earthHeading', 'earthRoll', 'earthCourse', 'earthTime',
+    'earthSunAt', 'earthSunUp', 'earthClouds', 'earthWind', 'earthAir', 'earthOzone', 'earthExposure', 'earthWhite', 'earthContrast', 'earthColor', 'earthClear', 'earthFalloff'].map(key => [key, EARTH_ALONE])),
+  earthStretch: { ...EARTH_ALONE, earthTime: 3000 },
+  earthDissolve: { ...EARTH_ALONE, earthTime: 60, earthStretch: 400 },
+  earthPhoto: { ...EARTH_ALONE, earthLatitude: 25.76, earthLongitude: 28.51, earthSunAt: 169.3, earthSunUp: 69.4 },
+  earthNight: { ...EARTH_ALONE, earthSunUp: -40 },
   // The core lights the dust its blast's matter has not cleared
   dustCore: { lightCrossTime: 18, echoPowerDecay: 30, echoDecay: 0.4 },
   // The camera's lean needs its swing, and what turns to face it a camera off the front

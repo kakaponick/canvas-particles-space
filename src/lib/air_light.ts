@@ -58,7 +58,7 @@ const DOBSON_UNITS = 300
 /** The air by its height, as the globe reads it: every `km` kilometres its density and its ozone (scripts/laws/air.mjs) */
 export const AIR_KNOTS = { km: KNOT_KM, density: DENSITY, ozone: OZONE_HELD } as const
 // The height the aerosol thins to 1/e by, kilometres
-const AEROSOL_KM = 1.2
+export const AEROSOL_KM = 1.2
 // Kilometres of the air at the ground that weigh what the whole of it does: between two knots its logarithm goes straight
 export const AIR_WHOLE = DENSITY.slice(1).reduce((sum, high, i) => sum + KNOT_KM * (DENSITY[i] - high) / Math.log(DENSITY[i] / high), 0) / DENSITY[0]
 // Kilometres of its thickest ozone that hold what the whole layer does

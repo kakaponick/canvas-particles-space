@@ -1,7 +1,8 @@
 // How a planet's face is drawn (system_pass.ts runs it, planet_turn.ts lays its numbers): the list's lattice and edge
 // (system_shaders.ts), and in it each pixel the place of the world its ray left, read from the planet's map and lit by the
 // list's stars as any world is. Laws: scripts/laws/system.mjs and light.mjs; docs/scene/planet.md.
-import { BODY_CUT_MAIN, BODY_FACE_GLSL, BODY_PLACE_MAIN, BODY_RIM_MAIN, BODY_SENT_MAIN, BODY_TURN_GLSL, WORLD_LIGHT_GLSL } from './system_shaders'
+import { BODY_CUT_MAIN, BODY_FACE_GLSL, BODY_PLACE_MAIN, BODY_RIM_MAIN, BODY_SENT_MAIN, BODY_TURN_GLSL } from './system_shaders'
+import { WORLD_LIGHT_GLSL } from './world_light'
 import { PER_WHITE } from './black_body'
 import { declareRows, type UniformRows } from './uniform_rows'
 

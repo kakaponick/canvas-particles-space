@@ -75,7 +75,7 @@ import { createSupernovaLaid, laySupernova } from './supernova'
 import { layDonors } from './donor'
 import { readStarSystem } from './star_system'
 import { laySun } from './sun'
-import { carryCamera, createEarthFrame, layEarth, standEarth } from './earth'
+import { carryCamera, createEarthFrame, layEarth, rideRow, standEarth } from './earth'
 import type { EarthPainter } from './earth_painter'
 import { discHeatPeak } from './disc_heat'
 import { createShadowShape, updateShadowShape, type ShadowShape } from './kerr_shadow'
@@ -944,7 +944,7 @@ function createSceneParts (seed: number, input: SceneInput) {
       mergerMost: 0
     },
     neutronSky: { turned: 0, magnetosphere: null, axisRight: 0, axisUp: 1, axisToward: 0, spin: 0, companionSpin: 0 },
-    planetSky: { turned: 0, swingX: 0, swingY: 0 },
+    planetSky: { turned: 0, swingX: 0, swingY: 0, earth: null },
     flown: {
       flightU: 0,
       speed: 0,
@@ -1948,6 +1948,7 @@ function laySecond (
   // Round the Earth the two fly together, each with its own turns
   matchState(frame.earth, p.frame.earth, new Set())
   const camera = poseCamera(q, clocks, twoHoles, flown, filmSeconds)
+  rideEarth(q, clocks)
   const sights = seeHoles(q, clocks, twoHoles, ringings, moved, camera, pulls)
   settings.burst = p.settings.burst
   const fronts = layFronts(q, clocks, twoHoles, ringings, moved, camera, sights)
@@ -2008,10 +2009,10 @@ function stepTheHoles (p: SceneParts, clocks: Made<Clocks, 'clocks'>): Made<TwoH
   const { shortSide, viewportWidth, viewportHeight, dt, state } = clocks
   const { earth } = p.frame
   const record = p.made.twoHoles
-  // The Earth, which stands in the main hole's stead (earth.ts), and the world's light, which every clock keeps time by
+  // The real Earth's row (earth.ts), and the world's light, which every clock keeps time by
   standEarth(earth, state, world, dt, viewportWidth, viewportHeight, pivotOf(state))
-  // The pair's time (companion.ts)
-  layPairTime(world, earth.light > 0 ? earth.radius / shortSide : state.blackHoleSize / 100, shortSide, record)
+  // The pair's time (companion.ts). A flight round the Earth gives the scene's lengths their size
+  layPairTime(world, earth.flies || earth.central ? earth.shadow / shortSide : state.blackHoleSize / 100, shortSide, record)
   // The pair circles in a plane of its own: Orbit Tilt turns it from the plane across the line of flight
   // about a line of the screen, so that the side Tilt Toward points to (0 up, 90 left) goes away from the
   // camera. At no tilt the pair keeps its places, and at 180 it circles the same plane the other way
@@ -2059,15 +2060,15 @@ function flyAndPlace (
 
   aimHole(record, pointer, own, state.blackHoleFollowing, viewportWidth, viewportHeight)
   const { earth } = frame
-  layHorizon(record, world, earth.light > 0 ? 1 : state.blackHoleFormed, shadowRadius)
+  layHorizon(record, world, earth.central ? 1 : earth.flies && !(state.blackHoleSize > 0) ? 0 : state.blackHoleFormed, shadowRadius)
   layStead(record, state, record.horizon, earth)
-  // The Earth's place is told from the frame's middle (layKick, below)
-  if (earth.light > 0) standHole(hole, record.centerX, record.centerY)
+  // The place of an Earth flown round is told from the frame's middle (layKick, below)
+  if (earth.flies) standHole(hole, record.centerX, record.centerY)
   else if (clocks.from.filmed && !pointer.holding) standHole(hole, own.anchorX, own.anchorY)
   else stepSpring(hole, pointer.x, pointer.y, dt, state.followFrequency, state.followDamping)
   layKick(record, pair, record.horizon, sinceMerger, state.companionSpeed, pairTime)
   // Its middle stands as far below the camera's sight as the lens looks over it (earth.ts)
-  if (earth.light > 0) {
+  if (earth.flies) {
     const focal = focalOf(state, viewportWidth, viewportHeight)
     record.kickedX += focal * earth.head[2]
     record.kickedY += focal * earth.head[5]
@@ -2090,7 +2091,7 @@ function poseCamera (
   // A flight round the Earth that starts anew is a cut
   if (earth.cut) view.stepped = false
   // The camera round the point it circles (pivotOf), and its pose
-  layCamera(record, view, pose, state, dt, filmSeconds, reducedMotion, own.time, pivotOf(state), shadowRadius, shortSide, focalOf(state, viewportWidth, viewportHeight), earth.light > 0 ? p.carryEarth : null, record.own)
+  layCamera(record, view, pose, state, dt, filmSeconds, reducedMotion, own.time, pivotOf(state), earth.flies ? earth.radius : shadowRadius, shortSide, focalOf(state, viewportWidth, viewportHeight), earth.flies ? p.carryEarth : null, record.own)
   // The holes' spins as it sees them, and the meridian of the camera's own on the horizon (meridianLongitude)
   seeSpins(record, pair, spins, pose, horizon, companionRadius, ownTilt, ownAxis, secondAxis)
   record.cameraLongitude = meridianLongitude(pose, record.axisRight, record.axisUp, record.axisToward, record.horizonAxis)
@@ -2107,7 +2108,7 @@ function layPulls (
   // its numbers are worked out below
   copyStepSettings(settings, state)
   // Matter round the Earth is lit by the sun and is no disc's gas, hot by its fall
-  if (frame.earth.light > 0) settings.fieldOrbitHeat = 0
+  if (frame.earth.central) settings.fieldOrbitHeat = 0
   // and the laws the step runs with them, the variant of its text it takes
   settings.gates = stepGatesOf(state)
   // and those the frame, its title and its composite take unchanged (FRAME_COPIES, TITLE_COPIES and
@@ -2131,7 +2132,7 @@ function laySwirl (
   // The ring's feed, gravity, the swirl, the last orbits, the equator (layHoleSwirl in
   // particle_simulation.ts), then the blast's sphere and sweep (layBlastSweep in blast.ts)
   const record = p.made.swirls
-  layHoleSwirl(settings, world, frame, own, ringEnergy, equator, clocks, flown, camera, pulls, record, frame.earth.light > 0 ? frame.earth.north : null)
+  layHoleSwirl(settings, world, frame, own, ringEnergy, equator, clocks, flown, camera, pulls, record, frame.earth.central ? frame.earth.north : null)
   layBlastSweep(settings, own, blast, hole, spawn, state, explosionReach, pivot, frameScale)
   settings.opacityScale = 1
   return record as Made<Swirls, 'swirls'>
@@ -2144,18 +2145,37 @@ function moveSystem (
   ringings: Made<Ringings, 'ringings'>, flown: Made<Flown, 'flown'>, pulls: Made<Pulls, 'pulls'>
 ): Made<Flown, 'moved'> {
   const { pair, settings, world, system, systemHoles, systemTuning } = p
+  const { earth } = p.frame
   const { state } = clocks
   // They move by the field's law of gravity, its knobs and all, with no hole too
   systemTuning.gravity = state.gravityStrength
   copyOrbitTuning(systemTuning, state)
   const record = p.made.flown
   p.system.unit = moveStarSystem(
-    system, systemHoles, record, flown.massShare, clocks, twoHoles, pair, pulls, settings, world.light, ringings.sinceMerger, systemTuning
+    system, systemHoles, record, flown.massShare, clocks, twoHoles, pair, pulls, settings, earth.flies && !(earth.clock > 0) ? 0 : world.light, ringings.sinceMerger, systemTuning,
+    earth.central || state.blackHoleSize > 0, earth.central
   )
-  // The Earth casts no shadow of a hole and bends no light (its mass turns a ray by 3 billionths of a radian, a hundred
+  // An Earth at the centre casts no shadow of a hole and bends no light (its mass turns a ray by 3 billionths of a radian, a hundred
   // thousandth of a pixel): what is drawn of a hole from here on is drawn by a shadow of no size
-  if (p.frame.earth.light > 0) record.horizon = 0
+  if (earth.central) record.horizon = 0
+  rideEarth(p, clocks)
   return record as unknown as Made<Flown, 'moved'>
+}
+
+// The camera of a view that flies round the Earth goes with its row, wherever its orbit and the pull of the others have it
+function rideEarth (p: SceneParts, clocks: Made<Clocks, 'clocks'>) {
+  const { earth } = p.frame
+  if (!earth.flies) return
+  const { state } = clocks
+  const { kickedX, kickedY, kickedZ } = p.made.flown
+  const { place, unit } = p.system
+  const focal = focalOf(state, clocks.viewportWidth, clocks.viewportHeight)
+  const at = 3 * earth.row
+  const stands = earth.central ? 0 : unit
+  rideRow(
+    p.made.camera, p.pose, kickedX - focal * earth.head[2] + stands * place[at], kickedY - focal * earth.head[5] + stands * place[at + 1],
+    kickedZ - focal * (earth.head[8] - 1) + stands * place[at + 2], focal
+  )
 }
 
 // Where the holes stand and are seen, the lens's cameras, and how fast the holes move
@@ -2400,9 +2420,9 @@ function layLook (
   frame.steadyTrails = clocks.from.steadyTrails === true
 
   // The camera's zoom and where it looks, by the camera's own module (camera_pose.ts)
-  // Over the Earth it holds the picture's middle, as a lens does (earth_pass.ts); the Earth's own stands far below the frame
+  // Round the Earth it holds the picture's middle, as a lens does (earth_pass.ts); the Earth's own stands far below the frame
   const record = p.made.zoomed
-  const lensed = frame.earth.light > 0
+  const lensed = frame.earth.flies
   layZoom(
     record, state, blast.kick, pair.companion, settings.companionX, settings.companionY, shadowRadius,
     lensed ? viewportWidth / 2 : centreX, lensed ? viewportHeight / 2 : centreY, holeX, holeY,
@@ -2469,7 +2489,7 @@ function layMotion (
   if (from.filmed || dt > 0) view.pace += (orbit - view.pace) * (from.filmed ? 1 : -Math.expm1(-dt / PACE_LAG))
   if (Math.abs(orbit - view.pace) < 0.01) view.pace = orbit
   const { velocity, flight, own } = camera
-  const earth = frame.earth.light > 0
+  const earth = frame.earth.flies
   const rates = share > 0 ? from.cameraPace : undefined
   velocity.fill(0)
   if (view.pace !== 0 || rates) {
@@ -2484,7 +2504,11 @@ function layMotion (
   }
   if (share > 0 && earth) {
     cameraVelocity(own, 0, 0, 0, 0, 0, p.carryEarth, true, flight)
-    for (let k = 0; k < 3; k++) velocity[k] += share * flight[k] * frame.earth.unit / LIGHT_KM_S
+    // and its row's own, whose light is slower than life's by as much
+    const { system } = p
+    const goes = share * frame.earth.slower * state.systemSpeed
+    const at = 3 * frame.earth.row
+    for (let k = 0; k < 3; k++) velocity[k] += share * flight[k] * frame.earth.unit / LIGHT_KM_S + goes * (system.centreMoving[k] + (frame.earth.central ? 0 : system.moving[at + k]))
   }
   layCameraMotion(cameraMotion, velocity, pose, sights.holeX - settings.vanishX, sights.holeY - settings.vanishY, settings.focal, sights.holeScale > 0 ? composite.traceU : 0)
   // The picture's middle is the sky's (placeSky of particle_renderer.ts), its lens the field's, round the Earth a long one
@@ -2539,11 +2563,8 @@ function layFaces (
   laySupernova(p.frame.supernova, state, composite, blast, frontScale, shortSide)
   // The look of the list's near stars (sun.ts)
   laySun(p.frame.system.sun, state, dt)
-  // The Earth as its painter sees it, and as it hides and shades the field's matter (earth.ts)
-  layEarth(p.frame.earth, settings.ball, state, pose, settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, settings.holeDepth)
-  // Any other opaque ball there, and with no hole what is laid before the centre and behind it (centre.ts)
-  if (p.frame.earth.light <= 0) layBall(settings, p.frame.supernova.frame, p.frame.dust.on > 0, centreX, centreY, centreScale, shortSide)
-  if (state.fieldEnabled || linesRound(state)) sortByCentre(settings)
+  // An opaque ball at the centre (centre.ts); the real Earth's is laid with the list, below
+  if (p.frame.earth.row < 0) layBall(settings, p.frame.supernova.frame, p.frame.dust.on > 0, centreX, centreY, centreScale, shortSide)
   // The bodies of a star system (system_light.ts), those behind the traced disc's plane under it
   const sky = p.made.neutronSky
   sky.turned = own.neutronTurned
@@ -2555,9 +2576,14 @@ function layFaces (
   sky.companionSpin = camera.companionSpin
   const planets = p.made.planetSky
   planets.turned = own.planetTurned
+  planets.earth = p.frame.earth
   planets.swingX = reducedMotion ? 0 : from.tilt.x * state.planetParallax
   planets.swingY = reducedMotion ? 0 : from.tilt.y * state.planetParallax
   layStarSystem(p.frame.system, p.system, p.systemHoles, state, settings, hole, flown, pose, composite.discShare > 0 ? composite.discTurn : null, sights, sky, planets, composite.cameraMotion)
+  // The Earth as its painter sees it, and as it hides and shades the field's matter (earth.ts)
+  layEarth(p.frame.earth, settings.ball, state, pose)
+  // With no hole what is laid before the centre and behind it (centre.ts)
+  if (state.fieldEnabled || linesRound(state)) sortByCentre(settings)
   // and those of them that feed what they go round, with their gas (donor.ts)
   layDonors(p.frame.system.donors, own, state, p.frame.system, p.system, p.systemHoles, readStarSystem(state.starSystem), dt)
   const record = p.made.faces

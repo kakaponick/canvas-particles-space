@@ -9,6 +9,8 @@
 // The variant of the step a scene takes is its gates' sum, never the numbers' values: a slider
 // moved within a law's range builds nothing.
 
+import { flownEarth } from './star_system'
+
 // A second hole: its size, 0 for none (b_size(1); hasSecond, ownHole, paired, whirled and lit of stepSpace follow it)
 export const STEP_PAIR = 1
 // A growing or shrinking space: Expansion, 0 for none (the lift, McVittie's frame and clock, the comoving camera's
@@ -27,7 +29,7 @@ export const STEP_SYSTEM = 32
 // The stream that turns round the hole: Orbital Force, 0 for none (its draw and the turn of a piece in it, step_stream.ts;
 // the passes of a past that leave its own state, which run under it alone, step_birth.ts)
 export const STEP_STREAM = 64
-// The Earth, which shades matter: Earth's Light, 0 for none (ball_night; step_ball.ts). It is a ball too
+// The real Earth, which shades matter: a row of the list, none with none (flownEarth; ball_night of step_ball.ts). It is a ball too
 export const STEP_EARTH = 128
 // An opaque ball at the centre, which hides matter: the Earth or an exploding star, none with no light of any
 // (ball_radius; step_ball.ts)
@@ -119,7 +121,7 @@ export interface GatedSettings {
   readonly shapeShare: number
   readonly starSystem: string
   readonly orbitalStrength: number
-  readonly earth: number
+  readonly blackHoleSize: number
   readonly supernova: number
   readonly blast: number
   readonly star: number
@@ -142,6 +144,6 @@ export function stepGatesOf (settings: GatedSettings): number {
   return (settings.companionSize > 0 ? STEP_PAIR : 0) | (settings.expansion !== 0 ? STEP_GROW : 0) |
     (settings.blackHoleSpin > 0 || settings.companionSize > 0 ? STEP_SPIN : 0) | (settings.gridRide > 0 ? STEP_SHEET : 0) |
     (settings.shape > 0 && settings.shapeShare > 0 ? STEP_SHAPE : 0) | (settings.starSystem !== '' ? STEP_SYSTEM : 0) |
-    (settings.orbitalStrength !== 0 ? STEP_STREAM : 0) | (settings.earth > 0 ? STEP_EARTH : 0) |
-    (settings.earth > 0 || (settings.supernova > 0 && (settings.blast > 0 || settings.star > 0)) ? STEP_BALL : 0)
+    (settings.orbitalStrength !== 0 ? STEP_STREAM : 0) | (flownEarth(settings) >= 0 ? STEP_EARTH : 0) |
+    (flownEarth(settings) >= 0 || (settings.supernova > 0 && (settings.blast > 0 || settings.star > 0)) ? STEP_BALL : 0)
 }

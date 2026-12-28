@@ -60,6 +60,7 @@ export default function filmPrograms ({ law }, m) {
   const COVERED = { blackHoleSize: 0, gridLatticeUnit: 0.01, cameraYaw: 0, cameraPitch: 0, starSystem: [NEAR, { name: 'Moon', mass: 0, radius: 1.2, closest: 44.4, tilt: 90, phase: 90 }] }
   // A neutron star far out on a pair's orbit and a star before its blast at the pair's centre
   const APART = { ...DEAD, supernova: 1, star: 1, companionSize: 1, companionDistance: 60 }
+  const REAL_EARTH = { name: 'Earth', face: 'earth', mass: 0.00052, radius: 1 }
   const FILMS = [
     ['the defaults', filmOf()],
     ...['Nature', 'Schwarzschild', 'Kerr', 'White Hole', ...m.preset_scenes.SCENE_PRESETS.map(preset => preset.name)].map(name => [`the preset ${name}`, filmOf({}, undefined, name)]),
@@ -73,7 +74,9 @@ export default function filmPrograms ({ law }, m) {
     ['a star seen near half way', filmOf({}, { starSystem: [[0, []], [1, []], [1.2, [NEAR]]] })],
     ['its corona laid bare', filmOf(COVERED)],
     ['the far ultraviolet half way', filmOf({ starSystem: [NEAR] }, half('sunSeen', 1))],
-    ['the Earth half way', filmOf({}, half('earth', 1))],
+    ['the Earth half way', filmOf({ blackHoleSize: 0 }, { starSystem: [[0, []], [1, []], [1.2, [REAL_EARTH]]] })],
+    ['two of them half way, a hole beside them', filmOf({}, { starSystem: [[0, []], [1, []], [1.2, [{ ...REAL_EARTH, closest: 40 }, { ...REAL_EARTH, name: 'Other', closest: 90 }]]] })],
+    ['the Earth before the scene\'s own camera', filmOf({ blackHoleSize: 0, starSystem: [REAL_EARTH, { name: 'Sun', closest: 90, radius: 1, heat: 5772 }], earthFlight: 0 })],
     ['a galaxy half way', filmOf({}, half('galaxy', 1))],
     ['a star cluster half way', filmOf({}, half('cluster', 1))],
     ['the traced disc half way', filmOf({ flowA: 1 }, half('flowTrace', 1))],
@@ -216,7 +219,7 @@ export default function filmPrograms ({ law }, m) {
     ['a supernova whose clock runs from the star to an old shock', filmOf({ supernova: 1, star: 1, dustVolume: 1 }, AGES)],
     ['dust in space alone', filmOf({ dustVolume: 1 })],
     ['a star system',filmOf({ starSystem: STAR })],
-    ['a film of much', filmOf({ starSystem: [...STAR, FEEDS, { ...NEAR, closest: 30 }], galaxy: 1, cluster: 1, earth: 1, flowA: 1, flowTrace: 1, companionSize: 0.5, blast: 2, orbitCount: 3, blackHoleSpin: 0.9, gridFrontPhotons: 1, gridBeams: 1, lightPath: 1, nebula: 1 })]
+    ['a film of much', filmOf({ starSystem: [...STAR, FEEDS, { ...NEAR, closest: 30 }, { name: 'Earth', face: 'earth', closest: 60 }], galaxy: 1, cluster: 1, flowA: 1, flowTrace: 1, companionSize: 0.5, blast: 2, orbitCount: 3, blackHoleSpin: 0.9, gridFrontPhotons: 1, gridBeams: 1, lightPath: 1, nebula: 1 })]
   ], (t, [what, source]) => {
     const { programs, started, told } = played(source)
     t.is(`${what}: programs its list is counted as`, filmProgramsTotal(programs, programs.steps[0]), started)

@@ -1,7 +1,7 @@
 // What stands at the main hole's place, as the interface names it: a hint, a menu, a button and a handle say what the
 // viewer sees there, and none of them names a hole where a planet, a star or the Earth stands, or nothing does
 import type { SimulationSettings } from './simulation_presets'
-import { bodyInStead, isWorld, readStarSystem, type SystemBody } from './star_system'
+import { bodyInStead, flownEarth, isWorld, readStarSystem, type SystemBody } from './star_system'
 
 // What the hand takes hold of there, as the scene draws it: the hole, or a body of the list in its stead (its row
 // says where it stands: Stands of star_system.ts); '' where there is none of them to take
@@ -12,22 +12,25 @@ const bodyOf = (state: Pick<SimulationSettings, 'starSystem'>) => bodyInStead(st
 const kindOf = (body: SystemBody) => isWorld(body) ? 'planet' : 'star'
 
 type Standing = Pick<SimulationSettings,
-  'blackHoleSize' | 'blackHoleFormed' | 'whiteHole' | 'earth' | 'blast' | 'star' | 'galaxy' | 'cluster' | 'starSystem'>
+  'blackHoleSize' | 'blackHoleFormed' | 'companionSize' | 'whiteHole' | 'earthFlight' | 'blast' | 'star' | 'galaxy' | 'cluster' | 'starSystem'>
 type Circled = Standing & Pick<SimulationSettings, 'earthPlace'>
 
-/** The real Earth takes the hole's stead whatever its size (layStead of hole_stead.ts), and before Formed there is none */
+/** Whether the camera flies round the real Earth (earth.ts), which holds the frame wherever the scene's centre stands */
+export const fliesRound = (state: Pick<SimulationSettings, 'earthFlight' | 'starSystem' | 'blackHoleSize' | 'companionSize'>) => state.earthFlight > 0 && flownEarth(state) >= 0
+
+/** Before Formed there is none, and round the Earth none is at hand */
 export const steadOf = (state: Standing): Stead =>
-  state.blackHoleSize <= 0 || state.blackHoleFormed <= 0 || state.earth > 0 ? '' : bodyOf(state) ? 'body' : 'hole'
+  state.blackHoleSize <= 0 || state.blackHoleFormed <= 0 || fliesRound(state) ? '' : bodyOf(state) ? 'body' : 'hole'
 
 /** The body of the list that stands at the centre: in the main hole's stead, or with no hole the first, which the others go round; null where none does */
-export function centreBody (state: Pick<SimulationSettings, 'blackHoleSize' | 'blackHoleFormed' | 'earth' | 'starSystem'>) {
-  if (state.starSystem === '' || state.earth > 0) return null
+export function centreBody (state: Pick<SimulationSettings, 'blackHoleSize' | 'blackHoleFormed' | 'companionSize' | 'earthFlight' | 'starSystem'>) {
+  if (state.starSystem === '' || fliesRound(state)) return null
   return state.blackHoleSize > 0 && state.blackHoleFormed > 0 ? bodyOf(state) : readStarSystem(state.starSystem)[0]
 }
 
 /** What stands there, to go after "the": what the hand cannot take too; '' where nothing does */
 export function nameOf (state: Standing) {
-  if (state.earth > 0) return 'Earth'
+  if (fliesRound(state)) return 'Earth'
   const stead = steadOf(state)
   if (stead === 'body') return kindOf(bodyOf(state)!)
   if (stead) return stead
@@ -50,19 +53,20 @@ export function fullNameOf (state: Standing) {
 export const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
 
 /** What the camera circles, to go after "the"; '' where it circles nothing seen: over a place of the Earth it turns its head */
-export const circledOf = (state: Circled) => state.earth > 0 && state.earthPlace > 0 ? '' : nameOf(state)
+export const circledOf = (state: Circled) => fliesRound(state) && state.earthPlace > 0 ? '' : nameOf(state)
 
 /** What a turn of the camera does: "circle the planet" */
 export function turnWords (state: Circled) {
   const circled = circledOf(state)
-  return circled ? `circle the ${circled}` : state.earth > 0 ? 'look round' : 'turn the view'
+  return circled ? `circle the ${circled}` : fliesRound(state) ? 'look round' : 'turn the view'
 }
 
 /** Why there is no black hole, to go after a colon; '' where there is one */
 export function whyNoHole (state: Standing) {
   const stead = steadOf(state)
   if (stead === 'hole') return ''
-  if (stead || state.earth > 0) return `${stead ? `a ${fullNameOf(state)}` : 'the Earth'} is in its place`
+  if (fliesRound(state)) return 'the camera flies round the Earth'
+  if (stead) return `a ${fullNameOf(state)} is in its place`
   return state.blackHoleSize > 0 ? 'raise Black Hole Formed' : 'raise Black Hole Size'
 }
 
@@ -76,10 +80,10 @@ type Placed = Standing & Pick<SimulationSettings,
 
 /**
  * Whether the hole's place (Position X, Position Y) moves anything seen: what stands there, goes round it or is drawn
- * from it. The real Earth stands under its camera, whatever the place
+ * from it. A camera that flies round the real Earth has it before it, whatever the place
  */
 export function placeMoves (state: Placed) {
-  if (state.earth > 0) return false
+  if (fliesRound(state)) return false
   return nameOf(state) !== '' || state.orbitCount > 0 || state.flowA > 0 || state.flowB > 0 || state.flowC > 0 ||
     state.gridSheet > 0 || state.gridLattice > 0 || state.gridSky > 0 || state.skyCenter > 0 || (state.fieldEnabled && state.fieldAtHole > 0)
 }

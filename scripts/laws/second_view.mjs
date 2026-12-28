@@ -30,11 +30,17 @@ export default function secondView ({ law }, m) {
   const apart = (a, b) => a.length === b.length ? a.filter((value, i) => !Object.is(value, b[i])).length : NaN
 
   const TOP = { cameraPitch: 80, cameraYaw: -30, cameraZoom: 1.4 }
+  const FLIGHT = {
+    earthFlight: 1, earthHeight: 400, earthTime: 100, fieldEnabled: false, starSystem: [
+      { name: 'Earth', face: 'earth', mass: 1e-6, radius: 0.5, closest: 9 }, { name: 'Moon', mass: 1e-8, radius: 0.2, closest: 12, phase: 20 }, { name: 'Sun', mass: 1e-3, radius: 1, closest: 30, heat: 5800 }
+    ]
+  }
   const SCENES = [
     ['the defaults, the camera swaying', { cameraFloat: 3, cameraSpin: 40 }],
     ['a pair that turns, a blast between the two', { companionSize: 0.7, companionSpeed: 1, companionTilt: 60, blast: 2 }],
     ['a sheet with matter, photons and beams, a spin and stars', { gridSheet: 0.6, gridRide: 0.5, gridFrontPhotons: 1, gridBeams: 1, blackHoleSpin: 0.9, orbitCount: 6 }],
-    ['a star system with a neutron star', { starSystem: [{ name: 'Dead', face: 'neutron', stead: 'main', radius: 1.35 }, { name: 'Star', mass: 0.3, radius: 0.8, closest: 13, heat: 5800 }] }]
+    ['a star system with a neutron star', { starSystem: [{ name: 'Dead', face: 'neutron', stead: 'main', radius: 1.35 }, { name: 'Star', mass: 0.3, radius: 0.8, closest: 13, heat: 5800 }] }],
+    ['a flight round the real Earth on its orbit, a moon and a sun by it', FLIGHT]
   ].map(([what, settings]) => [what, { numParticles: 200, ...settings, ...settings.starSystem && { starSystem: m.star_system.starSystemText(settings.starSystem) } }])
   const MADE = ['texImage2D', 'texImage3D', 'texStorage2D', 'texStorage3D', 'bufferData', 'linkProgram']
   // A scene of 24 frames, its second view on from frame 6 to 14 where it has one: the numbers of the first's frame at each, and
@@ -63,6 +69,31 @@ export default function secondView ({ law }, m) {
     t.is('textures, buffers and programs made in frames 16 to 24, with none and with one gone', `${alone.made.slice(15).join('')} ${beside.made.slice(15).join('')}`, `${'0'.repeat(9)} ${'0'.repeat(9)}`)
     t.above('made as it begins', beside.made[6], alone.made[6])
     t.is('the calls of the last frame are the same', alone.last === beside.last, true)
+  })
+
+  law('Beside a flight round the real Earth a second view of the first\'s own camera goes with the Earth\'s row too: it tells the card nothing of the bodies the first does not, and another camera\'s does', t => {
+    const settings = { ...FLIGHT, starSystem: m.star_system.starSystemText(FLIGHT.starSystem) }
+    // What the last of 20 frames told of the bodies, each number once
+    const told = camera => {
+      const calls = []
+      const { scene, input } = sceneOf(m, settings, { width: 640, height: 360, calls })
+      input.second = camera && { ...input, settings: { ...input.settings, ...camera }, x: 0.5, y: 0.5, width: 1, height: 1, drawn: true, shown: true }
+      const out = new Set()
+      calls.push = ([name, args]) => {
+        if (/^uniform/.test(name) && /^u_body/.test(args[0]?.name)) out.add([name, args[0].name, ...args.slice(1).map(value => ArrayBuffer.isView(value) ? value.join() : value)].join(' '))
+        return 0
+      }
+      for (let frame = 0; frame < 20; frame++) {
+        out.clear()
+        scene.advance(1 / 60, input)
+      }
+      return out
+    }
+    const alone = told(null)
+    const more = camera => [...told(camera)].filter(one => !alone.has(one)).length
+    t.above('numbers of the bodies a frame tells', alone.size, 4)
+    t.is('more of them with the first\'s own camera beside it', more({}), 0)
+    t.above('and with one that looks elsewhere', more({ cameraLookYaw: 5 }), 0)
   })
 
   law('A view\'s numbers brought to another\'s are written in place, what is shared handed over, so what held them goes on holding them', t => {

@@ -47,6 +47,7 @@ import { STAR_WHITE, lightLuma, starLight } from './black_body'
 import { motionBluer } from './camera_motion'
 import { NO_SHADOW, pastBall } from './centre'
 import { tiltPlane } from './companion'
+import { measureEarth, sunOfEarth, type EarthFrame } from './earth'
 import { steadDepth, steadRim } from './hole_stead'
 import { kerrLapse } from './kerr_orbit'
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
@@ -57,7 +58,7 @@ import { createNeutronLaid, createStarLean, equatorSpeed, layNeutronFace, meanHe
 import { SUN_KELVIN, SUN_REACH_MOST, createSunFrame, discsOver, laySunAxes, type SunFrame } from './sun'
 import { createSystemLens } from './system_lens'
 import { FEEDS_CENTRE, FEEDS_NONE, createDonorsLaid, lobeShare, type DonorsLaid } from './donor'
-import { STEAD_MAIN, TAKEN_BODY, TAKEN_NONE, bodyRadius, fedBy, type StarSystem, type SystemHoles } from './system_motion'
+import { STANDS_FIRST, STEAD_MAIN, TAKEN_BODY, TAKEN_NONE, bodyRadius, fedBy, type StarSystem, type SystemHoles } from './system_motion'
 import { updateStarLean, type Magnetosphere } from './magnetosphere'
 import { createBeamLaid, layPulsarBeams, measurePulsar, type BeamLaid } from './pulsar_beam'
 import { PLANETS_AT_REST, createPlanetLook, layPlanetLook, sunOfPlanets, turnPlanet, type PlanetLook, type PlanetSky } from './planet_turn'
@@ -170,6 +171,8 @@ export const FACE_NEUTRON = 1
 export const FACE_DONOR = 2
 export const FACE_PLANET = 3
 export const FACE_SUN = 4
+/** The real Earth, which a painter of its own paints (chooseGlobe): the bodies' programs draw nothing of it. One beside it wears a planet's map */
+export const FACE_GLOBE = 5
 
 export interface SystemFrame {
   // How many bodies the system has while it is drawn; 0 costs nothing
@@ -941,7 +944,8 @@ export function layStarSystem (
   out.lens[2] = holed && holeSeen[2] > 0 ? Math.sqrt(holeSeen[0] * holeSeen[0] + holeSeen[1] * holeSeen[1] + holeSeen[2] * holeSeen[2]) : 0
   layHeats(out, system, holes, list, state, sky)
   const { heats } = out
-  const level = shineLevel(list, system.holes, heats, sizes)
+  // (a first row that stands as a hole would is a world like the others)
+  const level = shineLevel(list, system.holes && system.steads[0] !== STANDS_FIRST, heats, sizes)
   // The centre as it is seen: a lone hole where its light left it, else the middle of what goes round there
   const alone = holed && !(holes.masses[1] > 0) && holeSeen[2] > 0
   for (let c = 0; c < 3; c++) {
@@ -953,11 +957,19 @@ export function layStarSystem (
   ownSun = 0
   let mapped = false
   for (let i = 0; i < list.length; i++) if (out.faces[i] === FACE_PLANET) mapped = true
-  const lone = mapped && !(level > 0)
+  const { earth } = planets
+  const globe = earth && earth.row >= 0 ? chooseGlobe(out, earth, system, list, settings, pose, speed) : -1
+  const lone = mapped && !(level > 0) && globe < 0
   if (mapped) layPlanetLook(out.planet, state)
   if (lone) {
     ownSun = 1
     sunOfPlanets(sunWay, pose, state.planetSunX, state.planetSunY, planets.swingX, planets.swingY)
+  } else if (earth && globe >= 0 && !(level > 0)) {
+    // The sun the Earth's two angles tell lights every world of the list
+    ownSun = 1
+    sunWay[0] = turnX(pose, earth.sun[0], earth.sun[1], earth.sun[2])
+    sunWay[1] = turnY(pose, earth.sun[0], earth.sun[1], earth.sun[2])
+    sunWay[2] = turnZ(pose, earth.sun[0], earth.sun[1], earth.sun[2])
   }
   const near = SYSTEM_NEAR * settings.focal / unit
   const grown = grownPerPixel(settings.expansion, settings.expansionRedshift, settings.light) * unit
@@ -988,9 +1000,22 @@ export function layStarSystem (
     image.count = 0
     if (second && !lensed) continue
     for (let i = 0; i < system.count; i++) {
+      if (i === globe) {
+        if (second) continue
+        // Its picture is the painter's: here what of the list's light falls on it, and what may stand before that
+        const t = -globeAgo * speed
+        standsAt(kept, i, t, system.clock, placed)
+        if (inStead[i] < 0) worldSeen.fill(0)
+        else layBodySeen(placed, holes, holeSpeeds, holed, way, worldSeen)
+        laySeen(out, i, globeAt[0], globeAt[1], globeAt[2], pose)
+        layOthers(image, i, system, kept, list, heats, t, speed, way, holes, holed, settings, pose, level)
+        sunOfEarth(earth!, image.others[i], image.shine[i], image.shades[i], system.count)
+        continue
+      }
       if (inStead[i] < 0) {
         if (seen && laySteadBody(out, image, i, list[i].radius, system, holes, seen, state, settings, disc, cameraSide, grown, near, second, lensed, sky, pose)) {
-          if (out.faces[i] === FACE_PLANET) facePlanet(image.turned[i], state, pose, planets, 0, lone)
+          if (earth && list[i].face === 'earth') faceEarth(image.turned[i], earth, pose)
+          else if (out.faces[i] === FACE_PLANET) facePlanet(image.turned[i], state, pose, planets, 0, lone)
           if (!(heats[i] > 0)) layOthers(image, i, system, kept, list, heats, 0, speed, way, holes, holed, settings, pose, level)
           enter(image, i, image.place[i][2])
         }
@@ -1081,12 +1106,20 @@ export function layStarSystem (
       image.observer[i][1] = turnY(pose, worldSeen[3], worldSeen[4], worldSeen[5])
       image.observer[i][2] = turnZ(pose, worldSeen[3], worldSeen[4], worldSeen[5])
       image.observer[i][3] = settings.particleDoppler
-      if (out.faces[look] === FACE_SUN) laySunAxes(image.turned[i], out.sun, pose, aimedAside(list, look))
+      if (earth && list[look].face === 'earth') faceEarth(image.turned[i], earth, pose)
+      else if (out.faces[look] === FACE_SUN) laySunAxes(image.turned[i], out.sun, pose, aimedAside(list, look))
       else if (out.faces[look] === FACE_PLANET) facePlanet(image.turned[i], state, pose, planets, delay * unit / Math.max(settings.light * REFERENCE_FPS, 1e-9), lone)
       else turnBody(image.turned[i], kept, i, at, pose)
       // Behind what stands at the centre: past the traced disc's plane from the camera, past the hole's middle with none, or with no
       // hole past the ball there
       image.behind[i] = second || (disc ? cameraSide * ((x - holeSeen[0]) * disc[6] + (y - holeSeen[1]) * disc[7] + (z - holeSeen[2]) * disc[8]) < 0 : holeSeen[2] > 0 ? z > holeSeen[2] : pastBall(settings.ball, x, y, z, unit * settings.holeDepth / settings.focal)) ? 1 : 0
+      // Or past the real Earth, whose layer lies over that place whatever stands there
+      if (globe >= 0) {
+        if (pastBall(settings.ball, x, y, z, unit * settings.holeDepth / settings.focal)) {
+          image.behind[i] = 1
+          earth!.behind = true
+        } else if (!second) earth!.before |= 1 << i
+      }
       image.size[i] = drawnSize(x, y, z, radius, settings.focal, lensed)
       if (!(heats[look] > 0)) layOthers(image, i, system, kept, list, heats, -delay * speed, speed, way, holes, holed, settings, pose, level)
       enter(image, i, z)
@@ -1095,6 +1128,67 @@ export function layStarSystem (
   }
 }
 const DELAY_ROUNDS = 2
+
+// Where the row the painter paints is seen, from the camera, r_s, and how long ago of the light's time
+const globeAt = new Float64Array(3)
+let globeAgo = 0
+
+/**
+ * Which row of the list the painter paints as the real Earth, and where it is seen, into `earth` and the step's ball: the flight's own,
+ * or with none the one the camera is nearest of those that stand in no hole's stead and before the hole, whose light comes straight; -1
+ * where there is none, and all of them wear a planet's map.
+ */
+function chooseGlobe (
+  out: SystemFrame, earth: EarthFrame, system: StarSystem, list: readonly SystemBody[], settings: StepSettings, pose: ArrayLike<number>, speed: number
+) {
+  let row = -1
+  let nearest = Infinity
+  for (let i = 0; i < system.count; i++) {
+    if (list[out.kept.look[i]].face !== 'earth' || system.taken[i] > 0 || (inStead[i] < 0 && !earth.central) || (earth.flies && i !== earth.row)) continue
+    standsAt(out.kept, i, 0, system.clock, placed)
+    let ago = 0
+    let away = 0
+    for (let round = 0; round <= DELAY_ROUNDS; round++) {
+      for (let k = 0; k < 3; k++) seenAt[k] = origin[k] + pose[3 * k] * placed[0] + pose[3 * k + 1] * placed[1] + pose[3 * k + 2] * placed[2]
+      away = Math.sqrt(seenAt[0] * seenAt[0] + seenAt[1] * seenAt[1] + seenAt[2] * seenAt[2])
+      if (round === DELAY_ROUNDS) break
+      const k = nearerHole(seenAt[0], seenAt[1], seenAt[2])
+      ago = lightGuess(seenAt[0], seenAt[1], seenAt[2], holeSeen[k], holeSeen[k + 1], holeSeen[k + 2], holeSeen[k + 3], false) - out.shared
+      standsAt(out.kept, i, -ago * speed, system.clock, placed)
+    }
+    if (away >= nearest || (!earth.flies && holeSeen[2] > 0 && seenAt[2] > holeSeen[2])) continue
+    row = i
+    nearest = away
+    globeAgo = ago
+    globeAt.set(seenAt)
+  }
+  earth.star = -1
+  earth.behind = false
+  earth.before = 0
+  if (row < 0) {
+    earth.light = 0
+    return -1
+  }
+  const unit = system.unit * settings.holeDepth / settings.focal
+  if (row !== earth.row) {
+    earth.row = row
+    measureEarth(earth, list[row], out.brightness, settings.holeDepth / settings.focal)
+  }
+  out.faces[row] = FACE_GLOBE
+  for (let k = 0; k < 3; k++) settings.ball[k] = earth.middle[k] = globeAt[k] * unit
+  settings.ball[3] = earth.size * unit
+  return row
+}
+const seenAt = new Float64Array(3)
+
+// Where the map's three directions point in the camera's frame, for a real Earth that wears a planet's map
+function faceEarth (into: Float32Array, { axes }: EarthFrame, pose: ArrayLike<number>) {
+  for (let k = 0; k < 9; k += 3) {
+    into[k] = turnX(pose, axes[k], axes[k + 1], axes[k + 2])
+    into[k + 1] = turnY(pose, axes[k], axes[k + 1], axes[k + 2])
+    into[k + 2] = turnZ(pose, axes[k], axes[k + 1], axes[k + 2])
+  }
+}
 // 1 while a planet's own sun lights the list, and the way to it in the camera's frame
 let ownSun = 0
 const sunWay = new Float32Array(3)
@@ -1216,7 +1310,7 @@ function layHeats (out: SystemFrame, system: StarSystem, holes: SystemHoles, lis
     const neutron = list[i].face === 'neutron'
     const fed = i < system.count ? fedBy(system, i) : FEEDS_NONE
     out.fedBy[i] = fed
-    const planet = list[i].face === 'planet'
+    const planet = list[i].face === 'planet' || list[i].face === 'earth'
     const sun = list[i].face === 'sun'
     out.faces[i] = neutron ? FACE_NEUTRON : planet ? FACE_PLANET : sun ? FACE_SUN : fed === FEEDS_NONE ? FACE_PLAIN : FACE_DONOR
     // (a planet is a world whatever its Temperature)
@@ -1240,7 +1334,7 @@ function layHeats (out: SystemFrame, system: StarSystem, holes: SystemHoles, lis
     const second = system.taken[i] !== STEAD_MAIN
     const mass = holes.masses[second ? 1 : 0]
     out.kept.mass[i] = mass
-    out.kept.radius[i] = mass / steadDepth(list[i].radius, second ? state.companionSize : 1)
+    out.kept.radius[i] = system.steads[0] === STANDS_FIRST ? bodyRadius(list[i]) : mass / steadDepth(list[i].radius, second ? state.companionSize : 1)
     out.kept.look[i] = i
     out.kept.gone[i] = out.kept.changed[i] = NaN
   }

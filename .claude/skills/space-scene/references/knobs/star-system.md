@@ -22,13 +22,17 @@ on an orbit.
   sixth of its `closest` and its far end, below) and stands in the frame at a radius of 0.1% of the short side or more, a
   pixel at 1080p.
 - **A star is a body with `heat`**, the one light the others are seen by: a list with none shows its bodies by
-  `systemFill` alone, near black, but for one with a mapped planet (below).
+  `systemFill` alone, near black, but for one with a mapped planet or the real Earth (below), lit by
+  that body's own sun.
 - **A `face` of `neutron` draws a neutron star** by the `neutron` keys (neutron-star.md): its colour and the light it
   throws on the others go by `neutronHeat`, and its `heat` is not read.
 - **A `face` of `donor` is a neighbour star**, drawn out into a drop by what it goes round and feeding it where its `radius` fills its lobe
   (neighbour-star.md): no larger than that lobe whatever its `radius` says.
 - **A `face` of `planet` wears the Earth's map** by the `planet` keys (planet.md); its `heat` and `color` are not read. A list
   with one and no star is lit by the planet's own sun, every world of it.
+- **A `face` of `earth` is the real Earth** by the `earth` keys (earth.md), which also fly the camera round it. One is
+  painted: the list's first, which the camera flies round (`earthFlight` 1), or at `earthFlight` 0 the camera's nearest. Any
+  other, one in a hole's place, and at 0 one behind the hole wear the planet's map.
 - **A `face` of `sun` draws a star seen near** by the `sun` keys (sun.md): granules, spots, loops and a corona on a star of the
   list, whose `radius`, `heat` and `light` are its own. A body nearer the camera crosses its face, and one that covers it
   shows the corona.

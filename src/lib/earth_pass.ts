@@ -6,14 +6,30 @@
 //   a pixel's ray is followed down to the clouds, the place it meets is looked up where the picture's camera saw it. What a camera
 //   that has gone on for a second sees otherwise is the height of a cloud against the ground, a hundredth of a pixel.
 // - The next picture comes over the last one through the frames the one after it is painted in, so none of them jumps. A camera
-//   turned past the edge of what was painted gets a picture of a third of the sharpness first, in a few frames.
+//   turned past the edge of what was painted gets a picture of a third of the sharpness first, in a few frames. A flight tells where it
+//   will be, so one so fast that it would leave a picture before the next has come gets a wider and a coarser one (beginFor).
+// - What stands before the list's star, a moon, throws its shadow here and not in the picture: the shadow crosses the ground at some
+//   0.6 km a second of life, so at Earth's Time 300 a picture a second old would hold it 180 km behind, the width of its dark middle.
+//   Each pixel's place on the ground asks the list's own light law (starOpen of system_shaders.ts) how much of the star's disc is
+//   open there, and the light of the print goes down by as much before its shadows and lights were parted (shaded).
+// - A body of the list behind the air is seen through it, each colour by its own share, which the layer's one alpha cannot hold: a second
+//   draw multiplies the list's own layer (tints), so a sun goes red as it sets. A body before the Earth keeps its light.
 // - Asked for a whole frame (a film's render) it has the picture painted from the frame's own camera there and then, pixel for
 //   pixel, so nothing of an earlier frame is in it: what is kept here is the page's alone, and no copy of the scene takes it.
-import { LAID, LEFT, NEVER, WAITS, type BodyLayers, type BodyPass } from './body_layer'
+//
+// A simplification (the operator's standing word of 09.12.2026, taken 28.12.2026): the shadow falls on the finished print, by the place
+// the pixel's ray meets the ground. It leaves out the noon haze the print took off as it stood (Earth Clear), the air before the
+// ground lit from places beside it, and the cities' lights, which go down with the day. It holds while the shadow's edge is wide against the
+// air's way there: at the horizon, where a ray crosses a thousand kilometers of air, the edge is sharper than nature's 7000 km wide half shade
+// by a tenth, and in the dark middle the print is up to a tenth too bright. Nature's would be the shadow in the painter's march through the
+// air and the clouds, and a picture as old as a second shows it that far behind.
+import { EDGE_KNOTS, layAirEdge } from './air_edge'
+import { LAID, LEFT, NEVER, WAITS, createViewSets, type BodyLayers, type BodyPass } from './body_layer'
 import type { EarthFrame, EarthView } from './earth'
+import { EARTH_LIGHT_GLSL } from './earth_light'
 import type { EarthPainter } from './earth_painter'
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
-import { getUniform, put4, rowUniforms, setUniform2f, setUniform3f } from './gl_uniforms'
+import { getUniform, put3, put4, rowUniforms, setUniform2f, setUniform3f } from './gl_uniforms'
 import { QUAD_VERTEX_COUNT } from './stroke_shaders'
 import { ARRAY_UNITS, TEXTURE_UNITS } from './texture_units'
 import { declareRows, type UniformRows } from './uniform_rows'
@@ -24,7 +40,10 @@ const EARTH_ROWS = {
   earthLens: ['wide', 'tall', 'lift', 'light'],
   // Of each picture: the tangents of half of it, and the share of its layer's sides it fills
   earthNewer: ['wide', 'tall', 'across', 'down'],
-  earthOlder: ['wide', 'tall', 'across', 'down']
+  earthOlder: ['wide', 'tall', 'across', 'down'],
+  // Schwarzschild radii of the hole a kilometer is, the contrast the picture was printed at, and 1 in the draw that tints
+  // the bodies behind the air
+  earthDay: ['unit', 'contrast', 'tints']
 } as const satisfies UniformRows
 
 const VERTEX = `#version 300 es
@@ -47,8 +66,11 @@ uniform vec3 u_earthNowNewer;       // where the camera is now, from the Earth's
 uniform vec3 u_earthNowOlder;
 uniform vec3 u_earthThenNewer;      // where the picture's stood, along its own
 uniform vec3 u_earthThenOlder;
+uniform vec3 u_earthSunlit;         // the star's light there over the Sun's at its worlds' own distance
+uniform int u_earthStar;            // the star's place among the bodies
+uniform int u_earthBefore;          // a bit for each body that stands before the Earth
 out vec4 outColor;
-
+${EARTH_LIGHT_GLSL}
 // A picture between its pixels, by a cubic's weights through them (Catmull and Rom 1974), which keeps it as sharp as it was painted
 vec4 sharp (vec2 at, float layer) {
   vec2 size = vec2(textureSize(u_earthPictures, 0).xy);
@@ -93,12 +115,18 @@ vec4 seenIn (vec2 p, float layer, vec4 picture, mat3 turn, vec3 now, vec3 then, 
 }
 
 void main () {
-  vec2 p = (2.0 * gl_FragCoord.xy / u_earthTarget - 1.0) * u_earthLens.xy + u_earthAside;
+  // (the list's layer holds its rows from the picture's foot down)
+  vec2 at = u_earthDay_tints > 0.0 ? vec2(gl_FragCoord.x, u_earthTarget.y - gl_FragCoord.y) : gl_FragCoord.xy;
+  vec2 p = (2.0 * at / u_earthTarget - 1.0) * u_earthLens.xy + u_earthAside;
   float laid = 0.0;
   vec4 seen = seenIn(p, u_earthAt.x, u_earthNewer, u_earthTurnNewer, u_earthNowNewer, u_earthThenNewer, u_earthShares.x, laid)
     + seenIn(p, u_earthAt.y, u_earthOlder, u_earthTurnOlder, u_earthNowOlder, u_earthThenOlder, u_earthShares.y, laid);
   seen /= max(laid, 1e-6);
+  vec3 lit = u_earthSunlit;
+  if (u_bodyShades != 0) lit *= openAt(p);
+  if (lit != vec3(1.0)) seen.rgb = shaded(seen.rgb, lit);
   outColor = vec4(seen.rgb * u_earthLens_light, 1.0 - seen.a * min(u_earthLens_light, 1.0));
+  if (u_earthDay_tints > 0.0) outColor = vec4(tintAt(p, outColor.a), 1.0);
 }
 `
 
@@ -111,6 +139,14 @@ const CLOUDED_SHARE = [1, 2, 1, 0.5] as const
 // How much wider than the frame a picture is, for what the camera flies into meanwhile, and one painted while it turns, which is
 // this share as fine
 const WIDER = 1.06
+// Of a flight so fast that it leaves such a picture before the next has come: a step wider at a time, as much coarser, up to the widest;
+// then half the pixels at a time, whose picture comes in half the time. One is looked at for as many of the times it is painted in,
+// that one among them
+const WIDER_STEP = 1.15
+const WIDEST = 2.6
+const LOOKED_AT = 2.2
+// Radians a second the Earth's middle goes round the camera at from which it is a hand that turns it, whose next frames nothing tells
+const HAND_TURNS = 0.12
 const WIDER_TURNING = 1.4
 const TURNING_SHARE = 1 / 3
 // Seconds a picture painted while the camera turns comes in through
@@ -132,12 +168,41 @@ interface Picture {
   lens: number
   aim: number
   lap: number
-  // Painted while the camera turned
+  // Painted coarser than the frame, while the camera turned or flew fast
   rough: boolean
 }
 const createPicture = (): Picture => ({
   held: false, turn: new Float64Array(9), eye: new Float64Array(3), wide: 1, tall: 1, across: 1, down: 1, lens: 1, aim: -1, lap: 0, rough: false
 })
+
+// What one view keeps of the globe: its pictures, a layer each of one texture, and how far the next has come
+const createGlobe = (gl: WebGL2RenderingContext) => ({
+  pictures: null as WebGLTexture | null,
+  picturesBuffer: gl.createFramebuffer(),
+  width: 0,
+  height: 0,
+  // A layer's size, which holds the widest picture
+  canvasWide: 0,
+  canvasTall: 0,
+  held: [createPicture(), createPicture()],
+  // The newer of the two; how far it has come in over the older, and how long that takes
+  newer: 0,
+  come: 1,
+  comes: 0,
+  // The picture being painted: its number at the painter's (-1 none), and how long it has taken
+  next: createPicture(),
+  number: -1,
+  taken: 0,
+  // Whether it is one of a camera that has turned past the last, and whether a hand turns that one
+  turning: false,
+  byHand: false,
+  // What the last picture was painted by, so a scene that stands still paints none
+  by: new Float64Array(24).fill(NaN),
+  // The camera a frame ago, and the flight it was on
+  last: { turn: new Float64Array(9), eye: new Float64Array(3), aim: -1, lap: -1 }
+})
+
+type Globe = ReturnType<typeof createGlobe>
 
 /** Hands the pass's program to the driver */
 export const startEarthProgram = (gl: WebGL2RenderingContext) => startProgram(gl, VERTEX, FRAGMENT, { a_position: ATTRIBUTE_LOCATIONS.position })
@@ -155,31 +220,34 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
     at: getUniform(gl, program, 'u_earthAt'),
     turns: [gl.getUniformLocation(program, 'u_earthTurnNewer'), gl.getUniformLocation(program, 'u_earthTurnOlder')],
     now: [getUniform(gl, program, 'u_earthNowNewer'), getUniform(gl, program, 'u_earthNowOlder')],
-    then: [getUniform(gl, program, 'u_earthThenNewer'), getUniform(gl, program, 'u_earthThenOlder')]
+    then: [getUniform(gl, program, 'u_earthThenNewer'), getUniform(gl, program, 'u_earthThenOlder')],
+    sunlit: getUniform(gl, program, 'u_earthSunlit'),
+    star: gl.getUniformLocation(program, 'u_earthStar'),
+    count: gl.getUniformLocation(program, 'u_bodyCount'),
+    shades: gl.getUniformLocation(program, 'u_bodyShades'),
+    others: gl.getUniformLocation(program, 'u_bodyOthers'),
+    before: gl.getUniformLocation(program, 'u_earthBefore'),
+    edge: gl.getUniformLocation(program, 'u_airEdge')
   }
   const rows = [u.earthNewer, u.earthOlder] as const
-  let pictures: WebGLTexture | null = null
-  const picturesBuffer = gl.createFramebuffer()
+  // What the air leaves at its edge, and of which air it was laid
+  const edge = new Float32Array(4 * EDGE_KNOTS)
+  let edgeAir = NaN
+  let edgeOzone = NaN
+  // A set of pictures for each view (docs/render.md, "A view"), and the one of the view being drawn
+  const views = createViewSets(() => createGlobe(gl), ({ pictures }) => {
+    gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.earthPictures)
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, pictures)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+  })
+  let globe: Globe = views.sets[0]
   const sentBuffer = gl.createFramebuffer()
   const sent = gl.createTexture()
-  let width = 0
-  let height = 0
-  // The canvas the painter paints on, as large as the widest picture
-  let canvasWide = 0
-  let canvasTall = 0
-  const held = [createPicture(), createPicture()]
-  // The newer of the two; how far it has come in over the older, and how long that takes
-  let newer = 0
-  let come = 1
-  let comes = 0
-  // The picture being painted: its number at the painter's (-1 none), and how long it has taken
-  const next = createPicture()
-  let number = -1
-  let taken = 0
-  // What the last picture was painted by, so a scene that stands still paints none
-  const by = new Float64Array(24).fill(NaN)
   const asked = new Float64Array(24)
   const matrix = new Float32Array(9)
+  // A picture that is asked how wide it has to be, and the camera it is asked for
+  const tried = createPicture()
+  const ahead = { turn: new Float64Array(9), eye: new Float64Array(3) }
 
   function layered (unit: number, format: number, wide: number, tall: number) {
     const texture = gl.createTexture()
@@ -192,40 +260,51 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
     return texture
   }
 
-  function resize (wide: number, tall: number) {
-    if (wide === width && tall === height) return
-    width = wide
-    height = tall
-    canvasWide = Math.ceil(wide * WIDER)
-    canvasTall = Math.ceil(tall * WIDER)
-    gl.deleteTexture(pictures)
-    pictures = layered(ARRAY_UNITS.earthPictures, gl.RGBA8, canvasWide, canvasTall)
-    for (const picture of held) picture.held = false
-    number = -1
-    by.fill(NaN)
+  // Takes the pictures of the view being drawn, for a frame so large
+  function open (second: boolean, wide: number, tall: number) {
+    globe = views.take(second)
+    if (wide === globe.width && tall === globe.height) return
+    globe.width = wide
+    globe.height = tall
+    globe.canvasWide = Math.ceil(wide * WIDER)
+    globe.canvasTall = Math.ceil(tall * WIDER)
+    gl.deleteTexture(globe.pictures)
+    globe.pictures = layered(ARRAY_UNITS.earthPictures, gl.RGBA8, globe.canvasWide, globe.canvasTall)
+    for (const picture of globe.held) picture.held = false
+    globe.number = -1
+    globe.by.fill(NaN)
   }
 
   // Has the painter begin a picture `scale` as fine as the frame and `wider` than it, for this lap's camera or the last one's
   function begin (painter: EarthPainter, frame: EarthFrame, view: EarthView, lap: number, lens: number, wider: number, scale: number) {
+    const { next } = globe
+    // A canvas for the larger of the views, which is then made once
+    let canvasWide = 0
+    let canvasTall = 0
+    for (const set of views.sets) {
+      canvasWide = Math.max(canvasWide, set.canvasWide)
+      canvasTall = Math.max(canvasTall, set.canvasTall)
+    }
     painter.resize(canvasWide, canvasTall)
-    const wide = Math.min(Math.ceil(width * wider * scale), canvasWide)
-    const tall = Math.min(Math.ceil(height * wider * scale), canvasTall)
+    const wide = Math.min(Math.ceil(globe.width * wider * scale), globe.canvasWide)
+    const tall = Math.min(Math.ceil(globe.height * wider * scale), globe.canvasTall)
     next.turn.set(view.turn)
     next.eye.set(view.eye)
     next.lens = lens
     next.tall = lens * wider
     next.wide = next.tall * wide / tall
-    next.across = wide / canvasWide
-    next.down = tall / canvasTall
+    next.across = wide / globe.canvasWide
+    next.down = tall / globe.canvasTall
     next.aim = frame.aim
     next.lap = lap
     next.rough = scale < 1
-    number = painter.begin(frame, view, next.tall, wide, tall)
-    taken = 0
+    globe.number = painter.begin(frame, view, next.tall, wide, tall)
+    globe.taken = 0
   }
 
   // Takes the painter's canvas into a layer
   function take (painter: EarthPainter, at: number) {
+    const { next } = globe
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.make)
     gl.bindTexture(gl.TEXTURE_2D, sent)
     // As the canvas holds it: its colours already times what they hide, its top row first
@@ -235,15 +314,17 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, sentBuffer)
     gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sent, 0)
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, picturesBuffer)
-    gl.framebufferTextureLayer(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, pictures, 0, at)
-    const wide = Math.round(next.across * canvasWide)
-    const top = canvasTall - Math.round(next.down * canvasTall)
-    gl.blitFramebuffer(0, top, wide, canvasTall, 0, top, wide, canvasTall, gl.COLOR_BUFFER_BIT, gl.NEAREST)
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, globe.picturesBuffer)
+    gl.framebufferTextureLayer(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, globe.pictures, 0, at)
+    // From the lower corner of the canvas to the layer's
+    const wide = Math.round(next.across * globe.canvasWide)
+    const tall = Math.round(next.down * globe.canvasTall)
+    const from = painter.canvas.height
+    gl.blitFramebuffer(0, from - tall, wide, from, 0, globe.canvasTall - tall, wide, globe.canvasTall, gl.COLOR_BUFFER_BIT, gl.NEAREST)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.bindTexture(gl.TEXTURE_2D, null)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-    const kept = held[at]
+    const kept = globe.held[at]
     kept.turn.set(next.turn)
     kept.eye.set(next.eye)
     kept.wide = next.wide
@@ -258,12 +339,12 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
   }
 
   // Whether a picture holds what stands in the corners of the frame now, each looked up as the shader does (seenIn)
-  function covers (picture: Picture, view: EarthView, lens: number, asideX: number, asideY: number, lift: number) {
+  function covers (picture: Picture, view: Pick<EarthView, 'turn' | 'eye'>, lens: number, asideX: number, asideY: number, lift: number) {
     if (!picture.held) return false
     const { turn, eye } = view
     const reach = (EARTH_KM + lift) ** 2
     for (let corner = 0; corner < 4; corner++) {
-      const x = ((corner & 1) === 0 ? -1 : 1) * lens * width / height + asideX
+      const x = ((corner & 1) === 0 ? -1 : 1) * lens * globe.width / globe.height + asideX
       const y = (corner < 2 ? -1 : 1) * lens + asideY
       const one = 1 / Math.sqrt(1 + x * x + y * y)
       const back = (eye[2] - eye[0] * x - eye[1] * y) * one
@@ -287,6 +368,33 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
     return true
   }
 
+  // Begins a picture that the camera, going on as in the last frame, is still within until the next has come: at least `wider` than the
+  // lens and with at most `share` of a layer's pixels, `pixels` of them painted a frame
+  function beginFor (painter: EarthPainter, frame: EarthFrame, view: EarthView, lens: number, asideX: number, asideY: number, reach: number, pixels: number, wider: number, share: number) {
+    const { last } = globe
+    const { eye } = view
+    const swung = Math.hypot(eye[0] - last.eye[0], eye[1] - last.eye[1], eye[2] - last.eye[2])
+    globe.byHand = last.aim !== frame.aim || last.lap !== frame.lap || !(swung < HAND_TURNS * frame.dt * Math.hypot(eye[0], eye[1], eye[2]))
+    if (!globe.byHand) {
+      const all = globe.canvasWide * globe.canvasTall
+      tried.held = true
+      tried.turn.set(view.turn)
+      tried.eye.set(eye)
+      for (;;) {
+        const frames = LOOKED_AT * Math.ceil(share * all / pixels) + 1
+        for (let k = 0; k < 9; k++) ahead.turn[k] = view.turn[k] + frames * (view.turn[k] - last.turn[k])
+        for (let k = 0; k < 3; k++) ahead.eye[k] = eye[k] + frames * (eye[k] - last.eye[k])
+        tried.tall = lens * wider * reach
+        tried.wide = tried.tall * globe.width / globe.height
+        if (covers(tried, ahead, lens, asideX, asideY, liftOf(frame))) break
+        if (wider < WIDEST) wider = Math.min(wider * WIDER_STEP, WIDEST)
+        else if (share * all > pixels) share /= 2
+        else break
+      }
+    }
+    begin(painter, frame, view, frame.lap, lens, wider * reach, WIDER / wider * Math.sqrt(share))
+  }
+
   // Whether the picture would come out otherwise than the last one begun, and notes what it is asked by
   function changed (frame: EarthFrame, view: EarthView, lens: number, place: number) {
     asked.fill(0)
@@ -300,8 +408,8 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
     asked[at++] = view.turn[0] * view.eye[0] + view.turn[1] * view.eye[1] + view.turn[2] * view.eye[2]
     asked[at] = view.turn[3] * view.eye[0] + view.turn[4] * view.eye[1] + view.turn[5] * view.eye[2]
     let same = true
-    for (let k = 0; k < by.length; k++) if (!(Math.abs(by[k] - asked[k]) <= 1e-9 * Math.abs(asked[k]))) same = false
-    if (!same) by.set(asked)
+    for (let k = 0; k < globe.by.length; k++) if (!(Math.abs(globe.by[k] - asked[k]) <= 1e-9 * Math.abs(asked[k]))) same = false
+    if (!same) globe.by.set(asked)
     return !same
   }
 
@@ -309,33 +417,41 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
   function follow (painter: EarthPainter, frame: EarthFrame, lens: number, asideX: number, asideY: number, reach: number) {
     const { look } = frame
     const view = frame.views[0]
-    const older = 1 - newer
-    const turnedAway = held[newer].held && held[newer].aim === frame.aim && !covers(held[newer], view, lens, asideX, asideY, liftOf(frame))
+    const older = 1 - globe.newer
+    const turnedAway = globe.held[globe.newer].held && globe.held[globe.newer].aim === frame.aim && !covers(globe.held[globe.newer], view, lens, asideX, asideY, liftOf(frame))
     // The camera has turned past what is being painted too, or been aimed elsewhere: that picture is let go
-    if (number >= 0 && ((turnedAway && !next.rough) || next.aim !== frame.aim)) number = -1
-    if (number >= 0) {
-      const clouds = Math.min(Math.max(Math.round(look.earthClouds), 0), 3)
-      const done = painter.paint(number, liftOf(frame) > 0 ? PIXELS_CLOUDED * CLOUDED_SHARE[clouds] : PIXELS_CLEAR)
-      taken += frame.dt
-      if (done < 0) number = -1
+    if (globe.number >= 0 && ((turnedAway && !globe.turning) || globe.next.aim !== frame.aim)) globe.number = -1
+    const clouds = Math.min(Math.max(Math.round(look.earthClouds), 0), 3)
+    const pixels = liftOf(frame) > 0 ? PIXELS_CLOUDED * CLOUDED_SHARE[clouds] : PIXELS_CLEAR
+    if (globe.number >= 0) {
+      const done = painter.paint(globe.number, pixels)
+      globe.taken += frame.dt
+      if (done < 0) globe.number = -1
       // It waits for the last one to have come in, whose layer is not free before
-      else if (done > 0 && come >= 1) {
-        const first = !held[newer].held
-        take(painter, first ? newer : older)
-        number = -1
+      else if (done > 0 && globe.come >= 1) {
+        const first = !globe.held[globe.newer].held
+        take(painter, first ? globe.newer : older)
+        globe.number = -1
         if (first) return
-        const again = held[older].lap !== held[newer].lap && held[older].aim === held[newer].aim
-        newer = older
-        come = 0
-        comes = again ? Math.max(frame.dissolve, taken) : next.rough ? TURNING_SECONDS : taken
+        const again = globe.held[older].lap !== globe.held[globe.newer].lap && globe.held[older].aim === globe.held[globe.newer].aim
+        globe.newer = older
+        globe.come = 0
+        globe.comes = again ? Math.max(frame.dissolve, globe.taken) : globe.turning && globe.byHand ? TURNING_SECONDS : globe.taken
       }
     }
-    if (number < 0) {
+    if (globe.number < 0) {
+      globe.turning = turnedAway
       if (turnedAway) {
-        by.fill(NaN)
-        begin(painter, frame, view, frame.lap, lens, WIDER_TURNING * reach, TURNING_SHARE)
-      } else if (changed(frame, view, lens, painter.place) || held[newer].rough) begin(painter, frame, view, frame.lap, lens, WIDER * reach, 1)
+        globe.by.fill(NaN)
+        beginFor(painter, frame, view, lens, asideX, asideY, reach, pixels, WIDER_TURNING, (TURNING_SHARE * WIDER_TURNING / WIDER) ** 2)
+      } else if (changed(frame, view, lens, painter.place) || globe.held[globe.newer].rough) beginFor(painter, frame, view, lens, asideX, asideY, reach, pixels, WIDER, 1)
     }
+  }
+  function noteView ({ last }: Globe, { views: [view], aim, lap }: EarthFrame) {
+    last.turn.set(view.turn)
+    last.eye.set(view.eye)
+    last.aim = aim
+    last.lap = lap
   }
 
   // The camera a picture is seen by now: its own lap's, or, of another aim, the one it was painted by, its lens too
@@ -360,7 +476,7 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
    */
   function draw (painter: EarthPainter | null, frame: EarthFrame, whole: boolean, lens: number, asideX: number, asideY: number, layers: BodyLayers) {
     // How much wider than the lens a picture about its axis has to be
-    const reach = 1 + Math.max(Math.abs(asideX) * height / width, Math.abs(asideY)) / lens
+    const reach = 1 + Math.max(Math.abs(asideX) * globe.height / globe.width, Math.abs(asideY)) / lens
     const ready = painter !== null && !painter.lost && painter.ready(whole)
     let share = 1
     if (whole) {
@@ -368,49 +484,77 @@ function createEarthPass (gl: WebGL2RenderingContext, build: ProgramBuild | null
       // This lap's picture, and while it comes in the last one's
       for (let at = 0; at < (frame.arrived < 1 ? 2 : 1); at++) {
         begin(painter, frame, frame.views[at], frame.lap - at, lens, reach, 1)
-        painter.paint(number, Infinity)
+        painter.paint(globe.number, Infinity)
         take(painter, at)
       }
-      number = -1
-      newer = 0
+      globe.number = -1
+      globe.newer = 0
       share = frame.arrived
-      come = 1
-      by.fill(NaN)
+      globe.come = 1
+      globe.by.fill(NaN)
     } else {
       if (ready) follow(painter, frame, lens, asideX, asideY, reach)
-      if (!held[newer].held) return false
-      if (come < 1) come = comes > 0 ? Math.min(come + frame.dt / comes, 1) : 1
-      share = come
+      noteView(globe, frame)
+      if (!globe.held[globe.newer].held) return false
+      if (globe.come < 1) globe.come = globe.comes > 0 ? Math.min(globe.come + frame.dt / globe.comes, 1) : 1
+      share = globe.come
     }
+    const { look } = frame
     layers.openNear()
     gl.useProgram(program)
-    setUniform2f(gl, u.target, width, height)
+    setUniform2f(gl, u.target, globe.width, globe.height)
     setUniform2f(gl, u.shares, share, 1 - share)
-    setUniform2f(gl, u.at, newer, 1 - newer)
+    setUniform2f(gl, u.at, globe.newer, 1 - globe.newer)
     setUniform2f(gl, u.aside, asideX, asideY)
-    put4(gl, u.earthLens, 'wide', lens * width / height, 'tall', lens, 'lift', liftOf(frame), 'light', frame.light)
-    lay(0, held[newer], frame, lens)
-    if (share < 1) lay(1, held[1 - newer], frame, lens)
+    put4(gl, u.earthLens, 'wide', lens * globe.width / globe.height, 'tall', lens, 'lift', liftOf(frame), 'light', frame.light)
+    put3(gl, u.earthDay, 'unit', 1 / frame.km, 'contrast', frame.look.earthContrast, 'tints', 0)
+    setUniform3f(gl, u.sunlit, frame.sunlit[0], frame.sunlit[1], frame.sunlit[2])
+    gl.uniform1i(u.shades, frame.shades)
+    if (frame.shades !== 0) gl.uniform1i(u.star, frame.star)
+    if (frame.count > 0) {
+      gl.uniform1i(u.count, frame.count)
+      gl.uniform4fv(u.others, frame.others)
+    }
+    lay(0, globe.held[globe.newer], frame, lens)
+    if (share < 1) lay(1, globe.held[1 - globe.newer], frame, lens)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+    // Over the whole layer of the bodies, whatever part of the picture they take
+    if (frame.behind && look.earthAir > 0 && layers.openTint()) {
+      if (edgeAir !== look.earthAir || edgeOzone !== look.earthOzone) {
+        edgeAir = look.earthAir
+        edgeOzone = look.earthOzone
+        layAirEdge(edge, edgeAir, edgeOzone)
+        gl.uniform4fv(u.edge, edge)
+      }
+      gl.uniform1i(u.before, frame.before)
+      put3(gl, u.earthDay, 'unit', 1 / frame.km, 'contrast', look.earthContrast, 'tints', 1)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+    }
     layers.close()
     return true
   }
 
   /** The Earth is off: its pictures are of no use to the next one shown */
   function rest () {
-    for (const picture of held) picture.held = false
-    number = -1
-    come = 1
-    by.fill(NaN)
+    for (const set of views.sets) {
+      for (const picture of set.held) picture.held = false
+      set.number = -1
+      set.come = 1
+      set.by.fill(NaN)
+    }
   }
 
   function dispose () {
     gl.deleteProgram(program)
-    for (const texture of [pictures, sent]) gl.deleteTexture(texture)
-    for (const buffer of [picturesBuffer, sentBuffer]) gl.deleteFramebuffer(buffer)
+    for (const { pictures, picturesBuffer } of views.sets) {
+      gl.deleteTexture(pictures)
+      gl.deleteFramebuffer(picturesBuffer)
+    }
+    gl.deleteTexture(sent)
+    gl.deleteFramebuffer(sentBuffer)
   }
 
-  return { resize, draw, rest, dispose }
+  return { open, draw, rest, dispose }
 }
 
 type EarthPass = NonNullable<ReturnType<typeof createEarthPass>>
@@ -458,7 +602,7 @@ export function createEarthBody (gl: WebGL2RenderingContext, parallel: KHR_paral
       if (!pass) return LEFT
       let painter: EarthPainter | null = null
       for (let at = 0; at < painters.length; at++) if (painters[at].place === earth.place) painter = painters[at]
-      pass.resize(camera.width, camera.height)
+      pass.open(camera.second, camera.width, camera.height)
       const lens = earth.lens / camera.zoom
       const tangent = 2 * lens / camera.height
       return pass.draw(painter, earth, camera.whole, lens, (camera.width / 2 - camera.axisX) * tangent, (camera.axisY - camera.height / 2) * tangent, layers) ? LAID : painter ? LEFT : WAITS

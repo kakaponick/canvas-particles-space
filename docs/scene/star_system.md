@@ -24,9 +24,9 @@ Checked: `scripts/laws/system.mjs`, "A star system is written one way"; the audi
 - Its Radius is the surface's own, in the main hole's shadow radii, and the rim it is seen at is farther out (`steadDepth`, `steadRim` of `hole_stead.ts`, where the floor at 1.5 r_s stands with its yes). `layStead` hands both to what takes matter, hides, lights the sheet or lays lines there.
 - `system_motion.ts` flies no body in a stead (`STEAD_MAIN`, `STEAD_SECOND` in `taken`): the hole pulls, bends light and takes matter for it. What the list has going round it goes round the centre.
 - **What a horizon shows, a surface does not**: no photon ring is laid or fed round a hole whose stead holds a body (`layRing`), and of the traced disc in the main stead's plane a pixel shows what its ray crosses before it meets the surface (`u_discSurface`).
-- A stead counts while its hole has a size (`steadOf`); with none the body goes on its orbit. One body to a stead: the reader refuses a second.
+- A stead counts while its hole has a size (`steadOf`); with none the body goes on its orbit, but a real Earth that is the list's first stands as a hole of its own Mass would (`STANDS_FIRST`). One body to a stead: the reader refuses a second.
 
-**Face** (`face`) says what draws it: a star or a world by its Temperature, a neutron star ([neutron_star.md](neutron_star.md)), a planet that wears a map ([planet.md](planet.md)), a star seen near ([sun.md](sun.md)), or a neighbour star that feeds what it goes round ([neighbour_star.md](neighbour_star.md)), whose lobe holds its Radius in. A face's look is settings of the scene, one look for every body that wears it, and gates on the list: `'starSystem=neutron'` is open while a body has that face (`readGate`).
+**Face** (`face`) says what draws it: a star or a world by its Temperature, a neutron star ([neutron_star.md](neutron_star.md)), a planet that wears a map ([planet.md](planet.md)), a star seen near ([sun.md](sun.md)), the real Earth ([earth.md](earth.md)), painted by a painter of its own for one row, or a neighbour star that feeds what it goes round ([neighbour_star.md](neighbour_star.md)), whose lobe holds its Radius in. A face's look is settings of the scene, one look for every body that wears it, and gates on the list: `'starSystem=neutron'` is open while a body has that face (`readGate`).
 
 Changes with it, for a new face:
 

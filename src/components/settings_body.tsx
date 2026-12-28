@@ -400,9 +400,9 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="earth">
-          {/* The Earth from a spacecraft: its light, whose maps it wears, how fast it flies; where the camera is and looks, the sun,
-            what stands over the ground; then the flight's round, the lens, and how its camera prints the light */}
-          <SettingSlider field="earth" />
+          {/* The look of the list's real Earth: whose camera sees it, whose maps it wears, how fast it flies; where the camera is and looks,
+            the sun, what stands over the ground; then the flight's round, the lens, and how its camera prints the light */}
+          <SettingSlider field="earthFlight" />
           <SettingSlider field="earthPlace" />
           <SettingSlider field="earthTime" />
           <SettingsGroup label="Camera">

@@ -29,7 +29,8 @@ const OFF_MIDDLE = 0.4
 const LOOKED_ASIDE = 30
 
 // What a star system's list turns on: a body in it; a neutron star, and one in the hole's place; a neighbour star, and one that feeds
-// what stands at the centre, whose gas the composite's layers hold (another's lies among the bodies); a planet with a map; a star seen near
+// what stands at the centre, whose gas the composite's layers hold (another's lies among the bodies); a planet with a map; a star seen
+// near; the real Earth, and more than one
 const LIST = 1
 const NEUTRON = 2
 const NEUTRON_STEAD = 4
@@ -37,17 +38,20 @@ const DONOR = 8
 const DONOR_CENTRE = 16
 const PLANET = 32
 const SUN = 64
+const EARTH = 128
+const EARTHS = 256
 const feedsCentre = (written: string) => {
   const bodies = readStarSystem(written)
   return bodies.some(({ face, stead, round }) => face === 'donor' && stead === 'orbit' && (round === '' || bodies.some(body => body.name === round && body.stead !== 'orbit')))
 }
 const listOpens = (written: string) => written === '' ? 0
   : LIST + (hasFace(written, 'neutron') ? NEUTRON : 0) + (bodyInStead(written, 'main')?.face === 'neutron' ? NEUTRON_STEAD : 0) +
-    (hasFace(written, 'donor') ? DONOR : 0) + (feedsCentre(written) ? DONOR_CENTRE : 0) + (hasFace(written, 'planet') ? PLANET : 0) + (hasFace(written, 'sun') ? SUN : 0)
+    (hasFace(written, 'donor') ? DONOR : 0) + (feedsCentre(written) ? DONOR_CENTRE : 0) + (hasFace(written, 'planet') ? PLANET : 0) + (hasFace(written, 'sun') ? SUN : 0) +
+    (hasFace(written, 'earth') ? EARTH : 0) + (readStarSystem(written).filter(({ face }) => face === 'earth').length > 1 ? EARTHS : 0)
 // A list that turns on as much, for the rules shared with the scene
-const LISTS = Array.from({ length: LIST + NEUTRON + NEUTRON_STEAD + DONOR + DONOR_CENTRE + PLANET + SUN + 1 }, (_, opens) => opens === 0 ? '' : starSystemText([
+const LISTS = Array.from({ length: LIST + NEUTRON + NEUTRON_STEAD + DONOR + DONOR_CENTRE + PLANET + SUN + EARTH + EARTHS + 1 }, (_, opens) => opens === 0 ? '' : starSystemText([
   { name: 'A', face: opens & NEUTRON_STEAD ? 'neutron' : 'plain', stead: opens & NEUTRON_STEAD ? 'main' : 'orbit' }, { name: 'B', face: opens & NEUTRON ? 'neutron' : 'plain' },
-  { name: 'C', face: opens & PLANET ? 'planet' : 'plain' }, { name: 'D', face: opens & SUN ? 'sun' : 'plain' }
+  { name: 'C', face: opens & PLANET ? 'planet' : 'plain' }, { name: 'D', face: opens & SUN ? 'sun' : 'plain' }, { name: 'E', face: opens & EARTH ? 'earth' : 'plain' }
 ]))
 
 // Expansion's answer where space shrinks: on, as where it grows, and the hole may go out of sight
@@ -60,7 +64,7 @@ const SHRINKS = 2
 export const OPENERS: Readonly<Record<string, (value: unknown) => boolean | number>> = {
   ...Object.fromEntries([
     'blackHoleSize', 'blackHoleFormed', 'lensingEnabled', 'lensingFormed', 'cameraFall', 'neutronTwist', 'neutronLoopLight', 'neutronBeam', 'companionSize',
-    'blackHoleSpin', 'blast', 'star', 'supernova', 'dustVolume', 'dustDims', 'dustStarlight', 'dustCore', 'earth', 'galaxy', 'cluster', 'nebula',
+    'blackHoleSpin', 'blast', 'star', 'supernova', 'dustVolume', 'dustDims', 'dustStarlight', 'dustCore', 'galaxy', 'cluster', 'nebula',
     'flowTrace', 'gridRide', 'gridFrontPhotons', 'gridPhotonCount', 'gridBeams', 'gridFrontField', 'gridFrontFieldLine', 'lightPath', 'lightPathStraight',
     'spinAxisLine', 'dragRings', 'fieldLines', 'orbitCount', 'shape', 'shapeShare', 'cameraMoveIn', 'fieldEnabled', 'gridHorizon'
   ].map(key => [key, on])),
@@ -133,7 +137,9 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
   add('neutron', (answers.starSystem & NEUTRON) > 0)
   add('sun', (answers.starSystem & SUN) > 0)
   add('pulsar', (answers.starSystem & NEUTRON) > 0 && is('neutronBeam'))
-  add('planet', (answers.starSystem & PLANET) > 0)
+  // (a second real Earth wears a planet's map, and so does one behind a hole or in its stead)
+  const earth = (answers.starSystem & EARTH) > 0
+  add('planet', (answers.starSystem & (PLANET | EARTHS)) > 0 || (earth && is('blackHoleSize')))
   add('photons', is('gridFrontPhotons') && is('gridPhotonCount'))
   add('beams', is('gridBeams'))
   add('fieldRing', is('gridFrontField') && is('gridFrontFieldLine'))
@@ -176,7 +182,7 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
     add('supernovaThreads', blast[1] === '1')
     add('supernovaDust', dust || dustLit)
     add('donor', (answers.starSystem & DONOR) > 0)
-    add('earth', is('earth'))
+    add('earth', earth)
   }
   // The traced disc is drawn while the camera sees the hole, and a blast,
   // laid into the layers, while it sees the centre the hole rests at. The settings alone do not tell where a
@@ -190,7 +196,7 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
   if (apart || answers.expansion === SHRINKS) seen.push({ holeSeen: false, centreSeen: true })
   if (apart) seen.push({ holeSeen: true, centreSeen: false })
   for (const { holeSeen, centreSeen } of seen) {
-    const layers = (centreSeen && blown) || (hole && (answers.starSystem & DONOR_CENTRE) > 0) || dust || is('earth')
+    const layers = (centreSeen && blown) || (hole && (answers.starSystem & DONOR_CENTRE) > 0) || dust || earth
     // A galaxy or a cluster round a hole is parted by it where it reaches before it, which its place and size tell, not these
     const parts = (is('galaxy') || is('cluster')) && hole
     for (const layered of (dustLit || parts) && !layers ? EITHER : [layers]) {
@@ -198,8 +204,7 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
       for (const lit of centreSeen ? echo : [false]) {
         for (const moves of holeSeen && centreSeen ? moving : [false]) {
           for (const paired of two) {
-            // Round the Earth, lighter than a hole of its size, the disc's flows stay strokes
-            const variant = compositeVariant(is('starTelescope'), falls, layered, holeSeen && disc && !is('earth'), lit, moves, kerr, paired)
+            const variant = compositeVariant(is('starTelescope'), falls, layered, holeSeen && disc, lit, moves, kerr, paired)
             // 0 is every renderer's own
             if (variant > 0) variants.add(variant)
           }

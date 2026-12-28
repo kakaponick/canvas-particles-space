@@ -1,18 +1,28 @@
-// The real Earth (Earth's Light above 0), a body of the scene in the hole's stead: its size, mass and pull on the field, how the
-// camera flies round it and where the sun stands, each frame. earth_painter.ts paints its picture on a canvas of its own, by the
-// globe's laws a film draws by (globe_draw.ts), and earth_pass.ts lays it into the scene.
+// The real Earth, a row of the star system's list (Face "earth" of star_system.ts): how the camera flies round it, how it is turned
+// and where the sun stands, each frame. Its place, its radius and its mass are its row's. earth_painter.ts paints its picture on a
+// canvas of its own, by the globe's laws a film draws by (globe_draw.ts), and earth_pass.ts lays it into the scene. The painter is
+// one, so of several such rows the one the camera is nearest is painted and the others wear a planet's map (chooseGlobe of
+// system_light.ts).
 //
-// - The scene's resting camera is the spacecraft as the flight starts, so the field comes on from where it looks. The Earth's middle
-//   stands Black Hole Depth from it, below its sight, which makes the Earth Height a length of the scene, and the Earth is the unit
-//   of every length counted in the hole's radii. The lens is Earth's Lens (focalOf in camera_pose.ts), and the flight carries the
-//   camera round that middle under the viewer's own turns and moves (carryCamera).
+// - The flight (Camera, `earthFlight`) is a camera that goes round the row. The scene's resting camera is the spacecraft as the flight starts, so
+//   the field comes on from where it looks. The Earth's middle stands Black Hole Depth from it, below its sight, which makes Earth
+//   Height a length of the scene and gives every other length its size through the row's Radius. The lens is Earth's Lens (focalOf in
+//   camera_pose.ts). The flight carries the camera round that middle under the viewer's own turns and moves (carryCamera), and goes
+//   with the row wherever its orbit takes it (rideRow).
+// - With no hole the list's first row is the centre: an Earth there is the main body, by its own mass, for the field's matter too
+//   (layStead of hole_stead.ts). On an orbit it is a body like any other.
 // - The camera flies free: round the Earth's middle on a circle, a whole turn in the time gravity gives its height (92.7
 //   minutes at 419 km), while the Earth turns under it once in a sidereal day. The lens keeps its angle to the way it flies, as a
 //   station's window does, and the sun stands still among the stars.
 // - The field's matter falls to it by the same G M on the same clock, so what circles at the camera's height keeps beside it. The
 //   air takes what falls EARTH_BURNS up. What passes behind the Earth is hidden and what enters its shadow goes dark
 //   (step_ball.ts).
-// - Earth's Time runs all of that: 1 as in life, 0 a camera that stands still over its place, and nothing pulled.
+// - While the camera flies, Earth's Time is the clock of all the scene: the world's light is laid so that the row's own mass turns
+//   what circles it as many times faster than in life (1 as in life, 0 a camera that stands still over its place, and nothing
+//   pulled). So a row as light as the Earth is beside its size has nature's light, 38 000 times what skims the ground, and a heavier
+//   one a slower light. With no flight the clock is the scene's, and the Earth turns by what its mass makes of it.
+// - The list's stars light it: the one that throws the most on it is the painter's sun, where it stands. With none the sun is told
+//   by two angles over the ground the flight starts from, and it lights the other worlds of the list too.
 // - Past Stretch kilometres the ground is back where the flight started, its last picture giving way to the first: a place's fine
 //   maps end some way on. A lap's picture flies on along its own way while it goes, and so do the camera and the matter: the Earth
 //   alone is turned back under them.
@@ -25,14 +35,27 @@
 // - the air takes matter whole at one height and leaves no light of it, where a grain burns over the last 30 km as a meteor, and it
 //   does not dim matter seen through its edge. It holds outside the lowest 100 km: 7 pixels at the limb from a station's height.
 //   Nature's would be a law of a meteor's heat for each falling grain, and the air's thickness along each stroke's line of sight.
+//
+// And by the same word on 28.12.2026:
+// - a picture has one sun, a point, seen from the ground under the camera. It leaves out a second star's light and how the way to the
+//   star changes over the ground. It holds while one star gives nearly all the light from farther than some 60 of the Earth's radii,
+//   where the way changes by a degree. Nature's would be the air's and the clouds' march once more a star, a picture's whole time;
+// - the ball is painted by rays its own mass does not bend. It holds while its Schwarzschild radius is under a thousandth of its
+//   radius: past it the edge stands a tenth of a degree wide of its place. Nature's would be the turn of each ray in the painter
+//   (faceTurn of system_shaders.ts), some 2 % of a picture's time.
 import type { SimulationSettings } from './simulation_presets'
 import { cameraPose, focalOf, type CameraLaid } from './camera_pose'
-import { DEGREE, EARTH_DAY, EARTH_GM, EARTH_KM, SHADOW_RADII, type World } from './units'
+import { starLight } from './black_body'
+import { createSceneColor } from './scene_color'
+import { SYSTEM_MOST, flownEarth, readStarSystem, type SystemBody } from './star_system'
+import { DEGREE, EARTH_DAY, EARTH_GM, EARTH_KM, LIGHT_KM_S, LIGHT_SPEED, SHADOW_RADII, SUN_KELVIN, lifeSizeBy, type World } from './units'
 
 const FULL_TURN = 2 * Math.PI
 
 /** What the camera flies over: the maps the Earth wears there (earth_places.ts), in the order of the setting */
 export const EARTH_PLACES = ['whole Earth', 'Nile', 'Pacific'] as const
+/** Whose camera sees it, in the order of the setting: the scene's own, or the spacecraft's that flies round it */
+export const EARTH_CAMERAS = ['the scene\'s', 'a spacecraft\'s'] as const
 /** How finely a ray goes through the clouds' volume; the first leaves them out */
 export const EARTH_CLOUDS = ['none', 'quick', 'fine', 'finest'] as const
 
@@ -42,15 +65,18 @@ export const EARTH_LOWEST = 120
  *  and 70 (Ceplecha and others 1998) */
 export const EARTH_BURNS = 80
 
-// The world's light is no slower than this many times what skims the ground, on the picture's clock: matter falls by Newton's law to
-// a ten-thousandth. In life it is 38 000 times, whose energies a card's 32-bit numbers would not tell from rest (boundTo in
-// step_laws.ts)
-const LIGHT_LEAST = 100
+// The Earth's own Schwarzschild radius over its radius: no row is lighter for its size, or light would outrun nature's
+const EARTH_DEEP = 2 * EARTH_GM / (LIGHT_KM_S * LIGHT_KM_S * EARTH_KM)
+/** The Mass of a row a Radius of 1 wide under whose flight light goes 100 times as fast as what skims the ground, on the picture's clock:
+ *  matter falls by Newton's law to a ten-thousandth. In life it is 38 000 times, whose energies a card's 32-bit numbers would not
+ *  tell from rest (boundTo in step_laws.ts) */
+export const EARTH_MATTER_MASS = 0.00052
 // The camera of a flight that starts over goes back in the scene too once it is past this many radians, or it would leave the field,
 // which is made ahead of where it started
 const CARRIED_MOST = 0.35
-// The least share of a hole's mass its pull is told as, against a division by none: Earth's Time 0
+// The least share of a hole's mass its pull is told as, against a division by none: Earth's Time 0; and the least Radius
 const MASS_LEAST = 1e-12
+const RADIUS_LEAST = 1e-6
 
 /** The settings a picture takes as they are, by the store's keys */
 export const EARTH_LOOK = [
@@ -71,6 +97,11 @@ export interface EarthView {
 }
 
 export interface EarthFrame {
+  /** Its row in the list, -1 while the scene has no real Earth to paint: the flight's, or the one the camera is nearest */
+  row: number
+  /** Whether the scene's camera flies round it; whether it is the main body, in the place of a hole that is not there */
+  flies: boolean
+  central: boolean
   /** Radians a second of life the flight goes round the Earth's middle */
   rate: number
   /** Its light, a multiple of the picture's own; 0 none, and no Earth */
@@ -99,12 +130,35 @@ export interface EarthFrame {
   aimed: Float64Array
   /** The frame's seconds */
   dt: number
-  /** As it stands in the scene: its radius, CSS pixels at its distance; kilometres a unit of the scene; the share of the mass of a
-   *  hole whose shadow is that wide; and how far from its middle it takes matter, in its radii */
+  /** As it stands in the scene: its radius, CSS pixels at the pivot's distance, and in Schwarzschild radii of the hole; the shadow's
+   *  radius its row's Radius counts in, the same pixels; kilometres a unit of the scene; its share of the hole's mass; how far
+   *  from its middle it takes matter, in shadow radii */
   radius: number
+  size: number
+  shadow: number
   unit: number
+  /** Kilometres a Schwarzschild radius of the hole is (lifeSizeBy), worked out for a row `measured` of them wide */
+  km: number
+  measured: number
   mass: number
   takes: number
+  /** Seconds of life a second of the scene is, and the share of its light's speed that is the same speed in life's */
+  clock: number
+  slower: number
+  /** Where its middle is seen, from the camera, right, down and ahead, scene units (chooseGlobe of system_light.ts) */
+  middle: Float64Array
+  /** What the list's light law tells of it (layOthers of system_light.ts): the others from its middle in the camera's frame and their
+   *  radii, four numbers each, in Schwarzschild radii of the hole; how many; a bit for each that may stand before the star; and the
+   *  star's place among them, -1 while the sun is told by its angles */
+  others: Float32Array
+  count: number
+  shades: number
+  star: number
+  /** Whether any of them is seen behind the Earth, and a bit for each that is seen before it */
+  behind: boolean
+  before: number
+  /** How bright and of what colour its light is there, over the Sun's at its worlds' own distance */
+  sunlit: Float32Array
   /** How far the flight has carried the camera round it, radians, and how many times the camera went back */
   carried: number
   returns: number
@@ -112,7 +166,9 @@ export interface EarthFrame {
    *  down to the ground; as the flight starts, and now, the viewer's turns with it */
   head: Float64Array
   held: Float64Array
-  /** Its axis, to the north, and the way to the sun, along the scene's own axes */
+  /** Its own directions along the scene's axes, three numbers each: 0 degrees east on the equator, 90 degrees east, the north pole;
+   *  and the way to the sun told by its angles */
+  axes: Float64Array
   north: Float64Array
   sun: Float64Array
   work: Float64Array
@@ -123,10 +179,13 @@ const createView = (): EarthView => ({ turn: new Float64Array([1, 0, 0, 0, 1, 0,
 export function createEarthFrame (): EarthFrame {
   const look = {} as EarthLook
   for (const key of EARTH_LOOK) look[key] = 0
+  const axes = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, -1])
   return {
+    row: -1, flies: false, central: false, size: 1, shadow: 0, km: 1, measured: NaN, clock: 0, slower: 1, middle: new Float64Array(3), others: new Float32Array(4 * SYSTEM_MOST), count: 0,
+    shades: 0, star: -1, behind: false, before: 0, sunlit: new Float32Array([1, 1, 1]), axes,
     light: 0, place: 0, look, lens: 1, run: 0, aim: 0, cut: false, lap: 0, arrived: 1, dissolve: 0, flown: 0, lapTakes: Infinity, views: [createView(), createView()],
-    aimed: new Float64Array(5).fill(NaN), dt: 0, radius: 0, unit: 1, mass: 0, takes: 1, carried: 0, rate: 0, returns: 0, head: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
-    held: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), north: new Float64Array([0, 0, -1]), sun: new Float64Array([0, 0, -1]), work: new Float64Array(42)
+    aimed: new Float64Array(6).fill(NaN), dt: 0, radius: 0, unit: 1, mass: 0, takes: 1, carried: 0, rate: 0, returns: 0, head: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
+    held: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), north: axes.subarray(6), sun: new Float64Array([0, 0, -1]), work: new Float64Array(42)
   }
 }
 
@@ -146,9 +205,9 @@ function turnAbout (v: Float64Array, at: number, cos: number, sin: number) {
 
 /**
  * Lays what a flight `life` seconds of life past its start goes by into `work`, along the axes of the Earth, which turns under it: 0
- * up from the ground, 3 the way flown, 6 to its right, 9 the sun.
+ * up from the ground, 3 the way flown, 6 to its right, 9 the sun its angles tell. `rate`: radians a second of life it goes round.
  */
-function layFlight (work: Float64Array, state: SimulationSettings, life: number) {
+function layFlight (work: Float64Array, state: SimulationSettings, life: number, rate: number) {
   const lat = state.earthLatitude * DEGREE
   const lon = state.earthLongitude * DEGREE
   const course = state.earthCourse * DEGREE
@@ -172,7 +231,7 @@ function layFlight (work: Float64Array, state: SimulationSettings, life: number)
   const climbs = Math.sin(state.earthSunUp * DEGREE)
   const toNorth = level * Math.cos(azimuth)
   const toEast = level * Math.sin(azimuth)
-  const angle = earthRate(earthHeightOf(state)) * life
+  const angle = rate * life
   const c = Math.cos(angle)
   const s = Math.sin(angle)
   work[0] = upX * c + wayX * s
@@ -196,14 +255,14 @@ function layFlight (work: Float64Array, state: SimulationSettings, life: number)
 
 /**
  * How the lens is held over the ground, into `head`: its right, down and ahead, row after row, each along the way flown, to its right
- * and down.
+ * and down. `down`: degrees under the level it looks; with no flight the resting camera has the place told in its middle, 90.
  */
-export function layEarthHead (head: Float64Array, state: SimulationSettings) {
+export function layEarthHead (head: Float64Array, state: SimulationSettings, down = state.earthDown) {
   const aside = (state.earthHeading - state.earthCourse) * DEGREE
   const ca = Math.cos(aside)
   const sa = Math.sin(aside)
-  const cd = Math.cos(state.earthDown * DEGREE)
-  const sd = Math.sin(state.earthDown * DEGREE)
+  const cd = Math.cos(down * DEGREE)
+  const sd = Math.sin(down * DEGREE)
   // Rolled the way the clock does not go, as a film's globe is
   const cr = Math.cos(-state.earthRoll * DEGREE)
   const sr = Math.sin(-state.earthRoll * DEGREE)
@@ -223,12 +282,13 @@ export function layEarthHead (head: Float64Array, state: SimulationSettings) {
 
 /**
  * Lays where the camera is `life` seconds of life past its start into `view`. `held`: how it is held, as layEarthHead tells it, and
- * `middleX`, `middleY`, `middleZ` where the Earth's middle stands from it, right, down and ahead, kilometres.
+ * `middleX`, `middleY`, `middleZ` where the Earth's middle stands from it, right, down and ahead, kilometres. `rate`: layFlight's.
  */
 export function layEarthView (
-  view: EarthView, work: Float64Array, state: SimulationSettings, held: ArrayLike<number>, middleX: number, middleY: number, middleZ: number, life: number
+  view: EarthView, work: Float64Array, state: SimulationSettings, held: ArrayLike<number>, middleX: number, middleY: number, middleZ: number, life: number,
+  rate = earthRate(earthHeightOf(state))
 ) {
-  layFlight(work, state, life)
+  layFlight(work, state, life, rate)
   const { turn, eye, sun } = view
   for (let column = 0; column < 3; column++) {
     // The camera's right, up and toward it along the way flown, to its right and up from the ground there
@@ -247,14 +307,14 @@ export function layEarthView (
   eye[2] = middleZ * raised
 }
 
-// Along the scene's axes, what is told along the way flown, to its right and down where the flight stands
-function toScene ({ head, carried }: EarthFrame, out: Float64Array, way: number, side: number, down: number) {
+// Along the scene's axes, into `out` from `o` on, what is told along the way flown, to its right and down where the flight stands
+function toScene ({ head, carried }: EarthFrame, out: Float64Array, o: number, way: number, side: number, down: number) {
   // Along those the flight started by, then along the lens's then
   const c = Math.cos(carried)
   const s = Math.sin(carried)
   const wayFirst = way * c - down * s
   const downFirst = down * c + way * s
-  for (let row = 0; row < 3; row++) out[row] = head[3 * row] * wayFirst + head[3 * row + 1] * side + head[3 * row + 2] * downFirst
+  for (let row = 0; row < 3; row++) out[o + row] = head[3 * row] * wayFirst + head[3 * row + 1] * side + head[3 * row + 2] * downFirst
 }
 
 // The product of two turns, rows of `work` from `a` and `b` on, into those from `to` on
@@ -266,65 +326,109 @@ function join (work: Float64Array, a: number, b: number, to: number) {
   }
 }
 
+/** Lays the measures of the row `body` by the shadow's radius laid before (frame.shadow), `depth` scene units a CSS pixel at the pivot */
+export function measureEarth (frame: EarthFrame, body: SystemBody, brightness: number, depth: number) {
+  const wide = Math.max(body.radius, RADIUS_LEAST)
+  frame.light = body.light * brightness
+  frame.size = wide * SHADOW_RADII
+  frame.mass = Math.max(body.mass, EARTH_DEEP * frame.size)
+  frame.slower = Math.sqrt(EARTH_DEEP * frame.size / frame.mass)
+  frame.radius = frame.shadow * wide
+  if (frame.size !== frame.measured) {
+    frame.measured = frame.size
+    frame.km = lifeSizeBy(EARTH_KM, frame.size).km
+  }
+  frame.unit = frame.km * SHADOW_RADII / (frame.shadow * depth)
+}
+
+// How many times a second of the scene what skims the row's ground goes its radius, of light that goes `light` a second and a row `radius`
+// wide in the same measure, over how many it does in life
+const clockBy = (light: number, radius: number, mass: number, size: number) => light * Math.sqrt(0.5 * mass / size) / radius / earthRate(0)
+
+/** Seconds of life in a second of the scene for the row `body`: Earth's Time while the camera flies round it, else what its mass makes of it */
+export function earthClock (state: Pick<SimulationSettings, 'earthFlight' | 'earthTime' | 'blackHoleSize' | 'gridLatticeUnit' | 'systemSpeed'>, body: SystemBody) {
+  if (state.earthFlight > 0) return state.earthTime
+  const size = Math.max(body.radius, RADIUS_LEAST) * SHADOW_RADII
+  // Light and the row's radius both as shares of the frame's short side
+  const wide = (state.blackHoleSize > 0 ? state.blackHoleSize / 100 : state.gridLatticeUnit) * size / SHADOW_RADII
+  return clockBy(LIGHT_SPEED, wide, Math.max(body.mass, EARTH_DEEP * size), size) * state.systemSpeed
+}
+
 /**
- * The first stage of advance (scene.ts) after its clocks: flies the camera on by the frame's `dt` seconds and lays how the Earth
- * stands in the scene, its middle `pivot` units from the resting camera, for a frame `width` by `height` CSS pixels. Quickens the world's light
- * where matter would near it.
+ * The first stage of advance (scene.ts) after its clocks: lays which row is the real Earth and flies the camera on round it by the
+ * frame's `dt` seconds, its middle `pivot` units from the resting camera, for a frame `width` by `height` CSS pixels. A flight lays the
+ * scene's lengths and the world's light by the row; with none the row stands in the scene's own.
  */
 export function standEarth (frame: EarthFrame, state: SimulationSettings, world: World, dt: number, width: number, height: number, pivot: number) {
-  const stood = frame.light > 0
-  frame.light = state.earth
-  frame.dt = dt
+  const stood = frame.row >= 0
+  const list = readStarSystem(state.starSystem)
+  const first = flownEarth(state)
   const { aimed, work } = frame
-  if (frame.light <= 0) {
+  frame.dt = dt
+  frame.flies = first >= 0 && state.earthFlight > 0
+  // With no hole the list's first row is the centre
+  frame.central = first === 0 && !(state.blackHoleSize > 0)
+  // With no flight it is the row the camera was nearest a frame ago, which chooseGlobe asks anew
+  const row = first >= 0 && !frame.flies && list[frame.row]?.face === 'earth' ? frame.row : first
+  frame.row = row
+  if (row < 0) {
+    frame.light = 0
     aimed[0] = NaN
     frame.cut = stood
     return
   }
+  const { flies } = frame
+  const above = earthHeightOf(state)
+  const focal = focalOf(state, width, height)
+  // A flight's height gives the row its size on the picture, and by its Radius every other length. With none the row's Radius counts
+  // in the hole's shadow, or in the lattice's stand-in for it (moveStarSystem)
+  frame.shadow = flies ? focal * EARTH_KM / (EARTH_KM + above) / Math.max(list[row].radius, RADIUS_LEAST)
+    : (state.blackHoleSize > 0 ? state.blackHoleSize / 100 : state.gridLatticeUnit) * Math.min(width, height)
+  measureEarth(frame, list[row], state.systemBrightness, pivot / focal)
+  frame.takes = (state.earthAir > 0 ? 1 + EARTH_BURNS / EARTH_KM : 1) * list[row].radius
+  if (flies) {
+    frame.clock = state.earthTime
+    // The light by which its mass turns what skims its ground so fast
+    if (frame.clock > 0) world.light *= frame.clock / clockBy(world.light, frame.radius, frame.mass, frame.size)
+    else frame.mass = MASS_LEAST
+  } else frame.clock = clockBy(world.light, frame.radius, frame.mass, frame.size) * state.systemSpeed
   // Aimed anew, or coming on, it starts over the place named
-  frame.cut = aimed[0] !== state.earthLatitude || aimed[1] !== state.earthLongitude || aimed[2] !== state.earthHeight || aimed[3] !== state.earthCourse || aimed[4] !== state.earthPlace
+  frame.cut = aimed[0] !== state.earthLatitude || aimed[1] !== state.earthLongitude || aimed[2] !== state.earthHeight || aimed[3] !== state.earthCourse ||
+    aimed[4] !== state.earthPlace || aimed[5] !== Number(flies)
   if (frame.cut) {
     aimed[0] = state.earthLatitude
     aimed[1] = state.earthLongitude
     aimed[2] = state.earthHeight
     aimed[3] = state.earthCourse
     aimed[4] = state.earthPlace
+    aimed[5] = Number(flies)
     frame.run = 0
     frame.returns = 0
     frame.aim++
   } else {
-    frame.run += dt * state.earthTime
+    frame.run += dt * frame.clock
   }
   frame.place = Math.round(state.earthPlace)
   for (let i = 0; i < EARTH_LOOK.length; i++) frame.look[EARTH_LOOK[i]] = state[EARTH_LOOK[i]]
   frame.dissolve = state.earthDissolve
-  frame.lens = Math.tan(state.earthLens * DEGREE / 2)
-  const above = earthHeightOf(state)
-  const lap = state.earthStretch > 0 ? state.earthStretch / earthPace(above) : Infinity
+  frame.lens = height / 2 / focal
+  frame.rate = flies ? earthRate(above) : 0
+  const lap = flies && state.earthStretch > 0 ? state.earthStretch / earthPace(above) : Infinity
   frame.lapTakes = lap
   frame.lap = Math.floor(frame.run / lap)
   frame.flown = frame.lap > 0 ? frame.run - frame.lap * lap : frame.run
-  frame.arrived = frame.lap > 0 && state.earthTime > 0 && state.earthDissolve > 0 ? Math.min(frame.flown / (state.earthTime * state.earthDissolve), 1) : 1
-  // The body: what skims its ground goes `skims` CSS pixels a second on its clock, which with its radius is its G M
-  const far = EARTH_KM + above
-  frame.unit = far / pivot
-  frame.radius = focalOf(state, width, height) * EARTH_KM / far
-  const skims = earthRate(0) * state.earthTime * frame.radius
-  world.light = Math.max(world.light, LIGHT_LEAST * skims)
-  frame.mass = Math.max(2 * SHADOW_RADII * (skims / world.light) ** 2, MASS_LEAST)
-  frame.takes = state.earthAir > 0 ? 1 + EARTH_BURNS / EARTH_KM : 1
+  frame.arrived = frame.lap > 0 && frame.clock > 0 && state.earthDissolve > 0 ? Math.min(frame.flown / (frame.clock * state.earthDissolve), 1) : 1
   // Round the Earth, the camera comes back to where it started after as many laps as take it past CARRIED_MOST
-  const laps = lap < Infinity ? Math.max(Math.ceil(CARRIED_MOST / (earthRate(above) * lap)), 1) : 1
+  const laps = lap < Infinity ? Math.max(Math.ceil(CARRIED_MOST / (frame.rate * lap)), 1) : 1
   const returns = Math.floor(frame.lap / laps)
   if (returns !== frame.returns) frame.cut = true
   frame.returns = returns
-  frame.rate = earthRate(above)
-  frame.carried = (earthRate(above) * (lap < Infinity ? frame.run - returns * laps * lap : frame.run)) % FULL_TURN
-  layEarthHead(frame.head, state)
-  layFlight(work, state, frame.flown)
-  toScene(frame, frame.north, work[5], work[8], -work[2])
+  frame.carried = (frame.rate * (lap < Infinity ? frame.run - returns * laps * lap : frame.run)) % FULL_TURN
+  layEarthHead(frame.head, state, flies ? state.earthDown : 90)
+  layFlight(work, state, frame.flown, frame.rate)
+  for (let k = 0; k < 3; k++) toScene(frame, frame.axes, 3 * k, work[3 + k], work[6 + k], -work[k])
   toScene(
-    frame, frame.sun, work[9] * work[3] + work[10] * work[4] + work[11] * work[5], work[9] * work[6] + work[10] * work[7] + work[11] * work[8],
+    frame, frame.sun, 0, work[9] * work[3] + work[10] * work[4] + work[11] * work[5], work[9] * work[6] + work[10] * work[7] + work[11] * work[8],
     -(work[9] * work[0] + work[10] * work[1] + work[11] * work[2])
   )
 }
@@ -379,37 +483,94 @@ export function carryCamera (frame: EarthFrame, laid: CameraLaid, later = 0) {
 }
 
 /**
- * A stage of advance (scene.ts), the camera posed: lays what the painter sees the Earth by, and the numbers of the field's step
- * (step_ball.ts) into `step`. `x`, `y`, `z`: the Earth's middle in the scene, whose camera has the pose `pose` and circles a point
- * `pivot` units off.
+ * Takes the flight along with its row, which stands `x`, `y`, `z` CSS pixels at the pivot's distance from where the camera of
+ * `laid` and `pose` was laid to have it: the camera moves by as much, in the scene's own axes, and sees the row where it was to be.
+ * `focal`: CSS pixels.
  */
-export function layEarth (frame: EarthFrame, step: Float32Array, state: SimulationSettings, pose: ArrayLike<number>, x: number, y: number, z: number, pivot: number) {
-  if (frame.light <= 0) {
-    if (step[3] !== 0) step.fill(0)
-    return
+export function rideRow (laid: CameraLaid, pose: Float64Array, x: number, y: number, z: number, focal: number) {
+  const unit = laid.pivot / focal
+  // carryCamera leaves no turn round the pivot, so the camera's own axes before its head turns are the scene's
+  laid.moveRight += x * unit
+  laid.moveUp -= y * unit
+  laid.moveIn += z * unit
+  cameraPose(laid.yaw, laid.pitch, laid.roll, laid.lookYaw, laid.lookPitch, laid.moveRight, laid.moveUp, laid.moveIn, laid.pivot, pose)
+}
+
+/**
+ * Lays the sun of the list for the Earth: the one of the stars of `others` that throws the most light on it (`shine`, two numbers each:
+ * SystemImage of system_light.ts), or, where the row itself holds the light, its own told by the angles. `shades`: which of them
+ * may stand before it.
+ */
+export function sunOfEarth (frame: EarthFrame, others: Float32Array, shine: ArrayLike<number>, shades: number, count: number) {
+  const { sunlit } = frame
+  frame.others = others
+  frame.count = count
+  frame.shades = shades
+  frame.star = frame.row
+  sunlit.fill(1)
+  if (shine[2 * frame.row] > 0) return
+  let most = 0
+  for (let k = 0; k < count; k++) {
+    if (!(shine[2 * k] > 0)) continue
+    const away2 = others[4 * k] ** 2 + others[4 * k + 1] ** 2 + others[4 * k + 2] ** 2
+    const thrown = shine[2 * k] / away2
+    starLight(shine[2 * k + 1], light)
+    const bright = thrown * light.g
+    if (bright <= most) continue
+    most = bright
+    frame.star = k
+    starLight(SUN_KELVIN, white)
+    sunlit[0] = thrown * light.r / white.r
+    sunlit[1] = thrown * light.g / white.g
+    sunlit[2] = thrown * light.b / white.b
   }
-  const { views, work, unit, head, held, sun, flown } = frame
-  const middleX = pose[0] * x + pose[1] * y + pose[2] * (z - pivot) + pose[9]
-  const middleY = pose[3] * x + pose[4] * y + pose[5] * (z - pivot) + pose[10]
-  const middleZ = pose[6] * x + pose[7] * y + pose[8] * (z - pivot) + pose[11]
+}
+const light = createSceneColor()
+const white = createSceneColor()
+
+/**
+ * A stage of advance (scene.ts), the camera posed and the list laid: lays what the painter sees the Earth by, and the numbers of the
+ * field's step (step_ball.ts) into `step`. `pose`: the camera's.
+ */
+export function layEarth (frame: EarthFrame, step: Float32Array, state: SimulationSettings, pose: ArrayLike<number>) {
+  if (frame.row < 0) return
+  const { views, work, head, held, sun, flown, middle, others, star, row: at, rate } = frame
+  // Kilometres a unit of the scene, whose middle is told in them
+  const { unit } = frame
   // How the lens is held now: the scene's turn since the flight started has gone with the way flown, so what is left of the pose is the
   // viewer's
   const c = Math.cos(frame.carried)
   const s = Math.sin(frame.carried)
   for (let row = 0; row < 3; row++) {
-    const at = 3 * row
-    const way = pose[at] * head[0] + pose[at + 1] * head[3] + pose[at + 2] * head[6]
-    const down = pose[at] * head[2] + pose[at + 1] * head[5] + pose[at + 2] * head[8]
-    held[at] = way * c + down * s
-    held[at + 1] = pose[at] * head[1] + pose[at + 1] * head[4] + pose[at + 2] * head[7]
-    held[at + 2] = down * c - way * s
+    const from = 3 * row
+    const way = pose[from] * head[0] + pose[from + 1] * head[3] + pose[from + 2] * head[6]
+    const down = pose[from] * head[2] + pose[from + 1] * head[5] + pose[from + 2] * head[8]
+    held[from] = way * c + down * s
+    held[from + 1] = pose[from] * head[1] + pose[from + 1] * head[4] + pose[from + 2] * head[7]
+    held[from + 2] = down * c - way * s
   }
-  layEarthView(views[0], work, state, held, middleX * unit, middleY * unit, middleZ * unit, flown)
-  if (frame.arrived < 1) layEarthView(views[1], work, state, held, middleX * unit, middleY * unit, middleZ * unit, flown + frame.lapTakes)
-  step[0] = middleX
-  step[1] = middleY
-  step[2] = middleZ
+  layEarthView(views[0], work, state, held, middle[0] * unit, middle[1] * unit, middle[2] * unit, flown, rate)
+  if (frame.arrived < 1) layEarthView(views[1], work, state, held, middle[0] * unit, middle[1] * unit, middle[2] * unit, flown + frame.lapTakes, rate)
+  const listed = star >= 0 && star !== at
+  if (listed) {
+    // From the ground under the camera, in the hole's Schwarzschild radii
+    const far = Math.max(Math.sqrt(middle[0] ** 2 + middle[1] ** 2 + middle[2] ** 2), 1e-9)
+    const x = others[4 * star] + frame.size * middle[0] / far
+    const y = others[4 * star + 1] + frame.size * middle[1] / far
+    const z = others[4 * star + 2] + frame.size * middle[2] / far
+    const away = Math.max(Math.sqrt(x * x + y * y + z * z), 1e-9)
+    for (const view of views) {
+      view.sun[0] = x / away
+      view.sun[1] = -y / away
+      view.sun[2] = -z / away
+    }
+  }
+  step[0] = middle[0]
+  step[1] = middle[1]
+  step[2] = middle[2]
   step[3] = EARTH_KM / unit
-  for (let row = 0; row < 3; row++) step[4 + row] = pose[3 * row] * sun[0] + pose[3 * row + 1] * sun[1] + pose[3 * row + 2] * sun[2]
+  for (let row = 0; row < 3; row++) {
+    step[4 + row] = listed ? (row === 0 ? 1 : -1) * views[0].sun[row] : pose[3 * row] * sun[0] + pose[3 * row + 1] * sun[1] + pose[3 * row + 2] * sun[2]
+  }
   step[7] = state.earthNight
 }

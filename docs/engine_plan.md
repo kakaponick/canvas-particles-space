@@ -11,7 +11,6 @@ The operator alone adds a piece. What a task meets on its way goes where CLAUDE.
 
 | Piece | After | What it gives |
 |---|---|---|
-| 2.6 The real Earth is a row of the list | | The Moon and the Sun past the Earth's edge in one frame |
 | 3.3 One shot over several pods | | A film without cuts shares its frames among pods |
 
 ## Taking a piece
@@ -31,31 +30,6 @@ A piece is one task for one agent in a worktree of its own.
 5. **Done when** is the bar, beside the checks CLAUDE.md gives the change's kind.
 6. The commit that lands it deletes its section and its row, and writes the law it settled into that part's file of
    `docs/scene/`. The last piece's commit deletes this file and the line of `docs/physics_plan.md` that names it.
-
-## 2. Every body is a row of the list
-
-The Earth from a spacecraft holds its place and mass in settings of its own and is drawn on a path of its own. It, a
-neighbour, a blast, a galaxy and a cluster share layers and stand in one frame (`docs/scene/bodies.md`), but a blast and
-the Earth in one place, the centre. The list moves sixteen bodies, lets them pull and lays them by depth, so the Earth
-becomes a row of it, on its orbit or in a hole's stead, with a face of its own
-(`docs/scene/star_system.md`, "A body stands on its orbit or in a hole's stead, and wears a face").
-
-Decided: a row says a body's place and mass, and the settings that said them go in the same piece; the settings of its
-look stay the scene's, one look of a kind. How the panel leads from such a body to its row stands in `docs/ux.md`.
-
-### 2.6 The real Earth is a row of the list
-
-- **Now.** It stands in the main hole's stead, its radius the unit of every length (`layStead`), its mass on a clock of
-  its own (Earth's Time), its camera the scene's (`carryCamera`), under a sun told by two angles. A Moon goes round it
-  as a body of the list; the Sun of its sky is no body.
-- **Target.** A row may be the real Earth: where it stands, its radius and its mass are the row's, and the globe is
-  painted for the one the camera is nearest. The list's star lights it, its angles only where the list holds none. The
-  spacecraft's flight is a camera that goes round a row.
-- **Way.** To prove: that the painter, a context of its own with one place's maps, serves a row that moves and a sun
-  that is a body, a picture a second old laid from the camera's place now as today.
-- **Done when.** One take from low over the Earth holds the Moon and the near Sun (`docs/scene/sun.md`) past its edge: each goes behind
-  the edge and comes out, the Sun's light on the ground goes with it, and the Moon's shadow crosses the ground. The five
-  presets of the Earth draw what they drew.
 
 ## 3. The matter apart from its picture
 

@@ -137,26 +137,27 @@ export interface SystemLayers {
 
 // What one view of a scene holds of its system (docs/render.md, "A view"): the layer its bodies are drawn into, their depth and
 // the side of the centre each is on, the framebuffers over these and over the view's own layers, their size, and what the last
-// frame left in them: whether it drew a system, whether the layer holds its bodies and the pairs' gas over them, and what they bend
-// the sky by
+// frame left in them: whether it drew a system, whether the layer holds its bodies, the pairs' gas over them and the colours of the
+// Earth's air before them, and what they bend the sky by
 export interface SystemSeen {
   layers: SystemLayers
   layer: WebGLTexture | null
   depth: WebGLTexture | null
   side: WebGLTexture | null
-  buffers: Record<'bodies' | 'strokes' | 'lines' | 'trails' | 'sided' | 'beams', WebGLFramebuffer | null>
+  buffers: Record<'bodies' | 'strokes' | 'lines' | 'trails' | 'sided' | 'beams' | 'tint', WebGLFramebuffer | null>
   width: number
   height: number
   shown: boolean
   held: boolean
   gassed: boolean
+  tinted: boolean
   // Whether it is the second view
   second: boolean
   lens: Float32Array | null
 }
 const createSystemSeen = (layers: SystemLayers, second: boolean): SystemSeen => ({
-  layers, layer: null, depth: null, side: null, buffers: { bodies: null, strokes: null, lines: null, trails: null, sided: null, beams: null },
-  width: 0, height: 0, shown: false, held: false, gassed: false, second, lens: null
+  layers, layer: null, depth: null, side: null, buffers: { bodies: null, strokes: null, lines: null, trails: null, sided: null, beams: null, tint: null },
+  width: 0, height: 0, shown: false, held: false, gassed: false, tinted: false, second, lens: null
 })
 
 function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, first: SystemSeen) {
@@ -453,7 +454,7 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, f
     const beaming = beams !== null && frame.beaming > 0
     // (a pair laid over the bodies reads the side of each as the beams do)
     const sided = beaming || pairsOver(frame)
-    seen.gassed = false
+    seen.gassed = seen.tinted = false
     if (sided) makeSide()
     stage.target = sided ? seen.buffers.sided : seen.buffers.bodies
     at.frame = frame
@@ -648,6 +649,16 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, f
     setNeutron: (program: WebGLProgram) => { neutron = neutronUniforms(program) },
     setBeams: (program: WebGLProgram) => { beams = beamsUniforms(program) },
     setGround: (program: WebGLProgram) => { ground = groundUniforms(program) },
+    // Binds the bodies' layer to be multiplied by what the Earth's air leaves of their light; false where it has been
+    openTint () {
+      if (seen.tinted || width === 0) return false
+      seen.tinted = true
+      seen.buffers.tint ??= framed([seen.layer], false)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, seen.buffers.tint)
+      gl.viewport(0, 0, width, height)
+      gl.blendFuncSeparate(gl.ZERO, gl.SRC_COLOR, gl.ZERO, gl.ONE)
+      return true
+    },
     // Binds the bodies' layer for the pairs that go over it, blending over what it holds; false where they lie there already, the bodies not
     // drawn anew since
     openGas () {
@@ -780,6 +791,8 @@ export function createSystemHand (gl: WebGL2RenderingContext, parallel: KHR_para
     startGround: () => startLook(looks.ground),
     /** Binds the bodies' layer for the pairs that go over it; whether they are to be laid (createSystemPass) */
     openGas: () => seen.shown && pass !== null && pass.openGas(),
+    /** Binds the bodies' layer for the Earth's air before them; whether it is to be laid (createSystemPass) */
+    openTint: () => seen.shown && pass !== null && pass.openTint(),
     startPlanet: () => startLook(looks.planet),
     startSun,
     waiting,

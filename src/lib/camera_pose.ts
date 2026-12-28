@@ -2,6 +2,7 @@
 // through it. At rest, the frame the scene's axes are written in: turn and elevation 0, down the line of flight.
 import type { SimulationSettings } from './simulation_presets'
 import { layPairLate } from './pair_late'
+import { flownEarth } from './star_system'
 import { DEGREE, SHADOW_RADII } from './units'
 
 // Scene to camera space, a row-major 3 × 3: q = M (p - C) + C, C the point the camera circles. Yaw turns the camera
@@ -912,10 +913,10 @@ export const cutZoomOf = (cameraCutZoom: number) => 1 + cameraCutZoom
 // hole at depth 0
 export const pivotOf = (state: SimulationSettings) => Math.max(state.farZ * state.blackHoleDepth / 100, state.farZ * state.threeDNearest)
 
-// The focal length, CSS pixels, of a frame `width` by `height`: half its long side, or what the Earth's Lens takes in from its foot
-// to its head (earth.ts)
-export const focalOf = (state: Pick<SimulationSettings, 'earth' | 'earthLens'>, width: number, height: number) =>
-  state.earth > 0 ? height / 2 / Math.tan(state.earthLens * DEGREE / 2) : Math.max(width, height) / 2
+// The focal length, CSS pixels, of a frame `width` by `height`: half its long side, or, of a camera that flies round the real Earth,
+// what the Earth's Lens takes in from its foot to its head (earth.ts)
+export const focalOf = (state: Pick<SimulationSettings, 'starSystem' | 'blackHoleSize' | 'companionSize' | 'earthFlight' | 'earthLens'>, width: number, height: number) =>
+  state.earthFlight > 0 && flownEarth(state) >= 0 ? height / 2 / Math.tan(state.earthLens * DEGREE / 2) : Math.max(width, height) / 2
 
 // A hole as a frame drew it, CSS pixels: the composite's zoom and shake over the camera's sight of it (layHolesSeen,
 // layZoom), where the other hole's rays show it (layPairBends of pair_sight.ts). `radius` is the shadow's, 0 while none

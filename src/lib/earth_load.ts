@@ -3,6 +3,7 @@
 // a planet's map is. The scene reads no network, and the page's first script carries none of it.
 import type { EarthPainter } from './earth_painter'
 import type { SimulationSettings } from './simulation_presets'
+import { flownEarth } from './star_system'
 
 /** Whoever paints the Earth, to be let go by whoever had it made */
 export type EarthHeld = Awaited<ReturnType<typeof readEarth>>
@@ -64,7 +65,7 @@ export function createEarthLoad (give: (painter: EarthPainter) => void, loading:
   return {
     /** Each frame of the page */
     follow (state: SimulationSettings, now: number) {
-      if (state.earth <= 0) {
+      if (flownEarth(state) < 0) {
         if (asked < 0) return
         if (offSince < 0) offSince = now
         else if (now - offSince > KEPT_MS) drop()

@@ -1,7 +1,7 @@
 # A planet that wears a map
 
 A body of `starSystem` with the `face` of `planet` (star-system.md): the Earth's map on a ball lit by the list's stars, in its
-moon's shadow, before or behind its star. An Earth that must look real is the scene's `earth` where it fills the shot
+moon's shadow, before or behind its star. An Earth that must look real has the `face` of `earth` (earth.md) where it fills the shot
 (earth.md); a film's globe, a shape, stands where the scene has no place for it (craft/shapes.md).
 
 Its place, `radius`, `mass` and `light` are its row's. The look is one for every such body: `planetLatitude`,

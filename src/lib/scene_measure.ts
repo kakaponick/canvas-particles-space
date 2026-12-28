@@ -150,7 +150,7 @@ export interface SystemBodyMeasure {
   // of the hole Lattice Unit, No Hole stands for): 0 once something took it
   mass: number
   radius: number
-  // The same in suns and in kilometres; its mass null where the Earth stands, whose mass is no measure of the list's
+  // The same in suns and in kilometres; its mass null where the measure is a real Earth of the Mass 0
   suns: number | null
   radiusKm: number
   // Its place from the pivot in those radii (x right, y down, z away from the camera), its distance from the system's centre

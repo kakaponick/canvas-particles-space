@@ -96,8 +96,9 @@ async function fly (m, plan) {
   const seen = { x: 0, y: 0, depth: 0 }
   const pose = new Float64Array(12)
   const drawn = ([x, y, z]) => {
-    const { step, composite } = scene.frame
-    const radius = (settings.blackHoleSize > 0 ? settings.blackHoleSize / 100 : settings.gridLatticeUnit) * short
+    const { step, composite, earth } = scene.frame
+    // A flight round the real Earth gives the scene its size by its height (standEarth of earth.ts)
+    const radius = earth.flies ? earth.shadow : (settings.blackHoleSize > 0 ? settings.blackHoleSize / 100 : settings.gridLatticeUnit) * short
     const unit = radius / m.units.SHADOW_RADII
     const pivot = m.camera_pose.pivotOf(settings)
     const perPixel = pivot / step.focal

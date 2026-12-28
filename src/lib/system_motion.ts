@@ -79,7 +79,7 @@ export const STEAD_SECOND = -2
 /**
  * What stands at the system's centre this frame, filled in place by laySystemHoles: each hole's mass (0: none), its place
  * from their centre of mass, its spin (chi along its axis, in the scene's directions) and the radius it takes a body at,
- * whether it has a size for a body to stand in its stead (1), and the push of a growing space (H r_s / c)^2 with its well's lift, round a lone hole that does not spin.
+ * whether it has a size for a body to stand in its stead (1), or is itself the list's first row (STANDS_FIRST), and the push of a growing space (H r_s / c)^2 with its well's lift, round a lone hole that does not spin.
  */
 export interface SystemHoles {
   masses: Float64Array
@@ -190,9 +190,12 @@ export function createStarSystem (): StarSystem {
   }
 }
 
-/** Which hole of `steads` (SystemHoles) a body stands in the stead of: STEAD_MAIN, STEAD_SECOND, or TAKEN_NONE for one on its orbit. */
-export const steadOf = (body: SystemBody, steads: ArrayLike<number>) =>
-  body.stead === 'main' && steads[0] > 0 ? STEAD_MAIN : body.stead === 'second' && steads[1] > 0 ? STEAD_SECOND : TAKEN_NONE
+/** What `steads` (SystemHoles) says where the main body is no hole but the list's first row, with its own mass */
+export const STANDS_FIRST = 2
+/** Which hole of `steads` (SystemHoles) row `i` of the list stands in the stead of: STEAD_MAIN, STEAD_SECOND, or TAKEN_NONE for one on its orbit. */
+export const steadOf = (list: readonly SystemBody[], i: number, steads: ArrayLike<number>) =>
+  steads[0] === STANDS_FIRST ? (i === 0 ? STEAD_MAIN : TAKEN_NONE)
+    : list[i].stead === 'main' && steads[0] > 0 ? STEAD_MAIN : list[i].stead === 'second' && steads[1] > 0 ? STEAD_SECOND : TAKEN_NONE
 
 /** How far a body's surface lies from its middle as the list lays it, r_s of the hole: no nearer than one that holds itself up may have it. */
 export const bodyRadius = (body: SystemBody) => Math.max(body.radius * SHADOW_RADII, LEAST_BODY * body.mass)
@@ -201,13 +204,13 @@ export const bodyRadius = (body: SystemBody) => Math.max(body.radius * SHADOW_RA
 function goesRound (list: readonly SystemBody[], i: number, holed: boolean, steads: ArrayLike<number>) {
   const { round } = list[i]
   const named = round === '' ? -1 : list.findIndex(body => body.name === round)
-  return named >= 0 && steadOf(list[named], steads) === TAKEN_NONE ? named : holed ? FEEDS_CENTRE : 0
+  return named >= 0 && steadOf(list, named, steads) === TAKEN_NONE ? named : holed ? FEEDS_CENTRE : 0
 }
 
 // Whom each neighbour star of the list feeds: one that stands at the centre itself goes round none
 function layFeeds (system: StarSystem, list: readonly SystemBody[]) {
   for (let i = 0; i < list.length; i++) {
-    const own = list[i].face === 'donor' && steadOf(list[i], system.steads) === TAKEN_NONE && (system.holes || i > 0)
+    const own = list[i].face === 'donor' && steadOf(list, i, system.steads) === TAKEN_NONE && (system.holes || i > 0)
     system.feeds[i] = own ? goesRound(list, i, system.holes, system.steads) : FEEDS_NONE
     // (one that took another in keeps the size of both)
     if (system.look[i] === i && system.mass[i] === list[i].mass) system.full[i] = bodyRadius(list[i])
@@ -1205,10 +1208,10 @@ function layAbout (list: readonly SystemBody[], place: number, root: number, mas
   const about = list.map((_, index) => index).filter(index => {
     if (index === root || index === place) return false
     const round = list[index].round
-    if (steadOf(list[index], laidSteads) !== TAKEN_NONE) return false
+    if (steadOf(list, index, laidSteads) !== TAKEN_NONE) return false
     // (what goes round one in a hole's stead goes round the centre)
     const named = round === '' ? root : list.findIndex(body => body.name === round)
-    const above = named >= 0 && steadOf(list[named], laidSteads) !== TAKEN_NONE ? root : named
+    const above = named >= 0 && steadOf(list, named, laidSteads) !== TAKEN_NONE ? root : named
     return above === place && (!bound || list[index].eccentricity < 1)
   }).sort((one, other) => Number(list[one].eccentricity >= 1) - Number(list[other].eccentricity >= 1) || list[one].closest - list[other].closest)
   for (const index of about) {
@@ -1253,7 +1256,7 @@ function layOrbits (system: StarSystem, written: string, at: SystemHoles, tuning
   laidSteads = system.steads
   for (let i = 0; i < SYSTEM_MOST; i++) {
     system.look[i] = i
-    if (i < list.length) system.taken[i] = steadOf(list[i], system.steads)
+    if (i < list.length) system.taken[i] = steadOf(list, i, system.steads)
     system.mass[i] = i < list.length && system.taken[i] === TAKEN_NONE ? list[i].mass : 0
     system.radius[i] = system.full[i] = i < list.length ? bodyRadius(list[i]) : 0
   }
@@ -1525,25 +1528,26 @@ export interface SystemCarried { kickedX: number, kickedY: number, kickedZ: numb
 /**
  * Moves the scene's star system through the frame (stepStarSystem) and the holes' centre with it: `laid`, where a merger's
  * kick has carried them, gains what the bodies' pull has. Its unit is the main hole's Schwarzschild radius before it grew,
- * CSS pixels at the pivot's distance, handed back: with no hole that of the hole Lattice Unit, No Hole stands for.
+ * CSS pixels at the pivot's distance, handed back: with no hole that of the hole Lattice Unit, No Hole stands for, or what a flight round the
+ * Earth gives it (standEarth of earth.ts). `holed`: whether a hole is the centre; `first`: whether the list's first row stands there as a hole
+ * would, with `massShare` of its mass.
  */
 export function moveStarSystem (
   system: StarSystem, holes: SystemHoles, laid: SystemCarried, massShare: number, clocks: SystemClocks, twoHoles: SystemPair, pair: SystemMerged, pulls: SystemPulled,
-  settings: SystemSpins & { holeLift: number }, light: number, sinceMerger: number, tuning: OrbitTuning
+  settings: SystemSpins & { holeLift: number }, light: number, sinceMerger: number, tuning: OrbitTuning, holed = twoHoles.shadowShare > 0, first = false
 ) {
   const { shortSide, dt, state } = clocks
   if (state.starSystem === '') {
     if (system.written !== '') clearStarSystem(system)
     return 0
   }
-  const holed = twoHoles.shadowShare > 0
-  const unit = (holed ? twoHoles.shadowShare : state.gridLatticeUnit) * shortSide / SHADOW_RADII
+  const unit = (twoHoles.shadowShare > 0 ? twoHoles.shadowShare : state.gridLatticeUnit) * shortSide / SHADOW_RADII
   laySystemHoles(
     holes, holed ? massShare * pulls.lighter : 0, pair.growth, pair.left, twoHoles.mainSceneX, twoHoles.mainSceneY, twoHoles.mainSceneZ,
     twoHoles.companionSceneX, twoHoles.companionSceneY, twoHoles.companionSceneZ, settings, pulls.mainTaken, pulls.secondTaken, pulls.starPush, settings.holeLift
   )
   // With no hole the list's first body is the centre, and none stands in a stead
-  holes.steads[0] = holes.masses[0] > 0 ? 1 : 0
+  holes.steads[0] = first ? STANDS_FIRST : holes.masses[0] > 0 ? 1 : 0
   holes.steads[1] = holes.masses[0] > 0 && state.companionSize > 0 ? 1 : 0
   // The hole two leave flies at the kick by the pair's clock (layKick), which this system's counts as many times faster
   const kicks = sinceMerger > 0 && state.systemSpeed !== 0 ? Math.abs(state.companionSpeed) / state.systemSpeed : 0

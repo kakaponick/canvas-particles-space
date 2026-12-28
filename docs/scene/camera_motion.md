@@ -32,7 +32,7 @@ The composite brightens a whole layer by D^Beaming. What has a heat, or turns by
 
 - **What counts** is Auto Orbit, a film's keys of Orbit Angle, Elevation and the three moves (`layCameraPace` of `film_play.ts`, by the tracks' own curves, so a first frame, a cut and a seek have it too) and a flight round the Earth. A hand that turns the page's camera, the head, the roll and the sway do not.
 - **It is counted by the observer the lens is taken by**, at rest beside the hole: over sqrt(1 - r_s / D) across the way to it, over 1 - r_s / D along it.
-- **Round the Earth every speed is its true one**, kilometres a second over 299 792, the flight's and the viewer's: 2.6e-5 at a station's height. The scene's light is slower there.
+- **Round the Earth every speed is its true one**, kilometres a second over 299 792, the flight's and the viewer's: 2.6e-5 at a station's height. So is the speed of its row on its orbit; the scene's light is mostly slower there.
 - **No camera is seen past 0.99 of light's speed**, though the scene's light, 1.2 short sides a second, lets one go faster.
 - The page comes to a new pace in some tenths of a second (`PACE_LAG`), so the layers' lens does not jump under the trails.
 

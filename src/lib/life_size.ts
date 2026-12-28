@@ -7,21 +7,23 @@
 // has a pace or a size of its own keeps it, each for its reason:
 // - a neutron star (its beams' light cylinder and height, its equator's speed) stays 1.4 suns, nature's only mass for one
 //   (PULSAR_SUNS). Where it stands in the hole's place the scene's measures are by its mass, not by the hole's;
-// - the Earth is drawn by its own kilometres and flown by Earth's Time, and where it stands the measures are by those;
+// - the real Earth is drawn by its own kilometres, and where the camera flies round it, or no hole is, the measures are by its row: its
+//   Radius is 6371 km, its Mass the Earth's, and the seconds are its flight's (earthClock of earth.ts);
 // - a near star's turn (days a second), a galaxy's years a second and size, a cluster's age and a blast's days are told in
 //   life's own units already, at a pace the picture picks: by the hole's mass a turn of the Sun would last a scene's hours
 //   or its microseconds, and a galaxy would be a million million holes wide.
 //
 // A hole counts whole here: as large as it is once formed (Black Hole Formed) and before a merger grew it. No frame reads this.
+import { earthClock } from './earth'
 import type { SimulationSettings } from './simulation_presets'
-import { bodyInStead, type SystemBody, type SystemKey, type SystemUnit } from './star_system'
+import { bodyInStead, flownEarth, readStarSystem, type SystemBody, type SystemKey, type SystemUnit } from './star_system'
 import { EARTH_GM, EARTH_KM, LIGHT_KM_S, LIGHT_SPEED, PULSAR_SUNS, SHADOW_RADII, SUN_GM, lifeSize, lifeSizeBy } from './units'
 
 /** Whose measure it is, and the scene's units in life's */
 export interface Life {
   of: 'hole' | 'neutron star' | 'Earth'
   // The mass of what stands at the centre, in suns, and of a unit of mass of the list of bodies: 0 where that is no share
-  // of it (the Earth's, whose mass is on a clock of its own)
+  // of it (a real Earth of the Mass 0)
   suns: number
   unitSuns: number
   // The kilometres of a Schwarzschild radius, and the seconds light takes over it
@@ -31,15 +33,18 @@ export interface Life {
   pace: number
 }
 
-type Weighed = Pick<SimulationSettings, 'blackHoleMass' | 'blackHoleSize' | 'blackHoleFormed' | 'gridLatticeUnit' | 'starSystem' | 'earth' | 'earthTime'>
+type Weighed = Pick<SimulationSettings, 'blackHoleMass' | 'blackHoleSize' | 'blackHoleFormed' | 'companionSize' | 'gridLatticeUnit' | 'starSystem' | 'systemSpeed' | 'earthFlight' | 'earthTime'>
 
 /** The scene's units in life's as its settings stand. With no hole they are those of the hole Lattice Unit, No Hole stands for. */
 export function lifeOf (state: Weighed): Life {
-  if (state.earth > 0) {
-    const { km, seconds } = lifeSizeBy(EARTH_KM, SHADOW_RADII)
-    return { of: 'Earth', suns: EARTH_GM / SUN_GM, unitSuns: 0, km, crossing: seconds, pace: state.earthTime }
-  }
   const holed = state.blackHoleSize > 0
+  const row = flownEarth(state)
+  if (row >= 0 && (state.earthFlight > 0 || !holed)) {
+    const body = readStarSystem(state.starSystem)[row]
+    const { km, seconds } = lifeSizeBy(EARTH_KM, Math.max(body.radius, 1e-6) * SHADOW_RADII)
+    const suns = EARTH_GM / SUN_GM
+    return { of: 'Earth', suns, unitSuns: body.mass > 0 ? suns / body.mass : 0, km, crossing: seconds, pace: earthClock(state, body) }
+  }
   const star = holed && state.blackHoleFormed > 0 && bodyInStead(state.starSystem, 'main')?.face === 'neutron'
   const suns = star ? PULSAR_SUNS : state.blackHoleMass
   const { km, seconds } = lifeSize(suns)
@@ -113,7 +118,7 @@ export function settingLife (key: string, unit: string, value: number, life: Lif
   case 'rsPower': return lengthText(10 ** value * life.km)
   case 'massPower': return massText(10 ** value * life.suns)
   case 'metres': return lengthText(10 ** value / 1000)
-    // Round the Earth light is no more than fast enough (LIGHT_LEAST of earth.ts), so a share of it is no speed of life
+    // Round the Earth light goes as fast as its row's Mass asks, mostly slower than life's (earth.ts), so a share of it is no speed of life
   case 'lightSpeeds': return life.of === 'Earth' || value === 0 ? undefined : `${amount(Math.abs(value) * LIGHT_KM_S)} km/s`
   default: return undefined
   }
@@ -142,7 +147,7 @@ export function lifeLine (life: Life) {
   const time = life.pace > 0 ? timeText(life.pace) : 'no time'
   return {
     line: `1 r = ${wide} · 1 s here = ${time}`,
-    says: `In life 1 r, the radius of ${life.of === 'Earth' ? 'the Earth' : 'the shadow'}, is ${wide}. A second of the scene is ${time}`
+    says: `In life 1 r${life.of === 'Earth' ? '' : ', the radius of the shadow,'} is ${wide}. A second of the scene is ${time}`
   }
 }
 

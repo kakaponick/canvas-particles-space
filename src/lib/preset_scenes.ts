@@ -12,6 +12,7 @@
 // scripts/preset_stills.mjs draws on the page itself: it is drawn again, and looked at, when what the scene
 // sets or a law it leans on changes.
 import type { SimulationSettings } from './simulation_presets'
+import { EARTH_MATTER_MASS } from './earth'
 import { starSystemText, type SystemBody } from './star_system'
 
 // The headings the Presets pane sets the built-in presets under, in their order
@@ -57,7 +58,7 @@ const WIDER_STAR = starSystemText([{ name: 'Neutron star', face: 'neutron', stea
 
 // The Earth from a spacecraft and nothing else of the scene. Its picture is a finished print, which Highlight Knee
 // would roll off once more
-const EARTH_ALONE = { ...STAR_ALONE, starDensity: 0, filmKnee: 0.99, earth: 1 } as const
+const EARTH_ALONE = { ...STAR_ALONE, starDensity: 0, filmKnee: 0.99, starSystem: starSystemText([{ name: 'Earth', face: 'earth', mass: EARTH_MATTER_MASS, radius: 1 }]) } as const
 
 // The bodies of a star system and nothing else that moves: no field, the camera still. Each is a small system seen
 // through a long lens (Zoom) with its time slowed to match (Orbit Speed), as from afar: at Zoom 1 the camera stands so

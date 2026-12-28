@@ -45,7 +45,7 @@ import { cameraHome } from '../store/preset_store'
 import { actsNow } from '../store/setting_inert'
 import { createEarthLoad } from '../lib/earth_load'
 import { steadDepth, steadRim } from '../lib/hole_stead'
-import { bodyInStead, hasFace } from '../lib/star_system'
+import { bodyInStead, wearsMap } from '../lib/star_system'
 import { readPlanetMap } from '../lib/planet_map'
 import { readMagnetosphereTable, showsTwistedStar } from '../lib/magnetosphere_load'
 import { readRemnantTable } from '../lib/remnant_load'
@@ -793,7 +793,7 @@ function ParticleCanvas () {
 
       const state = useParticleStore.getState()
       // A planet's map is read the first time one is shown, and handed to the scene, which reads no network
-      if (!planetMapAsked && hasFace(state.starSystem, 'planet')) {
+      if (!planetMapAsked && wearsMap(state.starSystem, state.blackHoleSize > 0)) {
         planetMapAsked = true
         // A map that cannot be read leaves the planet the ocean's blue: asking every frame would flood the network
         const loaded = startSceneLoad(LOAD_NAMES.planet)

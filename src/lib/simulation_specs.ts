@@ -12,7 +12,7 @@ import { LONGEST_TRACE, MAX_ORBITERS } from './orbiters'
 import { STAR_INDEX_MOST } from './tidal_debris'
 import { LONGEST_RUN, MAX_PHOTONS } from './photons'
 import { TITLE_ENTRANCES, TITLE_EXITS, TITLE_FONT_NAMES, TITLE_TEXT_MAX_LENGTH } from './title_life'
-import { EARTH_CLOUDS, EARTH_LOWEST, EARTH_PLACES } from './earth'
+import { EARTH_CAMERAS, EARTH_CLOUDS, EARTH_LOWEST, EARTH_PLACES } from './earth'
 import { sunsShort, sunsText } from './life_size'
 import { COSMIC_KELVIN, LIGHT_SPEED, REFERENCE_FPS, SUN_KM, lifeSize } from './units'
 
@@ -614,7 +614,7 @@ export const SIMULATION_SETTING_SPECS = {
     // 0.998); 60 000, precision: past it a float, the card's number, stops telling a move at light's speed
     // in a 60 Hz frame from its place to a hundredth at the default size (scripts/laws/ends.mjs)
     orbitReach: curved(spec('Orbit Reach', 2, 60000, 1, radii(0), 'Matter in orbit is made anew past this', { default: 200, gate: ['fieldOrbit|orbitTidal'] }), 3),
-    fieldOrbit: spec('Orbit Birth', 0, 1, 0.01, share(0), 'Share of particles born in orbit', { default: 0, gate: ['gravityStrength', 'blackHoleSize|earth', 'fieldEnabled'] }),
+    fieldOrbit: spec('Orbit Birth', 0, 1, 0.01, share(0), 'Share of particles born in orbit', { default: 0, gate: ['gravityStrength', 'blackHoleSize|starSystem=earth', 'fieldEnabled'] }),
     // Ends: 0.3, nature's: the first step of the slider's grid outside the last stable orbit of a disc going
     // round with a hole of the top spin (Spin 0.998: 0.618 Schwarzschild radii, 0.24 radii; lastOrbit in
     // kerr_orbit.ts), inside which no orbit holds; 1 100, where the picture stops: past the corner of a 16:9
@@ -757,7 +757,7 @@ export const SIMULATION_SETTING_SPECS = {
     // Gravity has no edge; from about 200 radii the wake behind the hole stops changing, so the top is nature's
     // Ends: 0, none; 2 100, nature's (gravity has no edge): the reach holds the field's far end round the
     // smallest hole (2 070 radii at Size 0.1 and the default Depth)
-    gravityReach: curved(spec('Gravity Reach', 0, 2100, 0.5, radii(1), 'How far gravity reaches, in hole radii', { default: 2100, real: 2100, gate: ['blackHoleSize|starSystem|earth', 'fieldEnabled|orbitCount'] }), 3),
+    gravityReach: curved(spec('Gravity Reach', 0, 2100, 0.5, radii(1), 'How far gravity reaches, in hole radii', { default: 2100, real: 2100, gate: ['blackHoleSize|starSystem', 'fieldEnabled|orbitCount'] }), 3),
     // Ends: 0 and 100%, its own range: the near end of the field and its far end
     blackHoleDepth: spoken(spec('Depth', 0, 100, 1, percent(0), 'Where the hole sits, % of Field Depth', { default: 30, gate: ['fieldEnabled|gridLattice'] }), 'Black Hole Depth'),
     // Ends: -20, where the picture stops: -40 moves the frame 16% as much as the default to -20 does; 35,
@@ -882,55 +882,54 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, still; 180°, its own range: a swing of half a turn round the planet
     planetParallax: curved(spoken(spec('Tilt Parallax', 0, 180, 1, deg(0), 'Swing round it at a phone\'s full tilt', { default: 20, gate: ['starSystem=planet without a star'] }), 'Planet Tilt Parallax'), 2)
   }),
-  // The real Earth in the hole's stead, seen from a spacecraft (earth.ts): the Nile's delta by day from the space station by its defaults
+  // The look of the list's real Earth and the flight round it (earth.ts): the Nile's delta by day from the space station by its defaults
   ...within('earth', {
-    // Ends: 0, off; 4, where the picture stops: its clouds and sands white through
-    earth: curved(spoken(spec('Light', 0, 4, 0.01, times(2), 'The Earth as photographed; 0 = off', { default: 0 }), 'Earth Light'), 2),
-    earthPlace: spoken(choice('Place', EARTH_PLACES, 'Whose fine maps it wears', { default: 1, gate: ['earth'] }), 'Earth Place'),
+    earthFlight: spoken(choice('Camera', EARTH_CAMERAS, 'Whose camera sees it', { default: 1, gate: ['starSystem=earth'] }), 'Earth Camera'),
+    earthPlace: spoken(choice('Place', EARTH_PLACES, 'Whose fine maps it wears', { default: 1, gate: ['starSystem=earth'] }), 'Earth Place'),
     // Ends: ±90° and ±180°, their own ranges
-    earthLatitude: spoken(spec('Latitude', -90, 90, 0.01, deg(2), 'Of the ground under the camera', { default: 28.09, gate: ['earth'] }), 'Earth Latitude'),
-    earthLongitude: spoken(spec('Longitude', -180, 180, 0.01, deg(2), 'Of the ground under the camera', { default: 30.76, gate: ['earth'] }), 'Earth Longitude'),
+    earthLatitude: spoken(spec('Latitude', -90, 90, 0.01, deg(2), 'Of the ground under the camera', { default: 28.09, gate: ['starSystem=earth'] }), 'Earth Latitude'),
+    earthLongitude: spoken(spec('Longitude', -180, 180, 0.01, deg(2), 'Of the ground under the camera', { default: 30.76, gate: ['starSystem=earth'] }), 'Earth Longitude'),
     // Ends: 120, over the air, whose law follows a ray from outside it; 2 000 000, past the place between the Earth and the Sun
     // a million and a half away its photographs are taken from
-    earthHeight: curved(spoken(spec('Height', EARTH_LOWEST, 2000000, 1, km, 'Over the ground; the station\'s is 420', { default: 419, gate: ['earth'] }), 'Earth Height'), 6),
+    earthHeight: curved(spoken(spec('Height', EARTH_LOWEST, 2000000, 1, km, 'Over the ground; the station\'s is 420', { default: 419, gate: ['earthFlight'] }), 'Earth Height'), 6),
     // Ends: 0.2, where the maps stop: a pixel of the finest is ten of the frame's; 120, a lens as wide as there is
-    earthLens: curved(spoken(spec('Lens', 0.2, 120, 0.01, deg(2), 'Degrees from the foot to the head', { default: 53.57, gate: ['earth'] }), 'Earth Lens'), 2),
+    earthLens: curved(spoken(spec('Lens', 0.2, 120, 0.01, deg(2), 'Degrees from the foot to the head', { default: 53.57, gate: ['earthFlight'] }), 'Earth Lens'), 2),
     // Ends: -20, over the horizon, all of it sky; 90, straight down
-    earthDown: spoken(spec('Look Down', -20, 90, 0.01, deg(2), 'Under the level; the edge lies at 20', { default: 38, gate: ['earth'] }), 'Earth Look Down'),
-    earthHeading: spoken(spec('Heading', -180, 180, 0.01, deg(2), 'Where it looks: 0 north, 90 east', { default: 39.84, gate: ['earth'] }), 'Earth Heading'),
-    earthRoll: spoken(spec('Roll', -180, 180, 0.01, deg(2), 'The horizon\'s tilt', { default: 0, gate: ['earth'] }), 'Earth Roll'),
-    earthCourse: spoken(spec('Course', -180, 180, 0.1, deg(1), 'Where it flies: 0 north, 90 east', { default: 44.8, gate: ['earth', 'earthTime'] }), 'Earth Course'),
+    earthDown: spoken(spec('Look Down', -20, 90, 0.01, deg(2), 'Under the level; the edge lies at 20', { default: 38, gate: ['earthFlight'] }), 'Earth Look Down'),
+    earthHeading: spoken(spec('Heading', -180, 180, 0.01, deg(2), 'Where it looks: 0 north, 90 east', { default: 39.84, gate: ['starSystem=earth'] }), 'Earth Heading'),
+    earthRoll: spoken(spec('Roll', -180, 180, 0.01, deg(2), 'The horizon\'s tilt', { default: 0, gate: ['starSystem=earth'] }), 'Earth Roll'),
+    earthCourse: spoken(spec('Course', -180, 180, 0.1, deg(1), 'Where it flies: 0 north, 90 east', { default: 44.8, gate: ['earthFlight', 'earthTime'] }), 'Earth Course'),
     // Ends: 0, still; 3 000, where the picture stops: from far off the Earth turns twelve degrees a second, and from a station's
     // height the ground is gone in one
-    earthTime: curved(spoken(spec('Time', 0, 3000, 0.1, times(1), 'How fast it flies; 1 = as in life', { default: 1, real: 1, gate: ['earth'] }), 'Earth Time'), 5),
+    earthTime: curved(spoken(spec('Time', 0, 3000, 0.1, times(1), 'How fast it flies; 1 = as in life', { default: 1, real: 1, gate: ['earthFlight'] }), 'Earth Time'), 5),
     // Ends: 0, it flies on; 40 000, once round the Earth
-    earthStretch: curved(spoken(spec('Stretch', 0, 40000, 1, km, 'Flown, then it starts over; 0 = on', { default: 400, gate: ['earth', 'earthTime'] }), 'Earth Stretch'), 4),
+    earthStretch: curved(spoken(spec('Stretch', 0, 40000, 1, km, 'Flown, then it starts over; 0 = on', { default: 400, gate: ['earthFlight', 'earthTime'] }), 'Earth Stretch'), 4),
     // Ends: 0, a cut; 10, a slow dissolve's
-    earthDissolve: spoken(spec('Dissolve', 0, 10, 0.1, seconds(1), 'How long the start comes in over the end', { default: 2, gate: ['earth', 'earthTime', 'earthStretch'] }), 'Earth Dissolve'),
-    earthSunAt: spoken(spec('Sun Direction', -180, 180, 0.01, deg(2), 'By the compass, where it starts', { default: 175, gate: ['earth'] }), 'Earth Sun Direction'),
+    earthDissolve: spoken(spec('Dissolve', 0, 10, 0.1, seconds(1), 'How long the start comes in over the end', { default: 2, gate: ['earthFlight', 'earthTime', 'earthStretch'] }), 'Earth Dissolve'),
+    earthSunAt: spoken(spec('Sun Direction', -180, 180, 0.01, deg(2), 'By the compass, where it starts', { default: 175, gate: ['starSystem=earth without a star'] }), 'Earth Sun Direction'),
     // Ends: ±90°, its own range
-    earthSunUp: spoken(spec('Sun Height', -90, 90, 0.01, deg(2), 'Over the horizon, where it starts', { default: 69, gate: ['earth'] }), 'Earth Sun Height'),
-    earthClouds: spoken(choice('Clouds', EARTH_CLOUDS, 'How finely they stand in the round', { default: 2, gate: ['earth', 'earthPlace', 'earthAir'] }), 'Earth Clouds'),
+    earthSunUp: spoken(spec('Sun Height', -90, 90, 0.01, deg(2), 'Over the horizon, where it starts', { default: 69, gate: ['starSystem=earth without a star'] }), 'Earth Sun Height'),
+    earthClouds: spoken(choice('Clouds', EARTH_CLOUDS, 'How finely they stand in the round', { default: 2, gate: ['starSystem=earth', 'earthPlace', 'earthAir'] }), 'Earth Clouds'),
     // Ends: 0, a dull sea with no light on it; 3, where the picture stops: the sun's road as wide as the frame
-    earthWind: spoken(spec('Sea Wind', 0, 3, 0.01, times(2), 'Against that day\'s; 0 = the map alone', { default: 1, real: 1, gate: ['earth', 'earthPlace', 'earthAir'] }), 'Earth Sea Wind'),
-    earthPhoto: spoken(spec('Photographed Light', 0, 1, 0.01, share(0), 'Of the crew\'s pictures, near where taken', { default: 1, gate: ['earth', 'earthAir'] }), 'Earth Photographed Light'),
+    earthWind: spoken(spec('Sea Wind', 0, 3, 0.01, times(2), 'Against that day\'s; 0 = the map alone', { default: 1, real: 1, gate: ['starSystem=earth', 'earthPlace', 'earthAir'] }), 'Earth Sea Wind'),
+    earthPhoto: spoken(spec('Photographed Light', 0, 1, 0.01, share(0), 'Of the crew\'s pictures, near where taken', { default: 1, gate: ['starSystem=earth', 'earthAir'] }), 'Earth Photographed Light'),
     // Ends: 0, none; 4, where the picture stops: the ground behind it is a white veil
-    earthAir: curved(spoken(spec('Air', 0, 4, 0.01, times(2), 'Its haze and blue edge; 1 = real', { default: 1, real: 1, gate: ['earth'] }), 'Earth Air'), 2),
+    earthAir: curved(spoken(spec('Air', 0, 4, 0.01, times(2), 'Its haze and blue edge; 1 = real', { default: 1, real: 1, gate: ['starSystem=earth'] }), 'Earth Air'), 2),
     // Ends: 0, none, a pale sunset; 4, a violet one
-    earthOzone: curved(spoken(spec('Ozone', 0, 4, 0.01, times(2), 'The blue over a sunset; 1 = real', { default: 1, real: 1, gate: ['earth', 'earthAir'] }), 'Earth Ozone'), 2),
-    earthNight: curved(spoken(spec('Night Light', 0, 1, 0.001, share(1), 'Light its night side keeps', { default: 0, real: 0, gate: ['earth'] }), 'Earth Night Light'), 3),
+    earthOzone: curved(spoken(spec('Ozone', 0, 4, 0.01, times(2), 'The blue over a sunset; 1 = real', { default: 1, real: 1, gate: ['starSystem=earth', 'earthAir'] }), 'Earth Ozone'), 2),
+    earthNight: curved(spoken(spec('Night Light', 0, 1, 0.001, share(1), 'Light its night side keeps', { default: 0, real: 0, gate: ['starSystem=earth'] }), 'Earth Night Light'), 3),
     // Ends: where the picture stops: black at -8 by day, white at 10 by night
-    earthExposure: spoken(spec('Exposure', -8, 10, 0.01, stops, 'Over white ground at noon', { default: 0.22, gate: ['earth'] }), 'Earth Exposure'),
+    earthExposure: spoken(spec('Exposure', -8, 10, 0.01, stops, 'Over white ground at noon', { default: 0.22, gate: ['starSystem=earth'] }), 'Earth Exposure'),
     // Ends: a candle's light and a blue sky's
-    earthWhite: spoken(spec('White', 2000, 12000, 10, kelvin(0), 'The light its camera prints as white', { default: 5760, gate: ['earth'] }), 'Earth White'),
+    earthWhite: spoken(spec('White', 2000, 12000, 10, kelvin(0), 'The light its camera prints as white', { default: 5760, gate: ['starSystem=earth'] }), 'Earth White'),
     // Ends: 0.2, a flat gray; 3, black and white
-    earthContrast: spoken(spec('Contrast', 0.2, 3, 0.01, times(2), 'Of the print against the light seen', { default: 1.3, real: 1, gate: ['earth'] }), 'Earth Contrast'),
+    earthContrast: spoken(spec('Contrast', 0.2, 3, 0.01, times(2), 'Of the print against the light seen', { default: 1.3, real: 1, gate: ['starSystem=earth'] }), 'Earth Contrast'),
     // Ends: 0, gray; 3, where the picture stops: every color at the screen's edge
-    earthColor: spoken(spec('Color', 0, 3, 0.01, times(2), 'Of the print against the light seen', { default: 1.45, real: 1, gate: ['earth'] }), 'Earth Color'),
+    earthColor: spoken(spec('Color', 0, 3, 0.01, times(2), 'Of the print against the light seen', { default: 1.45, real: 1, gate: ['starSystem=earth'] }), 'Earth Color'),
     // Ends: 0, as the eye sees it; 3, where the picture stops: dark ground black to the edge
-    earthClear: spoken(spec('Clear', 0, 3, 0.01, times(2), 'The noon haze the print takes off', { default: 0.7, real: 0, gate: ['earth', 'earthAir'] }), 'Earth Clear'),
+    earthClear: spoken(spec('Clear', 0, 3, 0.01, times(2), 'The noon haze the print takes off', { default: 0.7, real: 0, gate: ['starSystem=earth', 'earthAir'] }), 'Earth Clear'),
     // Ends: 0, none; 3, a lens three times as dark at its corners
-    earthFalloff: spoken(spec('Lens Falloff', 0, 3, 0.01, times(2), 'Darker corners; 1 = a plain lens', { default: 0.3, gate: ['earth'] }), 'Earth Lens Falloff')
+    earthFalloff: spoken(spec('Lens Falloff', 0, 3, 0.01, times(2), 'Darker corners; 1 = a plain lens', { default: 0.3, gate: ['starSystem=earth'] }), 'Earth Lens Falloff')
   }),
   // The look of a star seen near (sun.ts): the Sun by its defaults. Its size, its heat and its light are its row's
   ...within('sun', {

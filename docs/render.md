@@ -159,9 +159,9 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
     camera seen twice is the same bytes.
   - **A view that begins starts dark**, its light times solved afresh, so a film draws it ahead of the second it is shown at
     until its trails are whole (`layInset`).
-  - **The Earth is painted for each view in turn**, whole, by one painter (`earth_pass.ts`): so in a film, the one place that asks for
-    a second view. The page's picture, painted over many frames, is one, and a second view there would paint it anew at
-    every frame: it needs its own `held` and `next` first.
+  - **Each view has its own pictures of the Earth** (`createGlobe` of `earth_pass.ts`), painted by one painter in turn, on a canvas as
+    large as the larger of them, and its camera goes with the Earth's row (`rideEarth` of `scene.ts`). In turn is whole, as a film draws, the
+    one place that asks for a second view: the page's picture takes the painter for many frames, so there two views would take it from each other.
 - **The step is its parts, and its gates.** A law a scene may leave off is marked in its part's text by lines of its
   gate (`#if STEP_<GATE>`, `#else`, `#endif`, `step_gates.ts`), which the text's variant resolves before ANGLE reads
   it: around the law's calls, or a function's body that only runs under the gate, which then returns what it gives
