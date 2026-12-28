@@ -600,7 +600,7 @@ function SliderControl ({
         </div>
         {/* What was typed is no value: said where the name stands, in the row's own words for its range */}
         {editing !== null && refused && (
-          <span id={refusedId} role="alert" className="absolute left-0 top-0 z-[2] flex h-[calc(100%-0.4375rem)] max-w-[calc(100%-7.75rem)] items-center truncate bg-card px-0.5 text-micro text-destructive">
+          <span id={refusedId} role="alert" className="absolute left-0 top-0 z-[2] flex h-[calc(100%-0.4375rem)] max-w-[calc(100%-7.75rem)] items-center truncate bg-surface px-0.5 text-micro text-destructive">
             {`Type ${formatValue(min)} to ${formatValue(max)}`}
           </span>
         )}

@@ -5,8 +5,10 @@ colors:
   background: "#09090b"
   card: "#18181b"
   popover: "#2d2d31"
-  muted: "#27272a"
-  accent: "#27272a"
+  card-head: "#212124"
+  muted: "#2d2d30"
+  accent: "#2d2d30"
+  hover: "rgba(255, 255, 255, 0.05)"
   primary: "#e4e4e7"
   primary-foreground: "#18181b"
   foreground: "#fafafa"
@@ -128,7 +130,11 @@ which way a setting moved; a value with no order (a colour, a shape, words) is `
 - **Card** (`card`): a card's ground and the bar's.
 - **Popover** (`popover`): the raised step, a tone lighter: whatever lies over a card or the bar (a menu, the palette's list, a dialog), and a
   plate on the timeline.
-- **Muted and accent** (`muted`, `accent`): one tone, a step over the ground it lies on, a card's or the raised one: what is under the pointer, an open menu's button, what is chosen, a key cap.
+- **Muted and accent** (`muted`, `accent`): one tone, a step over the ground it lies on, a card's or the raised one: an open menu's button, what is chosen, a key
+  cap, the line of a menu the pointer or the arrows are on.
+- **Hover** (`hover`): white at 5% over any ground, for what is under the pointer and not chosen.
+- **Card head** (`card-head`): a card's header, between the card and what is chosen.
+- **Surface** (`surface`): the ground of the surface an element stands on, for a line that covers a part of a row.
 - **A control's ground** (`input-fill`): an outline button's and a field's.
 - **Hairlines** (`border`, `input`): white at a tenth, under a row, inside a menu, round a button; at 15%, a card's
   edge, a menu's, a field's, a group's rule, an axis's baseline.
@@ -145,7 +151,7 @@ move what the picture's white looks like.
 
 **The Raised Step Rule.** Two surfaces that lie one over the other never share a ground: the bar and the cards on `card`, what opens over them
 on `popover` (the operator, 28.12.2026). An element on the raised step wears `raised` (`src/index.css`), which lifts with the ground every tone
-that goes on it: what is chosen, the edges, the second and third ink, red and the ring. A slider's row whose loop's editor stands open
+that goes on it: what is chosen, the edges, the second and third ink and the ring; red stays, or it would come to `down`. A slider's row whose loop's editor stands open
 is raised with it, one ground and one edge round both.
 
 **The Form First Rule.** State is said by form before hue. A row's mark is a point up, a point down or a
@@ -153,9 +159,10 @@ square; the mark of a group is hollow, for what is inside; a switch is filled or
 every mark is the system's text colour, and an axis keeps its baseline, ticks, notch, needle and residual,
 which are drawn as grounds, in the system's inks (`src/index.css`).
 
-**The Accent Rule.** What is chosen has the accent ground under the first ink: the menu that is open, the palette's line under the
-arrows, the film on show, the quality taken. A sign or a weight says it beside the ground: a play sign, a dot, 500. The button of a card
-on show has a 2 px line of the first ink under it, as a tab has. Fill is the main act's alone, so nothing white burns beside the picture but the one
+**The Accent Rule.** Under the pointer and chosen never look alike: the pointer brings `hover` alone, what is chosen has the accent ground and a
+sign of its own (the operator, 28.12.2026). What is chosen has the accent ground under the first ink: the menu that is open, the palette's line under the
+arrows, the film on show, the quality taken. A sign or a weight says it beside the ground: a play sign, a dot, 500. The one taken of a set, a pressed button and that of a card
+on show have a 2 px line of the first ink under it, as a tab has. Fill is the main act's alone, so nothing white burns beside the picture but the one
 thing to press.
 
 ## Typography
@@ -267,7 +274,7 @@ chevron at the slot's end; a comparison puts its words and its key there, edged 
 `muted-foreground` before the tools while FPS Counter is on.
 
 ### Card (`deck/card.tsx`)
-A `card` block as large as what it holds: a `card` header (its icon, which is the keyboard's handle,
+A `card` block as large as what it holds: a `card-head` header (its icon, which is the keyboard's handle,
 the name in heading Label (after the Bench's, its preset's in 400 `muted-foreground`), its count while it is rolled up (the
 Bench's always), in a slot that is there while empty, and `muted-foreground` icon buttons: roll up, keep, its menu, close), then its rows. A
 peek and a floating card are edged all round with a strong hairline; a stack is one column on an edge, its

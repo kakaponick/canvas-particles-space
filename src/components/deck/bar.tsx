@@ -60,7 +60,7 @@ const FORCED = 'forced-colors:aria-expanded:bg-[Highlight] forced-colors:aria-ex
 const OPEN = cn('aria-expanded:bg-muted aria-expanded:text-foreground', FORCED)
 // The button of a card that stands: a line under it too, as under a tab
 const STANDS = cn('aria-expanded:bg-muted aria-expanded:text-foreground aria-expanded:shadow-[inset_0_-2px_0_0_theme(colors.foreground)]', FORCED)
-const BAR_BUTTON = 'flex h-full shrink-0 items-center gap-1.5 px-2.5 text-label text-muted-foreground transition-colors duration-100 hover:bg-muted hover:text-foreground focus-visible:-outline-offset-2'
+const BAR_BUTTON = 'flex h-full shrink-0 items-center gap-1.5 px-2.5 text-label text-muted-foreground transition-colors duration-100 hover:bg-hover hover:text-foreground focus-visible:-outline-offset-2'
 // Its width in pixels, a finger's under 48rem and under a finger: in rem, text set large pushed the bar's last
 // tools past the screen's edge
 const TOOL_BUTTON = cn(BAR_BUTTON, 'w-[40px] justify-center px-0 max-md:w-[44px] [@media(pointer:coarse)]:w-[44px]')
@@ -172,7 +172,7 @@ function MenuRow ({ category, onOpen }: { category: SettingsCategory, onOpen: (i
           flipCategory(category)
         }}
         className={cn(
-          'flex min-w-0 flex-1 items-center gap-2 pl-2 pr-1 text-left text-label transition-colors duration-100 hover:bg-muted focus-visible:-outline-offset-2',
+          'flex min-w-0 flex-1 items-center gap-2 pl-2 pr-1 text-left text-label transition-colors duration-100 hover:bg-accent focus-visible:-outline-offset-2',
           turned === false || word || waits ? 'text-muted-foreground' : 'text-foreground'
         )}
       >

@@ -20,6 +20,7 @@ export const CHOSEN = LIST_ACTIVE
 /** A field that is typed in, as a box of its own */
 export const FIELD = 'min-w-0 border border-input bg-input-fill text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive/30'
 
-/** A set of two to four that takes one: its buttons share their edges */
+/** A set of two to four that takes one: its buttons share their edges, and the one taken has a line under it, which none has under
+ * the pointer */
 export const SEGMENTS = 'flex border border-input'
-export const SEGMENT = 'flex items-center justify-center border-l border-input font-medium text-muted-foreground transition-colors duration-100 first:border-l-0 hover:bg-muted hover:text-foreground aria-checked:bg-muted aria-checked:text-foreground forced-colors:aria-checked:bg-[Highlight] forced-colors:aria-checked:text-[HighlightText] forced-colors:aria-checked:[forced-color-adjust:none]'
+export const SEGMENT = 'flex items-center justify-center border-l border-input font-medium text-muted-foreground transition-colors duration-100 first:border-l-0 hover:bg-hover hover:text-foreground aria-checked:bg-muted aria-checked:text-foreground aria-checked:shadow-[inset_0_-2px_0_0_theme(colors.foreground)] forced-colors:aria-checked:bg-[Highlight] forced-colors:aria-checked:text-[HighlightText] forced-colors:aria-checked:[forced-color-adjust:none]'

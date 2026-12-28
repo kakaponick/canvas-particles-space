@@ -97,7 +97,7 @@ function BenchOwner () {
 // A finger's target under 48rem and under a finger, its width in pixels: in rem, text set large pushed the
 // header's last buttons past the screen's edge
 const HEAD_BUTTON = cn(
-  'flex h-7 w-7 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-100 hover:bg-muted hover:text-foreground focus-visible:-outline-offset-2',
+  'flex h-7 w-7 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-100 hover:bg-hover hover:text-foreground focus-visible:-outline-offset-2',
   'max-md:h-11 max-md:w-[44px] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-[44px]'
 )
 
@@ -461,7 +461,7 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
       <header
         onPointerDown={startMove}
         className={cn(
-          'flex h-8 shrink-0 items-center gap-1 bg-card pl-0.5 pr-0.5 max-md:h-11 [@media(pointer:coarse)]:h-11',
+          'flex h-8 shrink-0 items-center gap-1 bg-card-head pl-0.5 pr-0.5 max-md:h-11 [@media(pointer:coarse)]:h-11',
           !rolled && 'border-b border-border',
           // A drag of the header is the card's, a finger's as well: the browser takes no pan from it
           mode !== 'sheet' && cn('touch-none', carried ? 'cursor-grabbing' : 'cursor-grab')

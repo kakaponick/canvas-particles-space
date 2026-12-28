@@ -169,7 +169,7 @@ export function PopMenu ({ label, items, children, className, roving, around }: 
           setOpen(true)
         }}
         className={cn(
-          'flex h-7 w-7 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-100 hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground max-md:h-11 max-md:w-11',
+          'flex h-7 w-7 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-100 hover:bg-hover hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground max-md:h-11 max-md:w-11',
           className
         )}
       >

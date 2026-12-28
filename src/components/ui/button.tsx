@@ -11,9 +11,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: 'bg-primary text-primary-foreground hover:bg-primary/80 aria-disabled:bg-muted aria-disabled:hover:bg-muted',
-        outline: 'border-border bg-input-fill text-foreground hover:bg-input aria-expanded:bg-muted aria-disabled:hover:bg-input-fill',
+        outline: 'border-border bg-input-fill text-foreground hover:bg-border aria-expanded:bg-input aria-disabled:hover:bg-input-fill',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-        ghost: 'text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground aria-disabled:hover:bg-transparent',
+        ghost: 'text-muted-foreground hover:bg-hover hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground aria-disabled:hover:bg-transparent',
         destructive: 'bg-destructive/30 text-foreground hover:bg-destructive/40 focus-visible:border-destructive/40 focus-visible:outline-destructive'
       },
       size: {

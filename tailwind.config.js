@@ -22,6 +22,11 @@ export default {
         foreground: tone('--foreground'),
         card: tone('--card'),
         'card-foreground': tone('--card-foreground'),
+        // A card's header, and the ground of whatever surface an element stands on, for what covers a part of it
+        'card-head': tone('--card-head'),
+        surface: tone('--surface'),
+        // Under the pointer: weaker than what is chosen (`muted`, `accent`)
+        hover: 'var(--hover)',
         popover: tone('--popover'),
         'popover-foreground': tone('--popover-foreground'),
         primary: tone('--primary'),

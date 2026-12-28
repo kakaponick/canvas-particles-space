@@ -336,7 +336,7 @@ interface RulerToolProps {
 }
 
 const RulerTool = ({ label, title, off, onClick, icon: Icon }: RulerToolProps) => (
-  <button type="button" data-dock-mark="" aria-label={label} title={title} aria-disabled={off || undefined} onClick={onClick} className={cn('flex h-full w-6 shrink-0 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground aria-disabled:text-subtle-foreground aria-disabled:hover:bg-transparent [@media(pointer:coarse)]:w-11', FOCUSED)}>
+  <button type="button" data-dock-mark="" aria-label={label} title={title} aria-disabled={off || undefined} onClick={onClick} className={cn('flex h-full w-6 shrink-0 items-center justify-center text-muted-foreground hover:bg-hover hover:text-foreground aria-disabled:text-subtle-foreground aria-disabled:hover:bg-transparent [@media(pointer:coarse)]:w-11', FOCUSED)}>
     <Icon aria-hidden="true" className="h-3.5 w-3.5" />
   </button>
 )
@@ -652,7 +652,7 @@ const Lane = memo(function Lane ({ lane, timeline, waits }: LaneProps) {
             },
             { label: 'Remove the lane', rule: true, blocked: lane.editable ? undefined : MADE, onSelect: () => { if (lane.editable) removeLaneOf(lane); else refuseMade() } }
           ]}
-          className={cn('h-full w-auto min-w-12 flex-1 justify-start pl-2 pr-0 text-label hover:bg-muted max-md:h-full max-md:w-auto', FOCUSED, waits ? 'text-subtle-foreground' : 'text-foreground')}
+          className={cn('h-full w-auto min-w-12 flex-1 justify-start pl-2 pr-0 text-label hover:bg-hover max-md:h-full max-md:w-auto', FOCUSED, waits ? 'text-subtle-foreground' : 'text-foreground')}
         >
           <span className="truncate">{lane.name}</span>
         </PopMenu>

@@ -263,7 +263,7 @@ const NO_NOTES: PlanNote[] = []
 // Lines set this close cut the tails of their letters: the box they are cut by reaches lower, its place does not
 const TAILS = 'pb-0.5 -mb-0.5'
 // A square button at a row's end: a reset, a reel's parts, a recent film's removal
-const ROW_SIDE_BUTTON = 'flex w-7 shrink-0 items-center justify-center text-subtle-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground ' +
+const ROW_SIDE_BUTTON = 'flex w-7 shrink-0 items-center justify-center text-subtle-foreground transition-colors duration-150 hover:bg-hover hover:text-foreground ' +
   '[@media(pointer:coarse)]:w-11 focus-visible:-outline-offset-2'
 
 // The film's simulation: every setting of the deck changes the film on show, and this counts the ones that did and opens
@@ -292,7 +292,7 @@ function SimulationButton () {
             className={cn(
               'flex items-center gap-1 px-1 transition-colors duration-100 focus-visible:-outline-offset-2',
               changed > 0 ? 'text-foreground' : 'text-muted-foreground',
-              'aria-disabled:cursor-default aria-disabled:text-subtle-foreground hover:[&:not([aria-disabled])]:bg-muted hover:[&:not([aria-disabled])]:text-foreground'
+              'aria-disabled:cursor-default aria-disabled:text-subtle-foreground hover:[&:not([aria-disabled])]:bg-hover hover:[&:not([aria-disabled])]:text-foreground'
             )}
           >
             <SlidersHorizontal aria-hidden="true" className="h-3 w-3 shrink-0" />
@@ -438,7 +438,7 @@ function FilmRow ({ name, current: inHand, onOpen, side, aside, tells, about, bu
           'focus-visible:-outline-offset-2',
           current
             ? cn(CHOSEN, 'font-medium')
-            : cn('transition-colors duration-150', saving ? 'text-subtle-foreground' : 'text-foreground hover:bg-muted hover:text-foreground'),
+            : cn('transition-colors duration-150', saving ? 'text-subtle-foreground' : 'text-foreground hover:bg-hover hover:text-foreground'),
           saving && 'cursor-default'
         )}
       >
@@ -560,7 +560,7 @@ function ReelScenes ({ id, film, scenes, current }: { id: string, film: LibraryF
             className={cn(
               'flex w-full items-center gap-2 pr-2 text-left text-label text-foreground transition-colors duration-150 focus-visible:-outline-offset-2 [@media(pointer:coarse)]:min-h-11',
               sceneStillOf(film, index) ? 'min-h-8' : 'min-h-6',
-              index === playing ? 'bg-muted/50 font-medium' : 'hover:bg-muted'
+              index === playing ? cn(CHOSEN, 'font-medium') : 'hover:bg-hover'
             )}
           >
             <span aria-hidden="true" className="-mr-2 flex w-5 shrink-0 justify-center">{index === playing && <Play className="h-2.5 w-2.5 fill-current" />}</span>

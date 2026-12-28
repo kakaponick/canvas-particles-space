@@ -126,6 +126,9 @@
     --foreground: 0.985 0 0;
     --card: 0.21 0.006 285.885;
     --card-foreground: 0.985 0 0;
+    --card-head: 0.25 0.006 285.885;
+    /* The ground an element stands on: a card's here, the raised step's in .raised */
+    --surface: var(--card);
     /* What lies over a card is a step lighter than it (.raised has the tones that go on it): the preset has the two alike, and
        the operator could not tell them apart (28.12.2026) */
     --popover: 0.3 0.006 285.885;
@@ -134,9 +137,12 @@
     --primary-foreground: 0.21 0.006 285.885;
     --secondary: 0.274 0.006 286.033;
     --secondary-foreground: 0.985 0 0;
-    --muted: 0.274 0.006 286.033;
+    /* What is chosen, two steps over the card, where the preset has one: what is under the pointer has a ground of its own, weaker,
+       since one tone for both left the chosen and the pointed at alike (28.12.2026) */
+    --muted: 0.3 0.006 286.033;
     --muted-foreground: 0.705 0.015 286.067;
-    --accent: 0.274 0.006 286.033;
+    --accent: 0.3 0.006 286.033;
+    --hover: oklch(1 0 0 / 5%);
     --accent-foreground: 0.985 0 0;
     --destructive: 0.704 0.191 22.216;
     --ring: 0.552 0.016 285.938;
@@ -288,14 +294,15 @@ textarea {
   }
 
   /* The raised step: a menu, a list, a dialog, a slider's row with its loop's editor. Its ground is `popover`, and each tone that
-     goes on it climbs with it: what is chosen or under the pointer, the edges, and the inks, 4.5 to 1 on either ground, the ring 3 */
+     goes on it climbs with it: what is chosen, the edges, and the inks, 4.5 to 1 on either ground, the ring 3. Red stays: lighter it
+     would come to the tint of a value below its default */
   .raised,
   [data-loop-open] {
+    --surface: var(--popover);
     --muted: 0.38 0.006 286.033;
     --accent: 0.38 0.006 286.033;
-    --muted-foreground: 0.79 0.013 286.067;
+    --muted-foreground: 0.82 0.013 286.067;
     --subtle-foreground: 0.76 0.015 286;
-    --destructive: 0.77 0.14 22.216;
     --ring: 0.68 0.016 285.938;
     --border: oklch(1 0 0 / 14%);
     --input: oklch(1 0 0 / 24%);

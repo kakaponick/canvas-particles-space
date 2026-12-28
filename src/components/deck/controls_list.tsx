@@ -266,7 +266,7 @@ function Row ({ row, last, idleOf, onPress }: { row: ControlRow, last: boolean, 
                   keys={part.keys}
                   idle={idleOf(part.press)}
                   onPress={onPress}
-                  className="h-[1.625rem] hover:bg-muted focus-visible:-outline-offset-2 max-md:h-11 [@media(pointer:coarse)]:-mx-1 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:px-1.5"
+                  className="h-[1.625rem] hover:bg-hover focus-visible:-outline-offset-2 max-md:h-11 [@media(pointer:coarse)]:-mx-1 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:px-1.5"
                 >
                   {part.word}
                 </PressButton>

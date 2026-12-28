@@ -269,8 +269,8 @@ function Gizmo () {
 }
 
 const BUTTON = cn(
-  'relative flex size-8 items-center justify-center text-muted-foreground transition-colors duration-100 hover:bg-muted hover:text-foreground',
-  'focus-visible:-outline-offset-2 aria-pressed:bg-muted aria-pressed:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground aria-disabled:cursor-default aria-disabled:text-subtle-foreground aria-disabled:hover:bg-transparent',
+  'relative flex size-8 items-center justify-center text-muted-foreground transition-colors duration-100 hover:bg-hover hover:text-foreground',
+  'focus-visible:-outline-offset-2 aria-pressed:bg-muted aria-pressed:text-foreground aria-pressed:shadow-[inset_0_-2px_0_0_theme(colors.foreground)] aria-expanded:bg-muted aria-expanded:text-foreground aria-expanded:shadow-[inset_0_-2px_0_0_theme(colors.foreground)] aria-disabled:cursor-default aria-disabled:text-subtle-foreground aria-disabled:hover:bg-transparent',
   // Forced colours would keep the system's ink on a painted pressed ground: pressed takes the selection's pair, so its
   // face reads
   'forced-colors:aria-pressed:[forced-color-adjust:none] forced-colors:aria-pressed:bg-[Highlight] forced-colors:aria-pressed:text-[HighlightText] forced-colors:aria-disabled:text-[GrayText]',

@@ -215,7 +215,7 @@ function Editor ({ row, loop, spec }: { row: HTMLElement, loop: KnobLoop, spec: 
             stopLoop(loop.key)
             focusRow(row)
           }}
-          className="flex h-6 shrink-0 items-center gap-1.5 px-1.5 text-label font-medium text-muted-foreground transition-colors duration-100 hover:bg-muted hover:text-foreground focus-visible:-outline-offset-2 max-md:h-11"
+          className="flex h-6 shrink-0 items-center gap-1.5 px-1.5 text-label font-medium text-muted-foreground transition-colors duration-100 hover:bg-hover hover:text-foreground focus-visible:-outline-offset-2 max-md:h-11"
         >
           <Square aria-hidden="true" className="h-2.5 w-2.5 fill-current" strokeWidth={2} />
           Stop

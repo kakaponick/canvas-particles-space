@@ -17,8 +17,8 @@ import { useWorkspace } from '../store/workspace_store'
 // and renders nothing
 
 const BUTTON = cn(
-  'flex h-8 items-center justify-center gap-1.5 px-2 text-label text-muted-foreground transition-colors duration-100 hover:bg-muted hover:text-foreground',
-  'focus-visible:-outline-offset-2 aria-checked:bg-muted aria-checked:text-foreground',
+  'flex h-8 items-center justify-center gap-1.5 px-2 text-label text-muted-foreground transition-colors duration-100 hover:bg-hover hover:text-foreground',
+  'focus-visible:-outline-offset-2 aria-checked:bg-muted aria-checked:text-foreground aria-checked:shadow-[inset_0_-2px_0_0_theme(colors.foreground)]',
   'forced-colors:aria-checked:[forced-color-adjust:none] forced-colors:aria-checked:bg-[Highlight] forced-colors:aria-checked:text-[HighlightText]',
   'max-md:h-11 [@media(pointer:coarse)]:h-11'
 )
