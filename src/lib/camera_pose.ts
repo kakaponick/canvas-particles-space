@@ -1,7 +1,8 @@
 // The camera, where it stands and looks: the field's step (field_step.ts), the lattice and the scene see the scene
 // through it. At rest, the frame the scene's axes are written in: turn and elevation 0, down the line of flight.
 import type { SimulationSettings } from './simulation_presets'
-import { DEGREE } from './units'
+import { layPairLate } from './pair_late'
+import { DEGREE, SHADOW_RADII } from './units'
 
 // Scene to camera space, a row-major 3 × 3: q = M (p - C) + C, C the point the camera circles. Yaw turns the camera
 // about the screen's vertical (positive: the near side moves right), pitch raises it (positive: seen from above). The
@@ -637,16 +638,54 @@ function layCarried (
   carriedTurn(moves, stands, out.turned)
 }
 
+const lateOff = [new Float64Array(3), new Float64Array(3)] as const
+const lateStands: [Float64Array, Float64Array] = [lateOff[0], lateOff[1]]
+const lateMoves: [Float64Array, Float64Array] = [lateOff[0], lateOff[1]]
+// Moves two holes laid by layCarried to where the other's well and its motion let their light show them (pair_late.ts),
+// `share` of it: `unit` a main radius in CSS pixels at the pivot's depth, `size` the second hole's of the main one's,
+// `gap` main radii between them as they stand. False for a pair that stands still
+function carryLate (main: HoleCarried, second: HoleCarried, unit: number, size: number, gap: number, share: number) {
+  if (!(share > 0)) return false
+  lateStands[0] = main.stands
+  lateStands[1] = second.stands
+  lateMoves[0] = main.moves
+  lateMoves[1] = second.moves
+  layPairLate(lateOff[0], lateOff[1], lateStands, lateMoves, unit / SHADOW_RADII, size, gap * SHADOW_RADII)
+  let any = false
+  for (let k = 0; k < 2; k++) {
+    const hole = k === 0 ? main : second
+    for (let row = 0; row < 3; row++) {
+      const by = share * lateOff[k][row]
+      any ||= by !== 0
+      hole.stands[row] += by
+      hole.off[row] += by
+    }
+  }
+  return any
+}
+
+const askedCarried = [createCarried(), createCarried()] as const
 /**
- * Into `seen`, where the `second` hole, or the main one, of a pair stood by `stood` is on the picture when its light left
- * it: `x`, `y`, `z` the pair's centre and `unit` a main radius there, scene units; the rest as layHolesSeen has them.
+ * Into `main` and `second`, where each hole of a pair stood by `stood` is seen on the picture: `x`, `y`, `z` the pair's
+ * centre and `unit` a main radius there, scene units, `size` the second hole's of the main one's and `gap` main radii
+ * between them; the rest as layHolesSeen has them.
  */
-export function pairHoleSeen (
-  seen: PointSeen, stood: HoleStood, second: boolean, pose: ArrayLike<number>, vanishX: number, vanishY: number, x: number, y: number, z: number,
-  unit: number, pivot: number, focal: number, light: number, delayed: number
+export function pairHolesSeen (
+  main: PointSeen, second: PointSeen, stood: HoleStood, pose: ArrayLike<number>, vanishX: number, vanishY: number, x: number, y: number, z: number,
+  unit: number, pivot: number, focal: number, light: number, delayed: number, size: number, gap: number, bent: number
 ) {
-  holeLeft(stood, second, pose, x, y, z, unit, pivot, focal, light, delayed)
-  lookAt(pose, vanishX, vanishY, left[0], left[1], left[2], pivot, focal, seen)
+  for (let k = 0; k < 2; k++) {
+    layCarried(askedCarried[k], holeLeft(stood, k === 1, pose, x, y, z, unit, pivot, focal, light, delayed), stood, k === 1, pose, x, y, z, unit, pivot, focal, light)
+  }
+  carryLate(askedCarried[0], askedCarried[1], unit * focal / pivot, size, gap, delayed * bent)
+  for (let k = 0; k < 2; k++) {
+    const { stands } = askedCarried[k]
+    const seen = k === 0 ? main : second
+    const depth = Math.max(stands[2], 1e-9)
+    seen.x = vanishX + stands[0] * focal / depth
+    seen.y = vanishY + stands[1] * focal / depth
+    seen.depth = stands[2] * pivot / focal
+  }
 }
 
 // On screen, each black hole and the centre they turn about. Scale: size against that at the pivot's distance, 0 hides
@@ -669,11 +708,11 @@ export interface HolesSeen {
 // The holes as the camera sees them this frame, into `out`, and the camera's pose into the step's settings and
 // the frame; `seen` is scratch, `state` gives the cut (Cut at Turn, Cut at Move). Each hole of a pair is seen where it
 // stood when the light that shows it left it (`stood`, `light`, `delayed`: holeLeft), and pulls from where it stands
-// (holeWorldX...)
+// (holeWorldX...). `bent`: the share of the lens shown, by which the light of one moving hole is held by the other's well
 export function layHolesSeen (
   out: HolesSeen, settings: HolesPlaced, frame: FrameTurned, pose: ArrayLike<number>, hole: { x: number, y: number },
   view: CameraFrom, seen: PointSeen, state: Pick<SimulationSettings, 'cameraCutTurn' | 'cameraCutShift'>,
-  twoHoles: PairStands, flown: PairKicked, camera: CameraStands, stood: HoleStood, light: number, delayed: number
+  twoHoles: PairStands, flown: PairKicked, camera: CameraStands, stood: HoleStood, light: number, delayed: number, bent: number
 ) {
   const { mainSceneX, mainSceneY, mainSceneZ, companionSceneX, companionSceneY, companionSceneZ } = twoHoles
   const { pairUnit, kickedX, kickedY, kickedZ } = flown
@@ -714,8 +753,8 @@ export function layHolesSeen (
     settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, unit, pivot, focal, light
   )
   lookAt(pose, settings.vanishX, settings.vanishY, left[0], left[1], left[2], pivot, focal, seen)
-  const holeX = seen.x
-  const holeY = seen.y
+  let holeX = seen.x
+  let holeY = seen.y
   const holeAway = seen.depth
   const holeBehind = holeAway <= NEAR_DEPTH
   const holeScale = holeBehind ? 0 : pivot / holeAway
@@ -723,6 +762,16 @@ export function layHolesSeen (
   out.centreX = seen.x
   out.centreY = seen.y
   out.centreScale = seen.depth > NEAR_DEPTH ? pivot / seen.depth : 0
+  const mainOut = Math.hypot(mainSceneX, mainSceneY, mainSceneZ)
+  const secondOut = Math.hypot(companionSceneX, companionSceneY, companionSceneZ)
+  if (secondOut > 0 && carryLate(out.mainCarried, out.secondCarried, pairUnit, mainOut / secondOut, mainOut + secondOut, delayed * bent)) {
+    const { stands } = out.mainCarried
+    const second = out.secondCarried.stands
+    holeX = settings.vanishX + stands[0] * focal / stands[2]
+    holeY = settings.vanishY + stands[1] * focal / stands[2]
+    settings.companionX = settings.vanishX + second[0] * focal / second[2]
+    settings.companionY = settings.vanishY + second[1] * focal / second[2]
+  }
   settings.holeX = holeX
   settings.holeY = holeY
   settings.holeDepth = pivot

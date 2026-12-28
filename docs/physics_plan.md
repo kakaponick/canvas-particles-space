@@ -23,8 +23,6 @@ is the law's own"); the change that makes the law hold enters it as a law and de
   the reference front. Waiting: one law of `scripts/laws/echo.mjs`.
 - **F43, every image where its particle stood when its light left**, at Base Speed 0.3 too. Waiting: one law of
   `scripts/laws/rays.mjs`.
-- **6.2, a pair's rays on a grid** (`docs/engine_plan.md`): the sky and both shadows' edges round a turning pair within a
-  pixel of light followed one ray at a time. Waiting: one law of `scripts/laws/pair_sight.mjs`.
 
 ## Not run
 

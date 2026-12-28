@@ -329,7 +329,8 @@ export default function filmPrograms ({ law }, m) {
   law('Kerr\'s rays, half the slots of the composite, are compiled by the scenes drawn by them alone: a spinning hole, a second one, whose merger leaves a spin, and a horizon\'s grid', [
     ['the defaults', {}, 'none'],
     ['a spin', { blackHoleSpin: 0.9 }, '128'],
-    ['a second hole', { companionSize: 1 }, '128'],
+    // (384 the light followed round both of a pair, PAIR_VARIANT, with them; 128 stands in until its pass is there)
+    ['a second hole', { companionSize: 1 }, '128, 384'],
     ['a horizon\'s grid', { gridHorizon: 1 }, '128'],
     ['a spin with no hole', { blackHoleSpin: 0.9, blackHoleSize: 0 }, 'none'],
     ['a spin under a camera that falls into the hole', { blackHoleSpin: 0.9, cameraFall: 4 }, '16']

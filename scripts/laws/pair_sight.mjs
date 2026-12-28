@@ -5,7 +5,7 @@
 // Units: CSS pixels at the focal length, a 1080p frame; the scene's own where a law says so.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl, table as glslTable } from '../mirrors/glsl_run.mjs'
-import { edgeOff, pairSeen, skyOff } from './pair_direct.mjs'
+import { compositeReads, edgeOff, pairSeen, skyOff } from './pair_direct.mjs'
 import { AT_REST, frameOf, sceneOf } from './stand_in.mjs'
 
 // The default pair before a camera straight on and still, nothing beside it drawn
@@ -19,73 +19,43 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const sum = (a, b, by = 1) => a.map((x, i) => x + by * b[i])
 const unit = v => v.map(x => x / Math.hypot(...v))
 
-export default function pairSight ({ law, waiting }, m) {
+export default function pairSight ({ law }, m) {
   const { SHADOW_RADII } = m.units
   const { rayImageTable, RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, RAY_IMAGE_CHANNELS } = m.ray_image
 
-  // The step's and the lines' images of a place (behind_glsl.ts), and the place the composite reads a pixel at on each
-  // hole's plane, each program's own text
+  // The step's and the lines' images of a place (behind_glsl.ts), their own text
   let read = null
   const texts = () => read ??= {
     images: readGlsl(cutFunction(m.webgl_shaders.BEHIND_GLSL, 'besideMoved', ['imageShift', 'imageGain', 'ownSpace', 'fromHole', 'imageAway']).text,
-      { ...CARD, uniforms: { u_rayImage: glslTable(RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, rayImageTable(), { channels: RAY_IMAGE_CHANNELS }) } }),
-    places: readGlsl(cutFunction(m.composite_shader.compositeFragmentShaderSource, 'bentBehind', ['seenFromHole', 'seenFromCompanion', 'bentBeside', 'companionMoved', 'tracedLook']).text)
+      { ...CARD, uniforms: { u_rayImage: glslTable(RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, rayImageTable(), { channels: RAY_IMAGE_CHANNELS }) } })
   }
 
-  // How far apart, pixels of its shadow's plane, the composite draws the place at each horizon and the step the matter that
-  // stands there: a ring of the horizon round the limb, both images of each. `back`: the most the nearer hole's space, read
-  // from the farther's middle out to the nearer's, runs back or lies on its other side
+  // How far apart, pixels of its shadow's plane, the composite, which reads that plane by the ray followed round both holes
+  // (pair_rays_pass.ts), draws the place at each horizon and the step the matter that stands there: a ring of the horizon
+  // round the limb, both images of each
   function apart (settings) {
-    const { images, places } = texts()
-    const { step, composite } = frameOf(m, { ...PAIR, ...settings }, { frames: 3 })
+    const { images } = texts()
+    const calls = []
+    const { scene, input } = sceneOf(m, { ...PAIR, ...settings }, { calls, phases: false })
+    for (let frame = 0; frame < 3; frame++) scene.advance(1 / 60, input)
+    const { step, composite } = scene.frame
+    const reads = compositeReads(m, calls, 1920, 1080)
     const eye = [step.vanishX, step.vanishY, step.focal]
     const holes = [[step.holeX, step.holeY, step.holeSeen, step.holeFront], [step.companionX, step.companionY, step.companionSeen, step.companionFront]]
     const bents = [[step.bentMiddle, step.bentLevel, step.bentSlope, step.bentCurve], [step.companionBentMiddle, step.companionBentLevel, step.companionBentSlope, step.companionBentCurve]]
     const rooms = [step.bentRoom, step.companionBentRoom]
-    const uniforms = {
-      u_pixelRatio: 1, u_skyLens: [eye[0], eye[1], eye[2], eye[2]], u_companionTrace: [composite.companionTraceU, composite.companionTraceScale, composite.companionTraceShare, 0]
-    }
     const looks = new Float64Array(9)
-    for (const [k, names] of [['u_holeAhead', 'u_holeRight', 'u_holeDown'], ['u_companionAhead', 'u_companionRight', 'u_companionDown']].entries()) {
-      m.camera_pose.holeFrame(holes[k][0] - eye[0], holes[k][1] - eye[1], eye[2], looks)
-      names.forEach((name, row) => { uniforms[name] = Array.from(looks.slice(3 * row, 3 * row + 3)) })
-    }
-    // How the composite moves a pixel onto each hole (composite_shader.ts, LENS_MAIN): the nearer first, by the farther's
-    // rays, the farther through the nearer's
-    const near = { main: bent => `bentBeside(frag, seenFromCompanion(frag), u_companionAhead, u_companionRight, u_companionDown, ${vec(bent.slice(0, 4))}, ${num(bent[4])})`,
-      second: bent => `bentBeside(frag, seenFromHole(frag), u_holeAhead, u_holeRight, u_holeDown, ${vec(bent.slice(0, 4))}, ${num(bent[4])})` }
-    const behind = composite.pairBehind
-    const main = Array.from(composite.mainBent)
-    const second = Array.from(composite.secondBent)
-    const onto = [
-      behind >= 0
-        ? `vec2 beside = seenFromCompanion(frag); vec2 seenAt = frag + ${near.second(second)}; vec2 shift = companionMoved(seenFromCompanion(seenAt), seenAt); ` +
-          `vec2 moved = bentBehind(frag, beside, u_companionAhead, u_companionRight, u_companionDown, ${vec(main.slice(0, 4))}, ${num(main[4])}, shift, ${num(behind)});`
-        : `vec2 moved = ${near.main(main)};`,
-      behind >= 0
-        ? `vec2 moved = ${near.second(second)};`
-        : `vec2 moved = bentBehind(frag, seenFromHole(frag), u_holeAhead, u_holeRight, u_holeDown, ${vec(second.slice(0, 4))}, ${num(second[4])}, vec2(0.0), ${num(-behind)});`
-    ]
+    const lone = new Float64Array(9)
     let most = 0
     let farthest = 0
-    let back = 0
-    const front = behind >= 0 ? 1 : 0
-    const [from, to] = [holes[1 - front], holes[front]]
-    const long = Math.hypot(to[0] - from[0], to[1] - from[1])
-    let last = 0
-    for (let k = 1; k <= 60; k++) {
-      const frag = [0, 1].map(i => from[i] + (to[i] - from[i]) * k / 60)
-      const [x, y] = places({}, `vec2 frag = ${vec(frag)}; ${onto[front]}`, ['frag.x + moved.x', 'frag.y + moved.y'], uniforms)
-      const reads = ((x - from[0]) * (to[0] - from[0]) + (y - from[1]) * (to[1] - from[1])) / long
-      back = Math.max(back, last - reads)
-      last = reads
-    }
+    let mean = 0
     for (const which of [0, 1]) {
       const own = holes[which]
       const other = holes[1 - which]
-      const seen = which === 0 ? 'seenFromHole' : 'seenFromCompanion'
+      const sums = [0, 0, 0, 0]
       const centre = [(own[0] - eye[0]) * own[3] / eye[2], (own[1] - eye[1]) * own[3] / eye[2], own[3]]
       m.camera_pose.holeFrame(own[0] - eye[0], own[1] - eye[1], eye[2], looks)
+      lone.set(looks)
       // Just outside the horizon, r_s from the middle, square to the line to the hole
       const r = 1.0001 * Math.hypot(...centre) * (which === 0 ? composite.traceU : composite.companionTraceU)
       for (let k = 0; k < 8; k++) {
@@ -94,7 +64,7 @@ export default function pairSight ({ law, waiting }, m) {
         const at = [eye[0] + eye[2] * p[0] / p[2], eye[1] + eye[2] * p[1] / p[2]]
         for (const image of [false, true]) {
           // The matter's image by its own hole alone, then with the other's rays past it, as the stroke takes them
-          const [ax, ay, px, py] = images({}, `float seed = 0.0; float stretch = 0.0; vec3 leaving = vec3(0.0); vec4 own = ${vec(own)}; vec4 beside = ${vec(other)}; vec3 eye = ${vec(eye)}; ` +
+          const [ax, ay, px, py] = images({}, `imagePaired = 1.0; float seed = 0.0; float stretch = 0.0; vec3 leaving = vec3(0.0); vec4 own = ${vec(own)}; vec4 beside = ${vec(other)}; vec3 eye = ${vec(eye)}; ` +
             `vec2 at = ${vec(at)}; float away = ${num(p[2])}; vec2 alone = imageShift(at, away, own, eye, vec2(0.0), ${image}, seed, false, stretch, leaving); seed = 0.0; ` +
             (image
               ? `vec2 map; vec2 past = besideMoved(at + alone, beside, eye, ${vec(bents[which])}, ${num(rooms[which])}, map);`
@@ -102,25 +72,36 @@ export default function pairSight ({ law, waiting }, m) {
                 'vec2 past = imageShift(at + by, imageAway(at, by, away, own, eye), beside, eye, vec2(0.0), false, seed, false, stretch, leaving);'),
           ['at.x + alone.x', 'at.y + alone.y', 'at.x + alone.x + past.x', 'at.y + alone.y + past.y'])
           // The place the composite reads there, against where the hole alone shows the matter
-          const [x, y, lx, ly] = places({}, `vec2 frag = ${vec([px, py])}; ${onto[which]} vec2 seen = ${seen}(frag + moved); vec2 lone = ${seen}(${vec([ax, ay])});`,
-            ['seen.x', 'seen.y', 'lone.x', 'lone.y'], uniforms)
+          const [x, y] = reads.placed(px, py).slice(2 * which, 2 * which + 2)
+          const way = [ax - eye[0], ay - eye[1], eye[2]]
+          const [ahead, right, down] = [0, 1, 2].map(row => dot(way, lone.subarray(3 * row, 3 * row + 3)))
+          const [lx, ly] = [eye[2] * right / ahead, eye[2] * down / ahead]
+          sums[image ? 2 : 0] += (x - lx) / 8
+          sums[image ? 3 : 1] += (y - ly) / 8
           most = Math.max(most, Math.hypot(x - lx, y - ly))
           farthest = Math.max(farthest, Math.hypot(px - ax, py - ay))
         }
       }
+      mean = Math.max(mean, Math.hypot(sums[0], sums[1]), Math.hypot(sums[2], sums[3]))
     }
-    return { most, farthest, back }
+    return { most, mean, farthest }
   }
 
-  law('Each hole of a pair is drawn where its matter is: what stands just outside each horizon, on its limb, is shown by both holes\' rays where the composite, by the same two, draws that place of its shadow, within a pixel, and the nearer hole stands on the picture once, not again over the farther\'s shadow; the default pair face on and from the edge with one hole beside, before and almost behind the other, at Inspiral 0 and 30, and a second hole a quarter of the main one', t => {
+  // (within half a pixel to one and a half of the rays, to the first order in the holes' speeds: pair_late.ts says what is left)
+  law('Each hole of a pair is drawn where its matter is: what stands just outside each horizon, on its limb, is shown where the composite, by the light followed round both holes, draws that place of its shadow; two equal holes at the default Distance, standing still and turning, face on and from the edge with one beside, before and almost behind the other, at Inspiral 0 and 30, and a second hole a quarter of the main one', t => {
+    const views = [['face on', {}], ['from the edge at 40 degrees', edgeOn(40)], ['at -40', edgeOn(-40)], ['at 75', edgeOn(75)]]
+    for (const [name, view] of views) {
+      const { most } = apart({ ...view, companionSpeed: 0 })
+      t.below(`pixels between the two at most, standing still, ${name}`, most, 4)
+    }
     for (const inspiral of [0, 30]) {
-      for (const [name, view] of [['face on', {}], ['from the edge at 40 degrees', edgeOn(40)], ['at -40', edgeOn(-40)], ['at 80', edgeOn(80)]]) {
-        const { most, back } = apart({ ...view, companionInspiral: inspiral })
-        t.below(`pixels between the two, ${name}, Inspiral ${inspiral}`, most, 1)
-        t.below(`pixels the nearer hole's space runs back by toward the farther's middle, ${name}, Inspiral ${inspiral}`, back, 0.01)
+      for (const [name, view] of views) {
+        const { most, mean } = apart({ ...view, companionInspiral: inspiral })
+        t.below(`pixels between the two's middles, turning, ${name}, Inspiral ${inspiral}`, mean, 3)
+        t.below(`pixels between the two at most, turning, ${name}, Inspiral ${inspiral}`, most, 5)
       }
     }
-    t.below('pixels between the two, a second hole of Size 0.25', apart({ companionSize: 0.25 }).most, 1)
+    t.below('pixels between the two at most, a second hole of Size 0.25', apart({ companionSize: 0.25 }).most, 3)
     // (the rays do move it: a pair drawn where it stands, its matter by the rays, parted by this much)
     t.above('pixels the other hole\'s rays move the matter by, face on', apart({}).farthest, 20)
   })
@@ -147,7 +128,7 @@ export default function pairSight ({ law, waiting }, m) {
             const away = own[3] + r * size * lift
             const at = [0, 1].map(i => own[i] + r * size * Math.sqrt(1 - lift * lift) * [Math.cos(turn), Math.sin(turn)][i] * eye[2] / away)
             for (const image of [false, true]) {
-              const seen = (x, y) => images({}, `float seed = 0.0; float stretch = 0.0; vec3 leaving = vec3(0.0); vec4 own = ${vec(own)}; vec4 beside = ${vec(beside)}; vec3 eye = ${vec(eye)}; ` +
+              const seen = (x, y) => images({}, `imagePaired = 1.0; float seed = 0.0; float stretch = 0.0; vec3 leaving = vec3(0.0); vec4 own = ${vec(own)}; vec4 beside = ${vec(beside)}; vec3 eye = ${vec(eye)}; ` +
                 `vec2 at = ${vec([x, y])}; float away = ${num(away)}; vec2 alone = imageShift(at, away, own, eye, vec2(0.0), ${image}, seed, true, stretch, leaving); ` +
                 'float gain = imageGain(at - own.xy, alone, stretch, 0.001); seed = 0.0; ' +
                 (image
@@ -170,23 +151,25 @@ export default function pairSight ({ law, waiting }, m) {
     t.above('the most the other hole\'s rays make of an image\'s area', farthest, 1.5)
   })
 
-  // The composite's whole reading of a pixel round a pair, its two bends added, against light followed through the pair's
-  // metric one ray at a time (pair_direct.mjs); docs/scene/pair_light.md holds the table of it, scripts/pair_light.mjs
-  // makes it
+  // The composite's whole reading of a pixel round a pair, off the rays' table (pair_rays_pass.ts), against light followed
+  // through the pair's metric one ray at a time (pair_direct.mjs); docs/scene/pair_light.md holds the table of it,
+  // scripts/pair_light.mjs makes it
   const middle = list => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]
-  law('What the composite\'s two added bends leave out round a pair is no more than its table says: beside a second hole of a hundredth the size the sky is the followed ray\'s, and round two equal holes at Distance 8 the sky and the shadows\' edges stand off light followed through the pair\'s metric no farther than there, which a second metric of two holes reads alike', t => {
-    const light = pairSeen(m, { ...PAIR, companionSize: 0.01, companionDistance: 8 })
-    t.below('pixels the sky stands off, on the median, beside a hole of Size 0.01', middle(skyOff(light, light.still, 120).moved), 0.5)
-    const seen = pairSeen(m, { ...PAIR, companionDistance: 8 })
-    const { moved, doubt } = skyOff(seen, seen.still, 120, seen.puncture)
-    t.below('pixels the sky stands off, on the median, round two equal holes', middle(moved), 18)
-    t.below('pixels the edges of the main shadow stand off, at most', Math.max(...edgeOff(seen, seen.still, 0, 8)), 21)
-    t.below('pixels the two metrics read the sky apart, on the median', middle(doubt), 2.5)
+  law('Round a pair as it turns the sky and both shadows\' edges stand within a pixel of light followed one ray at a time: two equal holes at Distance 8 from the edge and at their closest one behind the other, and the middle of a frame seen by a camera above the pair', t => {
+    for (const [name, view] of [
+      ['at Distance 8', { companionDistance: 8, companionTilt: 90 }], ['touching, one behind the other', { companionDistance: 2, companionTilt: 90, companionPhase: -75 }],
+      ['the preset binary', { companionSize: 0.8, companionDistance: 2.2, cameraPitch: -55 }]
+    ]) {
+      const seen = pairSeen(m, { ...PAIR, ...view })
+      t.below(`r_s between each hole as it is drawn and where its light shows it, ${name}`, seen.missed, 1e-3)
+      t.below(`pixels the sky stands off, on the median, ${name}`, middle(skyOff(seen, seen.turning, 270).moved), 1)
+      for (const hole of [0, 1]) t.below(`pixels the edge of shadow ${hole + 1} stands off, on the median, ${name}`, middle(edgeOff(seen, seen.turning, hole, 4)), 1)
+    }
   })
-  waiting('6.2', 'Round a pair as it turns the sky and both shadows\' edges stand within a pixel of light followed one ray at a time: two equal holes at Distance 8, from the edge', t => {
-    const seen = pairSeen(m, { ...PAIR, companionDistance: 8, companionTilt: 90 })
-    t.below('pixels the sky stands off, on the median', middle(skyOff(seen, seen.turning, 240).moved), 1)
-    for (const hole of [0, 1]) t.below(`pixels the edge of shadow ${hole + 1} stands off, at most`, Math.max(...edgeOff(seen, seen.turning, hole, 4)), 1)
+  law('The light round a pair is known to a few pixels itself: two metrics of two holes that stand still, the pair\'s and Brill and Lindquist\'s, read the sky alike round two equal ones at Distance 8', t => {
+    const seen = pairSeen(m, { ...PAIR, companionDistance: 8 })
+    const { doubt } = skyOff(seen, seen.still, 180, seen.puncture)
+    t.below('pixels the two metrics read the sky apart, on the median', middle(doubt), 2.5)
   })
 
   // A pair stepped a frame at a time: where the frame has each hole and where it draws it, in the camera's frame (the scene's
@@ -236,7 +219,7 @@ export default function pairSight ({ law, waiting }, m) {
         holes: [[step.holeX, step.holeY, step.holeSeen, step.holeFront], [step.companionX, step.companionY, step.companionSeen, step.companionFront]],
         went: [[step.holeWentX, step.holeWentY, step.holeWentZ], [step.companionWentX, step.companionWentY, step.companionWentZ]]
       }))
-      const move = ({ holes, eye }, k, image, at, away) => images({}, 'float seed = 0.0; float stretch = 0.0; vec3 leaving = vec3(0.0); ' +
+      const move = ({ holes, eye }, k, image, at, away) => images({}, 'imagePaired = 1.0; float seed = 0.0; float stretch = 0.0; vec3 leaving = vec3(0.0); ' +
         `vec2 move = imageShift(${vec(at)}, ${num(away)}, ${vec(holes[k])}, ${vec(eye)}, vec2(0.0), ${image}, seed, false, stretch, leaving);`, ['move.x', 'move.y'])
       let gap = 0
       let alone = 0
@@ -272,12 +255,12 @@ export default function pairSight ({ law, waiting }, m) {
     return at
   }
 
-  law('A hole of a pair is drawn where it stood when the light that shows it left it, and matter that keeps its place beside it keeps it beside its shadow: the default pair from the edge, each hole against its own path frame by frame, and bodies at rest 1 to 3 r_s from it, in its frame, through the step\'s own text to where the light left each of them, at Inspiral 0 and 30', t => {
+  law('A hole of a pair is drawn where it stood when the light that shows it left it, and matter that keeps its place beside it keeps it beside its shadow: the default pair from the edge, each hole against its own path frame by frame, and bodies at rest 1 to 3 r_s from it, in its frame, through the step\'s own text to where the light left each of them, the lens off, at Inspiral 0 and 30', t => {
     const { gatedText, STEP_ALL } = m.step_gates
     const text = m.webgl_shaders.BEHIND_GLSL + m.light_time.LIGHT_TIME_GLSL + m.step_retarded.RETARDED_GLSL + gatedText(m.step_seen.LINE_SEEN_GLSL, STEP_ALL)
     const line = readGlsl(cutFunction(text, 'ownLine', ['retardedDelay', 'pastCarry']).text, { ...CARD })
     for (const inspiral of [0, 30]) {
-      const { was } = flown({ ...edgeOn(40), companionInspiral: inspiral }, 150)
+      const { was } = flown({ ...edgeOn(40), companionInspiral: inspiral, lensingEnabled: false }, 150)
       const now = 75
       const frame = was[now]
       const c = frame.light

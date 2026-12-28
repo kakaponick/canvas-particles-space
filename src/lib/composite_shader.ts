@@ -20,13 +20,15 @@ import { SKY_ROWS, SKY_UNIFORMS, SKY_SENT, WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GL
 import { BODIES_ROWS, DISC_ROWS, DISC_LIGHT_GLSL, HORIZON_GLSL, OVAL_MAIN, BODIES_MAIN, DISC_MAIN } from './composite_bodies'
 import { FALL_ROWS, FALL_GLOBALS, FALL_GLSL, fallMain } from './falling_camera'
 import { FALL_SPUN_GLSL, FALL_SPUN_ROWS } from './falling_spin'
-import { LENS_ROWS, LENS_GLOBALS, LENS_GLSL, LENS_MAIN, ABSORB_MAIN } from './composite_lens'
+import { LENS_ROWS, LENS_GLOBALS, LENS_GLSL, LENS_MAIN, PAIR_LENS_MAIN, ABSORB_MAIN } from './composite_lens'
 import { CRITICAL_IMPACT, SHADOW_RADII } from './units'
 import { RING_BEND_JOIN } from './ring_modes'
 import { LAYERS_FAR_MAIN, LAYERS_NEAR_MAIN, LAYERS_ROWS, LAYERS_UNIFORMS, LAYERS_WIDE_MAIN } from './composite_layers'
 import { SYSTEM_UNIFORMS, SYSTEM_GLSL, SYSTEM_FAR_MAIN, SYSTEM_NEAR_MAIN } from './system_shaders'
 import { SYSTEM_LENS_GLSL, SYSTEM_LENS_MAIN } from './system_lens'
-import { CAMERA_WAVE_GLSL, CAMERA_WAVE_VECTORS } from './camera_wave'
+import { CAMERA_WAVE_GLSL } from './camera_wave'
+import { SEEN_MAIN } from './composite_seen'
+import { PAIR_READ_GLSL } from './pair_rays_pass'
 import { MOTION_EYE_ROWS, MOTION_GLSL, MOTION_ROWS } from './camera_motion'
 import { SHIFT_GLSL } from './shift_light'
 import { MODERN_FRAGMENT, MODERN_VERTEX } from './gl_program'
@@ -223,6 +225,9 @@ ${HASH_GLSL}
   }
 
 ${LENS_GLOBALS}
+#ifdef PAIR_RAYS
+${PAIR_READ_GLSL}
+#endif
   // The doublings by which the camera's own motion brings the light of this pixel in bluer, which every shift drawn here
   // adds to the camera's climb (camera_motion.ts); 0 for a camera seen at rest
   float seenTone = 0.0;
@@ -346,29 +351,7 @@ ${HORIZON_GLSL}
     // In the coarse grid's pass a texel is the ray of every second pixel each way (echoMovingSeen)
     if (u_echoGrid_pass > 0.0) fc = 2.0 * floor(fc) - 1.5;
 #endif
-    vec2 screen = vec2(fc.x, u_resolution.y - fc.y);
-    vec2 frag = u_zoomCenter + (screen - u_zoomCenter) / u_cameraZoom + u_shake;
-#ifndef FALLING
-    // A camera in motion sees each direction where one at rest sees another (camera_motion.ts): the whole picture is read
-    // from there. "wider": how many pixels of that one's picture lie under one of this
-    float wider = 1.0;
-    vec3 restLook = vec3(0.0, 0.0, 1.0);
-    seenTone = 0.0;
-    if (u_cameraMotion_rest > 0.0) {
-      vec3 seenLook = normalize(vec3(frag / u_pixelRatio - u_motionEye_centre, u_motionEye_focal));
-      restLook = motionRest(seenLook);
-      seenTone = motionBluer(restLook);
-      float leans = seenLook.z / max(restLook.z, 1.0 / TRACE_FAR);
-      wider = exp2(seenTone) * leans * sqrt(leans);
-      frag = (u_motionEye_centre + restLook.xy * (u_motionEye_focal / max(restLook.z, length(restLook.xy) / TRACE_FAR))) * u_pixelRatio;
-    }
-    // A camera that stands in a ringing hole's field sees each direction where one with no ring would see the
-    // light it gets there (camera_wave.ts, F46): the whole picture is read from there
-    if (u_cameraWave[${CAMERA_WAVE_VECTORS - 1}].w > 0.0) {
-      vec3 seen = cameraWaveSeen(normalize(cameraRay(frag)), u_holeAhead);
-      frag = (u_skyLens_centre + u_skyLens_focal * seen.xy / max(seen.z, 0.000001)) * u_pixelRatio;
-    }
-#endif
+${SEEN_MAIN}
     // Pixels of the scene under one pixel of the screen: edges and hairlines are measured in it, so the
     // zoom leaves them as sharp and as thin as they were
     float px = 1.0 / u_cameraZoom;
@@ -387,31 +370,24 @@ ${fallMain(SKY_LIT_MAIN, `${SKY_FAR_MAIN}\n${GRID_MAIN}`)}
       return;
     }
 #endif
-    // Of two black holes each is seen through the other's rays, its shadow, its lens and its ring where the matter
-    // round it is (docs/scene/pair_sight.md): how far those move the light of this pixel at
-    // the first one's depth (mainMoved). The nearer of the two is measured first: where it is the second, its own bend
-    // is worked out here, for the first is seen through it
-    vec2 companionShift = vec2(0.0);
-    vec2 companionPlace = vec2(0.0);
-    vec2 mainMoved = vec2(0.0);
+    // Where the pixel lies on the plane square to each hole's direction. Of two black holes each is seen through the other's
+    // rays, its shadow, its lens and its ring where the matter round it is (docs/scene/pair_sight.md)
+#ifdef PAIR_RAYS
+${PAIR_LENS_MAIN}
+#else
+    vec2 offset = seenFromHole(frag);
+    vec2 fromCompanion = u_companion_radius > 0.0 ? seenFromCompanion(frag) : vec2(0.0);
+#endif
     secondFell = 0.0;
-    if (u_companion_radius > 0.0) {
-      companionPlace = seenFromCompanion(frag);
-      if (u_pairDepth_behind >= 0.0) {
-        vec2 beside = companionPlace;
-        vec2 seenAt = frag + bentBeside(frag, seenFromHole(frag), u_holeAhead, u_holeRight, u_holeDown, u_secondBent, u_pairDepth_secondRoom);
-        companionPlace = seenFromCompanion(seenAt);
-        if (u_companion_einstein > 0.0) companionShift = companionMoved(companionPlace, seenAt);
-        mainMoved = bentBehind(frag, beside, u_companionAhead, u_companionRight, u_companionDown, u_mainBent, u_pairDepth_mainRoom, companionShift, u_pairDepth_behind);
-      } else mainMoved = bentBeside(frag, companionPlace, u_companionAhead, u_companionRight, u_companionDown, u_mainBent, u_pairDepth_mainRoom);
-    }
+#ifdef PAIR_RAYS
+    pairFreed = vec2(0.0);
+#endif
     lensLook = vec3(0.0, 0.0, 1.0);
     lensBehind = 0.0;
     if (u_cameraMotion_rest > 0.0 && restLook.z < length(restLook.xy) / TRACE_FAR) {
       lensLook = restLook;
       lensBehind = 1.0;
     }
-    vec2 offset = seenFromHole(frag + mainMoved);
     float dist = length(offset);
 ${OVAL_MAIN}
     // How far that distance runs over a pixel of the screen, which an edge and a hairline are drawn no thinner than:
@@ -535,6 +511,11 @@ export const TELESCOPE_VARIANT = 64
 // slots of the pass, whose compile goes nearly as their cube, and in the shared text every scene waited for them
 export const SPUN_VARIANT = 128
 
+// Two holes through the light followed round both (pair_rays_pass.ts): a variant of any of the others but the falling
+// camera's, whose sky, shadows, rings and discs are read along the ray its table holds for the pixel, and read as GLSL ES
+// 3.00 for the table's whole words. The others draw a second hole by straight light, while this one or its pass compiles
+export const PAIR_VARIANT = 256
+
 // Read as GLSL ES 3.00, whose textureGrad takes how much of a map a pixel covers from the ray's own law (fallRead of
 // composite_sky.ts): the card's guess, from the pixels beside, is wrong beside the dark
 export const compositeFallingFragmentShaderSource = MODERN_FRAGMENT + '#define FALLING\n' + compositeFragmentShaderSource
@@ -542,6 +523,7 @@ export const compositeFallingFragmentShaderSource = MODERN_FRAGMENT + '#define F
 // The composite's text for a variant, the sum of its parts: 1 the traced disc, 4 the echo, 8 the echo's pair moving or
 // spinning, which only a variant with the echo takes
 export function compositeVariantSource (variant: number): string {
+  if (variant >= PAIR_VARIANT) return MODERN_FRAGMENT + '#define PAIR_RAYS\n' + compositeVariantSource(variant - PAIR_VARIANT).replace(MODERN_FRAGMENT, '')
   if (variant >= SPUN_VARIANT) {
     const rest = compositeVariantSource(variant - SPUN_VARIANT)
     const head = rest.startsWith(MODERN_FRAGMENT) ? MODERN_FRAGMENT : ''

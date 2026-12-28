@@ -145,6 +145,10 @@ export const ARRAY_UNITS = {
   galaxyMap: TEXTURE_UNITS.echoSheet,
   galaxyShade: TEXTURE_UNITS.clockTable,
   galaxyLight: TEXTURE_UNITS.echoGrid,
+  // A pair's rays (pair_rays_pass.ts), every pixel's, which the composite reads, and every eighth one's, which their own pass
+  // alone reads
+  pairRays: TEXTURE_UNITS.bloom,
+  pairCoarse: TEXTURE_UNITS.discMap,
   // The light of a cluster's stars (star_cluster_pass.ts), which its own join alone reads
   clusterLight: TEXTURE_UNITS.mergerTable,
   // The pictures of the Earth a frame is drawn from (earth_pass.ts), which its own pass alone reads

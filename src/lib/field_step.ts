@@ -350,6 +350,9 @@ ${PICTURE_GLSL}
     // still hole in a growing space (F41), else the static one
     imageMass = s_lensMass;
     imageGrowth = s_lensGrowth;
+#if STEP_PAIR
+    imagePaired = s_holeSeen > 0.0 && b_row(1, 0).z > 0.0 ? 1.0 : 0.0;
+#endif
     segment = vec4(0.0);
     style = vec4(0.0);
     deposit = vec3(0.0);

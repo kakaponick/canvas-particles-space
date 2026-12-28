@@ -32,7 +32,7 @@ const LAWS = {
     'uniform_rows.ts', 'gl_uniforms.ts', 'texture_units.ts'
   ],
   'the bodies: a hole on the screen, the pair and its metric, the stars and what their tides leave, a star system\'s bodies as they are written, as they move and as their light leaves them, the ringing, a merger\'s ringing and its numbers, the hole it leaves by numerical relativity, what stands in the hole\'s stead': [
-    'black_hole_motion.ts', 'companion.ts', 'pair_clock.ts', 'pair_sight.ts', 'pair_metric.ts', 'orbiters.ts', 'star_system.ts', 'system_motion.ts', 'system_light.ts', 'system_lens.ts', 'ringdown.ts', 'ringdown_table.ts', 'ring_strain_table.ts', 'ring_modes.ts', 'camera_wave.ts', 'merger_fits.ts',
+    'black_hole_motion.ts', 'companion.ts', 'pair_clock.ts', 'pair_sight.ts', 'pair_metric.ts', 'pair_late.ts', 'pair_rays.ts', 'orbiters.ts', 'star_system.ts', 'system_motion.ts', 'system_light.ts', 'system_lens.ts', 'ringdown.ts', 'ringdown_table.ts', 'ring_strain_table.ts', 'ring_modes.ts', 'camera_wave.ts', 'merger_fits.ts',
     'merger_ring.ts', 'remnant_fit.ts', 'last_stretch.ts', 'hole_stead.ts', 'star_surface.ts', 'pulsar_beam.ts', 'magnetosphere.ts', 'tidal_debris.ts'
   ],
   'spin': ['kerr_trace.ts', 'kerr_shadow.ts', 'kerr_glsl.ts', 'kerr_orbit.ts'],
@@ -54,7 +54,7 @@ const LAWS = {
   ],
   'the picture of matter: a particle\'s stroke, the lines': ['step_picture.ts', 'step_mcvittie.ts', 'step_past.ts', 'step_retarded.ts', 'step_disc.ts', 'step_ball.ts', 'step_seen.ts', 'step_stroke.ts', 'stroke_shaders.ts', 'line_shaders.ts'],
   'light: one shift of light, the lens, the disc, the ring, a black body, a blast\'s echo': [
-    'shift_light.ts', 'black_body.ts', 'lens_trace.ts', 'falling_camera.ts', 'falling_spin.ts', 'fall_light.ts', 'gas_light.ts', 'blast_echo.ts', 'blast_echo_moving.ts', 'ray_image.ts', 'light_time.ts', 'disc_trace.ts', 'disc_kerr.ts', 'disc_heat.ts', 'disc_glsl.ts', 'ring_energy.ts', 'behind_glsl.ts', 'composite_lens.ts',
+    'shift_light.ts', 'black_body.ts', 'lens_trace.ts', 'falling_camera.ts', 'falling_spin.ts', 'fall_light.ts', 'gas_light.ts', 'blast_echo.ts', 'blast_echo_moving.ts', 'ray_image.ts', 'light_time.ts', 'disc_trace.ts', 'disc_kerr.ts', 'disc_heat.ts', 'disc_glsl.ts', 'ring_energy.ts', 'behind_glsl.ts', 'composite_lens.ts', 'composite_seen.ts', 'pair_rays_glsl.ts', 'pair_rays_pass.ts',
     'composite_bodies.ts'
   ],
   'space and light on the sheet': [

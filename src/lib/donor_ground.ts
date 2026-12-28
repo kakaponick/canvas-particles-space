@@ -38,6 +38,7 @@ ${BEHIND_GLSL}${ORDER_GLSL}${WELL_GLSL}
 
     imageMass = u_bodyLens_mass > 0.0 ? u_bodyLens_mass : 1.0;
     imageGrowth = u_bodyLens_growth;
+    imagePaired = u_bodyMain_radius > 0.0 && u_bodySecond_radius > 0.0 ? 1.0 : 0.0;
     vec3 eye = vec3(u_bodyEye_vanish, u_bodyEye_focal);
     vec4 one = vec4(u_bodyMain_centre, u_bodyMain_radius, u_bodyMain_away);
     vec4 two = vec4(u_bodySecond_centre, u_bodySecond_radius, u_bodySecond_away);

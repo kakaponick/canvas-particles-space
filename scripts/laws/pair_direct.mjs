@@ -1,5 +1,5 @@
 // Light round a pair of holes followed one ray at a time, back from the camera to the sky or into a hole, and the
-// composite's own reading of the same pixel beside it: what the two bends the composite adds (LENS_MAIN) leave out.
+// composite's own reading of the same pixel beside it, the texts of its pass (pair_rays_pass.ts) and its lens run in Node.
 // scripts/pair_light.mjs makes the table of docs/scene/pair_light.md by it, scripts/laws/pair_sight.mjs a law.
 //
 // - The ray is the null geodesic of the pair's metric (pairMetric of src/lib/pair_metric.ts) by Hamilton's equations,
@@ -13,7 +13,7 @@
 //   ray where the light that shows it left it, its field heard from its retarded moment (turningField).
 // Lengths in the main hole's r_s, time in r_s / c.
 import { cutFunction } from '../mirrors/cut.mjs'
-import { readGlsl } from '../mirrors/glsl_run.mjs'
+import { readGlsl, table as glslTable } from '../mirrors/glsl_run.mjs'
 import { sceneOf } from './stand_in.mjs'
 
 // A ray nearer than this to a hole of 1 r_s never leaves it, the photon sphere being at 1.5
@@ -29,6 +29,15 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const less = (a, b) => a.map((x, i) => x - b[i])
 const unit = v => v.map(x => x / Math.hypot(...v))
+
+// The nearest a distance from each hole is taken: a hair outside its horizon
+const horizons = (sizes, spins) => sizes.map((size, a) => 1.0001 * size * (spins ? 0.5 + 0.5 * Math.sqrt(1 - Math.hypot(...spins[a]) ** 2) : 1))
+// The least of a hole's radii, in its r_s, a ray may come out from: a hair within the light's circle along its turn, where
+// that stands clear of the horizon
+function nearestPassing (spin) {
+  const a = Math.hypot(...spin)
+  return a === 0 ? TAKEN : Math.max(0.98 * (1 + Math.cos(2 / 3 * Math.acos(-a))), 1.03 * (0.5 + 0.5 * Math.sqrt(1 - a * a)))
+}
 
 /** A field of two holes that stand still: `first`, `second` their places, `sizes` their r_s */
 export function stillField (m, { first, second, sizes }) {
@@ -53,10 +62,11 @@ export function stillField (m, { first, second, sizes }) {
  * share take the line between them as it stood at those moments, by each hole's nearness. The near zone's row joined to
  * that one over half c / turn to c / turn, as lightRow of blast_echo_moving.ts lays it, is no field to take slopes of: the
  * join itself bends light by 10 to 50 pixels where it lies across the rays, round equal holes at Distances 2 to 4.
+ * `spins`: each hole's, chi along its axis, Kerr's field then its own.
  */
-export function turningField (m, { first, second, centre, sizes, turn }) {
+export function turningField (m, { first, second, centre, sizes, turn, spins }) {
   const R = m.pair_metric
-  const row = R.pairRow({ first, second, sizes, floors: sizes.map(size => 1.0001 * size) }, 1)
+  const row = R.pairRow({ first, second, sizes, spins, floors: horizons(sizes, spins) }, 1)
   const speed = Math.hypot(...turn)
   const axis = turn.map(c => c / speed)
   // Each hole from the centre at the moment 0, and a quarter of a turn on
@@ -80,6 +90,7 @@ export function turningField (m, { first, second, centre, sizes, turn }) {
     turn,
     centre,
     sizes,
+    taken: spins && spins.map(nearestPassing),
     metric (X, g) {
       for (let c = 0; c < 3; c++) place[c] = X[1 + c]
       for (const a of [0, 1]) {
@@ -339,7 +350,7 @@ export function lightFrom (field, now) {
       k[0].set(k[6])
       const { far: left, radii } = inRadii(s)
       far = left
-      if (radii < TAKEN) return { dark: closest + 1, from: null, end: s }
+      if (radii < (field.taken ? field.taken[closest] : TAKEN)) return { dark: closest + 1, from: null, end: s }
       if (beyond && Math.hypot(s[1], s[2], s[3]) > ONE + field.centre[2]) return beyond.taken(s, fine)
       if (Math.hypot(s[1], s[2], s[3]) > SKY) return { dark: 0, from: unit([k[0][1], k[0][2], k[0][3]]), end: s }
       // No step past half the way to the hole it nears: a stage may not stand inside it
@@ -381,28 +392,26 @@ export function lightFrom (field, now) {
 const READ = `
     vec3 bentBack = lensBehind > 0.0 ? lensLook : cameraRay(samplePx);
     bentLook = vec4(bentBack, 0.0);
-    bentDark = vec4(dist < shadowEdge || fallen > 0.0 ? 1.0 : 0.0, u_companion_radius > 0.0 && (companionDist < companionEdge || secondFell > 0.0) ? 1.0 : 0.0, frag);
-#endif
+    bentDark = vec4((dist < shadowEdge && pairFreed.x == 0.0) || fallen > 0.0 ? 1.0 : 0.0, u_companion_radius > 0.0 && ((companionDist < companionEdge && pairFreed.y == 0.0) || secondFell > 0.0) ? 1.0 : 0.0, frag);
+    bentPlaces = vec4(offset, fromCompanion);
   }`
 const reads = new Map()
-function bentText (m, amend) {
-  const { compositeFragmentShaderSource: whole } = m.composite_shader
-  // The end of LENS_MAIN: the two bends added, and the brace of the second hole's block
-  const added = whole.indexOf('samplePx = frag + mainShift + companionShift;')
-  if (added < 0) throw new Error('the composite\'s main no longer adds the two bends as LENS_MAIN did')
-  const text = `uniform vec4 u_fragCoord;\nvec4 bentLook;\nvec4 bentDark;\n${whole.slice(0, whole.indexOf('}', added) + 1)}${READ}`.replaceAll('gl_FragCoord', 'u_fragCoord')
-  return cutFunction(amend(text), 'main', ['bentLook', 'bentDark', 'u_fragCoord']).text
+function bentText (m) {
+  const whole = m.composite_shader.compositeVariantSource(m.composite_shader.PAIR_VARIANT)
+  const end = whole.lastIndexOf('    vec2 layerPx = layerPoint(samplePx);')
+  if (end < 0) throw new Error('the composite\'s main no longer reads its layers after the lens')
+  const [version, ...rest] = whole.split('\n')
+  const text = `${version}\nuniform vec4 u_fragCoord;\nvec4 bentLook;\nvec4 bentDark;\nvec4 bentPlaces;\n${rest.join('\n').slice(0, end - version.length - 1)}#endif${READ}`
+  // (the outlines' texture runs on round, which a table handed here does not)
+  const wrapped = text.replace('vec2(around + 0.5 / SHADOW_SAMPLES, row)', 'vec2(fract(around + 0.5 / SHADOW_SAMPLES), row)')
+  if (wrapped === text) throw new Error('the composite no longer reads a shadow\'s outline as it did')
+  return cutFunction(wrapped.replaceAll('gl_FragCoord', 'u_fragCoord'), 'main', ['bentLook', 'bentDark', 'bentPlaces', 'u_fragCoord']).text
 }
+const passText = (m, spun, steps) => cutFunction(m.pair_rays_pass.pairRaysFragment(spun, steps).replaceAll('gl_FragCoord', 'u_fragCoord').replace('precision highp int;', 'precision highp int;\nuniform vec4 u_fragCoord;'),
+  'main', ['texel', 'u_fragCoord']).text
 
-/**
- * What the composite's own text makes of a pixel of the frame that sent `calls` (stand_in.mjs): the direction it looks
- * along (`look`), the one it reads the sky in (`from`) and whether either hole's shadow covers it (`dark`, by hole)
- */
-export function stackedBends (m, calls, height, amend = text => text) {
-  if (!reads.has(amend)) reads.set(amend, bentText(m, amend))
-  const read = reads.get(amend)
-  const run = readGlsl(read)
-  const uniforms = {}
+// The uniforms of the one program of `calls` that was sent `named`, null where none was
+function sentTo (calls, named) {
   let program = null
   const sent = new Map()
   for (const [name, args] of calls) {
@@ -410,21 +419,90 @@ export function stackedBends (m, calls, height, amend = text => text) {
     if (!/^uniform\d[fi]v?$/.test(name) || !args[0]?.name) continue
     if (!sent.has(program)) sent.set(program, {})
     const numbers = args.slice(1)
-    sent.get(program)[args[0].name.replace(/\[0\]$/, '')] = numbers.length === 1 ? (typeof numbers[0] === 'number' ? numbers[0] : Array.from(numbers[0])) : numbers
+    sent.get(program)[args[0].name.replace(/\[0\]$/, '')] = typeof numbers[0] !== 'number' ? Array.from(numbers[0]) : numbers.length === 1 ? numbers[0] : numbers
   }
-  const own = [...sent.values()].filter(one => 'u_pairDepth' in one)
-  if (own.length !== 1) throw new Error(`${own.length} programs of the frame read u_pairDepth, and the composite is one`)
-  for (const [, type, name] of read.matchAll(/uniform\s+(?:highp\s+)?(\w+)\s+(\w+)\s*(?:\[[^\]]*\])?\s*;/g)) {
-    if (!/^sampler/.test(type) && own[0][name] !== undefined) uniforms[name] = own[0][name]
+  const own = [...sent.values()].filter(one => named in one)
+  if (own.length > 1) throw new Error(`${own.length} programs of the frame read ${named}`)
+  return own[0] ?? null
+}
+const uniformsOf = (text, sent) => Object.fromEntries([...text.matchAll(/uniform\s+(?:highp\s+)?(\w+)\s+(\w+)\s*(?:\[[^\]]*\])?\s*;/g)]
+  .filter(([, type, name]) => !/sampler/.test(type) && sent[name] !== undefined).map(([, , name]) => [name, sent[name]]))
+
+const WORDS = ['uintBitsToFloat(texel.x)', 'uintBitsToFloat(texel.y)', 'float(texel.z >> 16u)', 'float(texel.z & 65535u)', 'float(texel.w >> 16u)', 'float(texel.w & 65535u)']
+const bits = new DataView(new ArrayBuffer(4))
+const wordOf = number => {
+  bits.setFloat32(0, number)
+  return bits.getUint32(0)
+}
+
+/**
+ * The table of a pair's rays (pair_rays_pass.ts) for the frame that sent `calls`, its own text run: `at(x, y)` the four
+ * words of the pixel whose place on the screen is (x, y), counted up, between pixels too; each coarse ray is followed once,
+ * when a pixel first asks for it. `counted`: how many pixels were read and how many of them followed a ray of their own
+ */
+export function raysTable (m, calls, steps) {
+  const sent = sentTo(calls, 'u_pairGrid')
+  if (!sent) return null
+  const spun = calls.some(([name, args]) => name === 'shaderSource' && /pairRayStill/.test(args[1]) && /lightKerr/.test(args[1])) || sent.u_pairRays.slice(32, 35).concat(sent.u_pairRays.slice(36, 39)).some(c => c !== 0)
+  const key = `${spun} ${JSON.stringify(steps ?? null)}`
+  if (!reads.has(key)) reads.set(key, passText(m, spun, steps))
+  const text = reads.get(key)
+  const uniforms = uniformsOf(text, sent)
+  const words = numbers => [wordOf(numbers[0]), wordOf(numbers[1]), numbers[2] * 65536 + numbers[3], numbers[4] * 65536 + numbers[5]]
+  const [pixel, eyeX, eyeY] = sent.u_pairGrid.slice(1)
+  const coarseRun = readGlsl(text, { uniforms: { ...uniforms, u_pairGrid: [1, pixel, eyeX, eyeY] } })
+  const held = new Map()
+  const width = 1 << 20
+  const data = new Proxy({}, {
+    get (_, at) {
+      const index = Math.floor(at / 4)
+      if (!held.has(index)) held.set(index, words(coarseRun({}, 'main();', WORDS, { u_fragCoord: [index % width + 0.5, Math.floor(index / width) + 0.5, 0, 1] })))
+      return held.get(index)[at % 4]
+    }
+  })
+  const run = readGlsl(text, { uniforms: { ...uniforms, u_pairGrid: [0, pixel, eyeX, eyeY], u_pairCoarse: { table: true, width, height: width, depth: 0, data, channels: 4, half: false, words: true } } })
+  const counted = { pixels: 0, own: 0 }
+  return {
+    counted,
+    at (x, y) {
+      const [ownRay, ...numbers] = run({}, 'main();', ['steps', ...WORDS], { u_fragCoord: [x, y, 0, 1] })
+      counted.pixels++
+      if (ownRay > 0) counted.own++
+      return words(numbers)
+    }
   }
+}
+
+/**
+ * What the composite's own text makes of a pixel of the frame that sent `calls` (stand_in.mjs), its light read off the
+ * pass before it (raysTable): the direction it looks along (`look`), the one it reads the sky in (`from`) and whether
+ * either hole's shadow covers it (`dark`, by hole). `outlines`: of two holes that spin, their shadows' (kerr_shadow.ts)
+ */
+export function compositeReads (m, calls, width, height, steps, outlines = null) {
+  if (!reads.has('composite')) reads.set('composite', bentText(m))
+  const read = reads.get('composite')
+  const sent = sentTo(calls, 'u_pairDepth')
+  const rays = raysTable(m, calls, steps)
+  if (!sent || !rays) throw new Error('the frame draws no pair by its rays')
+  let texel = [0, 0, 0, 0]
+  const table = { table: true, width: 1 << 20, height: 1 << 20, depth: 0, data: new Proxy({}, { get: (_, at) => texel[at % 4] }), channels: 4, half: false, words: true }
+  const shapes = outlines ? { u_shadowShape: glslTable(outlines[0].length, 2, [...outlines[0], ...outlines[1]]) } : {}
+  const run = readGlsl(read, { uniforms: { ...uniformsOf(read, sent), ...shapes, u_pairRaysTable: table } })
   const gives = ['bentLook.x', 'bentLook.y', 'bentLook.z', 'bentDark.x', 'bentDark.y', 'bentDark.z', 'bentDark.w']
-  const [cx, cy, focal] = uniforms.u_skyLens
-  let first = true
-  return (x, y) => {
-    const [lx, ly, lz, one, two, fx, fy] = run({}, 'main();', gives, first ? { ...uniforms, u_fragCoord: [x, height - y, 0, 1] } : { u_fragCoord: [x, height - y, 0, 1] })
-    first = false
+  const [cx, cy, focal] = sent.u_skyLens
+  const reading = (x, y) => {
+    texel = rays.at(x, height - y)
+    const [lx, ly, lz, one, two, fx, fy] = run({}, 'main();', gives, { u_fragCoord: [x, height - y, 0, 1] })
     return { look: unit([fx - cx, fy - cy, focal]), from: unit([lx, ly, lz]), dark: [one > 0, two > 0] }
   }
+  reading.counted = rays.counted
+  // Where on the plane square to each hole's direction, pixels from its middle, down counted up, the pixel lies
+  reading.placed = (x, y) => {
+    texel = rays.at(x, height - y)
+    return run({}, 'main();', ['bentPlaces.x', 'bentPlaces.y', 'bentPlaces.z', 'bentPlaces.w'], { u_fragCoord: [x, height - y, 0, 1] })
+  }
+  reading.holds = (x, y) => x > 0 && y > 0 && x < width && y < height
+  return reading
 }
 
 // Where on the picture's plane, `focal` 1, the shadow of hole `hole` has its middle in `light`: midway between its edges
@@ -504,15 +582,19 @@ function straightAt (field, hole, now, speed = null) {
  * followed round the two as they are drawn, standing still (`still`), and as they turn (`turning`, null for a pair that
  * does not)
  */
-export function pairSeen (m, settings, { frames = 3, width = 1920, height = 1080, amend } = {}) {
+export function pairSeen (m, settings, { frames = 3, width = 1920, height = 1080, steps } = {}) {
   const calls = []
   const { scene, input } = sceneOf(m, settings, { width, height, calls, phases: false })
   const stood = []
+  // The camera's turn round the point it circles, which the places the step holds know nothing of
+  const pose = new Float64Array(m.camera_pose.POSE_SLOTS)
+  m.camera_pose.cameraPose((settings.cameraYaw ?? 0) * Math.PI / 180, (settings.cameraPitch ?? 0) * Math.PI / 180, 0, 0, 0, 0, 0, 0, 0, pose)
+  const seenFrom = (p, pivot) => [0, 1, 2].map(i => pose[3 * i] * p[0] + pose[3 * i + 1] * p[1] + pose[3 * i + 2] * (p[2] - pivot) + (i === 2 ? pivot : 0))
   for (let frame = 0; frame < frames; frame++) {
     scene.advance(1 / 60, input)
     const { step } = scene.frame
     const perPixel = step.holeDepth / step.focal
-    stood.push([[step.holeWorldX, step.holeWorldY, step.holeWorldZ], [step.companionWorldX, step.companionWorldY, step.companionWorldZ]].map(p => p.map(c => c / perPixel)))
+    stood.push([[step.holeWorldX, step.holeWorldY, step.holeWorldZ], [step.companionWorldX, step.companionWorldY, step.companionWorldZ]].map(p => seenFrom(p.map(c => c / perPixel), step.focal)))
   }
   const { step, composite } = scene.frame
   const { vanishX, vanishY, focal } = step
@@ -532,23 +614,31 @@ export function pairSeen (m, settings, { frames = 3, width = 1920, height = 1080
   let turning = null
   let missed = 0
   let late = 0
+  let laid = null
   const speeds = [[0, 0, 0], [0, 0, 0]]
   if (angle > 1e-9) {
     const at = stood.at(-1).map(p => p.map(c => c / rs))
     const centre = at[0].map((c, i) => (c * sizes[0] + at[1][i] * sizes[1]) / (sizes[0] + sizes[1]))
-    const field = turningField(m, { first: at[0], second: at[1], centre, sizes, turn: unit(axis).map(c => c * angle * rs / step.light) })
-    // Each hole where its light left it must be the place the frame draws it at
-    missed = Math.max(...[first, second].map((place, hole) => Math.hypot(...less(place, straightAt(field, hole, pivot, speeds[hole])))))
+    const spun = [8, 9].map(line => Array.from(composite.pairRays.slice(4 * line, 4 * line + 3)))
+    const spins = spun.flat().some(chi => chi !== 0) ? spun : undefined
+    const field = turningField(m, { first: at[0], second: at[1], centre, sizes, spins, turn: unit(axis).map(c => c * angle * rs / step.light) })
+    // Each hole where its straight light left it, moved as the other's well and motion move it (pair_late.ts), must be the
+    // place the frame draws it at
+    const straight = [0, 1].map(hole => straightAt(field, hole, pivot, speeds[hole]))
+    const moved = [new Float64Array(3), new Float64Array(3)]
+    m.pair_late.layPairLate(moved[0], moved[1], straight, speeds, 1, sizes[1], Math.hypot(...less(at[1], at[0])))
+    missed = Math.max(...[first, second].map((place, hole) => Math.hypot(...place.map((c, i) => c - straight[hole][i] - moved[hole][i]))))
     late = latenessOf(m, sizes, Math.hypot(...less(at[1], at[0])), angle * rs / step.light, pivot)
     turning = lightFrom(field, pivot + late)
+    laid = { first: at[0], second: at[1], centre, spins, axis: unit(axis), rate: angle * rs / step.light, clock: pivot + late }
   }
   // Where the picture has each shadow, through the camera's zoom
   const { cameraZoom: zoom, zoomX, zoomY } = composite
   const shown = [[composite.holeShownX, composite.holeShownY, composite.horizon], [composite.companionShownX, composite.companionShownY, composite.companionRadius]]
     .map(([x, y, radius]) => [zoomX + (x - zoomX) * zoom, zoomY + (y - zoomY) * zoom, radius * zoom])
   return {
-    bent: stackedBends(m, calls, height, amend), still, turning, puncture: lightFrom(punctureField({ first, second, sizes }), 0), missed, focal, zoom, camera: [1 / composite.traceU, 1 / composite.companionTraceU],
-    sizes, first, second, late, speeds, speed: angle * rs / step.light * Math.hypot(...less(first, second)), shown, width, height
+    bent: compositeReads(m, calls, width, height, steps, [composite.shadowShape.table, composite.companionShape.table]), still, turning, puncture: lightFrom(punctureField({ first, second, sizes }), 0), missed, focal, zoom, camera: [1 / composite.traceU, 1 / composite.companionTraceU],
+    sizes, first, second, laid, late, speeds, speed: angle * rs / step.light * Math.hypot(...less(first, second)), shown, width, height
   }
 }
 
@@ -556,6 +646,8 @@ const apart = (a, b) => 2 * Math.asin(Math.min(0.5 * Math.hypot(...less(a, b)), 
 
 // The steps the light of a pixel is moved in from the place the composite reads to the light's own
 const FOLLOWED = 8
+// and the angle under which one step is enough
+const CLOSE = 0.01
 /**
  * How far on the picture, pixels, the composite shows what the light seen at (x, y) comes `from`: that image followed as
  * its place in the sky goes from what the composite reads there to `from`, by Newton's steps. null where the image is lost
@@ -565,11 +657,13 @@ export function movedOnPicture (bent, x, y, from) {
   const start = bent(x, y).from
   let at = [x, y]
   let turned = 0
-  for (let part = 1; part <= FOLLOWED; part++) {
-    const aim = unit(start.map((c, i) => c + (from[i] - c) * part / FOLLOWED))
+  const parts = apart(start, from) < CLOSE ? 1 : FOLLOWED
+  for (let part = 1; part <= parts; part++) {
+    const aim = unit(start.map((c, i) => c + (from[i] - c) * part / parts))
     const side = unit(cross(aim, Math.abs(aim[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]))
     const up = cross(aim, side)
     const miss = place => {
+      if (!bent.holds(...place)) return null
       const seen = bent(...place)
       return seen.dark[0] || seen.dark[1] || dot(seen.from, aim) < 0 ? null : [dot(seen.from, side), dot(seen.from, up)]
     }

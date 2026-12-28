@@ -14,7 +14,7 @@ import {
   gridVertexShaderSource, gridFragmentShaderSource, GRID_LINE_ROWS, GRID_LIGHT_ROWS, GRID_GHOST_ROWS
 } from './grid_shaders'
 import {
-  compositeVertexShaderSource, compositeFragmentShaderSource, compositeVariantSource, compositeVariantVertex, FALLING_VARIANT, SPUN_VARIANT, SUPERNOVA_VARIANT, TELESCOPE_VARIANT, STARS_PER_CELL, COMPOSITE_ROWS, COMPOSITE_SENT, TITLE_SENT
+  compositeVertexShaderSource, compositeFragmentShaderSource, compositeVariantSource, compositeVariantVertex, FALLING_VARIANT, PAIR_VARIANT, SPUN_VARIANT, SUPERNOVA_VARIANT, TELESCOPE_VARIANT, STARS_PER_CELL, COMPOSITE_ROWS, COMPOSITE_SENT, TITLE_SENT
 } from './composite_shader'
 import {
   bloomBrightFragmentShaderSource, bloomDownFragmentShaderSource, bloomUpFragmentShaderSource, finishFragmentShaderSource, finishGrainFragmentShaderSource, finishPhotoFragmentShaderSource, BLOOM_ROWS, FINISH_ROWS, PHOTO_ROWS
@@ -31,8 +31,6 @@ import type { StepSettings } from './particle_simulation'
 import { matterStepSource, pictureStepSource } from './field_step'
 import { STEP_ALL, STEP_NONE } from './step_gates'
 import { BEHIND_GLSL } from './behind_glsl'
-import { LENS_ROWS } from './composite_lens'
-import { BENT } from './pair_sight'
 import { RIDE_GLSL } from './sheet_glsl'
 import type { ShapeStep } from './step_shape'
 import { createShapeCensus, startShapePrograms, type ShapeCensus, type ShapePrograms } from './shape_census'
@@ -56,10 +54,12 @@ import { createSteadyTrails } from './steady_trails'
 import { createSystemHand, sendStrokeOrder, strokeOrderUniforms, systemNear, type SystemView } from './system_pass'
 import { createNebulaCube, createNebulaMaps, startNebulaPrograms, type NebulaMaps, type NebulaPrograms } from './nebula_map'
 import { MOTION_EYE_ROWS, MOTION_ROWS, motionPlace, sendMotion } from './camera_motion'
+import { createPairRays, type PairRaysPass } from './pair_rays_pass'
+import type { PairRaysLaid } from './pair_rays'
 import { cameraPose, holeFrame, POSE_SLOTS, seenSpin } from './camera_pose'
 import {
   getUniform, getUniforms, put2, put3, put4, rowUniforms, setUniform1f, setUniform2f, setUniform3f, setUniform4f,
-  type CachedUniform, type RowUniforms, type PackedUniform
+  type CachedUniform, type RowUniforms
 } from './gl_uniforms'
 import { GRID_INSTANCE_COUNT, GRID_INSTANCE_FLOATS, GRID_LINES_PER_SIDE, createGridInstances, createRingTable, layRings, sendSheet, SHEET_UNIFORMS, type GridSettings } from './space_grid'
 import { LATTICE_INSTANCE_FLOATS, createLatticeInstances, latticeInstancesWithin, type LatticeSettings } from './space_lattice'
@@ -221,7 +221,7 @@ export function copyFrameSettings (frame: FrameInput, state: FrameCopied) {
  */
 export const PROGRAM_PARTS = {
   nebula: 2, ...BODY_PARTS, flows: 2, disc: 1, echoTable: 1, echoSheet: 4,
-  photons: 1, beams: 1, fieldRing: 1, marks: 1, orbitFramed: 1, system: 3, neutron: 1, pulsar: 1, planet: 1, sun: SUN_PROGRAMS
+  photons: 1, beams: 1, fieldRing: 1, marks: 1, orbitFramed: 1, system: 3, neutron: 1, pulsar: 1, planet: 1, sun: SUN_PROGRAMS, pairRays: 1, pairRaysSpun: 1
 } as const
 export type ProgramPart = keyof typeof PROGRAM_PARTS
 const PART_NAMES = Object.keys(PROGRAM_PARTS) as ProgramPart[]
@@ -246,7 +246,8 @@ export interface FilmPrograms {
  */
 export const VARIANT_ORDER: readonly number[] = [
   4, SUPERNOVA_VARIANT + 4, SUPERNOVA_VARIANT, 1, 5, 12, 13, ...[1, 5, 12, 13].map(parts => SUPERNOVA_VARIANT + parts), FALLING_VARIANT,
-  ...[0, 4, SUPERNOVA_VARIANT + 4, 1, 12, SUPERNOVA_VARIANT + 13].map(parts => SPUN_VARIANT + parts)
+  ...[0, 4, SUPERNOVA_VARIANT + 4, 1, 12, SUPERNOVA_VARIANT + 13].map(parts => SPUN_VARIANT + parts),
+  ...[0, 1, 4, 12, SUPERNOVA_VARIANT + 13].map(parts => PAIR_VARIANT + SPUN_VARIANT + parts)
 ]
 
 // The bodies drawn by passes of their own, their parts beside their bits
@@ -285,22 +286,24 @@ function frameParts (frame: FrameInput): number {
   }
   if (frame.system.beaming > 0) sum |= PART.pulsar
   if (frame.system.shown > 0 && frame.system.sun.on) sum |= PART.sun
+  if (c.pairRaysOn > 0) sum |= c.pairRaysOn > 1 ? PART.pairRaysSpun : PART.pairRays
   return sum
 }
 
 /**
  * The variant of the composite a frame wants, by what it shows: a telescope's sky, a camera falling into the hole, the
  * layers the bodies drawn by passes of their own lie in, the traced disc,
- * the echo and its pair in motion, and Kerr's rays (`kerr`). The one home of which stand together: a frame asks it (composite) and so does a
- * film's list (film_programs.ts). A falling camera's stands alone
+ * the echo and its pair in motion, Kerr's rays (`kerr`), and two holes by the light followed round both (`pair`). The one
+ * home of which stand together: a frame asks it (composite) and so does a film's list (film_programs.ts). A falling
+ * camera's stands alone
  */
-export function compositeVariant (telescope: boolean, falls: boolean, layers: boolean, disc: boolean, echo: boolean, moving: boolean, kerr: boolean): number {
-  return (telescope ? TELESCOPE_VARIANT : 0) + (kerr && !falls ? SPUN_VARIANT : 0) + 
+export function compositeVariant (telescope: boolean, falls: boolean, layers: boolean, disc: boolean, echo: boolean, moving: boolean, kerr: boolean, pair: boolean): number {
+  return (telescope ? TELESCOPE_VARIANT : 0) + (pair && !falls ? PAIR_VARIANT : 0) + (kerr && !falls ? SPUN_VARIANT : 0) +
     (falls ? FALLING_VARIANT : (layers ? SUPERNOVA_VARIANT : 0) + (disc ? 1 : 0) + (echo ? 4 : 0) + (echo && moving ? 8 : 0))
 }
 
 // Every length here is in CSS pixels; the renderer scales to device pixels
-export interface CompositeSettings extends Record<CompositeCopy, number> {
+export interface CompositeSettings extends Record<CompositeCopy, number>, PairRaysLaid {
   time: number
   holeX: number
   holeY: number
@@ -533,12 +536,9 @@ export interface CompositeSettings extends Record<CompositeCopy, number> {
   // wave gives way to the ringing that follows it out
   pairFront: number
   pairFrontSoft: number
-  // Two holes, each seen through the other's rays (layPairBends of pair_sight.ts): how those show the main hole and the
-  // second (BENT), how far the farther stands behind the nearer over its own distance, below 0 where the companion is
+  // Two holes, each seen through the other's rays (layPairBends of pair_sight.ts): how far the farther stands behind the nearer over its own distance, below 0 where the companion is
   // the farther, and which one's shadow covers the other's ring, from -1 (the main hole's, wholly) to 1 (the
   // companion's, wholly), 0 while the two stand side by side
-  mainBent: Float64Array
-  secondBent: Float64Array
   pairBehind: number
   pairNearer: number
   // Where each hole's middle is drawn, CSS pixels: holeX, holeY and companionX, companionY as the other hole's rays
@@ -899,11 +899,6 @@ export interface RendererCopy {
   traces: { buffer: WebGLBuffer | null, bytes: number } | null
   traceRoom: number
   bytes: number
-}
-
-// How the other hole's rays show one of a pair (BENT of pair_sight.ts), to the composite
-function sendBent (gl: WebGL2RenderingContext, to: PackedUniform<typeof LENS_ROWS.mainBent>, bent: Float64Array) {
-  put4(gl, to, 'middle', bent[BENT.middle], 'level', bent[BENT.level], 'slope', bent[BENT.slope], 'curve', bent[BENT.curve])
 }
 
 // Sends a hole's direction and the right and down square to it (holeFrame, written into `frame`)
@@ -1420,6 +1415,7 @@ export function createParticleRenderer (
     gl.uniform1i(gl.getUniformLocation(program, 'u_nebulaFar'), CUBE_UNITS.nebulaFar)
     gl.uniform1i(gl.getUniformLocation(program, 'u_gasLight'), VOLUME_UNITS.gasLight)
     gl.uniform1i(gl.getUniformLocation(program, 'u_bodyLayers'), ARRAY_UNITS.bodyLayers)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_pairRaysTable'), ARRAY_UNITS.pairRays)
   }
   bindCompositeTextures(compositeProgram)
 
@@ -1442,13 +1438,15 @@ export function createParticleRenderer (
   // Round a spinning hole Kerr's rays are kept first (SPUN_VARIANT), so its lens never turns back to a still hole's while
   // another part's variant compiles, then they alone
   const SPUN_FALLBACK = [...TELESCOPE_FALLBACK.filter(parts => (parts & FALLING_VARIANT) === 0).map(parts => SPUN_VARIANT + parts), SPUN_VARIANT, ...TELESCOPE_FALLBACK]
+  // And round a pair the light followed round both before them
+  const PAIR_FALLBACK = [...SPUN_FALLBACK.filter(parts => (parts & FALLING_VARIANT) === 0).map(parts => PAIR_VARIANT + parts), PAIR_VARIANT, ...SPUN_FALLBACK]
   // The variants there are: VARIANT_ORDER's, and each of them, and none, with the sky a telescope photographs
-  // (TELESCOPE_VARIANT) and with Kerr's rays (SPUN_VARIANT). A film's render starts those its frames show (expect), and the page the one a frame wants
-  const VARIANTS = SPUN_VARIANT + TELESCOPE_VARIANT + SUPERNOVA_VARIANT + 14
+  // (TELESCOPE_VARIANT), with Kerr's rays (SPUN_VARIANT) and with a pair's (PAIR_VARIANT). A film's render starts those its frames show (expect), and the page the one a frame wants
+  const VARIANTS = PAIR_VARIANT + SPUN_VARIANT + TELESCOPE_VARIANT + SUPERNOVA_VARIANT + 14
   // A variant there is: every sum of the parts but the moving pair's without the echo
   const partsStand = (variant: number) => variant === FALLING_VARIANT || (variant > 0 && (variant & (FALLING_VARIANT | 2)) === 0 && ((variant & 8) === 0 || (variant & 4) > 0))
   const variantStands = (variant: number) => {
-    const parts = variant & ~(SPUN_VARIANT | TELESCOPE_VARIANT)
+    const parts = variant & ~(PAIR_VARIANT | SPUN_VARIANT | TELESCOPE_VARIANT)
     return variant > 0 && (parts === 0 || partsStand(parts)) && !(variant >= SPUN_VARIANT && parts === FALLING_VARIANT)
   }
   const variantPrograms: (WebGLProgram | null)[] = Array.from({ length: VARIANTS }, (_, variant) => variant > 0 ? null : compositeProgram)
@@ -1841,7 +1839,9 @@ export function createParticleRenderer (
     donor: () => {
       bodyStarts.donor()
       system.startGround()
-    }
+    },
+    pairRays: () => pairMade().start(false),
+    pairRaysSpun: () => pairMade().start(true)
   }
   // How many programs a frame drawn whole may take that the driver still compiles, every one of them started
   // first: those a film's frames take (expect), and with no film every one an effect builds on first use, the small
@@ -1871,7 +1871,7 @@ export function createParticleRenderer (
     for (const build of [echoTableBuild, marksBuild, brightestBuild, orbitFramedBuild, echoFrontMarchBuild, echoFrontScatterBuild, nebulaBuilds?.reach ?? null, nebulaBuilds?.sky ?? null]) count(build)
     for (const body of bodies) left += body.waiting()
     // and the variants of the field's step its frames take
-    return left + system.waiting() + field.waiting(expected?.steps ?? [], expected?.pasts ?? [])
+    return left + (pairPass?.waiting() ?? 0) + system.waiting() + field.waiting(expected?.steps ?? [], expected?.pasts ?? [])
   }
   // The programs a film's frames take (film_programs.ts), which waiting starts and counts; null while no film is told of
   let expected: FilmPrograms | null = null
@@ -3653,10 +3653,20 @@ export function createParticleRenderer (
   // this frame's (prepareEcho)
   function partsAtHole (c: CompositeSettings, count: number) {
     if (count === 0 || c.fallU > 0 || !(c.horizon > 0 || c.companionRadius > 0)) return false
-    const wanted = compositeVariant(c.starTelescope > 0.5, false, true, c.discShare > 0, c.echo > 0, own.echoMovingOn > 0, c.kerrRays > 0)
+    const wanted = compositeVariant(c.starTelescope > 0.5, false, true, c.discShare > 0, c.echo > 0, own.echoMovingOn > 0, c.kerrRays > 0, c.pairRaysOn > 0 && pairReady(c.pairRaysOn > 1))
     const stands = variantComposite(wanted, true)
     if (!stands && !variantFailed[wanted]) leftOut++
     return stands !== null
+  }
+
+  // The pass of a pair's rays (pair_rays_pass.ts), made with the first frame that shows a pair, or a film's that will
+  let pairPass: PairRaysPass | null = null
+  const pairMade = () => pairPass ??= createPairRays(gl, parallelCompile, QUAD_VERTEX_COUNT)
+  // Whether it can be drawn, its program started if it is not
+  function pairReady (spun: boolean) {
+    const ready = pairMade().ready(spun, whole > 0)
+    if (!ready && !pairMade().failed(spun)) leftOut++
+    return ready
   }
 
   function layBodyCamera (c: CompositeSettings) {
@@ -3690,18 +3700,20 @@ export function createParticleRenderer (
     // A body asked for whose passes the driver still compiles has its composite compiled meanwhile, and that alone, so
     // a blast's gas and its sky come in one frame and not a part at a time
     const layered = layers.shown
+    // The light followed round a pair, once its pass is there: until then a second hole is drawn by straight light
+    const paired = settings.pairRaysOn > 0 && settings.fallU === 0 && pairReady(settings.pairRaysOn > 1)
     const wanted = compositeVariant(telescope, settings.fallU > 0, layered || bodiesDue, settings.discShare > 0,
-      settings.echo > 0, own.echoMovingOn > 0, settings.kerrRays > 0)
+      settings.echo > 0, own.echoMovingOn > 0, settings.kerrRays > 0, paired)
     const drawable = layered || !bodiesDue ? wanted : wanted - SUPERNOVA_VARIANT
     if (import.meta.env?.DEV && whole > 0 && expected && wanted > 0 && !expected.variants.includes(wanted)) tellMissed(`the composite's variant ${wanted}`)
     // Where its program does not build, or on the page is still compiling, the most of its parts that has one:
     // the variant wanted is started if it is not, and the fewer parts only taken where they are compiled
     let variant = wanted > 0 && variantComposite(wanted, true) && drawable === wanted ? wanted : 0
-    for (const part of settings.kerrRays > 0 ? SPUN_FALLBACK : telescope ? TELESCOPE_FALLBACK : VARIANT_FALLBACK) {
+    for (const part of paired ? PAIR_FALLBACK : settings.kerrRays > 0 ? SPUN_FALLBACK : telescope ? TELESCOPE_FALLBACK : VARIANT_FALLBACK) {
       if (variant > 0) break
       const tried = drawable & part
-      // The telescope's sky, or Kerr's rays, alone are what is left of any of their sums, and the last of them
-      if ((tried & ~(TELESCOPE_VARIANT | SPUN_VARIANT)) === 0 && part !== tried) continue
+      // The telescope's sky, Kerr's rays or a pair's alone are what is left of any of their sums, and the last of them
+      if ((tried & ~(TELESCOPE_VARIANT | SPUN_VARIANT | PAIR_VARIANT)) === 0 && part !== tried) continue
       if (tried > 0 && variantComposite(tried, false)) {
         variant = tried
         break
@@ -3714,6 +3726,13 @@ export function createParticleRenderer (
     // traced for it
     const echoMoves = (variant & 8) > 0
     if (own.echoMovingOn > 0 && !echoMoves) own.echoBent = 0
+    if ((variant & PAIR_VARIANT) > 0 && pairPass) {
+      placeSky(settings)
+      pairPass.draw(settings, width, height, ratio, skyCamera, own.ringSent)
+      gl.enable(gl.BLEND)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target)
+      gl.viewport(0, 0, width, height)
+    }
     gl.useProgram(program)
     setUniform2f(gl, u.resolution, width, height)
     setUniform1f(gl, u.pixelRatio, ratio)
@@ -3913,17 +3932,14 @@ export function createParticleRenderer (
       'white', settings.remnantWhiteness,
       'deep', settings.remnantDeep,
       'dim', settings.remnantDim)
-    put2(gl, u.companion, 'radius', settings.companionRadius * ratio, 'einstein', settings.companionEinstein * ratio)
-    put4(gl, u.companionTrace, 'camera', settings.companionTraceU, 'scale', settings.companionTraceScale * ratio, 'share', settings.companionTraceShare, '', 0)
+    put2(gl, u.companion, 'radius', settings.companionRadius * ratio, '', 0)
     put4(gl, u.companionSpin, 'a', settings.companionSpin, 'turn', settings.companionSpinAxis, 'cos', Math.cos(settings.companionSpinTilt), 'sin', Math.sin(settings.companionSpinTilt))
     put4(gl, u.companionRing,
       'doppler', settings.companionRingDoppler,
       'side', settings.companionRingSide,
       'feed', own.ringLit ? settings.companionRingFeed : 0,
       'base', settings.companionRingBase)
-    put4(gl, u.pairDepth, 'behind', settings.pairBehind, 'nearer', settings.pairNearer, 'mainRoom', settings.mainBent[BENT.room], 'secondRoom', settings.secondBent[BENT.room])
-    sendBent(gl, u.mainBent, settings.mainBent)
-    sendBent(gl, u.secondBent, settings.secondBent)
+    put4(gl, u.pairDepth, 'behind', settings.pairBehind, 'nearer', settings.pairNearer, 'eye.x', settings.skyVanishX, 'eye.y', settings.skyVanishY)
     const turn = settings.fallU > 0 ? settings.fallTurn : settings.turn
     setUniform3f(gl, u.turnRight, turn[0], turn[1], turn[2])
     setUniform3f(gl, u.turnDown, turn[3], turn[4], turn[5])
@@ -4969,6 +4985,7 @@ export function createParticleRenderer (
     gl.deleteFramebuffer(echoTableFramebuffer)
     gl.deleteTexture(echoTableTexture)
     gl.deleteTexture(gasLight)
+    pairPass?.dispose()
     gl.deleteFramebuffer(echoGridFramebuffer)
     gl.deleteTexture(echoGridTexture)
     gl.deleteFramebuffer(echoSheetFramebuffer)

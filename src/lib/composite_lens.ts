@@ -21,19 +21,10 @@ export const LENS_ROWS = {
   // The hole's spin a/M (0 = none), cosine and sine of its axis's angle to the line to the camera, turn of
   // the axis on screen from up toward the left
   spin: ['a', 'cos', 'sin', 'turn'],
-  // The second hole's lens, as the main one's trace: 1 / the camera's distance in its Schwarzschild radii, pixels
-  // of tan(angle) from it, share of the bend shown
-  companionTrace: ['camera', 'scale', 'share', ''],
-  // Two holes, each seen through the other's rays: how far the farther stands behind the nearer over its own distance,
-  // along the nearer's way, above 0 where the second is the nearer and below 0 where the first is; which one's shadow
-  // covers the other's ring (-1 the first's .. 1 the second's); how far either side of its middle each one's numbers
-  // below are read, tans, below 0 for the nearer
-  pairDepth: ['behind', 'nearer', 'mainRoom', 'secondRoom'],
-  // How the second's rays move the first (layBent of pair_sight.ts), by the tan of a pixel's angle from the second's
-  // direction: the middle it is laid about, there how far it moves the place times that tan, its slope and its curve;
-  // and how the first's rays move the second
-  mainBent: ['middle', 'level', 'slope', 'curve'],
-  secondBent: ['middle', 'level', 'slope', 'curve']
+  // Two holes: how far the farther stands behind the nearer over its own distance, along the nearer's way, above 0 where
+  // the second is the nearer and below 0 where the first is; which one's shadow covers the other's ring (-1 the first's
+  // .. 1 the second's); the middle of the picture the holes' matter is drawn on, CSS pixels
+  pairDepth: ['behind', 'nearer', 'eye.x', 'eye.y']
 } as const satisfies UniformRows
 
 // Declared before the sky's text, which reads the bent ray
@@ -41,8 +32,19 @@ export const LENS_GLOBALS = `  // The direction the bent ray comes from, in the 
   // it (90 degrees and more off its axis), where the sky is read along it rather than at a point of the picture
   vec3 lensLook;
   float lensBehind;
-  // 1 where the ray through the pixel fell into the second hole (companionMoved)
-  float secondFell;`
+  // 1 where the ray through the pixel fell into the second hole outside the outline drawn of it (LENS_MAIN)
+  float secondFell;
+#ifdef PAIR_RAYS
+  // 1 where the light round a pair comes from the sky though it lies inside the outline drawn of the main hole (x) or of
+  // the second (y): a spinning hole's outline is a lone one's, which the other's well and motion press out of its shape
+  vec2 pairFreed;
+#endif`
+
+export const CAMERA_RAY_GLSL = `  // The scene's camera, the sky's (skyRay): centre u_skyLens_centre, focal length u_skyLens_focal, CSS pixels. A point
+  // of the picture, device pixels, as a direction in the camera's frame, x right, y down
+  vec3 cameraRay (vec2 devicePx) {
+    return vec3(devicePx / u_pixelRatio - u_skyLens_centre, u_skyLens_focal);
+  }`
 
 export const LENS_GLSL = `  // The lens's pixel-to-ray rule, one text for every ray the composite follows from a camera (the lens, the
   // second hole's, the traced disc's discLight, a shadow's horizonAim, the ring's bend, the blast's echo): a pixel
@@ -60,11 +62,7 @@ export const LENS_GLSL = `  // The lens's pixel-to-ray rule, one text for every 
     return vec2(across.y * axis.x - across.x * axis.y, across.x * axis.x + across.y * axis.y);
   }
 
-  // The scene's camera, the sky's (skyRay): centre u_skyLens_centre, focal length u_skyLens_focal, CSS pixels. A point
-  // of the picture, device pixels, as a direction in the camera's frame, x right, y down
-  vec3 cameraRay (vec2 devicePx) {
-    return vec3(devicePx / u_pixelRatio - u_skyLens_centre, u_skyLens_focal);
-  }
+${CAMERA_RAY_GLSL}
 
   // A point of the picture, device pixels, on the plane square to the hole's direction (u_holeAhead), device
   // pixels from the hole
@@ -101,35 +99,6 @@ export const LENS_GLSL = `  // The lens's pixel-to-ray rule, one text for every 
   vec2 seenFromCompanion (vec2 devicePx) {
     vec3 ray = cameraRay(devicePx);
     return u_skyLens_focal * u_pixelRatio * vec2(dot(ray, u_companionRight), dot(ray, u_companionDown)) / max(dot(ray, u_companionAhead), 0.0001);
-  }
-
-  // How far, device pixels, the rays of the other hole of a pair move the light of a pixel "seen" from its place at the
-  // depth of this one: the pixel "from" on the plane square to the other's direction (ahead, right and down), at the
-  // tan s of its angle there, shows the place at s - P(s) / s, P as pair_sight.ts lays it about this hole ("bent",
-  // read "room" either side). For the nearer of the two ("room" below 0) P falls as s^2 inside that, as the weak field's
-  // does toward the direction of the one behind it: held as it stands there it showed the nearer a second time, small and
-  // turned over, in the middle of the farther's shadow
-  vec2 bentBeside (vec2 seen, vec2 from, vec3 ahead, vec3 right, vec3 down, vec4 bent, float room) {
-    if (bent.y <= 0.0) return vec2(0.0);
-    vec2 slope = from / (u_skyLens_focal * u_pixelRatio);
-    float at = max(length(slope), 0.00001);
-    float reach = abs(room);
-    float off = clamp(at - bent.x, -reach, reach);
-    float over = room < 0.0 ? max(at, bent.x - reach) : at;
-    slope *= 1.0 - max(bent.y + off * (bent.z + off * bent.w), 0.0) / (over * over);
-    return lookPoint(ahead + slope.x * right + slope.y * down) - seen;
-  }
-
-  // The same for the farther hole of the two, seen past the nearer one's own shadow too: beside its middle by the law
-  // above, and past 1.6 times "room" by the ray traced round the nearer ("moved", how far it moves the sky's light),
-  // times the share of the bend a place "behind" of its own distance behind the nearer takes, (z + sqrt(z^2 + b^2)) / 2
-  // of that distance, b the pixel's way beside: there stand the farther's other images, thin along the nearer's shadow
-  vec2 bentBehind (vec2 seen, vec2 from, vec3 ahead, vec3 right, vec3 down, vec4 bent, float room, vec2 moved, float behind) {
-    float at = length(from) / (u_skyLens_focal * u_pixelRatio);
-    float beside = at * (1.0 - behind);
-    float past = smoothstep(1.0, 1.6, abs(at - bent.x) / max(room, 0.00001));
-    vec2 far = moved * min(0.5 * (behind + sqrt(behind * behind + beside * beside)), 1.0);
-    return past >= 1.0 ? far : mix(bentBeside(seen, from, ahead, right, down, bent, room), far, past);
   }
 
   // Where a static camera 1 / u r_s from a still hole growing at g would see the path the growth's moving camera there
@@ -331,44 +300,44 @@ ${RING_BEND_GLSL}
     float sweep = growth != 0.0 ? comovingSweep(psi, u) : traceSweep(psi, u);
     float cameFrom = mix(theta, PI - sweep, share);
     return cos(cameFrom) * ahead + sin(cameFrom) * (side.x * right + side.y * down);
-  }
-
-  // How far, device pixels, the second hole's lens moves the ray seen at the picture's point "seen", fromCompanion on
-  // its plane (seenFromCompanion): followed round it as the main hole's is (tracedLook), with its own camera's distance
-  // and spin, the sky read by direction where the bent ray leaves the picture. From 90 degrees on the plane holds no
-  // place and the angle comes from the ray itself, as in the main lens. secondFell is made 1 where the ray falls in
-  vec2 companionMoved (vec2 fromCompanion, vec2 seen) {
-    float slope = length(fromCompanion) / u_companionTrace_scale;
-    float theta = atan(slope);
-    vec2 psi = slopeAngle(slope);
-    if (dot(cameraRay(seen), u_companionAhead) <= 0.0001) {
-      psi = bodyAngle(seen, u_companionAhead, u_companionRight, u_companionDown);
-      theta = atan(psi.x, psi.y);
-    }
-    vec2 side = fromCompanion / max(length(fromCompanion), 0.0001);
-    vec3 look = tracedLook(psi, theta, side, u_companionAhead, u_companionRight, u_companionDown,
-      vec4(u_companionSpin_a, u_companionSpin_cos, u_companionSpin_sin, u_companionSpin_turn), u_companionTrace_camera, 0.0, u_companionTrace_share, secondFell);
-    if (look.z < length(look.xy) / TRACE_FAR) {
-      lensLook = look;
-      lensBehind = 1.0;
-    }
-    return lookPoint(look) - seen;
   }`
 
-// main: the ray bent by the main hole, then by the second
-export const LENS_MAIN = `    // The ray reaches the first black hole where the second one's rays have it at that hole's depth
-    samplePx += mainMoved;
-    vec2 beforeLens = samplePx;
+// main, in the variant PAIR_RAYS: what the ray followed round both holes gives a pixel (pair_rays_pass.ts), by the share of
+// the lens shown: its place on the plane square to each hole's direction, "pairLook" the way its light comes from, "became"
+// the hole it falls into (2 the first, 3 the second)
+export const PAIR_LENS_MAIN = `    vec2 pairWay;
+    vec4 pairMoved;
+    float became = pairUnpack(texelFetch(u_pairRaysTable, ivec3(ivec2(gl_FragCoord.xy), 0), 0), pairWay, pairMoved);
+    vec3 pairLook = vec3(pairWay, sqrt(max(1.0 - dot(pairWay, pairWay), 0.0)) * (became == 1.0 ? -1.0 : 1.0));
+    pairMoved *= u_trace_share * u_skyLens_focal * u_pixelRatio;
+    vec2 offset = seenFromHole(frag) + pairMoved.xy;
+    vec2 fromCompanion = seenFromCompanion(frag) + pairMoved.zw;`
 
-    // The lens maps the background behind the hole into a ring of radius E, where the pull (E / r)^2 is 1,
+// main: the ray bent by the hole, or by the two
+export const LENS_MAIN = `    // The lens maps the background behind the hole into a ring of radius E, where the pull (E / r)^2 is 1,
     // which Light Absorption reads
     float bend = 0.0;
     if (u_einstein > 0.0 && LENS_TRACED) {
+      float ratio = u_einstein / max(dist, 0.0001);
+      bend = ratio * ratio;
+#ifdef PAIR_RAYS
+      // The way the ray round both comes from, laid on the sky's camera from the one the holes' matter is drawn by. One that
+      // fell in outside the outline drawn, which is only ever a hair, is dark (fallen, secondFell)
+      fallen = became == 2.0 && dist > shadowEdge + holeStep ? 1.0 : 0.0;
+      secondFell = became == 3.0 ? 1.0 : 0.0;
+      pairFreed.x = became < 2.0 && dist < shadowEdge ? 1.0 : 0.0;
+      if (became < 2.0) {
+        vec3 straight = normalize(vec3(frag / u_pixelRatio - u_pairDepth_eye, u_skyLens_focal));
+        vec3 seenAlong = lensBehind > 0.0 ? lensLook : normalize(cameraRay(frag));
+        vec3 look = normalize(seenAlong + u_trace_share * (pairLook - (lensBehind > 0.0 ? lensLook : straight)));
+        // A ringing hole's quadrupole turns the way out further (below)
+        if (ringLet > 0.0) look = ringBent(look, slopeAngle(dist / u_trace_scale), offset / max(dist, 0.0001), ringLet * u_trace_share);
+        samplePx = cameraPoint(look);
+      }
+#else
       // tracedLook follows the ray, and the scene is read from the direction it comes from, through the same camera.
       // Inside the shadow every ray falls in, under the shadow. The Einstein ring, the mirrored image inside it and the
       // thinner rings of light that went round once or more all come out of the sweep
-      float ratio = u_einstein / max(dist, 0.0001);
-      bend = ratio * ratio;
       if (dist > shadowEdge) {
         // The pixel's angle from the hole: its place on the plane square to the hole's direction is F tan(theta), sine
         // and cosine from lengths, not the GPU's (traceSweep). From 90 degrees on the plane holds no place
@@ -377,8 +346,8 @@ export const LENS_MAIN = `    // The ray reaches the first black hole where the 
         float slope = dist / u_trace_scale;
         float theta = atan(slope);
         vec2 psi = slopeAngle(slope);
-        if (dot(cameraRay(beforeLens), u_holeAhead) <= 0.0001) {
-          psi = bodyAngle(beforeLens, u_holeAhead, u_holeRight, u_holeDown);
+        if (dot(cameraRay(frag), u_holeAhead) <= 0.0001) {
+          psi = bodyAngle(frag, u_holeAhead, u_holeRight, u_holeDown);
           theta = atan(psi.x, psi.y);
         }
         vec2 side = offset / max(length(offset), 0.0001);
@@ -389,27 +358,22 @@ export const LENS_MAIN = `    // The ray reaches the first black hole where the 
         if (ringLet > 0.0 && fallen == 0.0) look = ringBent(look, psi, side, ringLet * u_trace_share);
         samplePx = cameraPoint(look);
       }
+#endif
     }
 
-    // The second hole bends the ray on top of the first (companionMoved), each its whole bend of the sky's light.
-    // Farther than the first, it is seen where the first's rays show it (bentBehind); nearer, it was measured and its
-    // bend worked out before the first's. Each is measured on the plane square to its direction (seenFromCompanion)
+    // The second hole, measured on the plane square to its direction (seenFromCompanion)
     float companionDist = 0.0;
     float companionStep = px;
     // Its shadow's edge in this direction: round, or the outline of its own spin, as the main hole's (shadowEdgeOf)
     float companionEdge = u_companion_radius;
-    vec2 fromCompanion = companionPlace;
     if (u_companion_radius > 0.0) {
-      vec2 mainShift = samplePx - beforeLens;
-      if (u_pairDepth_behind < 0.0) {
-        vec2 seenAt = frag + bentBehind(frag, seenFromHole(frag), u_holeAhead, u_holeRight, u_holeDown, u_secondBent, u_pairDepth_secondRoom, mainShift, -u_pairDepth_behind);
-        fromCompanion = seenFromCompanion(seenAt);
-        if (u_companion_einstein > 0.0) companionShift = companionMoved(fromCompanion, seenAt);
-      }
       companionDist = length(fromCompanion);
       companionEdge = shadowEdgeOf(fromCompanion, u_companion_radius, u_companionSpin_a, u_companionSpin_turn, 0.75);
       companionStep = max(px, length(vec2(dFdx(companionDist), dFdy(companionDist))));
-      samplePx = frag + mainShift + companionShift;
+#ifdef PAIR_RAYS
+      if (companionDist <= companionEdge + companionStep) secondFell = 0.0;
+      pairFreed.y = became < 2.0 && companionDist < companionEdge ? 1.0 : 0.0;
+#endif
     }`
 
 // main: the light the lens's pull takes round the shadow

@@ -2163,24 +2163,8 @@ ${[PAIR_HOLE_GLSL, PAIR_KERR_GLSL.trimEnd(), PAIR_BOOST_GLSL.trimEnd(), PAIR_PUL
 
 const SHEET_SIZE = `vec2(${ECHO_SHEET_ANGLES.toFixed(1)}, ${ECHO_TABLE_RADII.toFixed(1)})`
 
-// The step's pairPull with pairPace, and pairSpun with pairSpunPace where a hole spins, written again for light at c 1,
-// the body's c^2 out of the clock's root. One function hands back both, so a stage lays the metric once: the step's two
-// asked in turn cost the composite a tenth more and the sheet's table an eighth to a fifth (docs/frame_cost.md, "The
-// composite"). Twin: the step's own text, to which scripts/mirrors/rows.mjs holds each, asked at ECHO_LIGHT_LIMIT v and
-// taken over its square ("lightPull" and "lightSpun")
-export const LIGHT_PULL_GLSL = `  // dt / dl of light moving at "velocity" by its affine parameter where L = -g_00 is "lapseSq", the shift "shift"
-  // and "stretched" v h v, c 1: the root of L T^2 - 2 T (B . v) - v h v = 0, in pairTime's two forms and held where
-  // they are
-  float lightTime (float lapseSq, vec3 shift, vec3 velocity, float stretched) {
-    float along = dot(shift, velocity);
-    if (along > 0.0) {
-      float lapse = max(lapseSq, 0.000001);
-      return (along + sqrt(along * along + lapse * stretched)) / lapse;
-    }
-    return stretched / max(sqrt(max(along * along + lapseSq * stretched, 0.0)) - along, ${(0.000001 / ECHO_LIGHT_LIMIT).toExponential(4)});
-  }
-
-  // pairKerr's field of one hole, each distance's inverse taken once and multiplied: four divisions where pairKerr's
+// One hole's still field as light takes it (Kerr's), which a pair's rays take too (pair_rays_glsl.ts)
+export const LIGHT_KERR_GLSL = `  // pairKerr's field of one hole, each distance's inverse taken once and multiplied: four divisions where pairKerr's
   // text writes some twenty, a division the card's slowest arithmetic
   void lightKerr (vec3 from, float size, float least, vec3 spin, out vec3 n, out float r, out vec3 kerr, out vec3 m, out vec3 lapse,
     out vec4 parts, out vec4 byR, out vec4 byJ) {
@@ -2212,7 +2196,26 @@ export const LIGHT_PULL_GLSL = `  // dt / dl of light moving at "velocity" by it
     parts = vec4(sigma * g, jj * inR4, (1.0 + h) * inR4, phi);
     byR = vec4(sigmaR * g + sigma * gR, -4.0 * jj * inR4 * inR, hR * inR4 - 4.0 * (1.0 + h) * inR4 * inR, -phi * (sigma + r * sigmaR) * inSigma * inR);
     byJ = vec4(sigmaJ * g, 2.0 * j * inR4, hJ * inR4, -phi * sigmaJ * inSigma);
+  }`
+
+// The step's pairPull with pairPace, and pairSpun with pairSpunPace where a hole spins, written again for light at c 1,
+// the body's c^2 out of the clock's root. One function hands back both, so a stage lays the metric once: the step's two
+// asked in turn cost the composite a tenth more and the sheet's table an eighth to a fifth (docs/frame_cost.md, "The
+// composite"). Twin: the step's own text, to which scripts/mirrors/rows.mjs holds each, asked at ECHO_LIGHT_LIMIT v and
+// taken over its square ("lightPull" and "lightSpun")
+export const LIGHT_PULL_GLSL = `  // dt / dl of light moving at "velocity" by its affine parameter where L = -g_00 is "lapseSq", the shift "shift"
+  // and "stretched" v h v, c 1: the root of L T^2 - 2 T (B . v) - v h v = 0, in pairTime's two forms and held where
+  // they are
+  float lightTime (float lapseSq, vec3 shift, vec3 velocity, float stretched) {
+    float along = dot(shift, velocity);
+    if (along > 0.0) {
+      float lapse = max(lapseSq, 0.000001);
+      return (along + sqrt(along * along + lapse * stretched)) / lapse;
+    }
+    return stretched / max(sqrt(max(along * along + lapseSq * stretched, 0.0)) - along, ${(0.000001 / ECHO_LIGHT_LIMIT).toExponential(4)});
   }
+
+${LIGHT_KERR_GLSL}
 
   // pairHole's boost of a moving hole for light, c 1, its field lightKerr's
   void lightHole (vec3 from, vec3 beta, vec3 betaRate, float size, float least, vec3 spin, out vec4 boost, out vec4 rate, out vec2 kappas,

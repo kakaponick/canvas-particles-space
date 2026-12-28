@@ -173,6 +173,7 @@ ${MOTION_LIGHT_GLSL}${ORDER_GLSL}
   void main () {
     imageMass = u_bodyLens_mass > 0.0 ? u_bodyLens_mass : 1.0;
     imageGrowth = u_bodyLens_growth;
+    imagePaired = u_bodyMain_radius > 0.0 && u_bodySecond_radius > 0.0 ? 1.0 : 0.0;
     bool other = u_bodyLattice_second > 0.5;
     vec3 eye = vec3(u_bodyEye_vanish, u_bodyEye_focal);
     float image = u_bodyEye_rayImage;

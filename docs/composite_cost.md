@@ -28,8 +28,8 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
 | A struck hole ringing at Wobble Size 0.1, Ringdown Clock held at 0.3 s | 476.1 (452.2 to 493.3) | 13.12.2026, three runs |
 | A struck hole's wave out (Ringdown Clock 0.5 s, Sheet 1) | 355 to 358 | 10.12.2026 |
 | A merger's wave out, the merged hole's lens and oval | 833 to 854 | 10.12.2026 |
-| A second hole of Size 0.7 | 381.5 and 327.6 | 11.12.2026 |
-| A second hole of Size 1, Orbit Tilt 60, each hole seen through the other's rays | 525.7 and 528.1 (442.3 and 443.0 before) | 27.12.2026, a pod's RTX 3070 by Vulkan, `--rate 60 --readback 8` |
+| A second hole of Size 1, by the light followed round both ([scene/pair_light.md](scene/pair_light.md)), Distance 8, and 2, touching | 274.4 and 312.5, its pass before it 2 387 and 4 227 (the composite 451.4 and 447.9 with two bends and no pass); a lone hole in the same run 274.0 (275.5) | 28.12.2026, a pod's RTX A4500 by Vulkan, `--rate 60 --readback 8 --readback-passes 'composite,pair rays'` |
+| The same at Distance 8, both holes at spin 0.9 | 276.3, the pass 6 024 | the same |
 | A blast's light out round one hole (`{"blast":3}`) | 497.9 and 530.1 | 12.12.2026, `--rate 60` |
 | A blast round a hole of Spin 0.9, its echo on Kerr's ray | 1 530 to 1 690 | 10.12.2026, four runs |
 | A slow matter front's flare: Blast Clock 5, Matter Speed 0.03, Echo Stays Lit 0, the sheet 4 radii before the hole | 548.1 and 482.3 | 13.12.2026 |
@@ -70,7 +70,11 @@ scene's pace, which is why those rows hold it.
 - What is the same for every pixel is worked out once a frame and sent: the hole's frame worked out a pixel cost
   15 µs (30 with a blast), sent as `u_holeAhead`, `u_holeRight` and `u_holeDown` nothing (**The lens sees
   through the scene's camera**).
-- The second hole on its own plane costs 30 to 40 µs while it stands, and each hole seen through the other's rays some 85. The main lens takes a pixel's angle
+- **The light round a pair is its near-critical rays.** The coarse table is some 0.3 to 0.6 ms; the rest is the 2 to 4% of the
+  pixels, rings round the two shadows, that follow a ray of their own of 50 to 90 steps. What shrank the rings paid: the
+  way kept thrown on a plane, smooth where light comes from behind the camera (6.6 ms to 4.2 touching). Every pixel's
+  own ray costs 12 to 27 ms, 17 to 38 where a hole spins.
+- The main lens takes a pixel's angle
   from its ray only 90 degrees and more from the hole (`holeAngle`): for every pixel it read 13 to 43 µs dearer.
 - The blast's echo is its march: some 190 µs at 0.3 rad and 32 steps at most (11 a pixel); 0.1 rad and 64 steps
   cost 450. Held while a slow matter front's flare may still be seen, it costs a frame at Echo Stays Lit 0 91 and

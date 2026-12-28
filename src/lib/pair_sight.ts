@@ -12,20 +12,20 @@
 // A place seen at the tan x of its angle from the bending hole's direction by a straight line is seen at s = x + P / s
 // by its rays. For a thin lens P is the square of the Einstein ring's tan whatever s is, and beside the hole's very depth
 // it grows as s; so over the other hole's shadow and ring it is laid as a parabola through three places the ray is
-// solved at: their middle's s, then P there, its slope and its curve (BENT). The composite reads a pixel's place on the
-// hole by it (bentBeside of composite_lens.ts), the step, the lines and the bodies an image's (besideMoved of
-// behind_glsl.ts). Within 0.3 px of the ray over a shadow of 85 px and half as far out again, two equal holes 8 radii
+// solved at: their middle's s, then P there, its slope and its curve (BENT). The step, the lines and the bodies read an
+// image's place by it (besideMoved of behind_glsl.ts), and where the frame says each hole is shown; the composite follows
+// the light round both itself (pair_rays_pass.ts). Within 0.3 px of the ray over a shadow of 85 px and half as far out again, two equal holes 8 radii
 // apart (scripts/laws/pair_sight.mjs).
 import { closedGap, closedPhase, closingSpan, gapBefore, type Pair } from './companion'
 import {
-  NEAR_DEPTH, pairHoleSeen, secondPlaceFor, type HoleSight, type HoleStood, type PairStands, type PointSeen, type ZoomDrawn
+  NEAR_DEPTH, pairHolesSeen, secondPlaceFor, type HoleSight, type HoleStood, type PairStands, type PointSeen, type ZoomDrawn
 } from './camera_pose'
 import { shadowScaleAt, type ShadowShape } from './kerr_shadow'
 import { cameraImpact } from './ray_image'
 import { CRITICAL_IMPACT, DEGREE, SHADOW_RADII } from './units'
 
 // A hole's numbers by the other's rays, in tans of the angle from the other's direction. `room`: how far either side of
-// the middle P is read, below 0 for the nearer of the two, whose P falls as s^2 inside that (bentBeside)
+// the middle P is read, below 0 for the nearer of the two, whose P falls as s^2 inside that (besideMoved)
 export const BENT = { middle: 0, level: 1, slope: 2, curve: 3, room: 4, length: 5 } as const
 
 // How far either side of a hole's centre the parabola is laid, in its shadow's radii: the shadow, the photon ring and the
@@ -59,6 +59,17 @@ function pairAgo (pair: Pair, back: number) {
   ago.gap = (span - closedGap(span, closing, top, on)) / SHADOW_RADII
 }
 
+// Seconds either side of the frame the gap is read over
+const NARROWS_SPAN = 0.0005
+/** How fast the pair's gap closes as the frame has it, a share of itself a second of the scene's clock */
+export function pairNarrows (pair: Pair) {
+  if (!(pair.closing > 0)) return 0
+  pairAgo(pair, NARROWS_SPAN)
+  const before = ago.gap
+  pairAgo(pair, 0)
+  return (before - ago.gap) / (NARROWS_SPAN * Math.max(ago.gap, 1e-6))
+}
+
 /**
  * Into `out`, how far from the pair's centre the main hole (or the `second`) stood `back` seconds of the scene's clock
  * before the frame, main hole radii along the scene's x, y and z; `plane` the pair's as it stands (tiltPlane's rows).
@@ -81,15 +92,15 @@ export function pairStood (pair: Pair, plane: ArrayLike<number>, back: number, s
   return true
 }
 
-// The tan the rays of a hole move a place by, away from its direction: the camera `camera` of its r_s from it, the place
+// The tan the rays of a hole move a place by, away from its direction, the camera's own space counted (imagePaired of
+// behind_glsl.ts): the camera `camera` of its r_s from it, the place
 // `ahead` along that way and `aside` of it (imageShift's own law, off the ray and not the table)
 function movedBy (camera: number, ahead: number, aside: number) {
   const away = Math.max(Math.hypot(aside, ahead - camera), BENT_NEAREST)
   const psi = Math.atan2(aside, camera - ahead)
   const still = Math.sqrt(1 - 1 / camera) / camera
   const seen = Math.min(cameraImpact(1 / away, psi, 1 / camera) * still, 0.999)
-  const straight = Math.min(aside / Math.hypot(aside, ahead) * camera * still, 0.999)
-  return seen / Math.sqrt(1 - seen * seen) - straight / Math.sqrt(1 - straight * straight)
+  return seen / Math.sqrt(1 - seen * seen) - aside / ahead
 }
 
 // What layPairBends reads of a hole as the camera sees it: its place on the picture from the vanishing point, focal
@@ -173,12 +184,9 @@ export function shownBeside (out: Float64Array, at: number, seen: HoleBeside, be
   out[at + 1] = bends.y + wayY * seenAt
 }
 
-// The composite's fields layPairBends writes: how the other hole's rays show each hole (BENT, at Lens Formed's share), the
-// farther's depth behind the nearer over its own distance (below 0 where the second is the farther), and where each
+// The composite's fields layPairBends writes: the farther hole's depth behind the nearer over its own distance (below 0 where the second is the farther), and where each
 // hole's middle is drawn, CSS pixels
 export interface PairBentLaid {
-  mainBent: Float64Array
-  secondBent: Float64Array
   pairBehind: number
   holeShownX: number
   holeShownY: number
@@ -210,6 +218,9 @@ export interface PairBentTaken {
 
 const shown = new Float64Array(4)
 
+// How the other hole's rays show each hole (BENT)
+const mainBent = new Float64Array(BENT.length)
+const secondBent = new Float64Array(BENT.length)
 /**
  * How each hole of a pair is seen through the other's rays, for the composite and for matter's images. `horizon`,
  * `companionRadius`: the shadows' radii in CSS pixels at the pivot's depth `pivot`; `holeAway`, `companionAway`: how far
@@ -222,7 +233,6 @@ export function layPairBends (
   horizon: number, companionRadius: number, massShare: number, pivot: number, share: number
 ) {
   const { focal, vanishX, vanishY } = settings
-  const { mainBent, secondBent } = composite
   const paired = holeAway > 0 && companionAway > 0 && horizon > 0 && companionRadius > 0
   main.x = (settings.holeX - vanishX) / focal
   main.y = (settings.holeY - vanishY) / focal
@@ -250,8 +260,6 @@ export function layPairBends (
   settings.companionBentRoom = -mainSide * secondBent[BENT.room]
   shownBeside(shown, 0, main, second, share === 1 ? mainMove : layBent(mainBent, main, second, share))
   shownBeside(shown, 2, second, main, share === 1 ? secondMove : layBent(secondBent, second, main, share))
-  mainBent[BENT.room] *= mainSide
-  secondBent[BENT.room] *= -mainSide
   composite.holeShownX = vanishX + shown[0] * focal
   composite.holeShownY = vanishY + shown[1] * focal
   composite.companionShownX = vanishX + shown[2] * focal
@@ -272,7 +280,8 @@ const CARRY_ROUNDS = 12
 const CARRY_CLOSE = 1e-3
 const askedBent = new Float64Array(BENT.length)
 const askedShown = new Float64Array(2)
-const askedSeen: PointSeen = { x: 0, y: 0, depth: 0 }
+const askedMain: PointSeen = { x: 0, y: 0, depth: 0 }
+const askedSecond: PointSeen = { x: 0, y: 0, depth: 0 }
 
 /**
  * Into `out`, the Distance and the Orbit Phase that show the second hole at (`x`, `y`) on screen, and the gap Distance then
@@ -303,11 +312,13 @@ export function secondCarriedTo (
       omega: pair.omega * (held / Math.max(out.gap * SHADOW_RADII, pair.floor)) ** 1.5
     }
     const stood: HoleStood = (back, which, place) => pairStood(asked, plane, back, which, place)
-    for (const [hole, which] of [[main, false], [second, true]] as const) {
-      pairHoleSeen(askedSeen, stood, which, pose, vanishX, vanishY, centreX, centreY, centreZ, unit, holeDepth, focal, light, delayed)
-      hole.x = (askedSeen.x - vanishX) / focal
-      hole.y = (askedSeen.y - vanishY) / focal
-      hole.depth = askedSeen.depth
+    pairHolesSeen(
+      askedMain, askedSecond, stood, pose, vanishX, vanishY, centreX, centreY, centreZ, unit, holeDepth, focal, light, delayed, pair.companion, asked.gap, share
+    )
+    for (const [hole, seen] of [[main, askedMain], [second, askedSecond]] as const) {
+      hole.x = (seen.x - vanishX) / focal
+      hole.y = (seen.y - vanishY) / focal
+      hole.depth = seen.depth
     }
     if (!(second.depth > NEAR_DEPTH)) return true
     shownBeside(askedShown, 0, second, main, main.depth > NEAR_DEPTH ? layBent(askedBent, second, main, share) : 0)

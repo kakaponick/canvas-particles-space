@@ -158,6 +158,10 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
   // Whether a pair's echo is a still pair's or a moving one's hangs on its speed, its spins and the clock of its
   // merger, and a moving pair's table has no light where none of the blast's reaches the camera
   const moving = pair && lens ? EITHER : [false]
+  // A pair is one hole once the two have merged, which its clock tells; and as they do, what they leave spins
+  const two = pair && lens ? EITHER : [false]
+  add('pairRays', pair && lens && !falls)
+  add('pairRaysSpun', pair && lens && !falls)
   add('echoTable', is('blast') && pair && lens)
   add('echoSheet', is('blast') && pair && lens)
 
@@ -193,10 +197,12 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
       // The echo is the light of a blast at the centre
       for (const lit of centreSeen ? echo : [false]) {
         for (const moves of holeSeen && centreSeen ? moving : [false]) {
-          // Round the Earth, lighter than a hole of its size, the disc's flows stay strokes
-          const variant = compositeVariant(is('starTelescope'), falls, layered, holeSeen && disc && !is('earth'), lit, moves, kerr)
-          // 0 is every renderer's own
-          if (variant > 0) variants.add(variant)
+          for (const paired of two) {
+            // Round the Earth, lighter than a hole of its size, the disc's flows stay strokes
+            const variant = compositeVariant(is('starTelescope'), falls, layered, holeSeen && disc && !is('earth'), lit, moves, kerr, paired)
+            // 0 is every renderer's own
+            if (variant > 0) variants.add(variant)
+          }
         }
       }
     }

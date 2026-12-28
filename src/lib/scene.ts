@@ -60,7 +60,8 @@ import {
 import { STAR_TABLE } from './tidal_debris'
 import { carryNone, createPair, tiltPlane, KICK_NONE, layPairTime, stepTwoHoles, type Pair, type TwoHoles, layKick, seeSpins, stepHoleMotion } from './companion'
 import { PAIR_CLOCK } from './pair_clock'
-import { BENT, createBeside, layPairBends, pairStood, secondCarriedTo } from './pair_sight'
+import { createPairRaysLaid, layPairRays } from './pair_rays'
+import { createBeside, layPairBends, pairStood, secondCarriedTo } from './pair_sight'
 import { clearStarSystem, createStarDraw, createStarSystem, createSystemHoles, moveStarSystem, type StarSystem, type SystemHoles } from './system_motion'
 import { createSystemFrame, layStarSystem, measureBeams, type NeutronSky, type SystemFrame } from './system_light'
 import type { PlanetSky } from './planet_turn'
@@ -750,8 +751,7 @@ function createSceneParts (seed: number, input: SceneInput) {
       gravityWaveSpeed: 1,
       pairFront: -1,
       pairFrontSoft: 1,
-      mainBent: new Float64Array(BENT.length),
-      secondBent: new Float64Array(BENT.length),
+      ...createPairRaysLaid(),
       pairBehind: 0,
       pairNearer: 0,
       holeShownX: 0,
@@ -2007,7 +2007,7 @@ function seeHoles (
   record.seenTurn = composite.turn
   // Where each hole and their centre stand and are seen, and the camera's pose the step and the frame take
   // (while the sheet is drawn, over its wells: a diagram of where the holes stand)
-  layHolesSeen(record, settings, frame, pose, hole, view, seen, state, twoHoles, flown, camera, p.holesStood, p.world.light, 1 - sheetDrawn(state))
+  layHolesSeen(record, settings, frame, pose, hole, view, seen, state, twoHoles, flown, camera, p.holesStood, p.world.light, 1 - sheetDrawn(state), state.lensingEnabled ? state.lensingFormed : 0)
   // The holes' spins as the line to each sees them
   const axes = p.made.axes
   axes.roll = camera.roll
@@ -2250,6 +2250,11 @@ function layLens (
   const { ringPower } = fronts
   const { cameraZoom } = zoomed
   const lensShare = layLensTrace(composite, state, settings, sights, animationTime, horizon, lighter, lensHorizon)
+  // The light followed round a pair (pair_rays.ts), at the places and by the clock the holes are drawn by
+  layPairRays(
+    composite, settings, p.pose, camera.pivot, pair, p.pairPlane, p.mainBeside, p.secondBeside, p.spins, world.light * camera.pivot / settings.focal,
+    1 - sheetDrawn(state), companionRadius > 0 ? lensShare : 0, composite.traceU, sights.companionU
+  )
   layTracedDisc(
     composite, frame.flows, state, settings, massShare, placeRadius, spin, p.made.axes.spinTilt, p.made.axes.spinAxis, discAxis, heatScratch,
     sights.holeX - settings.vanishX, sights.holeY - settings.vanishY

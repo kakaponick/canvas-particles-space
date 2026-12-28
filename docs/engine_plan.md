@@ -15,7 +15,6 @@ The operator alone adds a piece. What a task meets on its way goes where CLAUDE.
 | 3.2 A render stops and goes on | | A render that breaks off loses nothing |
 | 3.3 One shot over several pods | 3.2 | A film without cuts shares its frames among pods |
 | 3.4 A second camera | | Two views of one matter in one frame |
-| 6.2 A pair's rays on a grid | | Two close shadows bend each other as in nature |
 
 ## Taking a piece
 
@@ -92,23 +91,6 @@ look stay the scene's, one look of a kind. How the panel leads from such a body 
 - **Done when.** A film shows a pair from above in an inset over its main view. What a second view costs is measured,
   and one view costs what it did.
 
-## 6. One law of light for two holes
-
-### 6.2 A pair's rays on a grid
-
-- **Now.** The sky round a pair stands 4 to 27 px off on the median and a shadow's edge up to a third of its radius and more,
-  and no mended sum of the two bends comes near a pixel (`docs/scene/pair_light.md`, whose verdict is to build this).
-- **Target.** Round a pair the camera's rays are followed through the pair's metric on a coarse grid and where they
-  part, once a frame, and all that is read along a bent ray (the sky, the layers, the farther shadow) takes them.
-- **Way.** The echo round a moving pair has the grid already (`drawEchoGrid`, `docs/scene/echo_moving.md`). There the
-  composite costs 3.5 ms, and 6 where the holes spin, against 0.3 to 0.36 at the defaults on the RTX 3070. Its pull of
-  light is up to 30 px off round a close pair: the field to follow is `turningField`'s (`scripts/laws/pair_direct.mjs`),
-  *to prove* at the echo's cost. Decided: it runs in scenes with a second hole alone. Matter's images and the holes' places leave out the camera's own space (`movedBy`,
-  `imageShift`), which followed rays count, so both take it in this piece, or a shadow parts from its matter by 14 px.
-- **Done when.** The sky and both shadows stand within a pixel of the rays followed one by one, at the closest Distance
-  and at the default, by `scripts/pair_light.mjs`, and the law that waits as 6.2
-  holds. A frame's cost stands in `docs/composite_cost.md`.
-
 ## Not in this plan
 
 - **One step of 1/60 s at any frame rate.** Films are made at 60 and 30 frames a second, where the step is one already.
@@ -119,7 +101,7 @@ look stay the scene's, one look of a kind. How the panel leads from such a body 
 - **The renderer cut for its own sake, settings as a tree, versions of the film format.** No film and no law waits for
   them, and the bodies leave the renderer in 2.
 - **How long shaders compile.** Another task has it.
-- **A charged hole, a wormhole, any other metric.** After 6.2, which makes a ray one question: where it comes out, what
+- **A charged hole, a wormhole, any other metric.** A pair's rays make a ray one question (`src/lib/pair_rays_pass.ts`): where it comes out, what
   it met, when, and how shifted.
 - **What `docs/physics_plan.md` leaves as it is**, with its reasons: the particles' own pull, the gas's magnetic field,
   jets.

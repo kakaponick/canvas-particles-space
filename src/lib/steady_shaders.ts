@@ -78,6 +78,7 @@ ${BEHIND_GLSL}
     if (u_steadyLens_image <= 0.0) return vec2(0.0);
     imageMass = u_steadyLens_mass;
     imageGrowth = u_steadyLens_growth;
+    imagePaired = u_steadyMain.z > 0.0 && u_steadySecond.z > 0.0 ? 1.0 : 0.0;
     vec3 eye = vec3(u_steadyEye_vanish, u_steadyEye_focal);
     vec2 at = straight(place);
     float away = place.z / u_steadyEye_unit;

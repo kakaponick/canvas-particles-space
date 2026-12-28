@@ -67,7 +67,7 @@ export const BODIES_ROWS = {
   holeStretch: ['main', 'companion'],
   // A second black hole: its shadow's radius (0 = none) and its Einstein ring's, on the plane square to its
   // direction (u_companionAhead), where a static camera where the scene's stands sees them
-  companion: ['radius', 'einstein'],
+  companion: ['radius', ''],
   // The second hole's own spin a/M (0 = none), the turn of its axis on screen from up toward the left, and the cosine
   // and sine of its axis's angle to the line to the camera
   companionSpin: ['a', 'turn', 'cos', 'sin'],
@@ -321,6 +321,20 @@ export const HORIZON_GLSL = `  // The ray through a point of a shadow, offset fr
   // The light the orbiting stars and the flows left round the main hole's ring (ring_energy.ts) at "turn", a whole turn 1:
   // between the middles of its RING_BINS bins, each a texel of the merger's texture from MERGER_RING_FROM on in its last
   // row, what the bin holds and the step to the next one's in red and green, read at the texel's middle
+  // Round a pair the bins' bytes stand in the row under the rays' table (pair_rays_pass.ts): the fullest of its variants
+  // reads the 16 samplers a shader may without the merger's texture
+#ifdef PAIR_RAYS
+  float ringByte (float bin) {
+    int at = int(mod(bin, ${RING_BINS}.0));
+    uvec4 held = texelFetch(u_pairRaysTable, ivec3(at / 16, int(u_resolution.y), 0), 0);
+    return float((held[(at / 4) % 4] >> uint(8 * (at % 4))) & 255u) / 255.0;
+  }
+  float ringFedAt (float turn) {
+    float at = turn * ${RING_BINS}.0 - 0.5;
+    float bin = floor(at);
+    return mix(ringByte(bin), ringByte(bin + 1.0), at - bin);
+  }
+#else
   float ringFedAt (float turn) {
     float at = turn * ${RING_BINS}.0 - 0.5;
     float bin = floor(at);
@@ -328,6 +342,7 @@ export const HORIZON_GLSL = `  // The ray through a point of a shadow, offset fr
     vec2 held = texture2D(u_mergerTable, vec2(texel / ${MERGER_SAMPLES}.0, ${((MERGER_RING_ROW + 0.5) / MERGER_TEXTURE_ROWS).toFixed(4)})).rg;
     return held.x + (at - bin) * held.y;
   }
+#endif
 
   // A black hole's photon ring (G2), each hole's by the same text: light that circled the hole before escaping, a
   // hair-thin line outside its shadow's edge "edge" at a point "dist" from its middle, along its outline. Its width
@@ -416,7 +431,10 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
     // hole outside the outline drawn (secondFell) is its shadow's too
     float besideCompanion = 1.0;
     if (u_companion_radius > 0.0) {
-      besideCompanion = shadowBeside(companionDist, companionEdge, companionStep) * (1.0 - secondFell * u_companionTrace_share);
+      besideCompanion = shadowBeside(companionDist, companionEdge, companionStep) * (1.0 - secondFell * u_trace_share);
+#ifdef PAIR_RAYS
+      besideCompanion = mix(besideCompanion, 1.0, pairFreed.y * u_trace_share);
+#endif
       color *= besideCompanion;
     }
 
@@ -428,7 +446,11 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
       // the hole's middle leaves out the bent path's delay, and the place a ring's light last circled, 1.5 r_s from
       // it, or the horizon's 1 r_s, is less than that delay
       besideHole = shadowBeside(dist, shadowEdge, holeStep);
+#ifdef PAIR_RAYS
+      besideHole = mix(besideHole, 1.0, pairFreed.x * u_trace_share) * (1.0 - fallen * u_trace_share);
+#else
       if (u_spin_a > 0.0) besideHole *= 1.0 - fallen * u_trace_share;
+#endif
       color *= besideHole;
 
       // The grid on the horizon, in the shadow it fills (horizonLines), in Grid Color shifted as far as Horizon

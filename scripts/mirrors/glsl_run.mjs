@@ -8,7 +8,7 @@
 // - a 2D or 3D sampler a uniform is handed as a table (table below), read by texture2D or texture as a card reads a
 //   texture of linear filtering clamped at its edges; a table of words (a usampler2D's, the lines' table) a texel at a
 //   time by texelFetch at an ivec2, as the words it holds, which uintBitsToFloat takes back to the floats whose bits
-//   they are.
+//   they are, and floatBitsToUint, packHalf2x16 and unpackHalf2x16. An array of tables is read as its first layer.
 // - a uint and a uvec wrap at 32 bits as a card's do, with ^, &, |, << and >> (the nebula's hash, nebulaCorner of
 //   nebula.ts).
 // What it does not read (a struct, a matrix, a built-in function of ints, as min of two) it names and stops at: a law
@@ -80,7 +80,7 @@ class Uint {
 const TYPES = new Set(['void', 'float', 'int', 'uint', 'bool', 'vec2', 'vec3', 'vec4', 'ivec2', 'ivec3', 'ivec4', 'uvec2', 'uvec3', 'uvec4'])
 // A sampler is a uniform's type alone, handed a table; the lines' table is words (usampler2D, TABLE_GLSL in
 // line_shaders.ts), read by texelFetch (Gravity Pace's paths, pathRead)
-const SAMPLERS = new Set(['sampler2D', 'sampler3D', 'usampler2D', 'samplerCube'])
+const SAMPLERS = new Set(['sampler2D', 'sampler3D', 'usampler2D', 'usampler2DArray', 'samplerCube'])
 const QUALIFIERS = new Set(['const', 'uniform', 'in', 'out', 'inout', 'attribute', 'varying', 'highp', 'mediump', 'lowp', 'flat', 'smooth', 'centroid'])
 const UNREAD = new Set(['struct', 'mat2', 'mat3', 'mat4', 'bvec2', 'bvec3', 'bvec4', 'switch', 'do'])
 const BINARY = { '||': 1, '&&': 2, '|': 3, '^': 4, '&': 5, '==': 6, '!=': 6, '<': 7, '>': 7, '<=': 7, '>=': 7, '<<': 8, '>>': 8, '+': 9, '-': 9, '*': 10, '/': 10, '%': 10 }
@@ -549,6 +549,20 @@ function reader (single, polynomials, R) {
     fromBits (word) {
       bits.setUint32(0, word)
       return bits.getFloat32(0)
+    },
+    // floatBitsToUint, and packHalf2x16 with one half of its inverse
+    toBits (number) {
+      bits.setFloat32(0, number)
+      return bits.getUint32(0)
+    },
+    toHalves (low, high) {
+      bits.setFloat16(2, low)
+      bits.setFloat16(0, high)
+      return bits.getUint32(0)
+    },
+    fromHalf (word) {
+      bits.setUint16(0, word & 0xFFFF)
+      return bits.getFloat16(0)
     }
   }
 }

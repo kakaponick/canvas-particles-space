@@ -21,6 +21,7 @@ for (const [base, prefix] of [['float', 'vec'], ['int', 'ivec'], ['uint', 'uvec'
 TYPES.bool = { base: 'bool', n: 1 }
 for (const name of ['sampler2D', 'sampler3D', 'samplerCube']) TYPES[name] = { base: 'sampler', n: 1 }
 TYPES.usampler2D = { base: 'sampler', n: 1, words: true }
+TYPES.usampler2DArray = TYPES.usampler2D
 
 const FLOAT = TYPES.float
 const INT = TYPES.int
@@ -298,9 +299,12 @@ export function written ({ functions, top, body, gives, inputs, single, init = n
     texture: sampled,
     textureCube: (given, way) => read(`H.sampleCube(${given.ref}, ${whole(way, 3).slice(0, 3).join(', ')});`, of('float', 4)),
     texelFetch: (given, at, level) => {
-      if (at.type.base !== 'int' || at.type.n !== 2 || level.type.base !== 'int') refuse('the reader fetches a texel of a 2D table at an ivec2 alone')
-      return read(`H.fetchTexel(${given.ref}, ${at.at.join(', ')}, ${level.at[0]});`, of(given.type.words ? 'uint' : 'float', 4))
+      if (at.type.base !== 'int' || at.type.n > 3 || level.type.base !== 'int') refuse('the reader fetches a texel of a 2D table at an ivec2, or of an array of one layer at an ivec3')
+      return read(`H.fetchTexel(${given.ref}, ${at.at.slice(0, 2).join(', ')}, ${level.at[0]});`, of(given.type.words ? 'uint' : 'float', 4))
     },
+    floatBitsToUint: a => (isFloat(a) ? value(of('uint', a.type.n), a.at.map(part => temp(`H.toBits(${part})`))) : refuse('floatBitsToUint takes a float')),
+    packHalf2x16: a => (isFloat(a) && a.type.n === 2 ? value(TYPES.uint, [temp(`H.toHalves(${a.at.join(', ')})`)]) : refuse('packHalf2x16 takes a vec2')),
+    unpackHalf2x16: a => (a.type.base === 'uint' && a.type.n === 1 ? value(of('float', 2), [0, 16].map(from => temp(`H.fromHalf(${a.at[0]} >>> ${from})`))) : refuse('unpackHalf2x16 takes a uint')),
     uintBitsToFloat: a => (a.type.base === 'uint' ? value(of('float', a.type.n), a.at.map(word => temp(`H.fromBits(${word})`))) : refuse('uintBitsToFloat takes a uint')),
     float: a => (a.type.n === 1 && a.at ? value(FLOAT, [asFloat(a.type.base, a.at[0])], a.loose) : refuse('float() takes a float')),
     int: a => (a.type.n === 1 && a.at ? value(INT, [asInt(a.type.base, a.at[0])], a.loose) : refuse('int() takes a number')),

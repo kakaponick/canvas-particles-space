@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// What the composite's two stacked bends leave out round a pair of holes, in pixels of a 1080p frame: its own text run in
-// Node against light followed through the pair's metric one ray at a time (scripts/laws/pair_direct.mjs says how).
+// How far the composite's light round a pair of holes stands off, in pixels of a 1080p frame: its own text and its pass's run
+// in Node against light followed through the pair's metric one ray at a time (scripts/laws/pair_direct.mjs says how).
 //
 //   node scripts/pair_light.mjs                 the table of docs/scene/pair_light.md, a line a scene as it is done
 //   node scripts/pair_light.mjs <words>         the scenes whose name holds the words
@@ -11,12 +11,10 @@
 //
 // It sends itself to a pod (SPACE_POD, pod_first.mjs) and shares the scenes out among its processors.
 //
-// A scene's lines: against the pair standing still as it is drawn, and against it as it turns, how far off the composite
-// shows the sky's light, pixels of the picture (the median, what nine tenths of it lie within, the worst of the images it
-// can be followed to), the share of the frame's points past one pixel (among them those dark in one of the two alone, and
-// the light whose image is lost), and the farthest either shadow's edge stands off; "doubt", how far apart the pair's
-// metric and Brill and Lindquist's (punctureField) read the sky, which is how well the light itself is known. The tables
-// at the end, one to a side, hold the turning pair's, then the still one's in brackets.
+// A scene's lines, against the light round the pair as it turns: how far off the composite shows the sky's light, pixels of
+// the picture (the median, what nine tenths of it lie within, the worst of the images it can be followed to), the share of
+// the frame's points past one pixel (among them those dark in one of the two alone, and the light whose image is lost),
+// and the farthest either shadow's edge stands off. The tables at the end hold them, one to a side.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -28,7 +26,7 @@ import { podFirst } from './pod_first.mjs'
 import { threads } from './threads.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const MODULES = ['units', 'pair_metric', 'blast_echo_moving', 'composite_shader', 'lens_trace', 'scene', 'preset_scenes']
+const MODULES = ['units', 'camera_pose', 'pair_metric', 'blast_echo_moving', 'composite_shader', 'pair_rays_pass', 'pair_late', 'lens_trace', 'scene', 'preset_scenes']
 
 const args = process.argv.slice(2)
 const option = (name, or) => (args.includes(name) ? Number(args[args.indexOf(name) + 1]) : or)
@@ -80,52 +78,42 @@ async function bundle () {
   return folder
 }
 
-// One scene's part: the sky or the shadows' edges, against the still pair or the turning one
+// One scene's part: the sky or the shadows' edges, against light followed round the pair as it turns
 function work (direct, m, { settings, part }) {
   const started = performance.now()
   const seen = direct.pairSeen(m, settings)
-  const [of, what] = part.split(' ')
-  const light = seen[of]
+  const light = seen.turning ?? seen.still
   // What a message between processes may carry: the numbers, no function
   const plain = { camera: seen.camera, speed: seen.speed, late: seen.late, missed: seen.missed }
-  if (!light) return { plain, seconds: 0 }
-  const out = what === 'sky' ? direct.skyOff(seen, light, every, of === 'still' ? seen.puncture : null) : { edges: [0, 1].map(hole => direct.edgeOff(seen, light, hole, ways)) }
-  return { plain, ...out, counted: light.counted, seconds: (performance.now() - started) / 1000 }
+  const out = part === 'sky' ? direct.skyOff(seen, light, every) : { edges: [0, 1].map(hole => direct.edgeOff(seen, light, hole, ways)) }
+  return { plain, ...out, own: seen.bent.counted, counted: light.counted, seconds: (performance.now() - started) / 1000 }
 }
 
-const PARTS = ['still sky', 'turning sky', 'still edge', 'turning edge']
-const digits = value => (value === undefined ? '-' : value === Infinity ? 'none' : value >= 10 ? value.toFixed(0) : value.toFixed(1))
+const PARTS = ['sky', 'edge']
+const digits = value => (value === undefined ? '-' : value === Infinity ? 'none' : value >= 10 ? value.toFixed(0) : value.toFixed(value >= 1 ? 1 : 2))
 const inOrder = list => [...list].sort((a, b) => a - b)
 const middle = list => inOrder(list)[Math.floor(list.length / 2)]
-// What the four parts of a scene say of the still pair (0) and of the turning one (1)
-function told (parts, of) {
-  const sky = parts[of]
-  const { edges } = parts[2 + of]
-  if (!sky.moved) return null
+// What the parts of a scene say
+function told ([sky, { edges, counted }]) {
   const found = inOrder(sky.moved.filter(Number.isFinite))
-  const nine = inOrder(sky.moved)[Math.floor(0.9 * sky.moved.length)]
   const past = sky.one + sky.moved.filter(value => value > 1).length
   return {
-    median: digits(middle(sky.moved)), nine: digits(nine), worst: digits(found.at(-1)), share: `${(100 * past / sky.points).toFixed(0)}%`, edges: edges.map(list => digits(inOrder(list).at(-1))),
+    median: digits(middle(sky.moved)), nine: digits(inOrder(sky.moved)[Math.floor(0.9 * sky.moved.length)]), worst: digits(found.at(-1)), share: `${(100 * past / sky.points).toFixed(0)}%`,
+    edges: edges.map(list => digits(inOrder(list).at(-1))),
     rest: `dark in one ${sky.one}, lost ${sky.moved.length - found.length} of ${sky.points}; edges on the median ${edges.map(list => `${digits(middle(list))} of ${list.length} ways`).join(' and ')}; ` +
-      `steps settled to ${sky.settledOff.toExponential(1)} rad, ${sky.counted.lost + parts[2 + of].counted.lost} rays cut` +
-      (sky.doubt.length > 0 ? `; doubt ${digits(middle(sky.doubt))}, ${digits(inOrder(sky.doubt)[Math.floor(0.9 * sky.doubt.length)])} at nine tenths` : '')
+      `${sky.own.own} of ${sky.own.pixels} pixels read followed a ray of their own; steps settled to ${sky.settledOff.toExponential(1)} rad, ${sky.counted.lost + counted.lost} rays cut`
   }
 }
 function lineOf (one, parts) {
   const { plain } = parts[0]
-  const lines = ['still', 'turning'].map((name, of) => {
-    const said = told(parts, of)
-    return said ? `  ${name}: median ${said.median}, nine tenths within ${said.nine}, worst ${said.worst}, ${said.share} past 1 px, edges ${said.edges.join(' and ')} (${said.rest})` : `  ${name}: -`
-  })
+  const said = told(parts)
   return `${one.name}\n  cameras ${plain.camera.map(c => c.toFixed(1)).join(' and ')} r_s off, the holes ${plain.speed.toFixed(2)} c past each other, their light ${plain.late.toFixed(2)} r_s / c late, ` +
-    `each drawn within ${plain.missed.toExponential(1)} r_s of where it left\n${lines.join('\n')}\n  ${PARTS.map((name, slot) => `${name} ${parts[slot].seconds.toFixed(0)} s`).join(', ')}`
+    `each drawn within ${plain.missed.toExponential(1)} r_s of where it left\n  median ${said.median}, nine tenths within ${said.nine}, worst ${said.worst}, ${said.share} past 1 px, edges ${said.edges.join(' and ')} (${said.rest})\n` +
+    `  ${PARTS.map((name, slot) => `${name} ${parts[slot].seconds.toFixed(0)} s`).join(', ')}`
 }
 function rowOf (one, parts) {
-  const [still, turning] = [told(parts, 0), told(parts, 1)]
-  const cell = what => `${(turning ?? still)[what]} (${still[what]})`
-  const edges = [0, 1].map(hole => `${(turning ?? still).edges[hole]} (${still.edges[hole]})`)
-  return `| ${[one.at, cell('median'), cell('nine'), cell('worst'), cell('share'), ...edges].join(' | ')} |`
+  const { median, nine, worst, share, edges } = told(parts)
+  return `| ${[one.at, median, nine, worst, share, ...edges].join(' | ')} |`
 }
 
 function prove (direct, m) {

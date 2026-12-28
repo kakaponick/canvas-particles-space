@@ -15,7 +15,7 @@
   const P = WebGL2RenderingContext.prototype
   const readback = Math.max(Math.round(Number(window.passTimerReadback) || 0), 0)
   const readbackPasses = new Set(window.passTimerReadbackPasses ?? ['composite'])
-  const pixel = { bytes: new Uint8Array(4), floats: new Float32Array(4) }
+  const pixel = { bytes: new Uint8Array(4), floats: new Float32Array(4), words: new Uint32Array(4) }
   // A pass is known by a word only its program's shaders hold; one that matches none is named by its number
   // and its first attribute
   const PASSES = [
@@ -26,6 +26,7 @@
     ['fade', /u_fade/],
     ['stamp', /a_segment/],
     ['orbits', /u_orbitFrom/],
+    ['pair rays', /u_pairCoarse/],
     ['composite', /u_frontImage/],
     // (a near star's own are drawn on the bodies' lattice too, and are told first)
     ['sun face', /void main[^]*granules \(|hugeCells/],
@@ -143,6 +144,7 @@
   // waited for nothing
   function waitForCard (gl) {
     if (gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) === gl.UNSIGNED_BYTE) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel.bytes)
+    else if (gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) === gl.RGBA_INTEGER) gl.readPixels(0, 0, 1, 1, gl.RGBA_INTEGER, gl.UNSIGNED_INT, pixel.words)
     else gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, pixel.floats)
   }
 

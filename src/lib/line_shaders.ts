@@ -256,6 +256,7 @@ ${BEHIND_GLSL}
   void sideCamera () {
     imageMass = u_sideLens_mass > 0.0 ? u_sideLens_mass : 1.0;
     imageGrowth = u_sideLens_growth;
+    imagePaired = u_sideMain_radius > 0.0 && u_sideSecond_radius > 0.0 ? 1.0 : 0.0;
   }
 
   // The spin of hole "which" (0 the main, 1 the second) as Kerr's rays of its images take it, its own (sideMainSpin,
@@ -1968,6 +1969,7 @@ ${Array.from({ length: LEFT_TEXELS - 1 }, (_, n) => `    v_left${n} = vec4(${[4,
     if (!FLOW_3D) {
       imageMass = 1.0;
       imageGrowth = u_mapY_growth;
+      imagePaired = 0.0;
     }
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     gl_PointSize = 1.0;
