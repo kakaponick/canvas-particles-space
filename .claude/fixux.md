@@ -26,8 +26,13 @@ meant and stands as a file.
   Enter, from anywhere. A setting changed over a film and back to the films, 4 presses by Simulation → 2, nothing to come
   back from. Another scene from a film, 3 presses → 1 with Presets open. Back to one's own scene by the keys, Tab to a
   button → Q.
-- Next: the palette finds a reel's scenes by their names, before the reel is opened.
-- Decided: «прошлый рефактор UI/UX вообще не поработал с фильмами» (26.12.2026): films come first in this work. «удобный плеер
+- 28.12.2026, compactness: a scene of a reel seen that is not open, 3 presses, a scroll and a wait, knowing its reel → `/`,
+  its name, Enter. Films in sight beside a film on show, 9 → 17; the card's foot 271 px → 112. What a film is about, a tooltip
+  after a wait → the strip over the list at once. The scenes of 2 reels of 11 told → of 10, before they are opened. The dock's Undo and
+  Redo, twins of the bar's, stand only under 48rem, where the bar has none.
+- Next: a film's notes speak the planner's words (`clips[0]: settings.cameraMoveIn 5.933 was moved onto its slider's
+  step`), 20 of them on a reel nothing is wrong with: only what changes the picture is told, as the viewer sees it.
+- Decided: «продолжай улучшать компактность, читабельность и удобство у UI/UX фильмов» (28.12.2026). «прошлый рефактор UI/UX вообще не поработал с фильмами» (26.12.2026): films come first in this work. «удобный плеер
   должен быть с выбором сцен из списка», no panel of an agent's own (28.12.2026).
   «теперь это часть главного окна, я тебя просил» (28.12.2026): a film is never a page of its own.
 

@@ -11,6 +11,7 @@ export const loadFilmMode = () => import('../components/film_mode')
 export const loadFilmsCard = () => import('../components/films_card')
 // What the palette finds of the library (deck/found_films.ts)
 export const loadFilmLibrary = () => import('./film_library')
+export const loadFilmScenes = () => import('./film_scenes')
 export const loadFilmSession = () => import('./film_session')
 // The film mode's timeline: a dock of its own, fetched in idle time with the modes
 export const loadFilmTimeline = () => import('../components/film_timeline')

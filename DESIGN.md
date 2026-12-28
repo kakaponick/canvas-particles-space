@@ -362,16 +362,20 @@ icon and, at the right, the key that does the same in Micro Geist Mono.
 The same world, in the shell's own inks, rules and plates: no ink or black at an opacity stands for text, an
 edge or a plate (the scrims over the film itself are the one black). The Films card is a card of one
 column, in a stack as tall as the others leave it and no less than 30rem, its library alone scrolling; the film on show
-is inverse, the one in hand while the scene is back marked by a hollow play sign. The library stands on shelves, each under a Micro `ink-2` name with its
-count; a row of Recent has a Micro line under its name, where the film came from; a film's length ends its row
-in Micro Geist Mono. The film on show stands at the card's foot under a strong hairline: its title in 600
-Label, two lines of what it is, its frame in Label, its actions, and a Micro line held for the save's word.
+is inverse at once, with no fade its name would be lost in; the one in hand while the scene is back is marked by a hollow play sign. Over the list
+stands the Presets card's strip: the 96 × 54 still of the row under the pointer or the focus, else of the film on show,
+and four Micro lines, its name and what it is. The library stands on shelves, each under a Micro `ink-2` name with its
+count; a row is 2rem, its still 48 × 27, its name in Label on two lines at most, its length in Micro Geist Mono, and in
+Recent a Micro line of where the film came from; a reel's scenes stand under it on a hairline. The film on show stands at the card's foot under a strong
+hairline, four rows: its title in 600 Label with Details at the end; Save MP4 with its quality beside it; a Micro line, the frame and
+the settings changed, or the save's word; its files.
 What was done to the film is said at the picture's foot on 85% carbon with a strong hairline, a note after it
 in `ink-2`; a save out of the card's sight on such a plate at the picture's top, 38rem wide, so its button
 stays where it was pressed. A transport button has no edge at rest and holds a 15% ink ground while on. The
 seek bar is a 4 px line that thickens to 6 px, its fill and handle `now`; the timeline's playhead is a 1 px
 `now` line, its keys hollow diamonds, filled when picked; a key's press reaches 4 px past its mark, 12 under a
-finger. The dock's header is two rows of controls 1.5rem tall, side by side where they fit, and a Micro line;
+finger. The dock has no title in sight; its header is two rows of controls 1.5rem tall, side by side where they fit, and a Micro line;
+a lane's name has 17rem with its value from 1280 px, 13 under it;
 a stretch of the film is a `raised` plate, a lane's line `rule-strong`. A lane whose setting waits for another
 has its name in `ink-3`; a value the hand set for the whole film is `ink`, a keyframe's own `ink-2`. Under
 forced colours the playhead is Highlight, a picked key filled in CanvasText. The keys' list is in two columns

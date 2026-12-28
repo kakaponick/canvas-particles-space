@@ -60,16 +60,16 @@ const MOST_KEYS = 200
 const ZOOM_STEP = 1.5
 const ZOOM_PER_WHEEL_PIXEL = 0.004
 const ZOOM_WHEEL = sayWay(['Ctrl', '(wheel)'])
-const NAMES = 'grid-cols-[13rem_minmax(0,1fr)]'
+const NAMES = 'grid-cols-[var(--names)_minmax(0,1fr)]'
 // A lane's name stands while its time scrolls away under it
 const NAME = 'sticky left-0 z-[3] bg-inherit'
 // A lane's time keeps clear of the dock's edges, so a key at the film's first or last second shows whole
 const TIME = 'relative mx-3'
 // The names and the edges, and the time beside them, as many times the width left as the zoom says
-const WHOLE = 'relative w-[calc(14.5rem+(100%-14.5rem)*var(--zoom))]'
+const WHOLE = 'relative w-[calc(var(--names)+1.5rem+(100%-var(--names)-1.5rem)*var(--zoom))]'
 // A stretch of the film drawn as a plate, and its words, which stay in sight along it
 const PLATE = 'absolute inset-y-1 overflow-clip bg-raised leading-4 text-ink-2'
-const PLATE_WORDS = 'sticky left-[13.75rem] inline-block max-w-[min(100%,100cqw-15rem)] truncate px-1 align-top'
+const PLATE_WORDS = 'sticky left-[calc(var(--names)+0.75rem)] inline-block max-w-[min(100%,100cqw-var(--names)-2rem)] truncate px-1 align-top'
 const FOCUSED = 'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink'
 
 const shareOf = (time: number, duration: number) => `${Math.min(Math.max(time / duration, 0), 1) * 100}%`
@@ -862,16 +862,17 @@ function DockLine ({ id, hint, lane, waits: lacks, timeline }: { id: string, hin
   )
 }
 
-// The last step made on the film taken back, and put again: the pointer's twins of the keys, each naming its step
+// The last step made on the film taken back, and put again: the pointer's twins of the keys, each naming its step. Under
+// 48rem alone, where the bar has room for neither
 function DockHistory () {
   const last = useTimelineStore(state => state.history[state.history.length - 1]?.label ?? '')
   const next = useTimelineStore(state => state.ahead[state.ahead.length - 1]?.label ?? '')
   return (
     <>
-      <DockTool data-film-undo="" label={last ? `Undo ${last}` : 'Undo'} aria-keyshortcuts="Control+Z" title={withKeys(last ? `Undo ${last}` : 'Nothing to undo', UNDO_KEYS)} off={!last} onClick={() => { if (last) undoStep() }}>
+      <DockTool className="md:hidden" data-film-undo="" label={last ? `Undo ${last}` : 'Undo'} aria-keyshortcuts="Control+Z" title={withKeys(last ? `Undo ${last}` : 'Nothing to undo', UNDO_KEYS)} off={!last} onClick={() => { if (last) undoStep() }}>
         <Undo2 aria-hidden="true" />
       </DockTool>
-      <DockTool data-film-redo="" label={next ? `Redo ${next}` : 'Redo'} aria-keyshortcuts="Control+Shift+Z" title={withKeys(next ? `Redo ${next}` : 'Nothing to redo', REDO_KEYS)} off={!next} onClick={() => { if (next) redoStep() }}>
+      <DockTool className="md:hidden" data-film-redo="" label={next ? `Redo ${next}` : 'Redo'} aria-keyshortcuts="Control+Shift+Z" title={withKeys(next ? `Redo ${next}` : 'Nothing to redo', REDO_KEYS)} off={!next} onClick={() => { if (next) redoStep() }}>
         <Redo2 aria-hidden="true" />
       </DockTool>
     </>
@@ -982,8 +983,8 @@ function FilmTimeline () {
     <section ref={dock} aria-label="Timeline" onKeyDown={onKeyDown} className={DOCK}>
       <header className={DOCK_HEADER}>
         <div className={DOCK_ROWS}>
-          <div className={cn(DOCK_ROW, '[@container(min-width:70rem)]:shrink-0')}>
-            <h2 className="text-title font-semibold text-ink [@container(max-width:34rem)]:sr-only">Timeline</h2>
+          <div className={cn(DOCK_ROW, '[@container(min-width:66rem)]:shrink-0')}>
+            <h2 className="sr-only">Timeline</h2>
             {timeline && (
               <>
                 <DockHistory />
@@ -993,7 +994,7 @@ function FilmTimeline () {
               </>
             )}
           </div>
-          <div className={cn(DOCK_ROW, '[@container(min-width:70rem)]:flex-1')}>
+          <div className={cn(DOCK_ROW, '[@container(min-width:66rem)]:flex-1')}>
             {timeline && (lane && key !== null
               ? <KeyEditor lane={lane} index={key} timeline={timeline} onHint={setHint} />
               : picks.length > 1

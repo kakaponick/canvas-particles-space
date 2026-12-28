@@ -487,7 +487,7 @@ interface DockToolProps {
 }
 
 /** A button of the dock's header drawn as a mark */
-export function DockTool ({ label, title, off, onClick, children, ...marks }: DockToolProps & Record<`data-${string}`, string> & { 'aria-keyshortcuts'?: string }) {
+export function DockTool ({ label, title, off, onClick, children, className, ...marks }: DockToolProps & { className?: string } & Record<`data-${string}`, string> & { 'aria-keyshortcuts'?: string }) {
   return (
     <Button
       variant="outline"
@@ -498,7 +498,7 @@ export function DockTool ({ label, title, off, onClick, children, ...marks }: Do
       aria-disabled={off || undefined}
       onClick={onClick}
       {...marks}
-      className="h-6 w-6 shrink-0 rounded-sm border-rule-strong bg-transparent text-ink-2 hover:border-ink-2 hover:bg-ink/10 hover:text-ink aria-disabled:border-rule aria-disabled:text-ink-3 aria-disabled:hover:bg-transparent [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+      className={cn('h-6 w-6 shrink-0 rounded-sm border-rule-strong bg-transparent text-ink-2 hover:border-ink-2 hover:bg-ink/10 hover:text-ink aria-disabled:border-rule aria-disabled:text-ink-3 aria-disabled:hover:bg-transparent [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11', className)}
     >
       {children}
     </Button>

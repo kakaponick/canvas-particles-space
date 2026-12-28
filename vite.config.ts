@@ -95,9 +95,9 @@ const FILM_LENGTHS = 'virtual:film-lengths'
 // What of films/ a film's length is read from: any film file, and a meta.json, which names a folder's own
 const LENGTH_FILE = /\.(?:js|json)$/i
 
-// How long each film of films/ runs, seconds by its folder's name, for the library's list (film_mode.tsx):
-// planned here by the page's own planners (scripts/film_lengths.mjs), so the list tells a length without the
-// page fetching a film. A film that does not plan has none, and the build goes on
+// How long each film of films/ runs, seconds by its folder's name, and the scenes of each reel, for the library's list
+// (films_card.tsx) and the palette (deck/found_films.ts): planned here by the page's own planners
+// (scripts/film_lengths.mjs), so both are told without the page fetching a film. A film that does not plan has none, and the build goes on
 function filmLengths (): Plugin {
   // In its own process, started with the build: planning every film takes the processor for seconds, in which this one
   // reads the page's modules
@@ -114,7 +114,7 @@ function filmLengths (): Plugin {
       // A failure is told where the module is loaded
       started.catch(() => {})
     },
-    load: async id => id === `\0${FILM_LENGTHS}` ? `export default ${await (started ?? read())}` : null,
+    load: async id => id === `\0${FILM_LENGTHS}` ? `export const { lengths, scenes } = ${await (started ?? read())}` : null,
     // A film written or changed while the dev server runs tells its new length at once
     configureServer (server) {
       const refresh = (file: string) => {

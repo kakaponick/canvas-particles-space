@@ -515,7 +515,7 @@ function sought (): Sought<Hit>[] {
 const search = (query: string) => rankByWords(query, sought())
 
 const hitName = (hit: Hit) => hit.kind === 'category' ? hit.title : hit.kind === 'command' ? hit.command.label : hit.name
-const hitKey = (hit: Hit) => hit.kind === 'category' ? `c:${hit.id}` : hit.kind === 'setting' ? `s:${hit.category}:${hit.key}` : hit.kind === 'preset' ? `p:${hit.id}` : hit.kind === 'film' ? `f:${hit.path}` : `k:${hit.command.label}`
+const hitKey = (hit: Hit) => hit.kind === 'category' ? `c:${hit.id}` : hit.kind === 'setting' ? `s:${hit.category}:${hit.key}` : hit.kind === 'preset' ? `p:${hit.id}` : hit.kind === 'film' ? `f:${hit.path}:${hit.scene?.start ?? ''}` : `k:${hit.command.label}`
 
 const SHIFT_SIGN = { up: '▴', down: '▾', moved: '▪' } as const
 
@@ -526,7 +526,7 @@ function HitFacts ({ hit, active }: { hit: Hit, active: boolean }) {
   if (hit.kind !== 'setting') {
     return (
       <span className={cn('shrink-0 truncate text-micro', quiet)}>
-        {hit.kind === 'category' ? 'Category' : hit.kind === 'preset' ? 'Preset' : hit.kind === 'film' ? 'Film' : hit.command.keys ? keysOrTouch(`Command · ${hit.command.keys}`, 'Command') : 'Command'}
+        {hit.kind === 'category' ? 'Category' : hit.kind === 'preset' ? 'Preset' : hit.kind === 'film' ? hit.scene ? `Scene · ${hit.scene.of}` : 'Film' : hit.command.keys ? keysOrTouch(`Command · ${hit.command.keys}`, 'Command') : 'Command'}
       </span>
     )
   }

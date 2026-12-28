@@ -81,8 +81,8 @@ hold). The code's comments say how each works; these are what a change keeps.
 - **A video being made holds its film**: every way another would open or this one play is refused in one place
   (`savingHolds`) in one text (`SAVING_HOLDS`). Going back to the scene asks
   first (`closeAsks`), and so does the browser before a reload.
-- **How a save goes is said in one place at a time** (`use_save_stop.ts`, `film_save_stop.tsx`): on the line
-  held under Save MP4 in the films' card until the next save or film, or on a plate at the top of the picture where the
+- **How a save goes is said in one place at a time** (`use_save_stop.ts`, `film_save_stop.tsx`): under
+  Save MP4 in the films' card until the next save or film, or on a plate at the top of the picture where the
   card is out of sight.
 - **A film is pasted while the card or a film is on show, and dropped at any time** (`FilmDrop`). A pasted text that does
   not read as a film leaves the film in hand (`readsAsFilm`), as files of no kind
@@ -98,7 +98,7 @@ hold). The code's comments say how each works; these are what a change keeps.
   `edited` after it (`editedName`), and one that comes under a name kept here takes the first number free
   (`nameAsItComes`). `titleInHand` names the film in hand everywhere.
 - **The library is one Tab stop**, Recent with it; its search, folds and scroll are kept in the store (`library`) for the
-  way back. The palette finds the same films (`deck/found_films.ts`), so `/` is the palette's over a film too.
+  way back. The palette finds them and reels' scenes (`deck/found_films.ts`), so `/` is its over a film too.
 - **The stage is given and taken back by its own element** (`attachStage`, from the stage's ref in
   `film_player.tsx`), never by an effect's cleanup: StrictMode runs that twice in development and left a stage
   without a player.
@@ -214,7 +214,7 @@ The stage (`film_player.tsx`) is a video player first: what a viewer of any reac
 ## The film's settings
 
 - **The deck is the film's while one is on show** (`startFilmSettings` in `film_session.ts`): its cards show the film's
-  values as its tracks move them, and Changed what the viewer took over, which the card's Simulation row counts and opens.
+  values as its tracks move them, and Changed what the viewer took over, which the card counts and opens.
   The page's own settings are kept aside and not written down (`holdSettingsPersistence`).
 - **They are written to the deck only while it shows settings** (`useSettingsInSight`): every row they move is drawn anew.
 - **A setting the viewer moves in the deck is taken over** (`setOverrides`): it wins over the film and its tracks at
@@ -254,7 +254,7 @@ The stage (`film_player.tsx`) is a video player first: what a viewer of any reac
   there is nothing to keep, and, while no timeline stands under the player, in the transport, there only while
   it can keep. An angle past ±180 is two keys at the crossing's second, which the dock does not draw.
 - **The lanes' time zooms about the playhead** (Ctrl with the wheel, a pinch, + and -; `closestZoom`,
-  `zoomScroll`, `playheadScroll`): one wide stretch in a native scroller with `--zoom` its only number, so no
+  `zoomScroll`, `playheadScroll`): one stretch in a native scroller with `--zoom` its only number, so no
   lane is drawn again. It stands still while a key is held.
 - **The dock is as tall as its lanes**, from two to its cap (`film_dock.ts`), and keeps its height while
   another would carry the lane under the pointer away (`useStillHeight`). Under 48rem it takes the place of

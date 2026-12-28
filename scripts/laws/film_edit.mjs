@@ -658,9 +658,9 @@ export default function filmEdit ({ law }, m) {
 
   law('The seconds along the timeline\'s ruler never touch: in the lanes of a window 390, 1280 and 1600 px wide, for a film of a second and one of an hour, each is written before the next begins, and there are at least two; none runs past the lanes\' end, where one stands before its mark or, with no room there, is left out', t => {
     const { rulerMarks, rulerMost, rulerSides } = m.film_timeline
-    // The lanes' width in each window: less the films panel (340, none under 768), the names (208) and the edges (24);
+    // The lanes' width in each window: less the films card (304, none under 768), the names (272, 208 under 1280) and the edges (24);
     // and a digit of Geist Mono there, six tenths of the type's size (14 px under 768, 12 over it)
-    for (const [window, lanes, digit] of [[390, 158, 8.4], [1280, 708, 7.2], [1600, 1028, 7.2]]) {
+    for (const [window, lanes, digit] of [[390, 158, 8.4], [1280, 680, 7.2], [1600, 1000, 7.2]]) {
       let closest = Infinity
       let fewest = Infinity
       let farthest = 0
@@ -700,7 +700,7 @@ export default function filmEdit ({ law }, m) {
     const { closestZoom, playheadScroll, zoomScroll } = m.film_timeline
     // A key's mark is a square of 12 px on its corner
     const mark = 12 * Math.SQRT2
-    const width = 1028
+    const width = 1000
     const place = (view, share) => share * view.width * view.zoom - view.scroll
     for (const [duration, fps] of [[1, 60], [228, 60], [3600, 240]]) {
       const closest = closestZoom({ duration, fps }, width)

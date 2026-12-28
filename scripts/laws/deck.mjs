@@ -34,7 +34,7 @@ export default function deck ({ law }, m) {
     t.is('a finger on an iPad, which has no keys to name', told({}, true), 'Undo')
     t.is('a finger on a narrow screen, whose bar keeps it in its last menu', told({ narrow: true }), 'Undo in the \u2026 menu')
     t.is('a finger over a film, its timeline open', told({ narrow: true, over: 'timeline' }), 'Undo')
-    t.is('a finger over a film alone, where no Undo is in sight', told({ over: 'film' }), 'Undo in the timeline')
+    t.is('a finger over a film alone, where no Undo is in sight', told({ over: 'film' }), 'Undo out of full screen')
   })
 
   law('A row Changed has shown stays in the part it was first listed in, put back or moved again, until the settings are measured from something else', t => {

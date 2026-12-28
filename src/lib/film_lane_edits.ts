@@ -177,13 +177,16 @@ export function reach (element: HTMLElement | null | undefined) {
   if (element.closest('[data-lanes]')) element.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
+// The dock's own under 48rem, the bar's where the dock has none
+const undoInSight = () => [...document.querySelectorAll<HTMLElement>('[data-film-undo], [data-undo]')].find(button => button.offsetParent !== null)
+
 /** Puts the focus on a lane's key, the last where it has fewer, else on the lane's button for a new one, else on Undo; not where it already stands on something */
 export function focusNear (lane: string, index: number) {
   if (document.activeElement && document.activeElement !== document.body) return
   const dock = dockNow()
   const row = rowIn(dock, lane)
   const keys = [...row?.querySelectorAll<HTMLElement>('[data-key]') ?? []]
-  reach(keys.find(key => Number(key.dataset.key) >= index) ?? keys[keys.length - 1] ?? row?.querySelector<HTMLElement>('[data-add-key]') ?? dock?.querySelector<HTMLElement>('[data-film-undo]'))
+  reach(keys.find(key => Number(key.dataset.key) >= index) ?? keys[keys.length - 1] ?? row?.querySelector<HTMLElement>('[data-add-key]') ?? undoInSight())
 }
 
 /** Puts the focus on the key picked last, so the keyboard goes on from what a press just made */

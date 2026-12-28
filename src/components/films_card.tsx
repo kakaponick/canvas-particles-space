@@ -1,12 +1,12 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { Check, ChevronRight, Copy, Download, FileDown, FolderOpen, Link2, LoaderCircle, Play, RotateCcw, Search, SlidersHorizontal, WandSparkles, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Copy, Download, FileDown, FolderOpen, Link2, LoaderCircle, Play, RotateCcw, Search, SlidersHorizontal, WandSparkles, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useNarrow } from '../hooks/use_narrow'
-import LENGTHS from 'virtual:film-lengths'
-import { FILM_QUALITIES, LIBRARY_ORDERS, SAVING_HOLDS, sayOverFilm, sourceOf, useFilmStore, type LibraryOrder } from '../store/film_store'
+import { FILM_QUALITIES, LIBRARY_ORDERS, SAVING_HOLDS, sayOverFilm, useFilmStore, type FilmEntry, type LibraryOrder } from '../store/film_store'
 import { CHANGED_CARD, useWorkspace } from '../store/workspace_store'
-import { LIBRARY, libraryDetails, libraryDetailsCame, libraryFilmOf, loadLibraryDetails, shelfKey, type LibraryFilm } from '../lib/film_library'
+import { LENGTHS, SCENES, type FilmScene } from '../lib/film_scenes'
+import { LIBRARY, libraryDetails, libraryFilmOf, loadLibraryDetails, shelfKey, type LibraryFilm } from '../lib/film_library'
 import {
   SCENE_FILM, copyFilmLink, copyFilmText, openFilm, openFromScene, openLibraryFilm, openLibraryScene,
   renameFilm, resetFilmSettings, resumeFilm, saveFilmFile, saveVideo, titleInHand
@@ -17,7 +17,9 @@ import { ARMED_BUTTON, useArmed } from '../hooks/use_armed'
 import { useTakenRows } from '../hooks/use_changes'
 import { useOneStop } from '../hooks/use_one_stop'
 import { useSaveStop } from '../hooks/use_save_stop'
+import type { PlanNote } from '../lib/plan_notes'
 import NameField from './controls/name_field'
+import { PopMenu, type MenuItem } from './controls/pop_menu'
 import Still from './controls/still'
 import ToggleButton from './controls/toggle_button'
 import SaveStopButtons from './film_save_stop'
@@ -34,17 +36,12 @@ const canSaveVideo = typeof window !== 'undefined' && typeof window.VideoEncoder
 
 // The card's one main action, the MP4, stands out by its full ink edge and weight (a fill is what is chosen:
 // the film in the mode, a quality); every other action is quiet until it is pointed at
-const PRIMARY_ACTION = 'h-8 gap-1.5 rounded-sm border-ink bg-transparent px-2.5 text-label font-semibold text-ink hover:bg-ink/15 hover:text-ink [@media(pointer:coarse)]:h-11'
+const PRIMARY_ACTION = 'h-7 gap-1.5 rounded-sm border-ink bg-transparent px-2 text-label font-semibold text-ink hover:bg-ink/15 hover:text-ink [@media(pointer:coarse)]:h-11'
 const QUIET_ACTION = 'h-7 gap-1.5 rounded-sm border-rule-strong bg-transparent px-2 text-label font-medium text-ink-2 hover:border-ink-2 hover:bg-ink/10 hover:text-ink [@media(pointer:coarse)]:h-11'
-
-// A heading of the card, on the same edge as the rows below it
-function Heading ({ id, children }: { id: string, children: ReactNode }) {
-  return <h3 id={id} className="pl-3 text-label font-semibold text-ink">{children}</h3>
-}
 
 // A quiet label over a group of rows inside a section, in the voice of Settings' FINE TUNING
 function GroupLabel ({ id, children }: { id: string, children: ReactNode }) {
-  return <h4 id={id} className="pl-3 pt-1 text-micro leading-5 text-ink-2">{children}</h4>
+  return <h4 id={id} className="pl-6 pt-1 text-micro leading-5 text-ink-2">{children}</h4>
 }
 
 // A control's hint (CLAUDE.md, UX): in the page's context menu through data-hint, and the same text as a
@@ -135,78 +132,92 @@ function partName (label: string) {
   return after === '' ? word : /^\d+$/.test(after) ? `${word} ${after}` : `${word} · ${after}`
 }
 
-// The film on show. Closed, it is as tall for every film, whether it is still loading and whether its
-// meta.json has come, so switching films moves nothing: the title in one line, the line (where
-// the film is from, for one from outside the library or a part of one) in two, its frame and the way to its
-// details in one. The name of a film made, changed or opened here is its user's to give, in its place. Open, the title and the line are whole, with who made the film and what the planner changed in
-// it, in a box that scrolls. The box opens away from the edge it stands on, over its own line at the
-// card's foot and under it in a narrow screen's sheet, so the word pressed stays under the pointer. A reel's
-// chapters are the transport's (film_player.tsx)
-function NowLoaded ({ narrow }: { narrow: boolean }) {
+// What a film is in words and its picture, by the key its row carries (data-film-about): `film <path>` for one of the
+// library or a part of one, `scene <path> <number>`, `recent <name>`
+interface Told { name: string, about: string, still?: string }
+const stillOf = (film: LibraryFilm) => film.path.includes('/') ? `${import.meta.env.BASE_URL}films/${film.name}.jpg` : undefined
+// Only a reel whose clips are no files of its own has a still drawn of each scene (scripts/film_stills.mjs)
+const sceneStillOf = (film: LibraryFilm, index: number) => film.parts.length === 0 ? `${import.meta.env.BASE_URL}films/${film.name}_${index + 1}.jpg` : undefined
+function toldOf (key: string, recent: readonly RecentFilm[]): Told | null {
+  const [kind] = key.split(' ', 1)
+  const rest = key.slice(kind.length + 1)
+  if (kind === 'recent') {
+    const film = recent.find(({ name }) => name === rest)
+    return film ? { name: filmNameOf(film.name), about: sourceWords(film.from, film.name, film.changed === true), still: film.still } : null
+  }
+  const [path, number] = kind === 'scene' ? [rest.slice(0, rest.lastIndexOf(' ')), Number(rest.slice(rest.lastIndexOf(' ') + 1))] : [rest, 0]
+  const film = libraryFilmOf(path) ?? LIBRARY.find(entry => entry.path === path)
+  if (!film) return null
+  if (kind === 'scene') {
+    const scenes = SCENES[film.name] ?? []
+    return scenes[number] ? { name: scenes[number].name, about: `Scene ${number + 1} of ${scenes.length} in ${film.title}, from ${clock(scenes[number].start)}`, still: sceneStillOf(film, number) ?? stillOf(film) } : null
+  }
+  const part = film.path === path ? undefined : film.parts.find(entry => entry.path === path)
+  return part
+    ? { name: partName(part.label), about: `Part of ${film.title}`, still: stillOf(film) }
+    : { name: film.title, about: libraryDetails(film.path)?.about ?? '', still: stillOf(film) }
+}
+
+// The key of the film in hand, as its row has it
+const keyInHand = ({ entry, kept }: { entry: FilmEntry | null, kept: string | null }) =>
+  !entry ? null : kept !== null || entry.origin !== 'library' ? `recent ${kept ?? entry.name}` : `film ${entry.name.toLowerCase()}`
+
+// The strip over the list, as the presets' card has one: what the film under the pointer or the focus shows, in its
+// picture and its line; with neither on a row the film on show, else the first of the list, which Enter opens from the
+// search. The rows say the same to a screen reader (aria-description), so this one is the eye's
+function AboutStrip ({ pointed, first }: { pointed: string | null, first: string | null }) {
+  const recent = useFilmStore(state => state.recent)
+  const shown = useFilmStore(state => state.open ? keyInHand(state) : null)
+  // Read again once the films' lines have come
+  useDetails(null)
+  const told = [pointed, shown, first].map(key => key === null ? null : toldOf(key, recent)).find(film => film !== null)
+  return (
+    <div aria-hidden="true" data-film-strip="" className="order-first flex h-[4.125rem] shrink-0 items-center gap-2.5 border-b border-rule px-2">
+      <Still address={told?.still} width={96} height={54} loading="eager">{told ? 'no picture' : ''}</Still>
+      <p className="line-clamp-4 min-w-0 text-micro text-ink-2">
+        {told && <span className="font-medium text-ink">{told.name}</span>}
+        {told?.about && ` · ${told.about}`}
+      </p>
+    </div>
+  )
+}
+
+// The film on show by its name, which one made, changed or opened here takes anew in its place, and the way to its
+// details: its line whole, who made it and what the planner changed in it, in a box that scrolls. The box opens away
+// from the edge it stands on, over this line at the card's foot and under it in a narrow screen's sheet, so the word
+// pressed stays under the pointer. The line is there from the first and as tall for every film
+function FilmLine ({ narrow }: { narrow: boolean }) {
   const entry = useFilmStore(state => state.entry)
-  const facts = useFilmStore(state => state.facts)
-  const status = useFilmStore(state => state.status)
+  const notes = useFilmStore(state => state.facts?.notes) ?? NO_NOTES
   const detailsId = useId()
   // The film whose details are open, so a new film opens with them closed
   const [detailsOf, setDetailsOf] = useState<string | null>(null)
-  // A film of the library is told by its meta.json: its title, its line and who made it
   const film = entry?.origin === 'library' ? libraryFilmOf(entry.name) : null
   const details = useDetails(film && entry ? entry.name : null)
   // The name it stands under in Recent, which a library film has once its settings were moved
   const kept = useFilmStore(state => state.kept)
   const ownName = kept ?? (entry && entry.origin !== 'library' ? entry.name : null)
-  const changedHere = useFilmStore(state => state.recent.some(known => known.changed === true && known.name === ownName))
   const title = useFilmStore(titleInHand)
   const { renaming, name, rename, left } = useRenaming()
   if (!entry) return null
-  const key = entry.name.toLowerCase()
-  const own = film !== null && film.path === key
-  const part = film && !own ? partName(film.parts.find(found => found.path === key)?.label ?? entry.name) : ''
-  const about = ownName
-    ? `${sourceWords(sourceOf(entry), ownName, changedHere)}${changedHere ? ' · kept in Recent' : ''}`
-    : own ? details?.about ?? '' : part
-  // A library film's line while the meta files come: two quiet bars in its two lines' place
-  const aboutComing = !ownName && own && !libraryDetailsCame()
   const makers = [...new Set(details?.made.map(line => line.model) ?? [])]
   const made = !film || !details ? '' : makers.length > 0 ? `Made by ${makers.join(', ')}` : 'Maker not recorded'
-  const factsLine = facts
-    ? `${facts.kind === 'reel' ? 'Reel · ' : ''}${facts.width}×${facts.height} · ${facts.fps} fps${facts.audio ? ' · sound' : ''}`
-    : status === 'failed' ? 'Did not load: the player says why' : 'Reading the film…'
-  const notes = facts?.notes ?? []
   const hasDetails = made !== '' || notes.length > 0
   const open = hasDetails && detailsOf === entry.name
-  const told = (
+  const told = open && (
     <div
       key="told"
       id={detailsId}
-      role={open ? 'group' : undefined}
-      aria-label={open ? 'Details of the film' : undefined}
-      tabIndex={open ? 0 : undefined}
-      className={cn(
-        'flex flex-col gap-1 text-label leading-5 text-ink-2',
-        open ? '-mr-2 max-h-40 overflow-y-auto pr-2 focus-visible:-outline-offset-2' : 'h-10'
-      )}
+      role="group"
+      aria-label="Details of the film"
+      tabIndex={0}
+      className="scroll-quiet flex max-h-40 flex-col gap-1 text-micro text-ink-2 focus-visible:-outline-offset-2"
     >
-      <p className={cn(!open && 'line-clamp-2')}>
-        {aboutComing
-          ? (
-            <>
-              <span aria-hidden="true" className="flex h-10 flex-col justify-center gap-2.5">
-                <span className="block h-2 w-11/12 animate-pulse bg-ink/10 motion-reduce:animate-none" />
-                <span className="block h-2 w-3/5 animate-pulse bg-ink/10 motion-reduce:animate-none" />
-              </span>
-              <span className="sr-only">Loading the film's description</span>
-            </>
-          )
-          : about}
-      </p>
-      {/* A model's name breaks between names, never at its own hyphens */}
-      {open && (makers.length > 0
-        ? <p>Made by {makers.map((maker, index) => <span key={maker} className="whitespace-nowrap">{maker}{index < makers.length - 1 ? ', ' : ''}</span>)}</p>
-        : made && <p>{made}</p>)}
-      {open && notes.length > 0 && (
+      {details?.about && <p>{details.about}</p>}
+      {made && <p className="break-words">{made}</p>}
+      {notes.length > 0 && (
         <>
-          <p className="pt-1 text-micro text-ink-3">Notes on the film · {notes.length}</p>
+          <p className="text-ink-3">Notes on the film · {notes.length}</p>
           <ul aria-label="Notes on the film" className="flex list-disc flex-col gap-1 pl-4">
             {notes.map((note, index) => <li key={index}>{note.message}</li>)}
           </ul>
@@ -214,28 +225,12 @@ function NowLoaded ({ narrow }: { narrow: boolean }) {
       )}
     </div>
   )
-  // As tall as a target needs to be: 24 px, and a finger's 44 px on a touch screen
   const line = (
-    <div key="line" className="flex h-6 shrink-0 items-center gap-3 text-label leading-5 text-ink-2 [@media(pointer:coarse)]:h-11">
-      <p className="min-w-0 flex-1 truncate" title={factsLine}>{factsLine}</p>
-      {hasDetails && (
-        <CardToggle open={open} controls={detailsId} onToggle={() => setDetailsOf(open ? null : entry.name)}>
-          Details
-        </CardToggle>
-      )}
-    </div>
-  )
-  return (
-    <div className="flex flex-col gap-1 border-b border-rule pb-1 pl-3">
+    <div key="line" className="relative flex h-6 shrink-0 items-center gap-3 text-label [@media(pointer:coarse)]:h-11">
       {renaming && ownName
-        // As tall as the name was, and from its edge
-        ? (
-          <div className="relative -ml-[7px] flex h-5">
-            <NameField key={ownName} name={title} problemOf={filmProblemOf(ownName)} onTake={typed => renameFilm(ownName, typed)} onLeave={left} />
-          </div>
-        )
+        ? <NameField key={ownName} name={title} problemOf={filmProblemOf(ownName)} onTake={typed => renameFilm(ownName, typed)} onLeave={left} />
         : (
-          <h3 title={ownName ? undefined : title} className="min-w-0 text-label font-semibold leading-5 text-ink">
+          <h3 title={ownName ? undefined : title} className="min-w-0 flex-1 truncate font-semibold text-ink">
             {ownName
               ? (
                 <button
@@ -251,60 +246,62 @@ function NowLoaded ({ narrow }: { narrow: boolean }) {
                     event.preventDefault()
                     rename()
                   }}
-                  // A finger's target reaches past the word
-                  className="relative block max-w-full text-left leading-5 [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-y-3 [@media(pointer:coarse)]:before:inset-x-0"
+                  className="max-w-full truncate text-left [@media(pointer:coarse)]:h-11"
                 >
-                  <span className={cn('block', RENAMABLE, open ? 'break-words' : 'truncate')}>{title}</span>
+                  <span className={RENAMABLE}>{title}</span>
                 </button>
               )
-              : <span className={cn('block', open ? 'break-words' : 'truncate')}>{title}</span>}
+              : title}
           </h3>
         )}
-      {narrow ? [line, told] : [told, line]}
+      {hasDetails && !renaming && (
+        <CardToggle open={open} controls={detailsId} onToggle={() => setDetailsOf(open ? null : entry.name)}>
+          {notes.length > 0 ? `Details · ${notes.length} ${notes.length === 1 ? 'note' : 'notes'}` : 'Details'}
+        </CardToggle>
+      )}
     </div>
   )
+  return <div className="flex flex-col gap-1 pl-1">{narrow ? [line, told] : [told, line]}</div>
 }
+const NO_NOTES: PlanNote[] = []
 
-// A row over its hairline, as a Settings row is: a name on the left, its value or control on the right
-const FIELD_ROW = 'flex h-7 items-center gap-2 border-b border-rule pl-3 text-label [@media(pointer:coarse)]:h-11'
-
+// Lines set this close cut the tails of their letters: the box they are cut by reaches lower, its place does not
+const TAILS = 'pb-0.5 -mb-0.5'
 // A square button at a row's end: a reset, a reel's parts, a recent film's removal
 const ROW_SIDE_BUTTON = 'flex w-7 shrink-0 items-center justify-center text-ink-3 transition-colors duration-150 hover:bg-ink/10 hover:text-ink ' +
   '[@media(pointer:coarse)]:w-11 focus-visible:-outline-offset-2'
 
-// The film's simulation: every setting of the deck changes the film on show, and the row counts the ones that did and
-// opens their list, the deck's Changed, with the way back to the film's own beside it
-function SimulationRow () {
+// The film's simulation: every setting of the deck changes the film on show, and this counts the ones that did and opens
+// their list, the deck's Changed, with the way back to the film's own beside it
+function SimulationButton () {
   const changed = useTakenRows()
   const status = useFilmStore(state => state.status)
   const ready = status === 'ready'
   // Switched off by aria-disabled rather than disabled, so the keyboard still reaches it and hears why
   const hint = status === 'failed' ? 'The film did not load'
     : !ready ? 'Waiting for the film to load' : 'The bar\'s settings change the film as it plays; what you changed is listed here'
-  const value = changed > 0 ? `${changed} changed` : 'As filmed'
+  const value = changed > 0 ? `${changed} ${changed === 1 ? 'setting' : 'settings'} changed` : 'Settings as filmed'
   const row = useRef<HTMLDivElement>(null)
   return (
-    <Hint text={hint} label="Simulation" className="flex items-stretch gap-px">
+    <Hint text={hint} label="Simulation" className="flex h-full shrink-0">
       {describedBy => (
-        <div ref={row} className="flex min-w-0 flex-1 items-stretch gap-px">
+        <div ref={row} className="flex items-stretch">
           <button
             type="button"
             aria-disabled={!ready || undefined}
+            aria-label={`Simulation: ${value}`}
             aria-describedby={describedBy}
             data-film-simulation=""
             title={hint}
             onClick={(event) => { if (ready) useWorkspace.getState().show(CHANGED_CARD, event.currentTarget.getBoundingClientRect().left, event.currentTarget); else sayOverFilm(hint) }}
             className={cn(
-              FIELD_ROW, 'min-w-0 flex-1 pr-2 text-left text-ink transition-colors duration-150',
-              'aria-disabled:cursor-default aria-disabled:text-ink-3',
-              'hover:[&:not([aria-disabled])]:bg-ink/10 hover:[&:not([aria-disabled])]:text-ink',
-              'focus-visible:-outline-offset-2'
+              'flex items-center gap-1 px-1 transition-colors duration-100 focus-visible:-outline-offset-2',
+              changed > 0 ? 'text-ink' : 'text-ink-2',
+              'aria-disabled:cursor-default aria-disabled:text-ink-3 hover:[&:not([aria-disabled])]:bg-ink/10 hover:[&:not([aria-disabled])]:text-ink'
             )}
           >
-            <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-            <span className="min-w-0 flex-1 truncate">Simulation</span>
-            <span className={cn('shrink-0', changed > 0 ? 'text-ink' : 'text-ink-2')}>{value}</span>
-            <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-ink-3" />
+            <SlidersHorizontal aria-hidden="true" className="h-3 w-3 shrink-0" />
+            {value}
           </button>
           {changed > 0 && (
             <button
@@ -313,12 +310,12 @@ function SimulationRow () {
               title="Reset to the film's own"
               onClick={() => {
                 resetFilmSettings()
-                // The reset goes with what it reset; the focus stays on the row, which now says "As filmed"
+                // The reset goes with what it reset; the focus stays on what says "as filmed" now
                 if (row.current) focusSoon('[data-film-simulation]', row.current)
               }}
-              className={cn(ROW_SIDE_BUTTON, 'bg-ink/[0.06]')}
+              className={cn(ROW_SIDE_BUTTON, 'w-6')}
             >
-              <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
+              <RotateCcw aria-hidden="true" className="h-3 w-3" />
             </button>
           )}
         </div>
@@ -334,7 +331,7 @@ function OpenActions () {
   const filming = useFilmStore(state => state.opening === SCENE_FILM)
   const blocked = useFilmStore(state => state.saving !== null) ? SAVING_HOLDS : ''
   return (
-    <div className="flex gap-1 pb-1 [&>*]:flex-auto">
+    <div className="flex gap-1 [&>*]:flex-auto">
       <Hint text={blocked || 'A .json or .js film; drop or paste works'} label="Open a film">
         {describedBy => (
           <Button
@@ -381,7 +378,8 @@ interface FilmRowProps {
   side?: ReactNode
   // Quiet words after the name: a film's kind
   aside?: string
-  // What the pointer resting on the row tells beyond the name: a library film's line
+  // What the strip tells of it (toldOf), and the same in words for a screen reader
+  tells: string
   about?: string
   // Its text is on its way (the store's opening): the play sign's place turns
   busy?: boolean
@@ -399,26 +397,25 @@ interface FilmRowProps {
 // way with a turning ring in that place.
 // While a video is being saved every row is dim and says why. The list is one Tab stop, so its buttons are none of
 // their own (use_one_stop.ts)
-function FilmRow ({ name, current: inHand, onOpen, side, aside, about, busy = false, still, length, from, naming }: FilmRowProps) {
+function FilmRow ({ name, current: inHand, onOpen, side, aside, tells, about, busy = false, still, length, from, naming }: FilmRowProps) {
   const open = useFilmStore(state => state.open)
   const current = inHand && open
   const rests = useFilmStore(state => inHand && !state.open && state.time > 0 ? clock(state.time) : '')
   const saving = useFilmStore(state => state.saving !== null)
   const { renaming, name: opens, rename, left } = useRenaming()
   const quiet = saving ? 'text-ink-3' : 'text-ink-2'
-  const picture = still !== undefined && <Still address={still ?? undefined} width={64} height={36} className="my-1" />
+  const picture = still !== undefined && <Still address={still ?? undefined} width={48} height={27} />
   if (renaming && naming) {
     return (
-      <div data-film-row={current ? 'current' : ''} className="relative flex min-h-7 items-center gap-2 pl-2 [@media(pointer:coarse)]:min-h-11">
-        <span className="w-2.5 shrink-0" />
+      <div data-film-row={current ? 'current' : ''} data-film-about={tells} className="relative flex min-h-8 items-center gap-2 pl-6 [@media(pointer:coarse)]:min-h-11">
         {picture}
         <div className="flex h-7 min-w-0 flex-1 [@media(pointer:coarse)]:h-11"><NameField name={name} {...naming} onLeave={left} /></div>
       </div>
     )
   }
   return (
-    // A long name wraps onto a second line rather than ending in an ellipsis only a pointer can read past
-    <div data-film-row={current ? 'current' : ''} className="flex min-h-7 items-stretch [@media(pointer:coarse)]:min-h-11">
+    // A long name takes two lines; the strip over the list has it whole
+    <div data-film-row={current ? 'current' : ''} data-film-about={tells} className={cn('flex items-stretch [@media(pointer:coarse)]:min-h-11', picture ? 'min-h-8' : 'min-h-6')}>
       <button
         ref={opens}
         type="button"
@@ -428,7 +425,8 @@ function FilmRow ({ name, current: inHand, onOpen, side, aside, about, busy = fa
         aria-busy={busy || undefined}
         aria-disabled={saving || undefined}
         aria-keyshortcuts={naming && 'F2'}
-        title={saving ? SAVING_HOLDS : rests ? `${name}: go on from ${rests}` : about ? `${name}: ${about}` : name}
+        aria-description={about || undefined}
+        title={saving ? SAVING_HOLDS : rests ? `${name}: go on from ${rests}` : undefined}
         // Refused, with the reason, by the session while a video is being saved
         onClick={(event) => {
           // The first press on the name of the one in the mode; the second of a double press that opened it is none
@@ -441,24 +439,24 @@ function FilmRow ({ name, current: inHand, onOpen, side, aside, about, busy = fa
           rename()
         }}
         className={cn(
-          'flex min-w-0 flex-1 items-center gap-2 px-2 text-left text-label transition-colors duration-150',
+          'flex min-w-0 flex-1 items-center gap-2 pr-2 text-left text-label',
           'focus-visible:-outline-offset-2',
           current
             ? 'bg-ink font-medium text-carbon focus-visible:outline-carbon focus-visible:-outline-offset-[3px] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:[forced-color-adjust:none]'
-            : saving ? 'text-ink-3' : 'text-ink hover:bg-ink/10 hover:text-ink',
+            : cn('transition-colors duration-150', saving ? 'text-ink-3' : 'text-ink hover:bg-ink/10 hover:text-ink'),
           saving && 'cursor-default'
         )}
       >
-        <span aria-hidden="true" className="flex w-2.5 shrink-0 justify-center">
+        <span aria-hidden="true" className="-mr-2 flex w-6 shrink-0 justify-center">
           {busy
             ? <LoaderCircle className="h-3 w-3 animate-spin motion-reduce:animate-none" />
             : inHand && <Play className={cn('h-2.5 w-2.5', current && 'fill-current')} />}
         </span>
         {/* A title in Russian is read in Russian */}
         {picture}
-        <span className="min-w-0 flex-1 break-words py-1.5 leading-4">
-          <span lang={/[а-яё]/i.test(name) ? 'ru' : undefined} data-film-name="" title={naming && current ? 'Rename (F2)' : undefined} className={cn(naming && current && RENAMABLE)}>{name}</span>
-          {from && <span className={cn('block text-micro', !current && quiet)}><span className="sr-only">, </span>{from}</span>}
+        <span className="min-w-0 flex-1 leading-[0.9375rem] [@media(pointer:coarse)]:leading-4">
+          <span lang={/[а-яё]/i.test(name) ? 'ru' : undefined} data-film-name="" title={naming && current ? 'Rename (F2)' : undefined} className={cn('break-words', TAILS, from ? 'block truncate' : 'line-clamp-2', naming && current && RENAMABLE)}>{name}</span>
+          {from && <span className={cn(TAILS, 'block truncate text-micro leading-[0.875rem]', !current && quiet)}><span className="sr-only">, </span>{from}</span>}
         </span>
         {aside && <span className={cn('shrink-0 text-micro', !current && quiet)}><span className="sr-only">, </span>{aside}</span>}
         {length !== undefined && <span className={cn('shrink-0 font-mono text-micro tabular-nums', !current && quiet)}><span className="sr-only">, </span>{length}</span>}
@@ -479,6 +477,7 @@ function RecentRow ({ film, current, onOpen, onForget }: { film: RecentFilm, cur
       <FilmRow
         name={name}
         current={current}
+        tells={`recent ${film.name}`}
         onOpen={onOpen}
         still={film.still ?? null}
         length={film.length === undefined ? undefined : clock(film.length)}
@@ -531,15 +530,15 @@ const searchTexts = (film: LibraryFilm) => [film.title, film.name, libraryDetail
 // A film of the library by its title, with its parts (a reel's clips, other voices, posters, takes) under it
 // on request; a film whose part is open shows its parts from the start, and so does one whose parts a search
 // found
-// The scenes of a reel whose clips are no files of their own: each its frame (public/films/<folder>_<number>.jpg, drawn by
-// scripts/film_stills.mjs), its name and the second it starts at, the one playing marked. A press goes there
-interface Scene { name: string, start: number }
-const NO_SCENES: Scene[] = []
-function ReelScenes ({ id, film, scenes, current }: { id: string, film: LibraryFilm, scenes: Scene[], current: boolean }) {
+// The scenes of a reel: each its name and the second it starts at, with its frame where one is drawn (sceneStillOf), the
+// one playing marked. A press goes there, into the reel opened anew when another film is on show
+// What hangs from a line under its film reads as its own and not as films of the list
+const UNDER_FILM = 'ml-6 flex flex-col border-l border-rule'
+function ReelScenes ({ id, film, scenes, current }: { id: string, film: LibraryFilm, scenes: { scene: FilmScene, index: number }[], current: boolean }) {
   const playing = useFilmStore((state) => {
     if (!current) return -1
     const second = state.seekTo ?? state.time
-    return scenes.reduce((at, scene, index) => second >= scene.start - 0.001 ? index : at, 0)
+    return scenes.reduce((at, { scene, index }) => second >= scene.start - 0.001 ? index : at, 0)
   })
   const list = useRef<HTMLUListElement>(null)
   // The list follows the film, its reel brought to the top as the scenes first come, but never under a pointer or a focus
@@ -551,27 +550,27 @@ function ReelScenes ({ id, film, scenes, current }: { id: string, film: LibraryF
     came.current = true
     if (playing < 0 || !rows || rows.closest('[data-library-rows]')?.matches(':hover, :focus-within')) return
     if (first) rows.parentElement?.scrollIntoView({ block: 'start' })
-    rows.children[playing]?.scrollIntoView({ block: 'nearest' })
+    rows.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
   }, [playing])
   return (
-    <ul ref={list} id={id} aria-label={`Scenes of ${film.title}`} className="ml-[13px] flex flex-col border-l border-rule pl-1">
-      {scenes.map((scene, index) => (
-        <li key={scene.start} data-film-row="">
+    <ul ref={list} id={id} aria-label={`Scenes of ${film.title}`} className={UNDER_FILM}>
+      {scenes.map(({ scene, index }) => (
+        <li key={scene.start} data-film-row="" data-film-about={`scene ${film.path} ${index}`}>
           <button
             type="button"
             tabIndex={-1}
             data-film-open=""
             aria-current={index === playing ? 'true' : undefined}
-            title={scene.name}
             onClick={() => openLibraryScene(film.path, scene.start)}
             className={cn(
-              'flex w-full items-center gap-2 px-2 text-left text-label text-ink transition-colors duration-150 focus-visible:-outline-offset-2',
+              'flex w-full items-center gap-2 pr-2 text-left text-label text-ink transition-colors duration-150 focus-visible:-outline-offset-2 [@media(pointer:coarse)]:min-h-11',
+              sceneStillOf(film, index) ? 'min-h-8' : 'min-h-6',
               index === playing ? 'bg-ink/20 font-medium' : 'hover:bg-ink/10'
             )}
           >
-            <span aria-hidden="true" className="flex w-2.5 shrink-0 justify-center">{index === playing && <Play className="h-2.5 w-2.5 fill-current" />}</span>
-            <Still address={`${import.meta.env.BASE_URL}films/${film.name}_${index + 1}.jpg`} width={80} height={45} className="my-1" />
-            <span lang={/[а-яё]/i.test(scene.name) ? 'ru' : undefined} className="min-w-0 flex-1 break-words py-1.5 leading-4">{scene.name}</span>
+            <span aria-hidden="true" className="-mr-2 flex w-5 shrink-0 justify-center">{index === playing && <Play className="h-2.5 w-2.5 fill-current" />}</span>
+            {sceneStillOf(film, index) && <Still address={sceneStillOf(film, index)} width={48} height={27} />}
+            <span lang={/[а-яё]/i.test(scene.name) ? 'ru' : undefined} className={cn(TAILS, 'line-clamp-2 min-w-0 flex-1 break-words leading-[0.9375rem]')}>{scene.name}</span>
             <span className="shrink-0 font-mono text-micro tabular-nums text-ink-2"><span className="sr-only">, </span>{clock(scene.start)}</span>
           </button>
         </li>
@@ -580,17 +579,13 @@ function ReelScenes ({ id, film, scenes, current }: { id: string, film: LibraryF
   )
 }
 
-function LibraryRow ({ film, current, parts }: { film: LibraryFilm, current: string | undefined, parts: LibraryFilm['parts'] }) {
+function LibraryRow ({ film, current, parts, scenes }: { film: LibraryFilm, current: string | undefined, parts: LibraryFilm['parts'], scenes: { scene: FilmScene, index: number }[] }) {
   const partsId = useId()
-  // Known once the reel has been read, and kept as another film is picked, as a film's parts are
   const onShow = useFilmStore(state => state.open)
-  const inHand = film.kind === 'reel' && film.parts.length === 0 && film.path === current
-  const read = useFilmStore(state => inHand ? state.facts?.chapters ?? NO_SCENES : NO_SCENES)
-  const [scenes, setScenes] = useState(NO_SCENES)
-  useEffect(() => { if (read.length > 0) setScenes(read) }, [read])
-  const [scenesShown, setScenesShown] = useState(true)
-  const holdsCurrent = current !== undefined && film.parts.some(part => part.path === current)
-  const found = parts.length > 0 && parts.length < film.parts.length
+  const all = SCENES[film.name]?.length ?? 0
+  // A reel on show shows its scenes, a film one of its parts
+  const holdsCurrent = current !== undefined && ((all > 0 && film.path === current) || film.parts.some(part => part.path === current))
+  const found = parts.length + scenes.length > 0 && parts.length + scenes.length < film.parts.length + all
   // Shown by itself once it holds the film playing, and while a search found its parts; the viewer's own choice,
   // once made, wins until either of those comes again, so the toggle always does what it says. The parts stay as
   // another film is picked: folded then, they would move its row from under the pointer
@@ -599,17 +594,15 @@ function LibraryRow ({ film, current, parts }: { film: LibraryFilm, current: str
   useEffect(() => { if (holdsCurrent) setChoice(true) }, [holdsCurrent])
   const opening = useFilmStore(state => state.opening)
   const shown = choice ?? (holdsCurrent || found)
-  const what = scenes.length > 0 ? 'Scenes' : 'Parts'
-  const unfolded = scenes.length > 0 ? scenesShown : shown
+  const what = scenes.length === 0 ? 'Parts' : parts.length === 0 ? 'Scenes' : 'Scenes and parts'
   return (
     <li className="flex flex-col">
       <FilmRow
         name={film.title}
+        tells={`film ${film.path}`}
         about={libraryDetails(film.path)?.about || undefined}
-        // A film with a folder has its still by the folder's name (public/films/<folder>.jpg, drawn by
-        // scripts/film_stills.mjs) and its length as the build planned it
-        still={film.path.includes('/') ? `${import.meta.env.BASE_URL}films/${film.name}.jpg` : undefined}
-        length={LENGTHS[film.name] === undefined ? undefined : clock(LENGTHS[film.name])}
+        still={stillOf(film)}
+        length={LENGTHS[film.name] === undefined ? undefined : clock(LENGTHS[film.name] ?? 0)}
         // Its shelf says its kind; the scratch shelf holds every kind
         aside={shelfOf(film) === 'scratch' ? kindAside(film) : undefined}
         current={film.path === current}
@@ -620,24 +613,25 @@ function LibraryRow ({ film, current, parts }: { film: LibraryFilm, current: str
             type="button"
             tabIndex={-1}
             aria-label={`${what} of ${film.title}`}
-            aria-expanded={unfolded}
-            aria-controls={unfolded ? partsId : undefined}
-            title={`${unfolded ? 'Hide' : 'Show'} ${what.toLowerCase()}`}
-            onClick={() => { if (scenes.length > 0) setScenesShown(!scenesShown); else setChoice(!shown) }}
+            aria-expanded={shown}
+            aria-controls={shown ? partsId : undefined}
+            title={`${shown ? 'Hide' : 'Show'} ${what.toLowerCase()}`}
+            onClick={() => setChoice(!shown)}
             className={cn(ROW_SIDE_BUTTON, film.path === current && 'bg-ink/15')}
           >
-            <ChevronRight aria-hidden="true" className={cn('h-3.5 w-3.5 transition-transform duration-150 motion-reduce:transition-none', unfolded && 'rotate-90')} />
+            <ChevronRight aria-hidden="true" className={cn('h-3.5 w-3.5 transition-transform duration-150 motion-reduce:transition-none', shown && 'rotate-90')} />
           </button>
         )}
       />
-      {scenes.length > 0 && scenesShown && <ReelScenes id={partsId} film={film} scenes={scenes} current={inHand && onShow} />}
+      {scenes.length > 0 && shown && <ReelScenes id={partsId} film={film} scenes={scenes} current={film.path === current && onShow} />}
+      {parts.length > 0 && scenes.length > 0 && shown && <p aria-hidden="true" className="ml-6 border-l border-rule pl-5 pt-1 text-micro leading-5 text-ink-2">Parts</p>}
       {parts.length > 0 && shown && (
-        // The parts hang from a line under their film, so they read as its own and not as films of the list
-        <ul id={partsId} aria-label={`Parts of ${film.title}`} className="ml-[13px] flex flex-col border-l border-rule pl-1">
+        <ul id={scenes.length > 0 ? undefined : partsId} aria-label={`Parts of ${film.title}`} className={UNDER_FILM}>
           {parts.map(part => (
             <li key={part.path}>
               <FilmRow
                 name={partName(part.label)}
+                tells={`film ${part.path}`}
                 current={part.path === current}
                 busy={part.path === opening}
                 onOpen={() => { void openLibraryFilm(part.path) }}
@@ -652,11 +646,11 @@ function LibraryRow ({ film, current, parts }: { film: LibraryFilm, current: str
 
 // The library's search: a film by its title, folder or line, a part by its name, one of Recent by its name or where it
 // came from. Escape clears it first; the down arrow goes on to the first film found, and Enter opens it
-const SEARCH_HINT = 'Finds a film by its title, its description or the name of one of its parts; Enter opens the first'
+const SEARCH_HINT = 'Finds a film by its title, its description or the name of a scene or a part; Enter opens the first'
 function LibrarySearch ({ query, onQuery, found, first }: { query: string, onQuery: (query: string) => void, found: number, first: () => HTMLElement | null }) {
   const hintId = useId()
   return (
-    <div role="search" className="relative" data-hint={SEARCH_HINT} data-hint-label="Search the library">
+    <div role="search" className="relative min-w-0 flex-1" data-hint={SEARCH_HINT} data-hint-label="Search the library">
       <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3" />
       <input
         id={LIBRARY_SEARCH_ID}
@@ -680,7 +674,7 @@ function LibrarySearch ({ query, onQuery, found, first }: { query: string, onQue
         aria-describedby={hintId}
         autoComplete="off"
         spellCheck={false}
-        className="h-8 w-full border border-rule-strong bg-ink/[0.04] pl-8 pr-8 text-label text-ink placeholder:text-ink-3
+        className="h-7 w-full border border-rule-strong bg-ink/[0.04] pl-8 pr-8 text-label text-ink placeholder:text-ink-3
           focus-visible:border-ink focus-visible:outline-none [@media(pointer:coarse)]:h-11 [&::-webkit-search-cancel-button]:hidden"
       />
       {query !== ''
@@ -717,44 +711,16 @@ const ORDERS: Record<Exclude<LibraryOrder, 'newest'>, (a: LibraryFilm, b: Librar
   length: (a, b) => (lengthOf(a) === lengthOf(b) ? 0 : lengthOf(a) - lengthOf(b)) || shelfKey(a.title).localeCompare(shelfKey(b.title))
 }
 
-// The order's three choices beside the library's heading: one Tab stop, the arrows between them
+// The order, a quiet word at the search's side that opens its three choices: chosen once and kept
 function LibraryOrderChoice () {
   const order = useFilmStore(state => state.order)
   const setOrder = useFilmStore(state => state.setOrder)
+  const items = LIBRARY_ORDERS.map((each): MenuItem => ({ label: ORDER_WORDS[each].title, checked: each === order, onSelect: () => setOrder(each) }))
   return (
-    <div
-      role="radiogroup"
-      aria-label="Order of the library"
-      className="ml-auto flex"
-      onKeyDown={(event) => {
-        const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0
-        if (step === 0) return
-        event.preventDefault()
-        const next = LIBRARY_ORDERS[(LIBRARY_ORDERS.indexOf(order) + step + LIBRARY_ORDERS.length) % LIBRARY_ORDERS.length]
-        setOrder(next)
-        event.currentTarget.querySelector<HTMLElement>(`[data-order="${next}"]`)?.focus()
-      }}
-    >
-      {LIBRARY_ORDERS.map(each => (
-        <button
-          key={each}
-          type="button"
-          role="radio"
-          data-order={each}
-          aria-checked={each === order}
-          tabIndex={each === order ? 0 : -1}
-          title={ORDER_WORDS[each].title}
-          onClick={() => setOrder(each)}
-          className={cn(
-            'h-6 px-1.5 text-micro transition-colors duration-150 focus-visible:-outline-offset-2',
-            '[@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:px-3',
-            each === order ? 'bg-ink text-carbon focus-visible:-outline-offset-[3px] focus-visible:outline-carbon forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:[forced-color-adjust:none]' : 'text-ink-2 hover:text-ink'
-          )}
-        >
-          {ORDER_WORDS[each].word}
-        </button>
-      ))}
-    </div>
+    <PopMenu label={`Order of the library: ${ORDER_WORDS[order].title.toLowerCase()}`} items={items} className="w-auto gap-1 px-1.5 text-micro max-md:w-auto max-md:px-2 [@media(pointer:coarse)]:h-11">
+      {ORDER_WORDS[order].word}
+      <ChevronDown aria-hidden="true" className="h-3 w-3" />
+    </PopMenu>
   )
 }
 
@@ -791,7 +757,7 @@ function useStandingRecent () {
 // The films opened before stand over the library, so more of them than these wait behind a press
 const RECENT_FIRST = 6
 // A row of the list that folds more of it out: Scratch's name, the rest of Recent
-const FOLD_ROW = 'flex h-7 w-full items-center gap-1.5 pl-3 pr-2 text-left text-micro text-ink-2 hover:text-ink focus-visible:-outline-offset-2 [@media(pointer:coarse)]:h-11'
+const FOLD_ROW = 'flex h-7 w-full items-center gap-1.5 pl-6 pr-2 text-left text-micro text-ink-2 hover:text-ink focus-visible:-outline-offset-2 [@media(pointer:coarse)]:h-11'
 const FoldSign = ({ open }: { open: boolean }) =>
   <ChevronRight aria-hidden="true" className={cn('h-3 w-3 shrink-0 transition-transform duration-150 motion-reduce:transition-none', open && 'rotate-90')} />
 
@@ -806,12 +772,15 @@ const ONE_STOP = {
 }
 
 function Library ({ narrow }: { narrow: boolean }) {
+  // The row the pointer or the focus is on, for the strip
+  const [pointed, setPointed] = useState<string | null>(null)
+  const point = (target: EventTarget) => setPointed((target as Element).closest<HTMLElement>('[data-film-about]')?.dataset.filmAbout ?? null)
+  const onShow = useFilmStore(state => state.open)
   const recent = useStandingRecent()
   const forget = useFilmStore(state => state.forget)
   const entered = useFilmStore(state => state.entry?.name)
   // A library film whose settings were moved is the one kept in Recent
   const current = useFilmStore(state => state.kept !== null && state.recent.some(film => film.name === state.kept) ? state.kept : state.entry?.name)
-  const headingId = useId()
   const recentId = useId()
   const allId = useId()
   // What is typed, what is unfolded and how far the rows are scrolled outlast the card, which goes as it is closed
@@ -826,9 +795,11 @@ function Library ({ narrow }: { narrow: boolean }) {
   const recentList = useRef<HTMLUListElement>(null)
   const searching = query.trim() !== ''
   const matches = LIBRARY.map(film => {
-    if (holdsWords(query, searchTexts(film))) return { film, parts: film.parts }
+    const every = (SCENES[film.name] ?? []).map((scene, index) => ({ scene, index }))
+    if (holdsWords(query, searchTexts(film))) return { film, parts: film.parts, scenes: every }
     const parts = film.parts.filter(part => holdsWords(query, [film.title, film.name, part.label, partName(part.label)]))
-    return parts.length > 0 ? { film, parts } : null
+    const scenes = every.filter(({ scene }) => holdsWords(query, [film.title, scene.name]))
+    return parts.length + scenes.length > 0 ? { film, parts, scenes } : null
   }).filter(match => match !== null)
   if (order !== 'newest') matches.sort((a, b) => ORDERS[order](a.film, b.film))
   const recentFound = searching
@@ -882,81 +853,94 @@ function Library ({ narrow }: { narrow: boolean }) {
   }, [playsScratch, lower, leaveLibrary])
   const inLibrary = current === entered ? lower : undefined
 
+  // What Enter opens from the search: the first row there is
+  const first = recentFound[0] ? `recent ${recentFound[0].film.name}` : SHELVES.flatMap(({ id }) => matches.filter(({ film }) => shelfOf(film) === id))[0]?.film.path
   return (
-    <section aria-labelledby={headingId} className={cn('flex flex-col', !narrow && 'min-h-40 flex-1')}>
-      <div className="flex shrink-0 flex-col gap-1 border-b border-rule px-2 pb-2 pt-2">
-        <OpenActions />
-        <div className="flex items-center">
-          <Heading id={headingId}>Library</Heading>
-          <LibraryOrderChoice />
+    <>
+      {/* A finger points at nothing: there the strip is the film on show's, first in the sheet, and none without one */}
+      {(!narrow || onShow) && <AboutStrip pointed={narrow ? null : pointed} first={first === undefined ? null : first.startsWith('recent ') ? first : `film ${first}`} />}
+      <section aria-label="Library" className={cn('flex flex-col', !narrow && 'min-h-40 flex-1')}>
+        <div className="flex shrink-0 flex-col gap-1 border-b border-rule p-2">
+          <div className="flex items-center gap-1">
+            <LibrarySearch query={query} onQuery={setQuery} found={found} first={() => list.current?.querySelector<HTMLElement>('[data-film-open]') ?? null} />
+            <LibraryOrderChoice />
+          </div>
+          <OpenActions />
         </div>
-        <LibrarySearch query={query} onQuery={setQuery} found={found} first={() => list.current?.querySelector<HTMLElement>('[data-film-open]') ?? null} />
-      </div>
-      {/* The rows alone scroll, between the search and the film's part; a sheet scrolls whole. Relative, so the rows'
+        {/* The rows alone scroll, between the search and the film's part; a sheet scrolls whole. Relative, so the rows'
           hidden words, which stand absolute, scroll here too and not in the card */}
-      <div {...oneStop} data-library-rows="" className={cn('relative flex flex-col gap-1 pb-2 pl-2 pt-1', narrow ? 'pr-2' : 'scroll-quiet min-h-0 flex-1')}>
-        {recentFound.length > 0 && (
-          <div role="group" aria-labelledby={recentId} className="flex flex-col">
-            <GroupLabel id={recentId}>{`Recent · ${searching ? recentFound.length : recent.length}`}</GroupLabel>
-            <ul ref={recentList} className="flex flex-col">
-              {recentFound.map(({ row, film }, index) => (
-                <RecentRow
-                  key={row}
-                  film={film}
-                  current={film.name === current}
-                  onOpen={() => { if (!(film.name === current && resumeFilm())) void openFilm({ name: film.name, text: film.text, origin: 'file', from: film.from }) }}
-                  onForget={() => forgetAt(film.name, index)}
-                />
-              ))}
-            </ul>
-            {!searching && recentMore > 0 && (
-              <button type="button" tabIndex={-1} data-library-fold="" aria-expanded={recentOpen} onClick={() => leaveLibrary({ recent: !recentOpen })} className={FOLD_ROW}>
-                <span className="flex-1">{recentOpen ? `Show the newest ${RECENT_FIRST} alone` : `Show ${recentMore} older`}</span>
-                <FoldSign open={recentOpen} />
-              </button>
-            )}
-          </div>
-        )}
-        {/* A shelf to a kind, each under its name with how many it holds; the scratch films wait behind theirs
+        <div
+          {...oneStop}
+          data-library-rows=""
+          onPointerOver={event => point(event.target)}
+          onPointerLeave={() => setPointed(null)}
+          onFocusCapture={event => point(event.target)}
+          onBlurCapture={() => setPointed(null)}
+          className={cn('relative flex flex-col gap-1 pb-2', !narrow && 'scroll-quiet min-h-0 flex-1')}
+        >
+          {recentFound.length > 0 && (
+            <div role="group" aria-labelledby={recentId} className="flex flex-col">
+              <GroupLabel id={recentId}>{`Recent · ${searching ? recentFound.length : recent.length}`}</GroupLabel>
+              <ul ref={recentList} className="flex flex-col">
+                {recentFound.map(({ row, film }, index) => (
+                  <RecentRow
+                    key={row}
+                    film={film}
+                    current={film.name === current}
+                    onOpen={() => { if (!(film.name === current && resumeFilm())) void openFilm({ name: film.name, text: film.text, origin: 'file', from: film.from }) }}
+                    onForget={() => forgetAt(film.name, index)}
+                  />
+                ))}
+              </ul>
+              {!searching && recentMore > 0 && (
+                <button type="button" tabIndex={-1} data-library-fold="" aria-expanded={recentOpen} onClick={() => leaveLibrary({ recent: !recentOpen })} className={FOLD_ROW}>
+                  <span className="flex-1">{recentOpen ? `Show the newest ${RECENT_FIRST} alone` : `Show ${recentMore} older`}</span>
+                  <FoldSign open={recentOpen} />
+                </button>
+              )}
+            </div>
+          )}
+          {/* A shelf to a kind, each under its name with how many it holds; the scratch films wait behind theirs
             until asked for, a search, or the film playing being one of them, and can be folded away again in each */}
-        <div className="flex flex-col">
-          {SHELVES.map((shelf) => {
-            const films = matches.filter(({ film }) => shelfOf(film) === shelf.id)
-            if (films.length === 0) return null
-            const labelId = `${allId}-${shelf.id}`
-            const folds = shelf.id === 'scratch'
-            const shown = !folds || (searching ? scratchFound : scratchOpen)
-            return (
-              <div key={shelf.id} role="group" aria-labelledby={labelId} className="flex flex-col">
-                {folds
-                  ? (
-                    <h4 id={labelId} className="pt-1">
-                      <button type="button" tabIndex={-1} data-library-fold="" aria-expanded={shown} onClick={() => { if (searching) setScratchFound(!shown); else leaveLibrary({ scratch: !shown }) }} className={FOLD_ROW}>
-                        <span className="flex-1">{`${shelf.title} · ${films.length}`}</span>
-                        <FoldSign open={shown} />
-                      </button>
-                    </h4>
-                  )
-                  : <GroupLabel id={labelId}>{`${shelf.title} · ${films.length}`}</GroupLabel>}
-                {shown && (
-                  <ul className="flex flex-col">
-                    {films.map(({ film, parts }) => <LibraryRow key={film.name} film={film} parts={parts} current={inLibrary} />)}
-                  </ul>
-                )}
-              </div>
-            )
-          })}
-        </div>
-        {found === 0 && (
-          <div className="flex flex-col items-start gap-2 px-3 py-2 text-label text-ink-2">
-            <p>No film matches “{query.trim()}”.</p>
-            <button type="button" onClick={() => setQuery('')} className="text-ink underline underline-offset-2 [@media(pointer:coarse)]:min-h-11">
-              Show every film
-            </button>
+          <div className="flex flex-col">
+            {SHELVES.map((shelf) => {
+              const films = matches.filter(({ film }) => shelfOf(film) === shelf.id)
+              if (films.length === 0) return null
+              const labelId = `${allId}-${shelf.id}`
+              const folds = shelf.id === 'scratch'
+              const shown = !folds || (searching ? scratchFound : scratchOpen)
+              return (
+                <div key={shelf.id} role="group" aria-labelledby={labelId} className="flex flex-col">
+                  {folds
+                    ? (
+                      <h4 id={labelId} className="pt-1">
+                        <button type="button" tabIndex={-1} data-library-fold="" aria-expanded={shown} onClick={() => { if (searching) setScratchFound(!shown); else leaveLibrary({ scratch: !shown }) }} className={FOLD_ROW}>
+                          <span className="flex-1">{`${shelf.title} · ${films.length}`}</span>
+                          <FoldSign open={shown} />
+                        </button>
+                      </h4>
+                    )
+                    : <GroupLabel id={labelId}>{`${shelf.title} · ${films.length}`}</GroupLabel>}
+                  {shown && (
+                    <ul className="flex flex-col">
+                      {films.map(({ film, parts, scenes }) => <LibraryRow key={film.name} film={film} parts={parts} scenes={scenes} current={inLibrary} />)}
+                    </ul>
+                  )}
+                </div>
+              )
+            })}
           </div>
-        )}
-      </div>
-    </section>
+          {found === 0 && (
+            <div className="flex flex-col items-start gap-2 px-6 py-2 text-label text-ink-2">
+              <p>No film matches “{query.trim()}”.</p>
+              <button type="button" onClick={() => setQuery('')} className="text-ink underline underline-offset-2 [@media(pointer:coarse)]:min-h-11">
+              Show every film
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+    </>
   )
 }
 
@@ -968,17 +952,13 @@ function useVideoBlocked () {
   return status === 'ready' ? '' : 'Waiting for the film to load'
 }
 
-// The quality of the MP4, a Settings row of its own so the three words read as what they choose. One stop
-// of the tab order, the choice made with the arrows, as a radio group is. The choice in use still reads as chosen
-// while none can be made
-function QualityRow () {
-  const saving = useFilmStore(state => state.saving !== null)
-  const noVideo = useVideoBlocked()
-  const blocked = saving ? SAVING_HOLDS : noVideo
+// The quality of the MP4, beside the button that makes it. One stop of the tab order, the choice made with the arrows, as
+// a radio group is. The choice in use still reads as chosen while none can be made
+function QualityChoice () {
+  const blocked = useVideoBlocked()
   const off = blocked !== ''
   const quality = useFilmStore(state => state.quality)
   const setQuality = useFilmStore(state => state.setQuality)
-  const labelId = useId()
   const group = useRef<HTMLDivElement>(null)
   const choose = (at: number) => {
     const choice = FILM_QUALITIES[(at + FILM_QUALITIES.length) % FILM_QUALITIES.length]
@@ -994,32 +974,29 @@ function QualityRow () {
     else choose(to)
   }
   return (
-    <Hint text={blocked || 'Higher: sharper video, larger file'} label="Video quality" className={cn(FIELD_ROW, 'pr-0')}>
+    <Hint text={blocked || 'Video quality. Higher: sharper video, larger file'} label="Video quality" className="flex shrink-0">
       {describedBy => (
-        <>
-          <span id={labelId} className="min-w-0 flex-1 truncate text-ink">Video quality</span>
-          <div ref={group} role="radiogroup" aria-labelledby={labelId} aria-describedby={describedBy} aria-disabled={off || undefined} onKeyDown={onKey} className="flex h-full">
-            {FILM_QUALITIES.map(choice => (
-              <ToggleButton
-                key={choice}
-                role="radio"
-                data-quality={choice}
-                aria-checked={quality === choice}
-                aria-pressed={undefined}
-                aria-disabled={off || undefined}
-                tabIndex={quality === choice ? 0 : -1}
-                active={quality === choice}
-                title={blocked || undefined}
-                onClick={() => { if (off) sayOverFilm(blocked); else setQuality(choice) }}
-                className={cn('h-full px-2 text-label', off && (quality === choice
-                  ? 'cursor-default border-rule bg-ink/15 text-ink-2 hover:bg-ink/15 focus-visible:outline-ink'
-                  : 'cursor-default border-rule text-ink-3 hover:border-rule hover:bg-transparent hover:text-ink-3'))}
-              >
-                {QUALITY_LABELS[choice]}
-              </ToggleButton>
-            ))}
-          </div>
-        </>
+        <div ref={group} role="radiogroup" aria-label="Video quality" aria-describedby={describedBy} aria-disabled={off || undefined} onKeyDown={onKey} className="flex -space-x-px">
+          {FILM_QUALITIES.map(choice => (
+            <ToggleButton
+              key={choice}
+              role="radio"
+              data-quality={choice}
+              aria-checked={quality === choice}
+              aria-pressed={undefined}
+              aria-disabled={off || undefined}
+              tabIndex={quality === choice ? 0 : -1}
+              active={quality === choice}
+              title={blocked || `${QUALITY_LABELS[choice]} video quality`}
+              onClick={() => { if (off) sayOverFilm(blocked); else setQuality(choice) }}
+              className={cn('h-full px-2 text-micro', off && (quality === choice
+                ? 'cursor-default border-rule bg-ink/15 text-ink-2 hover:bg-ink/15 focus-visible:outline-ink'
+                : 'cursor-default border-rule text-ink-3 hover:border-rule hover:bg-transparent hover:text-ink-3'))}
+            >
+              {QUALITY_LABELS[choice]}
+            </ToggleButton>
+          ))}
+        </div>
       )}
     </Hint>
   )
@@ -1036,11 +1013,12 @@ const isFilmAlone = () => document.fullscreenElement !== null && document.fullsc
 // told in one place at a time
 function SaveVideo () {
   const covered = useSyncExternalStore(onFullscreen, isFilmAlone)
-  return covered ? <div className="h-[3.25rem] [@media(pointer:coarse)]:h-16" /> : <SaveHere />
+  return covered ? <div className="h-[3.25rem] [@media(pointer:coarse)]:h-[5.5rem]" /> : <SaveHere />
 }
 
-// The MP4, the card's one main action: while it is made, its progress and the way to stop it in its place, and under
-// it a line held for what the save does, how it ended and why it did not. The focus stays with the save it was on: on
+// The MP4, the card's one main action, with its quality beside it: while it is made, its progress and the way to stop it
+// in their place. Under it a line that says what the video will be, then what the save does, how it ended and why it did
+// not, and at its end what was changed in the film. The focus stays with the save it was on: on
 // its progress as it begins, where Space and Enter end nothing, and on the group as it ends, where they begin nothing
 function SaveHere () {
   const saving = useFilmStore(state => state.saving)
@@ -1063,6 +1041,9 @@ function SaveHere () {
   }, [isSaving])
   const share = saving ? saveShare(saving) : 0
   const words = saving ? stop.armed ? stopWords(saving, stop.closing) : saveWords(saving) : end ? saveEndWords(end) : ''
+  const status = useFilmStore(state => state.status)
+  const facts = useFilmStore(state => state.facts)
+  const factsLine = facts ? `${facts.width}×${facts.height} · ${facts.fps} fps${facts.audio ? ' · sound' : ''}` : status === 'failed' ? 'Did not load' : 'Reading the film…'
   // While it makes ready the bar has no share to show: it is marked as running
   const preparing = saving?.phase === 'preparing'
   const failed = !saving && end?.how === 'failed'
@@ -1075,11 +1056,11 @@ function SaveHere () {
       tabIndex={-1}
       onFocus={() => { held.current = true }}
       onBlur={() => { if (!box.current?.contains(document.activeElement)) held.current = false }}
-      className="flex flex-col gap-1"
+      className="flex flex-col"
     >
       {saving
         ? (
-          <div className="flex items-center gap-1">
+          <div className="flex h-7 items-stretch gap-1 [@media(pointer:coarse)]:h-11">
             <div
               ref={progress}
               data-save-progress=""
@@ -1091,7 +1072,7 @@ function SaveHere () {
               aria-valuenow={preparing ? undefined : share}
               aria-valuetext={saveWords(saving)}
               aria-busy={preparing || undefined}
-              className="relative h-8 min-w-0 flex-1 overflow-hidden border border-rule-strong [@media(pointer:coarse)]:h-11"
+              className="relative min-w-0 flex-1 overflow-hidden border border-rule-strong"
             >
               {preparing
                 ? <div className="absolute inset-0 animate-pulse bg-ink/10 motion-reduce:animate-none" />
@@ -1102,38 +1083,44 @@ function SaveHere () {
                   </>
                 )}
             </div>
-            <SaveStopButtons save={stop} describedBy={lineId} className={cn(QUIET_ACTION, 'h-8')} />
+            <SaveStopButtons save={stop} describedBy={lineId} className={QUIET_ACTION} />
           </div>
         )
         : (
-          <Hint text={hint} label="Save MP4">
-            {describedBy => (
-              <Button
-                variant="outline"
-                data-save-video=""
-                aria-disabled={blocked !== '' || undefined}
-                aria-describedby={describedBy}
-                title={blocked || undefined}
-                onClick={() => { if (blocked) sayOverFilm(blocked); else void saveVideo() }}
-                className={cn(PRIMARY_ACTION, BLOCKED, 'w-full aria-disabled:border-rule')}
-              >
-                <Download aria-hidden="true" />
+          <div className="flex h-7 items-stretch gap-1 [@media(pointer:coarse)]:h-11">
+            <Hint text={hint} label="Save MP4" className="min-w-0 flex-1">
+              {describedBy => (
+                <Button
+                  variant="outline"
+                  data-save-video=""
+                  aria-disabled={blocked !== '' || undefined}
+                  aria-describedby={describedBy}
+                  title={blocked || undefined}
+                  onClick={() => { if (blocked) sayOverFilm(blocked); else void saveVideo() }}
+                  className={cn(PRIMARY_ACTION, BLOCKED, 'w-full aria-disabled:border-rule')}
+                >
+                  <Download aria-hidden="true" />
                 Save MP4
-              </Button>
-            )}
-          </Hint>
+                </Button>
+              )}
+            </Hint>
+            <QualityChoice />
+          </div>
         )}
-      {/* A line of its own, there while it has nothing to say, so nothing a save says moves Save MP4. Its share changes
-          a few times a second, so a screen reader hears the start and the end alone, and the line as the armed button's */}
-      <p
-        id={lineId}
-        aria-hidden="true"
-        title={words || undefined}
-        data-save-line=""
-        className={cn('h-4 truncate pl-3 text-micro', failed ? 'text-danger' : stop.armed ? 'text-ink' : 'text-ink-2', saving && !stop.armed && 'font-mono tabular-nums')}
-      >
-        {words}
-      </p>
+      {/* One line, whoever speaks in it, so nothing a save says moves Save MP4. Its share changes a few times a second, so
+          a screen reader hears the start and the end alone, and the line as the armed button's */}
+      <div className="flex h-6 items-center gap-2 text-micro [@media(pointer:coarse)]:h-11">
+        <p
+          id={lineId}
+          aria-hidden={words !== '' || undefined}
+          title={words || factsLine}
+          data-save-line=""
+          className={cn('min-w-0 flex-1 truncate pl-1', failed ? 'text-danger' : stop.armed ? 'text-ink' : 'text-ink-2', saving && !stop.armed && 'font-mono tabular-nums')}
+        >
+          {words || factsLine}
+        </p>
+        {!saving && !failed && <SimulationButton />}
+      </div>
       <span role="status" className="sr-only">{saving ? 'Saving the video' : failed ? '' : words}</span>
       <span role="alert" className="sr-only">{failed ? words : ''}</span>
     </div>
@@ -1240,17 +1227,14 @@ function ShareRow () {
   )
 }
 
-// The film on show and all that is done to it, in the order it is done: what it is, its simulation, its video and its
-// file; nothing while the scene is on show, the card then being the library alone. It stands at the card's foot however
+// The film on show and all that is done to it: its name and details, its video with what was changed in it, and its file; nothing while the scene is on show, the card then being the library alone. It stands at the card's foot however
 // far the library scrolls, and in a narrow screen's sheet over the library
 function ThisFilm ({ narrow }: { narrow: boolean }) {
   const title = useFilmStore(state => state.open ? titleInHand(state) : '')
   if (title === '') return null
   return (
-    <section aria-label={`The film: ${title}`} data-film-card="" className={cn('flex shrink-0 flex-col gap-1 border-rule-strong px-2 py-2', narrow ? 'border-b' : 'border-t')}>
-      <NowLoaded narrow={narrow} />
-      <SimulationRow />
-      <QualityRow />
+    <section aria-label={`The film: ${title}`} data-film-card="" className={cn('flex shrink-0 flex-col border-rule-strong px-2 pb-2 pt-1', narrow ? 'border-b' : 'border-t')}>
+      <FilmLine narrow={narrow} />
       <SaveVideo />
       <ShareRow />
     </section>

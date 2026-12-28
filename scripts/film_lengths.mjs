@@ -1,10 +1,10 @@
 // How long each film of films/ runs, in seconds by its folder's name, as the page's planners plan it: a film or script
-// by planFilm, a reel by planReel over its clips, each read with the input the reel hands it. The build reads it for
-// the library's list (vite.config.ts, virtual:film-lengths), scripts/film_stills.mjs for the second a still is drawn
-// at.
+// by planFilm, a reel by planReel over its clips, each read with the input the reel hands it; and a reel's scenes, each
+// by its name and the second it starts at. The build reads both for the library's list and the palette
+// (vite.config.ts, virtual:film-lengths), scripts/film_stills.mjs the lengths for the second a still is drawn at.
 //
 //   node scripts/film_lengths.mjs        every film's length, and the films that do not plan
-//   node scripts/film_lengths.mjs --json     the lengths alone, for the build
+//   node scripts/film_lengths.mjs --json     the lengths and the scenes alone, for the build
 //
 // The films are planned by threads of this file, each taking the next one: every film is some seconds of one processor,
 // which the build would wait for.
@@ -65,7 +65,10 @@ async function planned ({ root, bundle, names, next }) {
     try {
       const meta = JSON.parse(fs.readFileSync(path.join(root, 'films', name, 'meta.json'), 'utf8'))
       const film = read(`films/${name}/${meta.film}`, {})
-      told[name] = { length: (Array.isArray(film.clips) ? planReel(film) : planFilm(film)).duration }
+      const plan = Array.isArray(film.clips) ? planReel(film) : planFilm(film)
+      // As the player's chapters are read off the plan (loadFilm in film_live.ts)
+      const scenes = plan.clips?.length > 1 ? plan.clips.map(clip => ({ name: clip.name, start: Number((clip.start / plan.fps).toFixed(4)) })) : undefined
+      told[name] = { length: plan.duration, scenes }
     } catch (error) {
       told[name] = { why: String(error instanceof Error ? error.message : error).split('\n')[0] }
     }
@@ -74,8 +77,8 @@ async function planned ({ root, bundle, names, next }) {
 }
 
 /**
- * Every film folder's length in seconds, by the folder's name in lower case, and why each film without one
- * has none
+ * Every film folder's length in seconds and every reel's scenes, by the folder's name in lower case, and why each film
+ * without a length has none
  */
 export async function filmLengths (root) {
   const films = path.join(root, 'films')
@@ -88,20 +91,22 @@ export async function filmLengths (root) {
     thread.once('exit', code => reject(new Error(`a thread that plans films ended with ${code} and no answer`)))
   })))))
   const lengths = {}
+  const scenes = {}
   const failed = {}
   for (const name of names) {
     const { length, why } = told[name]
     if (why !== undefined) failed[name] = why
     else if (Number.isFinite(length)) lengths[name.toLowerCase()] = length
+    if (told[name].scenes) scenes[name.toLowerCase()] = told[name].scenes
   }
-  return { lengths, failed }
+  return { lengths, scenes, failed }
 }
 
 if (!isMainThread && workerData?.lengths) parentPort.postMessage(await planned(workerData.lengths))
 else if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-  const { lengths, failed } = await filmLengths(root)
-  if (process.argv[2] === '--json') process.stdout.write(JSON.stringify(lengths))
+  const { lengths, scenes, failed } = await filmLengths(root)
+  if (process.argv[2] === '--json') process.stdout.write(JSON.stringify({ lengths, scenes }))
   else {
     for (const [name, seconds] of Object.entries(lengths).sort((a, b) => a[0].localeCompare(b[0]))) console.log(`${String(seconds).padStart(8)} s  ${name}`)
     for (const [name, why] of Object.entries(failed)) console.log(`      none  ${name}: ${why}`)

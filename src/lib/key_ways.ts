@@ -32,14 +32,14 @@ export interface Hand {
   touch: boolean
   // The bar has room for no Undo, and keeps it in its last menu
   narrow: boolean
-  // The page's bar is on show; or a film with its timeline, which has an Undo of its own; or a film alone
+  // The page's bar is on show; or a film with its timeline, which has an Undo of its own where the bar has none; or a film alone in full screen
   over: 'scene' | 'timeline' | 'film'
 }
 
 /** What takes the last step back, as the subject of "brings it back" */
 export function undoWay ({ touch, narrow, over }: Hand, mac = MAC) {
   if (!touch) return sayWay(['Ctrl', 'Z'], mac)
-  if (over === 'film') return 'Undo in the timeline'
+  if (over === 'film') return 'Undo out of full screen'
   return narrow && over === 'scene' ? 'Undo in the \u2026 menu' : 'Undo'
 }
 

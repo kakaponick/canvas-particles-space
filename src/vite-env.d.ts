@@ -7,11 +7,11 @@ declare module 'virtual:film-times' {
   export default times
 }
 
-// How long each film of films/ runs, in seconds by its folder's name in lower case (filmLengths in
+// How long each film of films/ runs, in seconds, and a reel's scenes, by its folder's name in lower case (filmLengths in
 // vite.config.ts); a film that does not plan has none
 declare module 'virtual:film-lengths' {
-  const lengths: Record<string, number>
-  export default lengths
+  export const lengths: Record<string, number | undefined>
+  export const scenes: Record<string, { name: string, start: number }[] | undefined>
 }
 
 // The page's opening as planned when the page is built (openingFilm in vite.config.ts): what

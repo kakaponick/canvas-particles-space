@@ -998,7 +998,7 @@ function TimelineLoading () {
     <section aria-label="Timeline" className={DOCK}>
       <header className={DOCK_HEADER}>
         <div className={DOCK_ROWS}>
-          <div className={DOCK_ROW}><h2 className="text-title font-semibold text-ink">Timeline</h2></div>
+          <div className={DOCK_ROW}><h2 className="sr-only">Timeline</h2></div>
           <div className={DOCK_ROW} />
         </div>
         <p role="status" className={cn(DOCK_LINE, 'text-ink-2')}>{late && <><Spinner className="h-3 w-3" />Loading the timeline…</>}</p>
