@@ -94,11 +94,11 @@ export function FilmDrop () {
 
   if (!over && !taking) return null
   return (
-    <div className="pointer-events-none fixed inset-3 z-[80] flex items-center justify-center rounded-sm border border-dashed border-ink bg-carbon/95">
+    <div className="pointer-events-none fixed inset-3 z-[80] flex items-center justify-center rounded-sm border border-dashed border-foreground bg-background/95">
       {over
-        ? <p aria-hidden="true" className="text-title font-semibold text-ink">{saving ? SAVING_HOLDS : 'Drop to play the film'}</p>
+        ? <p aria-hidden="true" className="font-heading text-title font-medium text-foreground">{saving ? SAVING_HOLDS : 'Drop to play the film'}</p>
         : (
-          <p className="flex items-center gap-2 text-title font-semibold text-ink">
+          <p className="flex items-center gap-2 font-heading text-title font-medium text-foreground">
             <Spinner className="h-4 w-4" />
             <span role="status">Opening the film</span>
           </p>

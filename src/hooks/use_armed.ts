@@ -4,11 +4,11 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 const DOUBLE_MS = 400
 
 /** How the button that acts looks, wherever it is armed; its size is its place's */
-export const ARMED_BUTTON = 'flex items-center justify-center bg-danger/10 text-micro font-medium text-danger transition-colors duration-100 hover:bg-danger/20 focus-visible:-outline-offset-2 focus-visible:outline-danger'
+export const ARMED_BUTTON = 'flex items-center justify-center bg-destructive/20 text-micro font-medium text-destructive transition-colors duration-100 hover:bg-destructive/30 focus-visible:-outline-offset-2 focus-visible:outline-destructive'
 
 /**
  * An act that no step brings back after a reload, armed in place: the first press puts a second button where
- * the pressed one stood, its label the verb again, in `danger`, and the press on that one acts. The second button takes the focus, and
+ * the pressed one stood, its label the verb again, in `destructive`, and the press on that one acts. The second button takes the focus, and
  * takes neither the first press's double nor a key held down since. Escape, the focus or the pointer leaving
  * it, and a change of what it names (`names`) put the first button back; Escape and the pointer give it the
  * focus again.

@@ -4,10 +4,10 @@ import type { LoadedFilm } from '../lib/film_live'
 // its chunk comes, by what holds its place (film_player.tsx), so the picture gives it its room once
 
 /** As tall as what it holds, up to a cap, past which its lanes scroll. A lane's name, value and + take `--names` of its width, enough on a wide screen for the longest names */
-export const DOCK = '[--names:13rem] xl:[--names:17rem] flex max-h-[min(38vh,320px)] shrink-0 flex-col border-t border-rule-strong bg-surface text-label text-ink max-md:min-h-0 max-md:shrink'
+export const DOCK = '[--names:13rem] xl:[--names:17rem] flex max-h-[min(38vh,320px)] shrink-0 flex-col border-t border-input bg-card text-label text-foreground max-md:min-h-0 max-md:shrink'
 
 /** The header: two rows of one height, side by side where the dock is wide enough, and a line under them, as tall with a key picked as with none. Over the lanes, for the list of its field */
-export const DOCK_HEADER = 'relative z-10 shrink-0 border-b border-rule-strong px-2 py-1 [container-type:inline-size]'
+export const DOCK_HEADER = 'relative z-10 shrink-0 border-b border-input px-2 py-1 [container-type:inline-size]'
 export const DOCK_ROWS = 'flex flex-col gap-x-4 gap-y-1 pb-0.5 [@container(min-width:66rem)]:flex-row'
 export const DOCK_ROW = 'flex h-6 min-w-0 items-center gap-2 [@media(pointer:coarse)]:h-11'
 export const DOCK_LINE = 'flex h-4 items-center gap-1.5 text-micro [@container(max-width:34rem)]:h-8'

@@ -3,7 +3,8 @@ import { Plus, Save, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { hasName, nameProblem } from '../../lib/preset_names'
 import { cleanPresetName } from '../../lib/simulation_presets'
-import ToggleButton from './toggle_button'
+import { Button } from '@/components/ui/button'
+import { FIELD } from '@/components/ui/looks'
 
 interface PresetSaveFormProps {
   // What is saved, for the field: "the current settings"
@@ -109,33 +110,30 @@ function PresetSaveForm ({ subject, open, onOpenChange, suggest, reserved, taken
               aria-label={`Preset name for ${subject}`}
               aria-invalid={refused !== ''}
               aria-describedby={lineId}
-              className={cn('min-w-0 flex-1 rounded-sm border bg-carbon px-2 text-label text-ink transition-colors duration-100 placeholder:text-ink-3 focus-visible:outline-offset-0',
-                refused ? 'border-danger' : 'border-rule-strong focus-visible:border-ink', TOUCH)}
+              className={cn(FIELD, 'flex-1 px-2 text-label', TOUCH)}
             />
-            <ToggleButton
+            <Button
               type="submit"
-              aria-pressed={undefined}
-              active={reason === ''}
               aria-disabled={reason !== '' || undefined}
               aria-describedby={lineId}
               title={reason || undefined}
-              className={cn('w-[5.25rem] shrink-0 px-0 aria-disabled:opacity-50', TOUCH)}
+              className={cn('w-[5.25rem] px-0', TOUCH)}
             >
               <Save aria-hidden="true" className="h-3.5 w-3.5" />
               {replaces ? 'Replace' : 'Save'}
-            </ToggleButton>
-            <ToggleButton onClick={() => close()} aria-label="Cancel saving" title="Cancel (Esc)" className={cn('w-7 shrink-0 px-0 max-md:w-11', TOUCH)}>
+            </Button>
+            <Button variant="outline" onClick={() => close()} aria-label="Cancel saving" title="Cancel (Esc)" className={cn('w-7 shrink-0 px-0 max-md:w-11', TOUCH)}>
               <X aria-hidden="true" className="h-3.5 w-3.5" />
-            </ToggleButton>
+            </Button>
           </form>
         )
         : (
-          <ToggleButton ref={openButton} onClick={() => onOpenChange(true)} className={cn('w-full px-2', TOUCH)}>
+          <Button variant="outline" ref={openButton} onClick={() => onOpenChange(true)} className={cn('w-full px-2', TOUCH)}>
             <Plus aria-hidden="true" className="h-3.5 w-3.5" />
             Save as
-          </ToggleButton>
+          </Button>
         )}
-      <p id={lineId} role="status" title={wrong || undefined} className="min-h-4 truncate text-micro text-danger">{wrong}</p>
+      <p id={lineId} role="status" title={wrong || undefined} className="min-h-4 truncate text-micro text-destructive">{wrong}</p>
     </div>
   )
 }

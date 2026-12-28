@@ -26,8 +26,8 @@ export function hostOf (id: string) {
 const DRAWN_CHANGED_EVERY_MS = 700
 const DRAWN_CHANGES = 2
 // In the look of the search's list
-const SEARCH_LINES = '<div class="flex h-7 items-center gap-3 bg-ink px-3 text-label text-carbon"><span class="min-w-0 flex-1 truncate"><span class="underline decoration-[1.5px] underline-offset-2">Sp</span>in</span><span class="font-mono text-data tabular-nums">0.000</span><span class="text-micro">Black Hole</span></div>' +
-  '<div class="flex h-7 items-center gap-3 px-3 text-label text-ink"><span class="min-w-0 flex-1 truncate"><span class="underline decoration-[1.5px] underline-offset-2">Sp</span>ace Grid</span><span class="text-micro text-ink-2">Category</span></div>'
+const SEARCH_LINES = '<div class="flex h-7 items-center gap-3 bg-accent px-2 text-label text-accent-foreground"><span class="min-w-0 flex-1 truncate"><span class="underline decoration-[1.5px] underline-offset-2">Sp</span>in</span><span class="font-mono text-data tabular-nums">0.000</span><span class="text-micro">Black Hole</span></div>' +
+  '<div class="flex h-7 items-center gap-3 px-3 text-label text-foreground"><span class="min-w-0 flex-1 truncate"><span class="underline decoration-[1.5px] underline-offset-2">Sp</span>ace Grid</span><span class="text-micro text-muted-foreground">Category</span></div>'
 export function drawChangeOnce () {
   // A deck that opens with its cards draws and changes them itself
   if (document.querySelector('[data-card]')) return
@@ -35,7 +35,7 @@ export function drawChangeOnce () {
   box.setAttribute('aria-hidden', 'true')
   box.inert = true
   // Over all the page holds, the opening's ground too: a covered thing is not drawn at all
-  box.className = 'scroll-quiet border border-rule-strong bg-surface'
+  box.className = 'scroll-quiet border border-input bg-card'
   box.style.cssText = 'position:fixed;left:0;top:var(--bar);width:19rem;max-height:60vh;overflow-y:auto;opacity:0.004;pointer-events:none;z-index:99'
   box.innerHTML = SEARCH_LINES
   document.body.appendChild(box)

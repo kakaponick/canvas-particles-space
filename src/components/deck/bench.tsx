@@ -1,4 +1,5 @@
 import { memo, useRef, useState, type DragEvent as ReactDragEvent } from 'react'
+import { Button } from '@/components/ui/button'
 import { Bookmark } from 'lucide-react'
 import { rowKindOf } from '../../store/setting_changes'
 import { SETTING_DRAG_TYPE, lastBench, useWorkspace } from '../../store/workspace_store'
@@ -62,19 +63,19 @@ function TakeBench () {
   if (!from) return null
   const count = benches[from.id].length
   return (
-    <button
-      type="button"
+    <Button
+      variant="outline"
       title={`Puts its ${count} ${count === 1 ? 'setting' : 'settings'} on this Bench; no value changes`}
       onClick={(event) => {
         const list = event.currentTarget.closest('[data-bench]')
         useWorkspace.getState().layBench(benches[from.id])
         requestAnimationFrame(() => list?.querySelector<HTMLElement>('[data-bench-row] :is(button, input, [tabindex="0"]):not([tabindex="-1"])')?.focus({ preventScroll: true }))
       }}
-      className="flex h-7 max-w-full items-center border border-rule-strong px-2 text-micro font-medium text-ink-2 transition-colors duration-100 hover:border-ink-2 hover:text-ink max-md:h-11"
+      className="max-w-full shrink gap-0 text-micro max-md:h-11"
     >
       <span className="truncate">{`Copy the Bench of ${from.name}`}</span>
       <span aria-hidden="true" className="ml-1.5 shrink-0 font-mono tabular-nums">{count}</span>
-    </button>
+    </Button>
   )
 }
 
@@ -111,10 +112,10 @@ function Bench () {
       {pinned.length === 0
         ? (
           // An empty Bench says how a setting comes to it
-          <div className={`mx-4 flex flex-col items-center gap-2 border border-dashed px-4 py-6 text-center transition-colors duration-100 ${carrying ? 'border-ink bg-ink/10' : 'border-rule-strong'}`}>
-            <Bookmark aria-hidden="true" className="h-4 w-4 text-ink-3" strokeWidth={1.75} />
-            <p className="text-label text-ink">No settings here yet</p>
-            <p className="text-micro leading-4 text-ink-3">
+          <div className={`mx-4 flex flex-col items-center gap-2 border border-dashed px-4 py-6 text-center transition-colors duration-100 ${carrying ? 'border-ring bg-muted' : 'border-input'}`}>
+            <Bookmark aria-hidden="true" className="h-4 w-4 text-subtle-foreground" strokeWidth={1.75} />
+            <p className="text-label text-foreground">No settings here yet</p>
+            <p className="text-micro leading-4 text-subtle-foreground">
               <span className="[@media(pointer:coarse)]:hidden">Drag a setting here by the grip at the start of its row, or right-click it and choose Add to the Bench.</span>
               <span className="hidden [@media(pointer:coarse)]:inline">Press and hold a setting and choose Add to the Bench.</span>
             </p>
@@ -123,7 +124,7 @@ function Bench () {
         )
         : pinned.map(key => <BenchRow key={key} settingKey={key} />)}
       {/* Where the carried row lands: a line over the list, which moves no row */}
-      {line !== null && pinned.length > 0 && <span aria-hidden="true" className="pointer-events-none absolute inset-x-3 h-0.5 -translate-y-px bg-ink" style={{ top: line }} />}
+      {line !== null && pinned.length > 0 && <span aria-hidden="true" className="pointer-events-none absolute inset-x-3 h-0.5 -translate-y-px bg-primary" style={{ top: line }} />}
     </div>
   )
 }

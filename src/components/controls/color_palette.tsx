@@ -6,13 +6,13 @@ import { useParticleStore } from '../../store/particle_store'
 import { PALETTE_ROW, resetRows, shiftOf } from '../../store/setting_changes'
 import { useRowBack } from './row_back'
 import SliderControl from './slider_control'
-import ToggleButton from './toggle_button'
+import { Button } from '@/components/ui/button'
 
 // A new color starts white with this weight and opens the picker at once
 const NEW_COLOR = { r: 255, g: 255, b: 255, enabled: true, percent: 10 }
 
 // As tall as the row it ends, and 44 px on the narrow sheet, where a finger works it and the rows grow as much
-const ICON_BUTTON = 'flex h-[1.625rem] w-6 shrink-0 items-center justify-center text-ink-3 transition-colors duration-100 hover:text-ink focus-visible:-outline-offset-2 disabled:pointer-events-none disabled:opacity-40 max-md:h-11 max-md:w-11'
+const ICON_BUTTON = 'flex h-[1.625rem] w-6 shrink-0 items-center justify-center text-subtle-foreground transition-colors duration-100 hover:text-foreground focus-visible:-outline-offset-2 disabled:pointer-events-none disabled:opacity-40 max-md:h-11 max-md:w-11'
 
 // The particle colors: each one's swatch opens the picker, its axis sets how common it is, and its value
 // is its share of the mix the particles are drawn from. The palette is one setting: off its default, the
@@ -48,8 +48,8 @@ function ColorPalette () {
             <div className="flex min-w-0 items-stretch gap-1.5">
               {/* Forced colours keep the swatch's own colour: it is the value, not decoration */}
               <label
-                className="relative my-auto h-4 w-4 shrink-0 cursor-pointer border border-ink/40 transition-colors duration-100 hover:border-ink forced-colors:[forced-color-adjust:none]
-                  focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ink max-md:h-7 max-md:w-7"
+                className="relative my-auto h-4 w-4 shrink-0 cursor-pointer border border-foreground/40 transition-colors duration-100 hover:border-foreground forced-colors:[forced-color-adjust:none]
+                  focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ring max-md:h-7 max-md:w-7"
                 style={{ backgroundColor: hex }}
                 title="Change color"
               >
@@ -84,7 +84,7 @@ function ColorPalette () {
                 aria-label={`Use color ${index + 1}`}
                 title={color.enabled ? 'Leave this color out' : 'Use this color'}
                 onClick={() => updateColor(index, { enabled: !color.enabled })}
-                className={cn(ICON_BUTTON, color.enabled && 'text-ink')}
+                className={cn(ICON_BUTTON, color.enabled && 'text-foreground')}
               >
                 {color.enabled ? <Eye aria-hidden="true" className="h-3.5 w-3.5" /> : <EyeOff aria-hidden="true" className="h-3.5 w-3.5" />}
               </button>
@@ -119,7 +119,8 @@ function ColorPalette () {
       <div className="row mt-2">
         <span aria-hidden="true" />
         <div className="flex min-w-0 gap-1.5">
-          <ToggleButton
+          <Button
+            variant="outline"
             data-add-color=""
             onClick={() => {
               addColor({ ...NEW_COLOR })
@@ -129,9 +130,10 @@ function ColorPalette () {
           >
             <Plus aria-hidden="true" className="h-3.5 w-3.5" />
             Add a color
-          </ToggleButton>
+          </Button>
           {/* Its place is kept while the palette is the default one */}
-          <ToggleButton
+          <Button
+            variant="outline"
             onClick={(event) => {
               // The button goes with what it reset; the focus moves to its neighbour
               event.currentTarget.parentElement?.querySelector<HTMLElement>('[data-add-color]')?.focus()
@@ -144,7 +146,7 @@ function ColorPalette () {
           >
             <RotateCcw aria-hidden="true" className="h-3 w-3" />
             Reset
-          </ToggleButton>
+          </Button>
         </div>
         <span aria-hidden="true" />
       </div>

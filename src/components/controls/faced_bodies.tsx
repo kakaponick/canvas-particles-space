@@ -11,7 +11,7 @@ import { revealSetting } from '../deck/hosts'
 export const FacedBodies = memo(function FacedBodies ({ face }: { face: SystemFace }) {
   const written = useParticleStore(state => state.starSystem)
   const bodies = readStarSystem(written).filter(body => body.face === face)
-  if (bodies.length === 0) return <p className="px-[1.625rem] py-1.5 text-micro leading-4 text-ink-3">{`No ${faceName(face)} in the scene. The switch above adds one.`}</p>
+  if (bodies.length === 0) return <p className="px-[1.625rem] py-1.5 text-micro leading-4 text-subtle-foreground">{`No ${faceName(face)} in the scene. The switch above adds one.`}</p>
   return (
     <ul aria-label={`Each ${faceName(face)}`}>
       {bodies.map(body => (
@@ -25,12 +25,12 @@ export const FacedBodies = memo(function FacedBodies ({ face }: { face: SystemFa
               askBody(body.name)
               revealSetting('starSystem', undefined, event.currentTarget)
             }}
-            className="flex h-[1.625rem] min-w-0 items-center justify-between gap-3 border-b border-rule px-0.5 text-left transition-colors duration-100 hover:bg-ink/[0.05] max-md:h-11"
+            className="flex h-[1.625rem] min-w-0 items-center justify-between gap-3 border-b border-border px-0.5 text-left transition-colors duration-100 hover:bg-foreground/[0.05] max-md:h-11"
           >
-            <span className="min-w-0 truncate text-label text-ink/90">{body.name}</span>
-            <span className="flex shrink-0 items-center gap-1 font-mono text-data text-ink-2">
+            <span className="min-w-0 truncate text-label text-foreground">{body.name}</span>
+            <span className="flex shrink-0 items-center gap-1 font-mono text-data text-muted-foreground">
               {standsWords(body)}
-              <ChevronRight aria-hidden="true" className="h-3 w-3 text-ink-3" />
+              <ChevronRight aria-hidden="true" className="h-3 w-3 text-subtle-foreground" />
             </span>
           </button>
           <span aria-hidden="true" />

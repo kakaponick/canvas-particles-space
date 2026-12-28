@@ -103,10 +103,10 @@ const TextRow = memo(function TextRow ({ field, kind }: { field: SimulationShape
         <label
           // 44 px on the narrow sheet, as every row there, by its padding, so a field of several lines keeps its
           // top edge
-          className="flex min-h-[1.625rem] min-w-0 items-start gap-3 border-b border-rule px-0.5 py-[0.3125rem] transition-colors duration-100 hover:bg-ink/[0.05] max-md:min-h-11 max-md:py-3.5
-            focus-within:bg-ink/[0.07] focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ink"
+          className="flex min-h-[1.625rem] min-w-0 items-start gap-3 border-b border-border px-0.5 py-[0.3125rem] transition-colors duration-100 hover:bg-foreground/[0.05] max-md:min-h-11 max-md:py-3.5
+            focus-within:bg-muted/50 focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring"
         >
-          <span data-row-name="" className="shrink-0 text-label text-ink/90">{label}</span>
+          <span data-row-name="" className="shrink-0 text-label text-foreground">{label}</span>
           <textarea
             rows={Math.min(Math.max(draft.split('\n').length, 1), 4)}
             value={draft}
@@ -130,7 +130,7 @@ const TextRow = memo(function TextRow ({ field, kind }: { field: SimulationShape
               }
             }}
             className={`min-w-0 flex-1 resize-none bg-transparent text-right font-mono text-data font-medium leading-4 [outline:none]
-              placeholder:font-normal placeholder:text-ink-3 ${unreadable === null ? 'text-ink' : 'text-danger'}`}
+              placeholder:font-normal placeholder:text-subtle-foreground ${unreadable === null ? 'text-foreground' : 'text-destructive'}`}
           />
         </label>
         <RowReset shown={moved} name={label} to={reset || kind.empty} onReset={putBack} back={way && { ...way, onReset: putBack }} />
@@ -138,7 +138,7 @@ const TextRow = memo(function TextRow ({ field, kind }: { field: SimulationShape
       <p id={descriptionId} hidden>{`${hint}. Enter sets it, Shift+Enter starts a new line, Escape puts it back`}</p>
       {/* Always in its place, a line tall, so a problem that comes and goes moves no row; a screen reader
           hears it when it appears */}
-      <p id={problemId} role="status" className="mx-6 min-h-4 truncate px-0.5 text-micro text-danger" title={problem ?? undefined}>
+      <p id={problemId} role="status" className="mx-6 min-h-4 truncate px-0.5 text-micro text-destructive" title={problem ?? undefined}>
         {problem}
       </p>
     </div>

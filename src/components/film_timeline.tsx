@@ -68,9 +68,9 @@ const TIME = 'relative mx-3'
 // The names and the edges, and the time beside them, as many times the width left as the zoom says
 const WHOLE = 'relative w-[calc(var(--names)+1.5rem+(100%-var(--names)-1.5rem)*var(--zoom))]'
 // A stretch of the film drawn as a plate, and its words, which stay in sight along it
-const PLATE = 'absolute inset-y-1 overflow-clip bg-raised leading-4 text-ink-2'
+const PLATE = 'absolute inset-y-1 overflow-clip bg-popover leading-4 text-muted-foreground'
 const PLATE_WORDS = 'sticky left-[calc(var(--names)+0.75rem)] inline-block max-w-[min(100%,100cqw-var(--names)-2rem)] truncate px-1 align-top'
-const FOCUSED = 'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink'
+const FOCUSED = 'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
 
 const shareOf = (time: number, duration: number) => `${Math.min(Math.max(time / duration, 0), 1) * 100}%`
 
@@ -107,7 +107,7 @@ function LaneValue ({ lane }: { lane: TimelineLane }) {
   // A number shows whole, and a count of bodies; an option's name or the title's words give their room to the lane's
   const most = lane.kind === 'words' || lane.kind === 'choice' ?'max-w-14' : 'max-w-[5.75rem]'
   return (
-    <span title={hand ? `${hand} for the whole film, as you set it. Its keyframes alone would make it ${own} at this second` : own} className={cn('min-w-0 truncate text-right font-mono text-data font-medium tabular-nums', hand ? 'text-ink' : 'text-ink-2', most)}>
+    <span title={hand ? `${hand} for the whole film, as you set it. Its keyframes alone would make it ${own} at this second` : own} className={cn('min-w-0 truncate text-right font-mono text-data font-medium tabular-nums', hand ? 'text-foreground' : 'text-muted-foreground', most)}>
       {hand || valueWords(lane, trackValue(lane.track, time), true)}
     </span>
   )
@@ -336,7 +336,7 @@ interface RulerToolProps {
 }
 
 const RulerTool = ({ label, title, off, onClick, icon: Icon }: RulerToolProps) => (
-  <button type="button" data-dock-mark="" aria-label={label} title={title} aria-disabled={off || undefined} onClick={onClick} className={cn('flex h-full w-6 shrink-0 items-center justify-center text-ink-2 hover:bg-ink/10 hover:text-ink aria-disabled:text-ink-3 aria-disabled:hover:bg-transparent [@media(pointer:coarse)]:w-11', FOCUSED)}>
+  <button type="button" data-dock-mark="" aria-label={label} title={title} aria-disabled={off || undefined} onClick={onClick} className={cn('flex h-full w-6 shrink-0 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground aria-disabled:text-subtle-foreground aria-disabled:hover:bg-transparent [@media(pointer:coarse)]:w-11', FOCUSED)}>
     <Icon aria-hidden="true" className="h-3.5 w-3.5" />
   </button>
 )
@@ -378,7 +378,7 @@ function SeekRuler ({ duration, children }: { duration: number, children: ReactN
     >
       {children}
       {hover !== null && (
-        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 z-[1] flex -translate-x-1/2 items-center border border-rule-strong bg-raised px-1 font-mono text-data tabular-nums text-ink" style={{ left: shareOf(hover, duration) }}>
+        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 z-[1] flex -translate-x-1/2 items-center border border-input bg-popover px-1 font-mono text-data tabular-nums text-foreground" style={{ left: shareOf(hover, duration) }}>
           {clock(hover, true)}
         </span>
       )}
@@ -424,7 +424,7 @@ function Ruler ({ timeline, axis }: { timeline: Timeline, axis: TimeAxis }) {
       <span
         key={second}
         data-ruler-second=""
-        className={cn('absolute top-0 flex h-full items-center whitespace-nowrap border-rule-strong font-mono text-data tabular-nums text-ink-3', sides[index] === 'before' ? '-translate-x-full border-r pr-1' : 'border-l pl-1')}
+        className={cn('absolute top-0 flex h-full items-center whitespace-nowrap border-input font-mono text-data tabular-nums text-subtle-foreground', sides[index] === 'before' ? '-translate-x-full border-r pr-1' : 'border-l pl-1')}
         style={{ left: shareOf(second, duration) }}
       >
         {sides[index] && clock(second, inTenths(seconds))}
@@ -434,9 +434,9 @@ function Ruler ({ timeline, axis }: { timeline: Timeline, axis: TimeAxis }) {
   const whole = zoom <= 1
   const closest = width > 0 && zoom >= closestZoom(plan, width) * 0.999
   return (
-    <div ref={row} className={cn('sticky top-0 z-[4] grid border-b border-rule-strong bg-surface', NAMES, DOCK_LANE)}>
+    <div ref={row} className={cn('sticky top-0 z-[4] grid border-b border-input bg-card', NAMES, DOCK_LANE)}>
       <div className={cn(NAME, 'flex min-w-0 items-center pl-2')}>
-        <span className="min-w-0 flex-1 truncate text-ink-3">
+        <span className="min-w-0 flex-1 truncate text-subtle-foreground">
           <span className="font-mono text-data tabular-nums">{timeline.lanes.length}</span> {timeline.lanes.length === 1 ? 'lane' : 'lanes'}
         </span>
         <RulerTool label="Show the whole film" title={whole ? 'Show the whole film\nIt is all in sight already' : 'Show the whole film'} off={whole} onClick={axis.fit} icon={MoveHorizontal} />
@@ -453,14 +453,14 @@ const Spans = memo(function Spans ({ name, spans, duration }: { name: string, sp
   const scrub = useScrub(duration)
   if (spans.length === 0) return null
   return (
-    <div className={cn('grid border-b border-rule bg-surface', NAMES, DOCK_SPAN)}>
-      <span className={cn(NAME, 'truncate px-2 leading-6 text-ink-3')}>{name}</span>
+    <div className={cn('grid border-b border-border bg-card', NAMES, DOCK_SPAN)}>
+      <span className={cn(NAME, 'truncate px-2 leading-6 text-subtle-foreground')}>{name}</span>
       <div {...scrub} className={cn(TIME, SCRUBBED)}>
         {spans.map((span, index) => (
           <span
             key={index}
             title={`${span.label} · ${clock(span.from)} to ${clock(span.to)}`}
-            className={cn(PLATE, 'border-l border-ink-3')}
+            className={cn(PLATE, 'border-l border-ring')}
             style={{ left: shareOf(span.from, duration), width: `${Math.max((span.to - span.from) / duration, 0) * 100}%` }}
           >
             <span className={PLATE_WORDS}>{span.label}</span>
@@ -638,7 +638,7 @@ const Lane = memo(function Lane ({ lane, timeline, waits }: LaneProps) {
       data-lane={lane.id}
       onKeyDown={rowKey}
       onFocus={(event) => { if (event.currentTarget.contains(event.target) && event.target.matches(STOPS)) setStood(stopOf(event.target)) }}
-      className={cn('grid border-b border-rule', NAMES, DOCK_LANE, picked.size > 0 ? 'bg-raised' : 'bg-surface')}
+      className={cn('grid border-b border-border', NAMES, DOCK_LANE, picked.size > 0 ? 'bg-popover' : 'bg-card')}
     >
       <div className={cn(NAME, 'flex min-w-0 items-center gap-2 pr-1.5')}>
         <PopMenu
@@ -652,7 +652,7 @@ const Lane = memo(function Lane ({ lane, timeline, waits }: LaneProps) {
             },
             { label: 'Remove the lane', rule: true, blocked: lane.editable ? undefined : MADE, onSelect: () => { if (lane.editable) removeLaneOf(lane); else refuseMade() } }
           ]}
-          className={cn('h-full w-auto min-w-12 flex-1 justify-start pl-2 pr-0 text-label hover:bg-ink/10 max-md:h-full max-md:w-auto', FOCUSED, waits ? 'text-ink-3' : 'text-ink')}
+          className={cn('h-full w-auto min-w-12 flex-1 justify-start pl-2 pr-0 text-label hover:bg-muted max-md:h-full max-md:w-auto', FOCUSED, waits ? 'text-subtle-foreground' : 'text-foreground')}
         >
           <span className="truncate">{lane.name}</span>
         </PopMenu>
@@ -667,9 +667,9 @@ const Lane = memo(function Lane ({ lane, timeline, waits }: LaneProps) {
           onClick={() => { if (lane.editable) addKeyOf(lane, playheadAt()); else refuseMade() }}
           aria-label={`Add a keyframe to ${lane.name} at the playhead`}
           title={lane.editable ? 'Add a keyframe at the playhead' : `Add a keyframe\n${MADE}`}
-          className={cn('group/add flex h-full w-6 shrink-0 items-center justify-center text-ink-2 hover:text-ink aria-disabled:text-ink-3 [@media(pointer:coarse)]:-mr-1.5 [@media(pointer:coarse)]:w-11', FOCUSED)}
+          className={cn('group/add flex h-full w-6 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground aria-disabled:text-subtle-foreground [@media(pointer:coarse)]:-mr-1.5 [@media(pointer:coarse)]:w-11', FOCUSED)}
         >
-          <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center border border-rule-strong group-hover/add:border-ink group-aria-disabled/add:border-rule">
+          <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center border border-input group-hover/add:border-foreground group-aria-disabled/add:border-border">
             <Plus className="h-3 w-3" />
           </span>
         </button>
@@ -684,10 +684,10 @@ const Lane = memo(function Lane ({ lane, timeline, waits }: LaneProps) {
         className={cn(TIME, SCRUBBED)}
       >
         {/* From its first key to its last the lane moves; a repeating one goes on to the film's end */}
-        <span aria-hidden="true" className="timeline-span absolute top-1/2 h-px bg-rule-strong" style={{ left: shareOf(shownAt(0), duration), right: lane.track.every !== undefined ? 0 : `calc(100% - ${shareOf(shownAt(times.length - 1), duration)})` }} />
+        <span aria-hidden="true" className="timeline-span absolute top-1/2 h-px bg-input" style={{ left: shareOf(shownAt(0), duration), right: lane.track.every !== undefined ? 0 : `calc(100% - ${shareOf(shownAt(times.length - 1), duration)})` }} />
         {!drawn && (
           <span
-            className={cn(PLATE, 'border-x border-ink-3 [@media(pointer:coarse)]:inset-y-3', picked.size > 0 && 'bg-ink/20 text-ink')}
+            className={cn(PLATE, 'border-x border-ring [@media(pointer:coarse)]:inset-y-3', picked.size > 0 && 'bg-muted text-foreground')}
             style={{ left: shareOf(times[0], duration), width: `${Math.max((times[times.length - 1] - times[0]) / duration, 0) * 100}%` }}
             title={`${times.length} keyframes from ${clock(times[0], true)} to ${clock(times[times.length - 1], true)}: too many to show one by one`}
           >
@@ -721,8 +721,8 @@ const Lane = memo(function Lane ({ lane, timeline, waits }: LaneProps) {
               // The mark is 12 px; what takes the press goes past it on every side, and farther under a finger
               className={cn(
                 'timeline-key absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border outline-none before:absolute before:-inset-1 [@media(pointer:coarse)]:before:-inset-3',
-                'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink',
-                isPicked ? 'z-[1] border-ink bg-ink' : 'border-ink-2 bg-surface hover:bg-rule-strong',
+                'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
+                isPicked ? 'z-[1] border-foreground bg-primary' : 'border-muted-foreground bg-card hover:bg-input',
                 lane.editable ? 'cursor-ew-resize' : 'cursor-pointer'
               )}
               style={{ left: shareOf(shown, duration) }}
@@ -778,10 +778,10 @@ const laneLine = (free: Free): FindLine => ({
   name: free.name,
   title: [free.hint, free.waits && waitWords(free.name, free.waits)].filter(Boolean).join('. ') || undefined,
   kind: 'lane',
-  facts: active => (
+  facts: () => (
     <>
-      {free.waits && <span className={cn('min-w-0 max-w-[11rem] shrink truncate text-micro', active ? 'text-carbon/75' : 'text-ink-3')}>waits for {waitsFor(free.waits)}</span>}
-      <FoundIn active={active}>{free.place}</FoundIn>
+      {free.waits && <span className="min-w-0 max-w-[11rem] shrink truncate text-micro text-subtle-foreground">waits for {waitsFor(free.waits)}</span>}
+      <FoundIn>{free.place}</FoundIn>
     </>
   )
 })
@@ -803,7 +803,7 @@ function AddLane ({ timeline }: { timeline: Timeline }) {
       nothing="No setting matches. Try a setting's name or what it does: zoom, glow, spin, speed."
       marks={LANE_MARKS}
       // On a narrow screen the list takes the dock's width, not the field's place in it
-      className="h-6 w-44 min-w-0 border border-rule-strong max-md:static max-md:flex-1 [@media(pointer:coarse)]:h-11 [&_input]:text-ellipsis"
+      className="h-6 w-44 min-w-0 border border-input max-md:static max-md:flex-1 [@media(pointer:coarse)]:h-11 [&_input]:text-ellipsis"
       fieldClassName="px-1.5"
       listClassName="bottom-full top-auto z-10 mb-1 max-h-[min(21rem,40vh)] max-w-full md:max-w-[min(36rem,60vw)] w-[36rem]"
     />
@@ -854,7 +854,7 @@ function DockLine ({ id, hint, lane, waits: lacks, timeline }: { id: string, hin
   const work = waits && wait ? `${pending ? 'Applying your change' : `Preparing ${wait.what}`}… ${wait.words}` : 'Applying your change…'
   const words = problem || (hint?.wrong ? hint.words : working ? work : hint?.words ?? rest)
   return (
-    <p id={id} role="status" title={words} className={cn(DOCK_LINE, wrong ? 'text-danger' : 'text-ink-2')}>
+    <p id={id} role="status" title={words} className={cn(DOCK_LINE, wrong ? 'text-destructive' : 'text-muted-foreground')}>
       {working && <Spinner className="h-3 w-3" />}
       {/* A field says to a screen reader itself what it takes */}
       <span aria-hidden={(working && waits) || (hint !== null && words === hint.words && !hint.wrong) ? true : undefined} className={cn(DOCK_WORDS, working && 'tabular-nums')}>{words}</span>
@@ -883,9 +883,9 @@ function DockHistory () {
 function NothingMoves () {
   return (
     // Over the playhead's line, which would run through its words, and in sight however far the time is scrolled
-    <div className="sticky left-0 z-[3] flex w-[100cqw] flex-wrap items-center gap-x-3 gap-y-2 bg-surface px-2 py-3 text-ink-2">
+    <div className="sticky left-0 z-[3] flex w-[100cqw] flex-wrap items-center gap-x-3 gap-y-2 bg-card px-2 py-3 text-muted-foreground">
       <p>Nothing moves in this film yet. Go to the second a move should end at, drag the picture to turn it or change a setting, then press Keep.</p>
-      <Button variant="outline" onClick={askPalette} className="h-6 shrink-0 gap-1.5 rounded-sm border-rule-strong bg-transparent px-2 text-label font-medium text-ink-2 hover:border-ink-2 hover:bg-ink/10 hover:text-ink [@media(pointer:coarse)]:h-11">
+      <Button variant="outline" size="sm" onClick={askPalette}>
         <SlidersHorizontal aria-hidden="true" />
         Change a setting
       </Button>
@@ -999,12 +999,12 @@ function FilmTimeline () {
               ? <KeyEditor lane={lane} index={key} timeline={timeline} onHint={setHint} />
               : picks.length > 1
                 ? <KeysEditor picks={picks} timeline={timeline} />
-                : timeline.lanes.length > 0 && <span title={HOW} className="min-w-0 truncate text-ink-3">{HOW}</span>)}
+                : timeline.lanes.length > 0 && <span title={HOW} className="min-w-0 truncate text-subtle-foreground">{HOW}</span>)}
           </div>
         </div>
         {timeline
           ? <DockLine id={lineId} hint={hint} lane={key === null ? undefined : lane} waits={lane ? waits.get(lane.id) ?? '' : ''} timeline={timeline} />
-          : <p title={read.note} className={cn(DOCK_LINE, 'text-ink-2')}><span className={DOCK_WORDS}>{status === 'loading' ? '' : read.note}</span></p>}
+          : <p title={read.note} className={cn(DOCK_LINE, 'text-muted-foreground')}><span className={DOCK_WORDS}>{status === 'loading' ? '' : read.note}</span></p>}
       </header>
       <div ref={lanes} data-lanes="" {...still} className={DOCK_LANES} style={{ '--zoom': useTimelineStore.getState().zoom } as CSSProperties}>
         {timeline && (

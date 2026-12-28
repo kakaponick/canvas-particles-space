@@ -69,10 +69,10 @@ const ChoiceRow = memo(function ChoiceRow (props: SettingSliderProps) {
         <PopMenu
           label={`${spec.spokenName ?? spec.label}: ${spec.format(value)}`}
           items={options.map((option, index) => ({ label: option, checked: index === chosen, onSelect: () => onChange(index) }))}
-          className="h-full w-auto max-w-[11.5rem] justify-end gap-1 rounded-none px-1 text-ink max-md:w-auto"
+          className="h-full w-auto max-w-[11.5rem] justify-end gap-1 rounded-none px-1 text-foreground max-md:w-auto"
         >
           <span className="row-value truncate font-mono text-data font-medium">{spec.format(value)}</span>
-          <ChevronDown aria-hidden="true" className="h-3 w-3 shrink-0 text-ink-3" />
+          <ChevronDown aria-hidden="true" className="h-3 w-3 shrink-0 text-subtle-foreground" />
         </PopMenu>
       )}
     </SettingsRow>

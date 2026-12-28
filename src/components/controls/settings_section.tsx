@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, u
 import { createPortal } from 'react-dom'
 import { ChevronDown, ChevronRight, RotateCcw } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { SwitchMark } from '@/components/ui/switch'
 import { categoryPanelId, settingsCategory, type SettingsCategory } from '../../lib/settings_categories'
 import type { SettingsCategoryId } from '../../lib/simulation_specs'
 import { giveRowsBack, its, useChanges, useFilmTitle } from '../../hooks/use_changes'
@@ -48,19 +49,7 @@ export function SettingsSwitch ({ on, onToggle, label, describedBy }: SettingsSw
       // As tall as the row it sits in, so a finger gets the row's height
       className="group/switch flex h-full w-8 shrink-0 items-center justify-end"
     >
-      <span
-        className={cn(
-          'relative block h-4 w-7 rounded-full border transition-colors duration-150 motion-reduce:transition-none forced-colors:border-[ButtonText]',
-          on ? 'border-ink bg-ink forced-colors:bg-[Highlight]' : 'border-ink-3 bg-transparent group-hover/switch:border-ink-2'
-        )}
-      >
-        <span
-          className={cn(
-            'absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full transition-[left] duration-150 motion-reduce:transition-none forced-colors:bg-[ButtonText]',
-            on ? 'left-[0.875rem] bg-carbon' : 'left-0.5 bg-ink-3 group-hover/switch:bg-ink-2'
-          )}
-        />
-      </span>
+      <SwitchMark on={on} />
     </button>
   )
 }
@@ -137,9 +126,9 @@ export function SettingsRow ({
       <RowGrip settingKey={settingKey} name={spokenLabel} />
       <div
         title={idle === undefined ? undefined : `Changes nothing now: ${idle}`}
-        className="flex h-[1.625rem] min-w-0 items-center justify-between gap-3 border-b border-rule px-0.5 max-md:h-11"
+        className="flex h-[1.625rem] min-w-0 items-center justify-between gap-3 border-b border-border px-0.5 max-md:h-11"
       >
-        <span data-row-name="" className="min-w-0 truncate text-label text-ink/90">{label}</span>
+        <span data-row-name="" className="min-w-0 truncate text-label text-foreground">{label}</span>
         <div className="flex shrink-0 items-center gap-2 self-stretch">
           {/* Off its default the row writes where it came from, as a slider does */}
           <RowWas shown={shift !== null} value={resetTo} now={valueText} back={back} />
@@ -222,7 +211,7 @@ export function SettingsGroup ({ label, quiet = false, children }: SettingsGroup
       data-fold-path={path}
       // Its rule is drawn on the first line of its box and takes no room, so the rows of two columns stand on
       // one grid; at the top of a column it lies under the category's own line, which covers that line
-      className="relative mt-4 before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-rule-strong before:content-[''] first:mt-0
+      className="relative mt-4 before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-input before:content-[''] first:mt-0
         [[data-settings-group]_&]:mt-2 [[data-settings-group]_&]:before:hidden"
     >
       {label && (
@@ -234,12 +223,12 @@ export function SettingsGroup ({ label, quiet = false, children }: SettingsGroup
             aria-controls={folds ? rowsId : undefined}
             onClick={folds ? toggle : undefined}
             className="group/fold grid min-w-0 flex-1 grid-cols-[1.5rem_minmax(0,1fr)_1.5rem] items-center text-left
-              [[data-settings-group]_[data-settings-group]_&]:text-ink-2"
+              [[data-settings-group]_[data-settings-group]_&]:text-muted-foreground"
           >
             <span aria-hidden="true" className="flex justify-center"><span data-group-pip="" className="h-[0.3125rem] w-[0.3125rem]" /></span>
-            <span data-group-name="" className="truncate px-0.5 text-label font-semibold">{label}</span>
+            <span data-group-name="" className="truncate px-0.5 font-heading text-label font-medium">{label}</span>
             {folds && (
-              <span aria-hidden="true" className="flex justify-center text-ink-3 transition-colors duration-100 group-hover/fold:text-ink">
+              <span aria-hidden="true" className="flex justify-center text-subtle-foreground transition-colors duration-100 group-hover/fold:text-foreground">
                 {folded ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
               </span>
             )}
@@ -282,9 +271,9 @@ export function SettingsFine ({ children }: SettingsFineProps) {
           className="group/fold grid min-w-0 flex-1 grid-cols-[1.5rem_auto_minmax(0,1fr)_1.5rem] items-center text-left"
         >
           <span aria-hidden="true" className="flex justify-center"><span data-group-pip="" className="h-[0.3125rem] w-[0.3125rem]" /></span>
-          <span className="px-0.5 text-label font-semibold text-ink">Fine Tuning</span>
-          <span aria-hidden="true" className="ml-2 h-0 border-t border-dashed border-rule-strong" />
-          <span aria-hidden="true" className="flex justify-center text-ink-3 transition-colors duration-100 group-hover/fold:text-ink">
+          <span className="px-0.5 font-heading text-label font-medium text-foreground">Fine Tuning</span>
+          <span aria-hidden="true" className="ml-2 h-0 border-t border-dashed border-input" />
+          <span aria-hidden="true" className="flex justify-center text-subtle-foreground transition-colors duration-100 group-hover/fold:text-foreground">
             {folded ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
           </span>
         </button>
@@ -339,10 +328,10 @@ export function ResetAll ({ count, of, to, spelt = false, step = true, cell = fa
       }}
       className={cn(
         // A finger's target reaches past the button's drawn edge; in a row's cell, as a row's own does, never past the card's
-        'relative transition-colors duration-100 hover:text-ink [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:content-[""]',
+        'relative transition-colors duration-100 hover:text-foreground [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:content-[""]',
         cell
-          ? 'flex items-center justify-center self-stretch text-ink-3 focus-visible:-outline-offset-2 [@media(pointer:coarse)]:before:inset-y-0 [@media(pointer:coarse)]:before:-left-5 [@media(pointer:coarse)]:before:right-0'
-          : 'h-6 shrink-0 rounded-sm border border-rule-strong text-micro font-medium tabular-nums text-ink-2 hover:border-ink-2 [@media(pointer:coarse)]:before:-inset-2.5',
+          ? 'flex items-center justify-center self-stretch text-subtle-foreground focus-visible:-outline-offset-2 [@media(pointer:coarse)]:before:inset-y-0 [@media(pointer:coarse)]:before:-left-5 [@media(pointer:coarse)]:before:right-0'
+          : 'h-6 shrink-0 border border-border bg-input-fill text-micro font-medium tabular-nums hover:bg-input [@media(pointer:coarse)]:before:-inset-2.5',
         width
       )}
     >
@@ -395,7 +384,7 @@ function HeadNote ({ id, category }: { id: string, category: SettingsCategory })
   useLayoutEffect(() => setWaits(inert === undefined ? '' : waitsFor(inert)), [inert])
   const note = offNote ?? (turned && waits !== '' ? `Draws nothing now: waits for ${waits}` : null)
   return (
-    <p id={id} data-settings-note="" title={note ?? help} className={cn('settings-note min-w-0 flex-1 text-micro', note ? 'text-ink' : 'text-ink-2')}>
+    <p id={id} data-settings-note="" title={note ?? help} className={cn('settings-note min-w-0 flex-1 text-micro', note ? 'text-foreground' : 'text-muted-foreground')}>
       {note ?? help}
     </p>
   )
@@ -435,7 +424,7 @@ function SettingsSection ({ id, action, plain = false, children }: SettingsSecti
   return createPortal(
     <section id={categoryPanelId(id)} aria-label={title} aria-describedby={stateId} data-settings-category={id} className="[outline:none]">
       {/* Its rule lies on the first line of the columns under it, over the rule of a group that opens one */}
-      <div data-settings-head="" className="sticky top-0 z-[5] -mb-px flex h-[var(--settings-head)] items-center gap-2 border-b border-rule-strong bg-surface pl-[1.625rem] pr-1.5">
+      <div data-settings-head="" className="sticky top-0 z-[5] -mb-px flex h-[var(--settings-head)] items-center gap-2 border-b border-input bg-card pl-[1.625rem] pr-1.5">
         {/* One line, always: what the category is, or the state of one that has no switch */}
         <HeadNote id={stateId} category={category} />
         {action}

@@ -1,6 +1,5 @@
 import { DiamondPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import { useFilmStore } from '../store/film_store'
 import { withKeys } from '../store/undo_words'
 import { useTimelineShown } from '../hooks/use_timeline_shown'
@@ -10,9 +9,6 @@ import { namesTold, settingName } from '../lib/setting_names'
 
 // Keep, the one press that makes keyframes of what the hand did to the film (film_keep.ts). It says the second it
 // writes at on its face, in a width that holds the longest film's, and what it keeps in its name and its title
-
-const FACE = 'h-6 shrink-0 gap-1.5 rounded-sm border-rule-strong bg-transparent px-2 text-label font-medium text-ink hover:border-ink-2 hover:bg-ink/10 hover:text-ink ' +
-  'focus-visible:border-ink aria-disabled:border-rule aria-disabled:text-ink-3 aria-disabled:hover:bg-transparent'
 
 function useKeep () {
   const keeps = useFilmStore(state => state.keeps)
@@ -30,6 +26,7 @@ function KeepButton ({ blocked, second, longest, names, describedBy, className, 
   return (
     <Button
       variant="outline"
+      size="sm"
       data-film-keep=""
       aria-disabled={blocked !== '' || undefined}
       aria-label={blocked ? `Keep at ${second}` : `Keep ${names} at ${second}`}
@@ -45,7 +42,7 @@ function KeepButton ({ blocked, second, longest, names, describedBy, className, 
           next?.focus({ preventScroll: true })
         })
       }}
-      className={cn(FACE, className)}
+      className={className}
     >
       <DiamondPlus aria-hidden="true" />
       <span className={wordClass}>Keep at</span>
@@ -56,7 +53,7 @@ function KeepButton ({ blocked, second, longest, names, describedBy, className, 
 
 /** In the timeline's header: always there, dim while there is nothing to keep, with why in the line that `describedBy` names */
 export function DockKeep ({ describedBy }: { describedBy: string }) {
-  return <KeepButton {...useKeep()} describedBy={describedBy} wordClass="[@container(max-width:28rem)]:hidden" className="[@media(pointer:coarse)]:h-11" />
+  return <KeepButton {...useKeep()} describedBy={describedBy} wordClass="[@container(max-width:28rem)]:hidden" />
 }
 
 /** In the transport while no timeline stands under it: there while the film stands with something to keep, in the room before the pace, where it moves nothing */
@@ -64,5 +61,5 @@ export function TransportKeep ({ fullscreen }: { fullscreen: boolean }) {
   const inTimeline = useTimelineShown(fullscreen)
   const keep = useKeep()
   if (inTimeline || keep.blocked !== '') return null
-  return <KeepButton {...keep} wordClass="[@container(max-width:40rem)]:hidden" className="h-9 [@media(pointer:coarse)]:h-11" />
+  return <KeepButton {...keep} wordClass="[@container(max-width:40rem)]:hidden" className="h-9" />
 }

@@ -20,7 +20,7 @@ const formatPosition = (position: number) => position >= AUTO_POSITION ? 'AUTO' 
 // The frame rate the scene reaches, in the Playback head, and beside the toolbar while FPS Counter is on.
 // Kept in a leaf of its own, so its updates every half second re-render nothing else; of one width at any
 // rate, so what stands beside it holds still
-export function MeasuredFps ({ className = 'text-ink-2' }: { className?: string }) {
+export function MeasuredFps ({ className = 'text-muted-foreground' }: { className?: string }) {
   const measuredFps = useParticleStore(state => state.measuredFps)
   return (
     <span className={cn('w-[4.25rem] shrink-0 text-right font-mono text-data tabular-nums', className)} title="Frames per second the scene reaches now">

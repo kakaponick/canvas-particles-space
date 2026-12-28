@@ -3,10 +3,6 @@ import type { FilmSaving, SaveEnd } from '../store/film_store'
 import type { FilmSource } from './film_recent'
 import { libraryTitle, openFiles } from './film_session'
 
-// A button of the mode that cannot act now: dim in its own place under the pointer too, and pressed it says why, as its
-// title does (aria-disabled, never disabled)
-export const BLOCKED = 'aria-disabled:cursor-default aria-disabled:text-ink-3 aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-3'
-
 /** The id of the library's search field */
 export const LIBRARY_SEARCH_ID = 'films-library-search'
 

@@ -73,20 +73,20 @@ function PaletteRow ({ changed }: { changed: boolean }) {
         aria-label={`${name}, ${colors.length} ${colors.length === 1 ? 'color' : 'colors'} in use: open the ${settingsCategory('particles').title} card`}
         title={`Open the ${settingsCategory('particles').title} card`}
         onClick={event => revealSetting(PALETTE_ROW, undefined, event.currentTarget)}
-        className="group flex h-[1.625rem] min-w-0 items-center gap-1 border-b border-rule px-0.5 text-left focus-visible:-outline-offset-2 max-md:h-11"
+        className="group flex h-[1.625rem] min-w-0 items-center gap-1 border-b border-border px-0.5 text-left focus-visible:-outline-offset-2 max-md:h-11"
       >
-        <span className={cn('min-w-0 flex-1 truncate text-label text-ink/90', LINK)}>{name}</span>
+        <span className={cn('min-w-0 flex-1 truncate text-label text-foreground', LINK)}>{name}</span>
         {colors.slice(0, SWATCHES).map((color, index) => (
-          <span key={index} className="h-3.5 w-3.5 shrink-0 border border-ink/40 forced-colors:[forced-color-adjust:none]" style={{ backgroundColor: rgbToHex(color.r, color.g, color.b) }} />
+          <span key={index} className="h-3.5 w-3.5 shrink-0 border border-foreground/40 forced-colors:[forced-color-adjust:none]" style={{ backgroundColor: rgbToHex(color.r, color.g, color.b) }} />
         ))}
-        {colors.length > SWATCHES && <span className="pl-0.5 font-mono text-micro tabular-nums text-ink-2">{`+${colors.length - SWATCHES}`}</span>}
+        {colors.length > SWATCHES && <span className="pl-0.5 font-mono text-micro tabular-nums text-muted-foreground">{`+${colors.length - SWATCHES}`}</span>}
       </button>
       <RowReset shown={changed} name={name} to="its default" onReset={() => resetRows({ key: PALETTE_ROW })} only />
     </div>
   )
 }
 
-const LINK = 'underline decoration-rule-strong underline-offset-2 group-hover:decoration-ink'
+const LINK = 'underline decoration-input underline-offset-2 group-hover:decoration-foreground'
 
 interface OriginRowProps {
   settingKey: string
@@ -110,12 +110,12 @@ function OriginRow ({ settingKey, part, origin, away, children }: OriginRowProps
 // What the marks measure and what their forms and colours mean, said once over the list that is made of them
 function Legend () {
   return (
-    <div className="min-w-0 flex-1 text-micro text-ink-2">
+    <div className="min-w-0 flex-1 text-micro text-muted-foreground">
       <p>Compared with the default</p>
       <p className="flex items-center gap-3">
         <span className="flex items-center gap-1.5"><span aria-hidden="true" data-shift="up" className="row-pip [--shift:theme(colors.up)]" />above</span>
         <span className="flex items-center gap-1.5"><span aria-hidden="true" data-shift="down" className="row-pip [--shift:theme(colors.down)]" />below</span>
-        <span title="Another color, shape, text or star system, which has no above or below" className="flex items-center gap-1.5"><span aria-hidden="true" data-shift="moved" className="row-pip [--shift:theme(colors.ink)]" />other</span>
+        <span title="Another color, shape, text or star system, which has no above or below" className="flex items-center gap-1.5"><span aria-hidden="true" data-shift="moved" className="row-pip [--shift:theme(colors.foreground)]" />other</span>
       </p>
     </div>
   )
@@ -197,12 +197,12 @@ function CategoryHead ({ id, rows, reset, Heading }: { id: SettingsCategoryId, r
   const moved = reset ? rows.filter(key => reset.keys.has(key)) : []
   return (
     <div className="mt-1 grid h-[1.625rem] grid-cols-[1.5rem_minmax(0,1fr)_1.5rem] max-md:h-11 [@media(pointer:coarse)]:h-11">
-      <Heading className="col-start-2 flex min-w-0 px-0.5 text-micro font-medium text-ink-2">
+      <Heading className="col-start-2 flex min-w-0 px-0.5 text-micro font-medium text-muted-foreground">
         <button
           type="button"
           title={`Open the ${title} card`}
           onClick={event => useWorkspace.getState().show(id, undefined, event.currentTarget)}
-          className="group flex min-w-0 items-center pr-2 text-left transition-colors duration-100 hover:text-ink focus-visible:-outline-offset-2"
+          className="group flex min-w-0 items-center pr-2 text-left transition-colors duration-100 hover:text-foreground focus-visible:-outline-offset-2"
         >
           <span className={cn('truncate', LINK)}>{title}</span>
         </button>
@@ -215,10 +215,10 @@ function CategoryHead ({ id, rows, reset, Heading }: { id: SettingsCategoryId, r
 // One of the lists, under its name and its reset
 function PartOf ({ name, reset, children }: { name: string, reset: ReactNode, children: ReactNode }) {
   return (
-    <section aria-label={name} className="mt-4 border-t border-rule-strong first:mt-0 first:border-t-0">
+    <section aria-label={name} className="mt-4 border-t border-input first:mt-0 first:border-t-0">
       <div className="flex min-h-9 items-center gap-2 py-1 pl-[1.625rem] pr-1.5">
         {/* A long name takes a second line: a name cut would not say which preset or film it is */}
-        <h3 className="min-w-0 flex-1 break-words text-label font-semibold leading-4 text-ink">{name}</h3>
+        <h3 className="min-w-0 flex-1 break-words font-heading text-label font-medium leading-4 text-foreground">{name}</h3>
         {reset}
       </div>
       {children}
@@ -227,7 +227,7 @@ function PartOf ({ name, reset, children }: { name: string, reset: ReactNode, ch
 }
 
 function Note ({ className, children }: { className: string, children: string }) {
-  return <p className={cn('pl-[1.625rem] pr-3 text-micro leading-4 text-ink-3', className)}>{children}</p>
+  return <p className={cn('pl-[1.625rem] pr-3 text-micro leading-4 text-subtle-foreground', className)}>{children}</p>
 }
 
 function ChangedList () {
@@ -273,11 +273,11 @@ function ChangedList () {
   return (
     <div>
       {listed.length > 0 && (
-        <div data-changed-head="" className="sticky top-0 z-[5] flex h-[var(--settings-head)] items-center gap-2 border-b border-rule-strong bg-surface pl-[1.625rem] pr-1.5">
+        <div data-changed-head="" className="sticky top-0 z-[5] flex h-[var(--settings-head)] items-center gap-2 border-b border-input bg-card pl-[1.625rem] pr-1.5">
           {some
             ? <Legend />
             // Every mark is gone with what it marked: said, so the rows that stand on are not taken for changes
-            : <p className="min-w-0 flex-1 text-micro text-ink-2">Every setting listed here is back at its default</p>}
+            : <p className="min-w-0 flex-1 text-micro text-muted-foreground">Every setting listed here is back at its default</p>}
           {!origin && some && <ResetAll count={off.length} onReset={() => toDefaults(off, 'every category')} />}
         </div>
       )}
@@ -322,8 +322,8 @@ function ChangedList () {
 function ViewLine ({ count }: { count: number }) {
   if (count === 0) return null
   return (
-    <div data-changed-view="" className="flex min-h-9 items-center gap-2 border-t border-rule-strong py-1 pl-[1.625rem] pr-1.5">
-      <p className="min-w-0 flex-1 text-micro leading-4 text-ink-2">
+    <div data-changed-view="" className="flex min-h-9 items-center gap-2 border-t border-input py-1 pl-[1.625rem] pr-1.5">
+      <p className="min-w-0 flex-1 text-micro leading-4 text-muted-foreground">
         {count === 1 ? '1 camera setting is off its default, not listed' : `${count} camera settings are off their defaults, not listed`}
       </p>
       <ResetAll count={count} of="the camera" onReset={() => recordAs('the reset of the camera', () => resetRows('view'))} />

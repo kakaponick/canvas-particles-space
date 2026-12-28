@@ -139,15 +139,15 @@ function useSceneFocus () {
   return focused
 }
 
-const UNDERLINED = 'underline decoration-ink-3 decoration-1 underline-offset-[3px]'
+const UNDERLINED = 'underline decoration-subtle-foreground decoration-1 underline-offset-[3px]'
 
 // How the card is used, over its rows: what a press does, and what the keys wait for
 function Lead () {
   const focused = useSceneFocus()
   const covered = useFilmStore(state => state.open || state.inScene)
   return (
-    <div data-controls-lead="" className="sticky top-0 z-[5] -mb-px flex h-[var(--settings-head)] items-center border-b border-rule-strong bg-surface pl-[1.625rem] pr-3">
-      <p className="settings-note text-micro text-ink-2">
+    <div data-controls-lead="" className="sticky top-0 z-[5] -mb-px flex h-[var(--settings-head)] items-center border-b border-input bg-card pl-[1.625rem] pr-3">
+      <p className="settings-note text-micro text-muted-foreground">
         {covered
           ? FILMED
           : COARSE
@@ -157,7 +157,7 @@ function Lead () {
               : (
                 <>
                   Press an underlined act. For the scene&apos;s keys,{' '}
-                  <button type="button" onClick={() => sceneCanvas()?.focus({ preventScroll: true })} className={`${UNDERLINED} hover:text-ink focus-visible:-outline-offset-1`}>go to the scene</button>
+                  <button type="button" onClick={() => sceneCanvas()?.focus({ preventScroll: true })} className={`${UNDERLINED} hover:text-foreground focus-visible:-outline-offset-1`}>go to the scene</button>
                   {' '}first. Your last act is marked.
                 </>
               )}
@@ -169,10 +169,10 @@ function Lead () {
 // A group in the look of a category's (SettingsGroup), whole in its column and never folded
 function Group ({ name, note, here = false, reset, children }: { name: string, note?: string, here?: boolean, reset?: ReactNode, children: ReactNode }) {
   return (
-    <section aria-label={name} className="relative mt-4 before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-rule-strong before:content-[''] first:mt-0">
+    <section aria-label={name} className="relative mt-4 before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-input before:content-[''] first:mt-0">
       <div className={`flex h-7 items-center justify-between gap-3 pl-[1.625rem] ${reset ? 'pr-1.5' : 'pr-3'}`}>
-        <h3 className="truncate text-label font-semibold text-ink">{name}</h3>
-        {reset ?? <span className="shrink-0 text-micro text-ink-2">{here ? 'under the pointer' : note}</span>}
+        <h3 className="truncate font-heading text-label font-medium text-foreground">{name}</h3>
+        {reset ?? <span className="shrink-0 text-micro text-muted-foreground">{here ? 'under the pointer' : note}</span>}
       </div>
       {children}
     </section>
@@ -205,7 +205,7 @@ function PressButton ({ press, name, ways, idle, keys, onPress, className, child
       aria-keyshortcuts={keys}
       title={idle}
       onClick={() => idle === undefined ? onPress(press) : sayOverScene(idle)}
-      className={`${UNDERLINED} text-left aria-disabled:cursor-default aria-disabled:text-ink-3 aria-disabled:decoration-rule-strong ${className ?? ''}`}
+      className={`${UNDERLINED} text-left aria-disabled:cursor-default aria-disabled:text-subtle-foreground aria-disabled:decoration-input ${className ?? ''}`}
     >
       {children}
     </button>
@@ -235,11 +235,11 @@ function Row ({ row, last, idleOf, onPress }: { row: ControlRow, last: boolean, 
     <div
       data-control-last={last ? '' : undefined}
       // A row that is pressed is a finger's height where a finger presses it
-      className={`relative grid min-h-[1.625rem] grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center pr-3 data-[control-last]:bg-ink/10
-        ${press || aims ? 'max-md:min-h-11 [@media(pointer:coarse)]:min-h-11' : ''} ${press && idleOf(press) === undefined ? 'hover:bg-ink/[0.05]' : ''}`}
+      className={`relative grid min-h-[1.625rem] grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center pr-3 data-[control-last]:bg-muted
+        ${press || aims ? 'max-md:min-h-11 [@media(pointer:coarse)]:min-h-11' : ''} ${press && idleOf(press) === undefined ? 'hover:bg-foreground/[0.05]' : ''}`}
     >
-      <span aria-hidden="true" className="flex justify-center">{last && <span className="h-[0.3125rem] w-[0.3125rem] bg-ink" />}</span>
-      <dt className={`px-0.5 text-label leading-4 text-ink ${aims ? '' : 'py-0.5'}`}>
+      <span aria-hidden="true" className="flex justify-center">{last && <span className="h-[0.3125rem] w-[0.3125rem] bg-primary" />}</span>
+      <dt className={`px-0.5 text-label leading-4 text-foreground ${aims ? '' : 'py-0.5'}`}>
         {press
           ? (
             <PressButton
@@ -248,7 +248,7 @@ function Row ({ row, last, idleOf, onPress }: { row: ControlRow, last: boolean, 
               idle={idleOf(press)}
               onPress={onPress}
               // The press is the whole row's, and so is the focus's ring
-              className="before:absolute before:inset-0 before:content-[''] focus-visible:outline-none focus-visible:before:outline focus-visible:before:outline-2 focus-visible:before:-outline-offset-2 focus-visible:before:outline-ink"
+              className="before:absolute before:inset-0 before:content-[''] focus-visible:outline-none focus-visible:before:outline focus-visible:before:outline-2 focus-visible:before:-outline-offset-2 focus-visible:before:outline-ring"
             >
               {row.does}
             </PressButton>
@@ -266,7 +266,7 @@ function Row ({ row, last, idleOf, onPress }: { row: ControlRow, last: boolean, 
                   keys={part.keys}
                   idle={idleOf(part.press)}
                   onPress={onPress}
-                  className="h-[1.625rem] hover:bg-ink/10 focus-visible:-outline-offset-2 max-md:h-11 [@media(pointer:coarse)]:-mx-1 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:px-1.5"
+                  className="h-[1.625rem] hover:bg-muted focus-visible:-outline-offset-2 max-md:h-11 [@media(pointer:coarse)]:-mx-1 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:px-1.5"
                 >
                   {part.word}
                 </PressButton>
@@ -288,7 +288,7 @@ function HandSettings () {
   // The hand's settings are the deck's, and no step of the settings' history holds them
   const reset = <ResetAll count={moved.length} of="the controls" step={false} onReset={() => setHand(Object.fromEntries(moved.map(key => [key, HAND[key]])))} />
   return (
-    <Group name="Settings of the controls" reset={reset}>
+    <Group name="Control settings" reset={reset}>
       {PACES.map(({ key, label, hint }) => (
         <SliderControl
           key={key}

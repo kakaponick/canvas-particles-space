@@ -11,7 +11,7 @@ import NameField from './name_field'
 import Still from './still'
 
 const itemAction = cn(
-  'flex h-full w-6 shrink-0 items-center justify-center text-ink-2 transition-colors duration-100 hover:text-ink',
+  'flex h-full w-6 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-100 hover:text-foreground',
   'focus-visible:-outline-offset-2 max-md:w-11'
 )
 
@@ -92,11 +92,11 @@ const PresetItem = memo(function PresetItem ({ preset, acts, description, still,
   return (
     <li
       data-preset-id={id}
-      className={cn('relative grid h-8 grid-cols-[1.5rem_minmax(0,1fr)_auto_auto] items-stretch border-b border-rule text-label max-md:h-11', active && 'bg-ink/[0.07]')}
+      className={cn('relative grid h-8 grid-cols-[1.5rem_minmax(0,1fr)_auto_auto] items-stretch border-b border-border text-label max-md:h-11', active && 'bg-muted/50')}
       onPointerLeave={leave}
     >
       <span aria-hidden="true" className="flex items-center justify-center">
-        <span className={cn('h-[0.3125rem] w-[0.3125rem] rounded-full', active ? 'bg-ink forced-colors:bg-[Highlight]' : 'bg-transparent')} />
+        <span className={cn('h-[0.3125rem] w-[0.3125rem] rounded-full', active ? 'bg-primary forced-colors:bg-[Highlight]' : 'bg-transparent')} />
       </span>
       {renaming
         ? (
@@ -131,15 +131,15 @@ const PresetItem = memo(function PresetItem ({ preset, acts, description, still,
               setRenaming(true)
             }}
             className={cn(
-              'flex h-full min-w-0 items-center gap-2 px-0.5 text-left transition-colors duration-100 hover:text-ink focus-visible:-outline-offset-2',
-              active ? 'font-medium text-ink' : 'text-ink/80'
+              'flex h-full min-w-0 items-center gap-2 px-0.5 text-left transition-colors duration-100 hover:text-foreground focus-visible:-outline-offset-2',
+              active ? 'font-medium text-foreground' : 'text-foreground'
             )}
           >
             <Still address={still} width={48} height={27} />
             <span
               data-preset-label=""
               title={acts.rename && active ? 'Rename (F2)' : undefined}
-              className={cn('truncate', acts.rename && active && 'cursor-text underline decoration-transparent underline-offset-[3px] transition-colors duration-100 hover:decoration-ink-3')}
+              className={cn('truncate', acts.rename && active && 'cursor-text underline decoration-transparent underline-offset-[3px] transition-colors duration-100 hover:decoration-subtle-foreground')}
             >
               {name}
             </span>
@@ -159,7 +159,7 @@ const PresetItem = memo(function PresetItem ({ preset, acts, description, still,
         <div data-preset-acts="" className={cn('flex shrink-0 items-stretch justify-end', acts.update ? 'w-[4.5rem] max-md:w-[8.25rem]' : 'w-12 max-md:w-[5.5rem]')}>
           {armed
             ? (
-              <button {...second} tabIndex={-1} aria-label={removal} title={removal} className={cn(`h-full w-full ${ARMED_BUTTON}`, 'hover:bg-danger/15')}>
+              <button {...second} tabIndex={-1} aria-label={removal} title={removal} className={`h-full w-full ${ARMED_BUTTON}`}>
                 Delete
               </button>
             )

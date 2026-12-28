@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowDown, ArrowUp, BookmarkMinus, BookmarkPlus, BookOpen, ClipboardPaste, Copy, LocateFixed, RotateCcw } from 'lucide-react'
+import { MENU, MENU_ITEM, MENU_KEYS } from '@/components/ui/looks'
 import { cn, isTextEntry } from '../../lib/utils'
 import { sayOverScene } from '../../store/scene_pointer_store'
 import { BACKGROUND_ROW, categoryOf, rowKindOf } from '../../store/setting_changes'
@@ -113,11 +114,7 @@ function readRow (row: HTMLElement) {
   }
 }
 
-// An item in the keyboard's focus is ringed in ink, as every control of the deck is: its ground alone, a tenth
-// of the ink, is 1.3 to 1 against the menu's. A finger's height on a narrow screen and under a finger
-const ITEM = `flex h-8 w-full items-center gap-2 px-3 text-left text-label text-ink/90 transition-colors duration-100
-  hover:bg-ink/10 hover:text-ink focus-visible:bg-ink/10 focus-visible:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink
-  max-md:h-11 [@media(pointer:coarse)]:h-11`
+const ITEM = MENU_ITEM
 
 // A long explanation in paragraphs of two or three sentences, cut where a sentence ends
 const PARAGRAPH = 220
@@ -432,45 +429,45 @@ function HintMenu () {
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMenu(null)
       }}
-      className={`fixed z-[70] overflow-y-auto [scrollbar-width:thin] max-h-[calc(100dvh-16px)] w-max rounded-sm border border-rule-strong bg-raised outline-none ${more === null ? 'max-w-[min(20rem,calc(100vw-16px))]' : 'max-w-[min(30rem,calc(100vw-16px))]'}`}
+      className={`fixed z-[70] overflow-y-auto [scrollbar-width:thin] max-h-[calc(100dvh-16px)] w-max ${MENU} outline-none ${more === null ? 'max-w-[min(20rem,calc(100vw-16px))]' : 'max-w-[min(30rem,calc(100vw-16px))]'}`}
       // Drawn at its place once measured, so it never flashes at the wrong spot
       style={position ? { left: position.left, top: position.top } : { left: 0, top: 0, visibility: 'hidden' }}
     >
-      <div className="px-3 pb-2 pt-2">
-        <p className="text-label font-semibold text-ink">{menu.label}</p>
+      <div className="px-2 pb-1.5 pt-1">
+        <p className="font-heading text-label font-medium text-foreground">{menu.label}</p>
         <div id={hintId}>
-          <p className="mt-0.5 text-label leading-5 text-ink-2">{menu.hint}</p>
-          {menu.unit !== undefined && <p className="text-label leading-5 text-ink-2">{menu.unit}</p>}
-          {menu.life !== undefined && <p className="text-label leading-5 text-ink">{`${menu.value} here is ${menu.life}`}</p>}
-          {menu.real !== undefined && <p className="text-label leading-5 text-ink-2">{`A star like the Sun: ${menu.real}`}</p>}
-          {menu.reset !== undefined && !menu.changed && <p className="text-label leading-5 text-ink-2">At its default</p>}
-          {menu.idle !== undefined && <p className="text-label leading-5 text-ink">Changes nothing now: {menu.idle}</p>}
+          <p className="mt-0.5 text-label leading-5 text-muted-foreground">{menu.hint}</p>
+          {menu.unit !== undefined && <p className="text-label leading-5 text-muted-foreground">{menu.unit}</p>}
+          {menu.life !== undefined && <p className="text-label leading-5 text-foreground">{`${menu.value} here is ${menu.life}`}</p>}
+          {menu.real !== undefined && <p className="text-label leading-5 text-muted-foreground">{`A star like the Sun: ${menu.real}`}</p>}
+          {menu.reset !== undefined && !menu.changed && <p className="text-label leading-5 text-muted-foreground">At its default</p>}
+          {menu.idle !== undefined && <p className="text-label leading-5 text-foreground">Changes nothing now: {menu.idle}</p>}
         </div>
         {/* The full explanation, where it was asked for: it scrolls inside the menu, which keeps its place */}
         {more !== null && (
-          <div role="status" className="scroll-quiet mt-2 flex max-h-[40vh] select-text flex-col gap-2 whitespace-pre-line border-t border-rule pt-2 text-label leading-5 text-ink">
+          <div role="status" className="scroll-quiet mt-2 flex max-h-[40vh] select-text flex-col gap-2 whitespace-pre-line border-t border-border pt-2 text-label leading-5 text-foreground">
             {more === '' ? 'Loading\u2026' : paragraphs(more).map((part, index) => <p key={index}>{part}</p>)}
           </div>
         )}
       </div>
       {explained !== undefined && more === null && (
-        <button type="button" role="menuitem" tabIndex={-1} onClick={explainIt} className={cn(ITEM, '-mt-1 mb-1')}>
-          <span aria-hidden="true" className="flex shrink-0 text-ink-3 [&>svg]:h-3.5 [&>svg]:w-3.5"><BookOpen /></span>
+        <button type="button" role="menuitem" tabIndex={-1} onClick={explainIt} className={cn(ITEM, 'mb-1')}>
+          <span aria-hidden="true" className="flex shrink-0 text-muted-foreground [&>svg]:h-3.5 [&>svg]:w-3.5"><BookOpen /></span>
           More about it
         </button>
       )}
       {runs.map((run, index) => (
-        <div key={index} role="group" aria-labelledby={run === waits ? waitsId : undefined} className="border-t border-rule py-1">
+        <div key={index} role="group" aria-labelledby={run === waits ? waitsId : undefined} className="-mx-1 border-t border-border p-1 last:pb-0">
           {run === waits && (
-            <p id={waitsId} className="px-3 py-1 text-label leading-5 text-ink">
+            <p id={waitsId} className="px-2 py-1 text-label leading-5 text-foreground">
               {`Changes nothing now. It waits for${waits.length > 1 ? ' one of these' : ''}:`}
             </p>
           )}
           {run.map(item => (
             <button key={item.label} type="button" role="menuitem" tabIndex={-1} aria-keyshortcuts={item.keys} onClick={item.run} className={ITEM}>
-              <span aria-hidden="true" className="flex shrink-0 text-ink-3 [&>svg]:h-3.5 [&>svg]:w-3.5">{item.icon}</span>
+              <span aria-hidden="true" className="flex shrink-0 text-muted-foreground [&>svg]:h-3.5 [&>svg]:w-3.5">{item.icon}</span>
               <span className="min-w-0 flex-1">{item.label}</span>
-              {item.keys && <kbd aria-hidden="true" className="pl-4 font-mono text-micro text-ink-3 [@media(pointer:coarse)]:hidden">{item.keys}</kbd>}
+              {item.keys && <kbd aria-hidden="true" className={cn(MENU_KEYS, '[@media(pointer:coarse)]:hidden')}>{item.keys}</kbd>}
             </button>
           ))}
         </div>

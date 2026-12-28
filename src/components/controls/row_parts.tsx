@@ -92,11 +92,11 @@ export function RowWas ({ shown, value, swatch = false, now, back }: RowWasProps
   const stood = from?.value ?? value
   if (stood === '' || stood === now) return null
   return (
-    <span aria-hidden="true" data-row-default="" className={cn('flex shrink-0 items-baseline gap-1.5 font-mono text-micro text-ink-3', from && 'mr-1')}>
+    <span aria-hidden="true" data-row-default="" className={cn('flex shrink-0 items-baseline gap-1.5 font-mono text-micro text-subtle-foreground', from && 'mr-1')}>
       {/* Cut letter by letter, so the name asks for no width where the row's own name needs it */}
       {from && <span className="line-clamp-1 max-w-[5rem] break-all font-sans">{from.name}</span>}
       {swatch
-        ? <span title={`${from ? from.name : 'Default'} ${stood}`} className="h-3.5 w-3.5 shrink-0 self-center border border-ink/40 forced-colors:[forced-color-adjust:none]" style={{ backgroundColor: stood }} />
+        ? <span title={`${from ? from.name : 'Default'} ${stood}`} className="h-3.5 w-3.5 shrink-0 self-center border border-foreground/40 forced-colors:[forced-color-adjust:none]" style={{ backgroundColor: stood }} />
         : <span className="whitespace-nowrap">{stood}</span>}
       {!from && <span>{'\u2192'}</span>}
     </span>
@@ -137,7 +137,7 @@ export function RowReset ({ name, only = false, back, ...own }: RowResetProps) {
       }}
       // A finger's target is the row's height, from the card's edge into the gap before the value: past the edge it would
       // give the card a sideways scroll
-      className="relative flex items-center justify-center text-ink-3 transition-colors duration-100 hover:text-ink focus-visible:-outline-offset-2
+      className="relative flex items-center justify-center text-subtle-foreground transition-colors duration-100 hover:text-foreground focus-visible:-outline-offset-2
         [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:inset-y-0 [@media(pointer:coarse)]:before:-left-3 [@media(pointer:coarse)]:before:right-0 [@media(pointer:coarse)]:before:content-['']"
     >
       <RotateCcw aria-hidden="true" className="h-3 w-3" strokeWidth={2} />

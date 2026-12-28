@@ -404,5 +404,5 @@ public/presets/                  # The built-in presets' stills (scripts/preset_
 
 ## License
 
-MIT. The fonts in `public/fonts` are under the SIL Open Font License; the Noto faces' copy of it is
-`public/fonts/noto-OFL.txt`.
+MIT. The fonts in `public/fonts` are under the SIL Open Font License; copies of it lie beside them: `noto-OFL.txt`,
+`oxanium-OFL.txt`, `jetbrains-mono-OFL.txt`.

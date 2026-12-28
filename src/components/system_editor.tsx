@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
+import { CHOSEN } from '@/components/ui/looks'
 import { cn, rgbToHex } from '../lib/utils'
 import { blackBodyLight } from '../lib/black_body'
 import { useOpenBody } from '../store/system_open'
@@ -27,7 +28,7 @@ import ColorPickerInput from './controls/color_picker_input'
 import { PopMenu } from './controls/pop_menu'
 import { SettingsGroup, SettingsRow } from './controls/settings_section'
 import SliderControl from './controls/slider_control'
-import ToggleButton from './controls/toggle_button'
+import { Button } from '@/components/ui/button'
 
 // The star system's list, edited with no JSON in sight (Star System). Its rules:
 //
@@ -179,23 +180,22 @@ const BodyRow = memo(function BodyRow ({ index, name, kind, depth, level, color,
         className={cn(
           'row w-full scroll-mt-[var(--settings-head)] text-left transition-colors duration-100 focus-visible:-outline-offset-2',
           opened
-            ? 'bg-ink text-carbon focus-visible:outline-carbon forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:[forced-color-adjust:none]'
-            : 'text-ink hover:bg-ink/[0.05]'
+            ? CHOSEN
+            : 'text-foreground hover:bg-foreground/[0.05]'
         )}
       >
         <span aria-hidden="true" />
-        <span className={cn('flex min-w-0 items-center gap-2 border-b px-0.5', opened ? 'border-ink' : 'border-rule')} style={{ paddingLeft: `${0.125 + Math.min(depth, DEEPEST) * INDENT}rem` }}>
+        <span className={cn('flex min-w-0 items-center gap-2 border-b border-border px-0.5')} style={{ paddingLeft: `${0.125 + Math.min(depth, DEEPEST) * INDENT}rem` }}>
           {/* The disc keeps its own color under forced colors: it is the value, not decoration */}
           <span aria-hidden="true" className="flex w-3 shrink-0 justify-center">
-            {/* On the row in inverse video it lies on a dark plate, or a white star would be a hollow circle there */}
-            <span className={cn('rounded-full border forced-colors:[forced-color-adjust:none]', DISC[kind], opened ? 'border-carbon ring-[3px] ring-carbon' : 'border-ink/40')} style={{ backgroundColor: into === '' ? color : 'transparent' }} />
+            <span className={cn('rounded-full border forced-colors:[forced-color-adjust:none]', DISC[kind], 'border-foreground/40')} style={{ backgroundColor: into === '' ? color : 'transparent' }} />
           </span>
-          <span className={cn('min-w-[3rem] flex-1 truncate text-label', opened ? 'font-medium' : into !== '' && 'text-ink-3')}>{name}</span>
+          <span className={cn('min-w-[3rem] flex-1 truncate text-label', opened ? 'font-medium' : into !== '' && 'text-subtle-foreground')}>{name}</span>
           {into === ''
-            ? <span className={cn('shrink-0 font-mono text-data tabular-nums', opened ? 'text-carbon' : 'text-ink-2')}>{stands !== '' ? stands : round === '' ? 'center' : `${passes ? 'passes at' : 'at'} ${closest}`}</span>
-            : <span className={cn('min-w-0 truncate text-micro', opened ? 'text-carbon' : 'text-ink-3')}>{`fell into ${into}`}</span>}
+            ? <span className={'shrink-0 font-mono text-data tabular-nums text-muted-foreground'}>{stands !== '' ? stands : round === '' ? 'center' : `${passes ? 'passes at' : 'at'} ${closest}`}</span>
+            : <span className={'min-w-0 truncate text-micro text-subtle-foreground'}>{`fell into ${into}`}</span>}
         </span>
-        <span aria-hidden="true" className={cn('flex items-center justify-center', opened ? 'text-carbon' : 'text-ink-3')}><Fold className="h-3.5 w-3.5" /></span>
+        <span aria-hidden="true" className={'flex items-center justify-center text-subtle-foreground'}><Fold className="h-3.5 w-3.5" /></span>
       </button>
     </li>
   )
@@ -213,15 +213,16 @@ interface ToolProps {
 // A button of the list. One with nothing to do now stays in its place and in reach, dim, and a press says why
 function Tool ({ does, why, onPress, children }: ToolProps) {
   return (
-    <ToggleButton
+    <Button
+      variant="outline"
       aria-label={why === undefined ? does : `${does}. Not now: ${why}`}
       aria-disabled={why !== undefined || undefined}
       title={why === undefined ? does : capital(why)}
       onClick={() => { if (why === undefined) onPress(); else sayOverScene(capital(why)) }}
-      className="h-7 min-w-0 flex-1 px-1.5 aria-disabled:border-rule aria-disabled:text-ink-3 aria-disabled:hover:border-rule aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-3 max-md:h-11"
+      className="min-w-0 flex-1 px-1.5 max-md:h-11"
     >
       {children}
-    </ToggleButton>
+    </Button>
   )
 }
 
@@ -350,10 +351,10 @@ const RoundRow = memo(function RoundRow ({ index, part }: { index: number, part:
         <PopMenu
           label={`${fieldName(body.name, part)}: ${value}`}
           items={items}
-          className="h-full w-auto max-w-[10rem] justify-end gap-1 rounded-none px-1 text-ink max-md:h-full max-md:w-auto"
+          className="h-full w-auto max-w-[10rem] justify-end gap-1 rounded-none px-1 text-foreground max-md:h-full max-md:w-auto"
         >
           <span data-row-value="" className="row-value truncate font-mono text-data font-medium">{value}</span>
-          <ChevronDown aria-hidden="true" className="h-3 w-3 shrink-0 text-ink-3" />
+          <ChevronDown aria-hidden="true" className="h-3 w-3 shrink-0 text-subtle-foreground" />
         </PopMenu>
       )}
     </SettingsRow>
@@ -374,10 +375,10 @@ const ChoiceRow = memo(function ChoiceRow ({ index, part }: { index: number, par
         <PopMenu
           label={`${fieldName(name, part)}: ${names[value]}`}
           items={items}
-          className="h-full w-auto max-w-[10rem] justify-end gap-1 rounded-none px-1 text-ink max-md:h-full max-md:w-auto"
+          className="h-full w-auto max-w-[10rem] justify-end gap-1 rounded-none px-1 text-foreground max-md:h-full max-md:w-auto"
         >
           <span data-row-value="" className="row-value truncate font-mono text-data font-medium">{names[value]}</span>
-          <ChevronDown aria-hidden="true" className="h-3 w-3 shrink-0 text-ink-3" />
+          <ChevronDown aria-hidden="true" className="h-3 w-3 shrink-0 text-subtle-foreground" />
         </PopMenu>
       )}
     </SettingsRow>
@@ -405,12 +406,12 @@ const NameRow = memo(function NameRow ({ index, part }: { index: number, part: '
     <div className="row min-w-0" data-part={part} data-hint={hint} data-hint-label={fieldName(name, part)}>
       <span aria-hidden="true" />
       <label
-        className="flex h-[1.625rem] min-w-0 items-center gap-3 border-b border-rule px-0.5 transition-colors duration-100 hover:bg-ink/[0.05] max-md:h-11
-          focus-within:bg-ink/[0.07] focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ink"
+        className="flex h-[1.625rem] min-w-0 items-center gap-3 border-b border-border px-0.5 transition-colors duration-100 hover:bg-foreground/[0.05] max-md:h-11
+          focus-within:bg-muted/50 focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring"
       >
         {taken
-          ? <span role="alert" className="shrink-0 text-micro text-danger">Name taken: type another</span>
-          : <span data-row-name="" className="shrink-0 text-label text-ink/90">{label}</span>}
+          ? <span role="alert" className="shrink-0 text-micro text-destructive">Name taken: type another</span>
+          : <span data-row-name="" className="shrink-0 text-label text-foreground">{label}</span>}
         <input
           type="text"
           value={draft}
@@ -434,7 +435,7 @@ const NameRow = memo(function NameRow ({ index, part }: { index: number, part: '
               else event.currentTarget.closest<HTMLElement>('[data-card]')?.focus()
             }
           }}
-          className={cn('min-w-0 flex-1 bg-transparent text-right text-label font-medium [outline:none]', taken ? 'text-danger' : 'text-ink')}
+          className={cn('min-w-0 flex-1 bg-transparent text-right text-label font-medium [outline:none]', taken ? 'text-destructive' : 'text-foreground')}
         />
       </label>
       <span aria-hidden="true" />
@@ -448,7 +449,7 @@ const BodyLife = memo(function BodyLife ({ index }: { index: number }) {
     const body = readStarSystem(state.starSystem)[index]
     return body ? bodyLife(body, lifeOf(state), state.companionSize) : ''
   })
-  return <p title={text} className="box-content line-clamp-2 min-h-8 px-[1.625rem] pb-1 pt-0.5 text-micro leading-4 text-ink-2">{text}</p>
+  return <p title={text} className="box-content line-clamp-2 min-h-8 px-[1.625rem] pb-1 pt-0.5 text-micro leading-4 text-muted-foreground">{text}</p>
 })
 
 function FieldRow ({ index, part }: { index: number, part: SystemKey }) {
@@ -674,16 +675,16 @@ function SystemEditor ({ shown }: { shown: boolean }) {
     // A row of the editor is marked by its own field's default, never by the list's that holds it (index.css, --shift)
     <div ref={rootRef} className="[--shift:initial]" onPointerDownCapture={() => { pressed = true }}>
       {bodies.length === 0
-        ? <p className="px-[1.625rem] py-2 text-micro leading-4 text-ink-3">None yet. Add a star or a planet, or turn Star System on above to start from a ready-made system.</p>
+        ? <p className="px-[1.625rem] py-2 text-micro leading-4 text-subtle-foreground">None yet. Add a star or a planet, or turn Star System on above to start from a ready-made system.</p>
         : (
           <ul role="tree" aria-label={held ? `Bodies round the ${centre}` : 'Bodies'} onKeyDown={handleKeys} onFocus={event => setStop(Number((event.target as HTMLElement).dataset.body ?? -1))}>
             {/* What the first of them go round, where that is no body of the list */}
             {held && !central && (
               <li role="none" aria-hidden="true" className="row">
                 <span />
-                <span className="flex min-w-0 items-center gap-2 border-b border-rule px-0.5">
-                  <span className="flex w-3 shrink-0 justify-center"><span className="h-3 w-3 rounded-full border border-ink-2 bg-carbon" /></span>
-                  <span className="truncate text-label text-ink-2">{capital(centre)}</span>
+                <span className="flex min-w-0 items-center gap-2 border-b border-border px-0.5">
+                  <span className="flex w-3 shrink-0 justify-center"><span className="h-3 w-3 rounded-full border border-muted-foreground bg-background" /></span>
+                  <span className="truncate text-label text-muted-foreground">{capital(centre)}</span>
                 </span>
                 <span />
               </li>
@@ -734,7 +735,7 @@ function SystemEditor ({ shown }: { shown: boolean }) {
       </div>
 
       {/* Built once and kept, so opening a body builds nothing while the scene runs */}
-      <div ref={fieldsRef} role="group" aria-label={opened < 0 ? undefined : bodies[opened].name} hidden={opened < 0} data-body-fields="" className="mt-3 scroll-mt-[var(--settings-head)] border-t border-rule-strong">
+      <div ref={fieldsRef} role="group" aria-label={opened < 0 ? undefined : bodies[opened].name} hidden={opened < 0} data-body-fields="" className="mt-3 scroll-mt-[var(--settings-head)] border-t border-input">
         <Fields index={opened} />
       </div>
     </div>

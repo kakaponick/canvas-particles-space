@@ -3,7 +3,7 @@ import { useLate } from '../../hooks/use_late'
 import NotLoaded from '../controls/not_loaded'
 import { Spinner } from '../controls/pending'
 
-const LINE = 'flex min-h-9 items-center gap-2 pl-[1.625rem] pr-1.5 text-micro text-ink-2'
+const LINE = 'flex min-h-9 items-center gap-2 pl-[1.625rem] pr-1.5 text-micro text-muted-foreground'
 
 function Loading ({ label }: { label: string }) {
   const late = useLate(true)
@@ -72,7 +72,7 @@ function LatePart ({ load, loading, what }: LatePartProps) {
               setTries(tries + 1)
             }}
             wordsClass="flex-1 py-1 leading-4"
-            buttonClass="h-6 max-md:h-11 [@media(pointer:coarse)]:h-11"
+            buttonClass="text-micro max-md:h-11"
           />
         </div>
       }

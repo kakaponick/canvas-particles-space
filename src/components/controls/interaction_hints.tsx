@@ -241,7 +241,7 @@ function InteractionHints () {
         // picture; the plate is as wide as its words. It gives way at once to what is said in its place, so
         // the two never show through one another, and leaves slowly otherwise
         className={`fixed bottom-20 sm:bottom-8 left-[calc(50%_+_(var(--dock-left)_-_var(--dock-right))_/_2)] -translate-x-1/2 z-30 flex w-max max-w-[min(84vw,calc(100vw_-_var(--dock-left)_-_var(--dock-right)_-_2rem),40rem)] flex-wrap justify-center gap-x-5
-          rounded-sm bg-carbon/75 px-3 py-0.5 forced-colors:bg-[Canvas] text-label leading-6 text-ink
+          rounded-sm bg-background/75 px-3 py-0.5 forced-colors:bg-[Canvas] text-label leading-6 text-foreground
           pointer-events-none transition-opacity ease-out ${waiting ? 'opacity-0 duration-200' : lineShown ? (pointed ? 'opacity-100 duration-150' : 'opacity-100 duration-700 delay-500') : confirming || saying ? 'opacity-0 duration-100' : 'opacity-0 duration-700'}`}
       >
         {/* A line breaks between phrases, never inside one, and the gap alone parts them, so no separator is
@@ -254,7 +254,7 @@ function InteractionHints () {
             aria-keyshortcuts="?"
             onClick={event => toggleControls(event.currentTarget)}
             // A finger's target reaches past the words
-            className={`relative whitespace-nowrap text-ink underline decoration-ink-3 decoration-1 underline-offset-[3px] transition-colors duration-100 hover:decoration-ink
+            className={`relative whitespace-nowrap text-foreground underline decoration-subtle-foreground decoration-1 underline-offset-[3px] transition-colors duration-100 hover:decoration-foreground
               [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-x-2 [@media(pointer:coarse)]:before:-inset-y-2.5 [@media(pointer:coarse)]:before:content-[''] ${lineShown ? 'pointer-events-auto' : ''}`}
           >
             {isTouchScreen ? CONTROLS_TITLE : `? for ${CONTROLS_TITLE.toLowerCase()}`}
@@ -269,14 +269,14 @@ function InteractionHints () {
         ref={sayRef}
         aria-hidden="true"
         data-raised={waiting ? '' : undefined}
-        className={`fixed ${waiting ? 'bottom-32 sm:bottom-[4.75rem]' : 'bottom-20 sm:bottom-8'} left-[calc(50%_+_(var(--dock-left)_-_var(--dock-right))_/_2)] -translate-x-1/2 z-30 flex w-max max-w-[min(84vw,calc(100vw_-_var(--dock-left)_-_var(--dock-right)_-_2rem))] flex-wrap items-center justify-center gap-x-2 break-words rounded-sm border border-rule-strong bg-carbon/85 px-3 py-1
-          text-label leading-6 text-ink pointer-events-none transition-opacity ${sayable && (confirming || saying) ? 'opacity-100 duration-100' : 'opacity-0 duration-300'}`}
+        className={`fixed ${waiting ? 'bottom-32 sm:bottom-[4.75rem]' : 'bottom-20 sm:bottom-8'} left-[calc(50%_+_(var(--dock-left)_-_var(--dock-right))_/_2)] -translate-x-1/2 z-30 flex w-max max-w-[min(84vw,calc(100vw_-_var(--dock-left)_-_var(--dock-right)_-_2rem))] flex-wrap items-center justify-center gap-x-2 break-words rounded-sm border border-input bg-background/85 px-3 py-1
+          text-label leading-6 text-foreground pointer-events-none transition-opacity ${sayable && (confirming || saying) ? 'opacity-100 duration-100' : 'opacity-0 duration-300'}`}
       >
-        {spokeOfHole.current && <span className={`h-2 w-2 rounded-full border border-ink ${following ? 'bg-ink' : 'bg-transparent'}`} />}
+        {spokeOfHole.current && <span className={`h-2 w-2 rounded-full border border-foreground ${following ? 'bg-primary' : 'bg-transparent'}`} />}
         {/* What the hand moves now speaks over the switch it made before */}
         <span className="min-w-0">{spokeOfHole.current ? holeSaid : said}</span>
         {!spokeOfHole.current && saidValue !== '' && (isNote(saidValue)
-          ? <span className="text-ink-2">{saidValue}</span>
+          ? <span className="text-muted-foreground">{saidValue}</span>
           : <span className="font-mono text-data font-medium tabular-nums">{saidValue}</span>)}
       </p>
       {/* A value the hand moved is the pointer's own word; the keys tell a screen reader theirs (the scene's status) */}

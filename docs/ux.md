@@ -142,7 +142,7 @@ A narrow screen is one under 48rem, 768 px at the usual text size: large text ma
   value as its row writes it (`setting_entry.ts`: its unit or none, a word the row shows, `2e14` for a power
   of ten); a number past an end is taken as the end, and the scene says so. Enter or leaving takes it,
   Escape drops it, the arrows step it; on Enter, text that is no value keeps the field open, edged in
-  `danger`, and the row says its range where its name stands ("Type {min} to {max}", `role="alert"`).
+  `destructive`, and the row says its range where its name stands ("Type {min} to {max}", `role="alert"`).
 - **A choice is a list and a two-state number a switch** (`setting_slider.tsx`): a spec with `options` names
   the option chosen and opens them all; one of the unit `switch` is the row's switch.
 - **The wheel turns the slider in focus** under the pointer, any with Shift or Alt; a scroll under way goes on

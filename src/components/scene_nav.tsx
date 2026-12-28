@@ -223,7 +223,7 @@ function Gizmo () {
       onPointerUp={() => { press.current = null }}
       onPointerCancel={() => { press.current = null }}
       onLostPointerCapture={() => { press.current = null }}
-      className="nav-gizmo relative cursor-grab touch-none select-none border border-rule-strong bg-carbon/85 active:cursor-grabbing"
+      className="nav-gizmo relative cursor-grab touch-none select-none border border-input bg-background/85 active:cursor-grabbing"
     >
       <svg aria-hidden="true" className="nav-gizmo-art pointer-events-none absolute inset-0 size-full overflow-visible">
         {ENDS.slice(0, MAIN_ENDS).map((end, index) => (
@@ -248,11 +248,11 @@ function Gizmo () {
           >
             {main
               ? (
-                <span aria-hidden="true" className="nav-end-main flex size-4 items-center justify-center rounded-full bg-ink-2 text-[0.625rem] font-bold leading-none text-carbon transition-colors duration-100 group-hover/end:bg-ink">
+                <span aria-hidden="true" className="nav-end-main flex size-4 items-center justify-center rounded-full bg-muted-foreground text-[0.625rem] font-bold leading-none text-primary-foreground transition-colors duration-100 group-hover/end:bg-primary">
                   {end.letter}
                 </span>
               )
-              : <span aria-hidden="true" className="nav-end-far size-3 rounded-full border-[1.5px] border-ink-2 bg-carbon transition-colors duration-100 group-hover/end:border-ink group-hover/end:bg-ink/40" />}
+              : <span aria-hidden="true" className="nav-end-far size-3 rounded-full border-[1.5px] border-muted-foreground bg-background transition-colors duration-100 group-hover/end:border-foreground group-hover/end:bg-foreground/40" />}
           </button>
         )
       })}
@@ -261,8 +261,8 @@ function Gizmo () {
 }
 
 const BUTTON = cn(
-  'relative flex size-8 items-center justify-center text-ink-2 transition-colors duration-100 hover:bg-ink/10 hover:text-ink',
-  'focus-visible:-outline-offset-2 aria-pressed:bg-ink/15 aria-pressed:text-ink aria-disabled:cursor-default aria-disabled:text-ink-3 aria-disabled:hover:bg-transparent',
+  'relative flex size-8 items-center justify-center text-muted-foreground transition-colors duration-100 hover:bg-muted hover:text-foreground',
+  'focus-visible:-outline-offset-2 aria-pressed:bg-muted aria-pressed:text-foreground aria-disabled:cursor-default aria-disabled:text-subtle-foreground aria-disabled:hover:bg-transparent',
   // Forced colours would keep the system's ink on a painted pressed ground: pressed takes the selection's pair, so its
   // face reads
   'forced-colors:aria-pressed:[forced-color-adjust:none] forced-colors:aria-pressed:bg-[Highlight] forced-colors:aria-pressed:text-[HighlightText] forced-colors:aria-disabled:text-[GrayText]',
@@ -311,7 +311,7 @@ function Step ({ area, label, title, keys, yaw, pitch, children }: { area: strin
       title={title}
       onClick={() => turn(yaw * uprightAt(useParticleStore.getState().cameraPitch), pitch)}
       style={{ gridArea: area }}
-      className="nav-step flex size-6 items-center justify-center place-self-center border border-rule-strong bg-carbon/85 text-ink-2 transition-colors duration-100 hover:text-ink focus-visible:outline-offset-0
+      className="nav-step flex size-6 items-center justify-center place-self-center border border-input bg-background/85 text-muted-foreground transition-colors duration-100 hover:text-foreground focus-visible:outline-offset-0
         max-md:size-11 [@media(pointer:coarse)]:size-11"
     >
       {children}
@@ -335,7 +335,7 @@ function ZoomFactor () {
       if (state.cameraZoom !== previous.cameraZoom) write(state.cameraZoom)
     })
   }, [])
-  return <span ref={ref} aria-hidden="true" className="pointer-events-none absolute right-full top-1/2 mr-2 -translate-y-1/2 whitespace-nowrap rounded-sm bg-carbon/75 px-1.5 font-mono text-data font-medium tabular-nums text-ink forced-colors:bg-[Canvas]" />
+  return <span ref={ref} aria-hidden="true" className="pointer-events-none absolute right-full top-1/2 mr-2 -translate-y-1/2 whitespace-nowrap rounded-sm bg-background/75 px-1.5 font-mono text-data font-medium tabular-nums text-foreground forced-colors:bg-[Canvas]" />
 }
 
 function SceneNav () {
@@ -394,7 +394,7 @@ function SceneNav () {
           <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
         </Step>
       </div>
-      <div className="nav-strip border border-rule-strong bg-carbon/85">
+      <div className="nav-strip border border-input bg-background/85">
         <div className="nav-group">
           <NavButton
             label={`${capital(name)} follows the pointer`}
@@ -468,7 +468,7 @@ function SceneNav () {
           aria-label={more ? 'Fewer controls of the camera' : 'More controls of the camera'}
           title={more ? 'Fold the steps, the zoom and the views away' : `The steps of a turn, the zoom, framing the ${name} and the views before`}
           onClick={() => setMore(!more)}
-          className="nav-more h-11 w-full items-center justify-center border-t border-rule-strong text-ink-2"
+          className="nav-more h-11 w-full items-center justify-center border-t border-input text-muted-foreground"
         >
           {more
             ? <ChevronsUp aria-hidden="true" className={ICON} strokeWidth={1.75} />

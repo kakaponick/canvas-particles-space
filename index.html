@@ -7,7 +7,7 @@
     <title>Gravitational Lensing Particle Simulator 🌀</title>
     <meta name="description" content="An interactive black hole: particles fly through space and gravity bends their light. Scriptable for AI agents and from the console through window.space, with ?agent in the address." />
     <meta name="theme-color" content="#000000" />
-    <link rel="preload" href="/fonts/noto-sans-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/oxanium-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/fonts/unbounded-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
     <style>
       html, body { background: #000; }
@@ -30,24 +30,24 @@
       .js .scene-loading {
         position: fixed; left: 0; right: 0; top: calc(50% - 20px); z-index: 20; display: flex; flex-direction: column;
         align-items: center; gap: 18px; padding: 0 8vw; pointer-events: none; text-align: center;
-        color: #e9e7e2; font: 13px/1.7 'Noto Sans', system-ui, sans-serif;
+        color: #fafafa; font: 13px/1.7 'Oxanium', 'Noto Sans', system-ui, sans-serif;
         font-variant-numeric: tabular-nums; transition: opacity 0.6s ease-out;
       }
       .scene-loading[data-done] { opacity: 0; }
       .scene-loading p { margin: 0; }
-      .scene-loading > div:last-of-type { padding: 2px 10px; border-radius: 2px; background: rgba(11, 11, 11, 0.75); }
+      .scene-loading > div:last-of-type { padding: 2px 10px; background: rgba(9, 9, 11, 0.75); }
       .scene-loading-head { font-weight: 600; }
-      .scene-loading-more { color: #a9a7a2; font-size: 12px; }
+      .scene-loading-more { color: #9f9fa9; font-size: 12px; }
       .scene-loading-ring {
         width: 40px; height: 40px; border-radius: 50%;
-        background: conic-gradient(from 0deg, rgba(233, 231, 226, 0) 0turn, rgba(233, 231, 226, 0.15) 0.55turn, #e9e7e2 1turn);
+        background: conic-gradient(from 0deg, rgba(250, 250, 250, 0) 0turn, rgba(250, 250, 250, 0.15) 0.55turn, #fafafa 1turn);
         -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
         mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
         animation: scene-loading-turn 1.4s linear infinite;
       }
       @keyframes scene-loading-turn { to { transform: rotate(1turn); } }
       @media (prefers-reduced-motion: reduce) {
-        .scene-loading-ring { animation: none; background: rgba(233, 231, 226, 0.6); }
+        .scene-loading-ring { animation: none; background: rgba(250, 250, 250, 0.6); }
       }
     </style>
     <script>document.documentElement.classList.add('js')</script>

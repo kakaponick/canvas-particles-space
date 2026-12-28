@@ -3,6 +3,8 @@ import {
   type KeyboardEvent as ReactKeyboardEvent, type RefObject
 } from 'react'
 import { ArrowLeft, Bookmark, ChevronDown, Clapperboard, Ellipsis, ListRestart, Maximize, Menu, Minimize, Redo2, Undo2 } from 'lucide-react'
+import { Kbd } from '@/components/ui/kbd'
+import { SwitchMark } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 import { useChangesFrom, useCountedFrom, useFilmInHand } from '../../hooks/use_changes'
 import { NARROW, useNarrow } from '../../hooks/use_narrow'
@@ -54,11 +56,11 @@ const FAMILY_HOLDS = [
 
 // The system's own pair, kept as written: left to the browser, its backplate would stand black under the label
 const FORCED = 'forced-colors:aria-expanded:bg-[Highlight] forced-colors:aria-expanded:text-[HighlightText] forced-colors:aria-expanded:[forced-color-adjust:none] forced-colors:aria-expanded:focus-visible:outline-[color:HighlightText]'
-// The button of an open menu: inverse
-const OPEN = cn('aria-expanded:bg-ink aria-expanded:text-carbon aria-expanded:focus-visible:outline-carbon', FORCED)
-// The button of a card that stands, for hours maybe: lit and underlined, no white block beside the picture
-const STANDS = cn('aria-expanded:bg-ink/10 aria-expanded:text-ink aria-expanded:shadow-[inset_0_-2px_0_0_theme(colors.ink)]', FORCED)
-const BAR_BUTTON = 'flex h-full shrink-0 items-center gap-1.5 px-2.5 text-label text-ink-2 transition-colors duration-100 hover:bg-ink/10 hover:text-ink focus-visible:-outline-offset-2'
+// The button of an open menu
+const OPEN = cn('aria-expanded:bg-muted aria-expanded:text-foreground', FORCED)
+// The button of a card that stands: a line under it too, as under a tab
+const STANDS = cn('aria-expanded:bg-muted aria-expanded:text-foreground aria-expanded:shadow-[inset_0_-2px_0_0_theme(colors.foreground)]', FORCED)
+const BAR_BUTTON = 'flex h-full shrink-0 items-center gap-1.5 px-2.5 text-label text-muted-foreground transition-colors duration-100 hover:bg-muted hover:text-foreground focus-visible:-outline-offset-2'
 // Its width in pixels, a finger's under 48rem and under a finger: in rem, text set large pushed the bar's last
 // tools past the screen's edge
 const TOOL_BUTTON = cn(BAR_BUTTON, 'w-[40px] justify-center px-0 max-md:w-[44px] [@media(pointer:coarse)]:w-[44px]')
@@ -67,8 +69,8 @@ const nameTool = (named: boolean, more = '') => cn(named
   ? cn(BAR_BUTTON, 'max-md:w-[44px] max-md:justify-center max-md:px-0 [@media(pointer:coarse)]:min-w-[44px] [@media(pointer:coarse)]:justify-center')
   : TOOL_BUTTON, 'relative', more)
 // The tools of one purpose, a rule before them
-const TOOLS = 'flex h-full items-stretch border-l border-rule-strong'
-const QUIET = 'aria-disabled:text-ink-3 aria-disabled:hover:bg-transparent'
+const TOOLS = 'flex h-full items-stretch border-l border-input'
+const QUIET = 'aria-disabled:text-subtle-foreground aria-disabled:hover:bg-transparent'
 
 const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
 
@@ -135,7 +137,7 @@ function PresetWord () {
   if (ofFilm) return <span className="min-w-0 flex-1" />
   return (
     <span className="flex min-w-0 flex-1">
-      <span data-preset-word="" className="truncate text-micro text-ink-2 md:hidden">{changed ? `${name} · changed` : name}</span>
+      <span data-preset-word="" className="truncate text-micro text-muted-foreground md:hidden">{changed ? `${name} · changed` : name}</span>
     </span>
   )
 }
@@ -152,7 +154,7 @@ function MenuRow ({ category, onOpen }: { category: SettingsCategory, onOpen: (i
   const inert = useTurnInert(category)
   const waits = !turned || inert === undefined ? '' : `\nDraws nothing now: waits for ${waitsFor(inert)}`
   return (
-    <li role="none" className={cn('flex h-7 items-stretch max-md:h-11 [@media(pointer:coarse)]:h-11', category.apart && 'mt-1 box-content border-t border-rule pt-1')}>
+    <li role="none" className={cn('flex h-7 items-stretch max-md:h-11 [@media(pointer:coarse)]:h-11', category.apart && '-mx-1 mt-1 box-content border-t border-border px-1 pt-1')}>
       <button
         type="button"
         role="menuitem"
@@ -170,15 +172,15 @@ function MenuRow ({ category, onOpen }: { category: SettingsCategory, onOpen: (i
           flipCategory(category)
         }}
         className={cn(
-          'flex min-w-0 flex-1 items-center gap-2 pl-2.5 pr-1 text-left text-label transition-colors duration-100 hover:bg-ink/10 focus-visible:-outline-offset-2',
-          turned === false || word || waits ? 'text-ink-2' : 'text-ink'
+          'flex min-w-0 flex-1 items-center gap-2 pl-2 pr-1 text-left text-label transition-colors duration-100 hover:bg-muted focus-visible:-outline-offset-2',
+          turned === false || word || waits ? 'text-muted-foreground' : 'text-foreground'
         )}
       >
         <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
         {/* Underlined while its card stands, as the bar's button of a standing card is */}
-        <span className={cn('truncate', id === 'presets' ? 'shrink-0' : 'min-w-0 flex-1', shown && 'leading-5 underline decoration-ink decoration-1 underline-offset-[3px]')}>{title}</span>
+        <span className={cn('truncate', id === 'presets' ? 'shrink-0' : 'min-w-0 flex-1', shown && 'leading-5 underline decoration-foreground decoration-1 underline-offset-[3px]')}>{title}</span>
         {id === 'presets' && <PresetWord />}
-        <span aria-hidden="true" className="w-[2ch] shrink-0 text-right font-mono text-micro tabular-nums text-ink-2">{changed > 0 ? changed : ''}</span>
+        <span aria-hidden="true" className="w-[2ch] shrink-0 text-right font-mono text-micro tabular-nums text-muted-foreground">{changed > 0 ? changed : ''}</span>
         <span className="sr-only">{`${turned === null && word ? `, ${word}` : ''}${turned === null ? '' : turned && !waits ? ', drawn' : ', not drawn'}${changed > 0 ? `, ${changed} changed` : ''}${shown ? ', open' : ''}`}</span>
       </button>
       <span className="flex w-14 shrink-0 items-center justify-end">
@@ -192,25 +194,13 @@ function MenuRow ({ category, onOpen }: { category: SettingsCategory, onOpen: (i
               aria-label={`Draw ${title}`}
               title={turned ? `Turn off ${title}` : `Turn on ${title}`}
               onClick={() => flipCategory(category)}
-              className="group/switch flex h-full w-full items-center justify-end pr-2.5 focus-visible:-outline-offset-2"
+              className="group/switch flex h-full w-full items-center justify-end pr-2 focus-visible:-outline-offset-2"
             >
-              <span
-                className={cn(
-                  'relative block h-4 w-7 rounded-full border transition-colors duration-150 motion-reduce:transition-none forced-colors:border-[ButtonText]',
-                  turned ? 'border-ink bg-ink forced-colors:bg-[Highlight]' : 'border-ink-3 bg-transparent group-hover/switch:border-ink-2'
-                )}
-              >
-                <span
-                  className={cn(
-                    'absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full transition-[left] duration-150 motion-reduce:transition-none forced-colors:bg-[ButtonText]',
-                    turned ? 'left-[0.875rem] bg-carbon' : 'left-0.5 bg-ink-3 group-hover/switch:bg-ink-2'
-                  )}
-                />
-              </span>
+              <SwitchMark on={turned} />
             </button>
           )
           // No on and off (a paused scene, a neutral grade): the word, where a switch would stand
-          : word !== '' && <span aria-hidden="true" className="pr-2.5 font-mono text-micro text-ink-2">{word}</span>}
+          : word !== '' && <span aria-hidden="true" className="pr-2 font-mono text-micro text-muted-foreground">{word}</span>}
       </span>
     </li>
   )
@@ -391,7 +381,7 @@ function Families () {
             onLeave={unrest}
           />
           {open === index && (
-            <ul role="menu" aria-label={FAMILIES[index]} onPointerEnter={unrest} className="scroll-quiet absolute left-0 top-full z-[59] max-h-[calc(100dvh-var(--bar))] [scrollbar-gutter:auto] w-64 border border-t-0 border-rule-strong bg-surface py-1">
+            <ul role="menu" aria-label={FAMILIES[index]} onPointerEnter={unrest} className="scroll-quiet absolute left-0 top-full z-[59] max-h-[calc(100dvh-var(--bar))] [scrollbar-gutter:auto] w-64 border border-t-0 border-input bg-popover p-1 py-1">
               {run.map(category => (
                 <MenuRow
                   key={category.id}
@@ -473,11 +463,11 @@ function AllFamilies ({ named }: { named: boolean }) {
           aria-label="Categories of settings"
           onKeyDown={handleKey}
           // Under its button; across the whole of a narrow screen
-          className="scroll-quiet absolute left-0 top-full z-[59] max-h-[calc(100dvh-var(--bar))] w-72 border border-t-0 border-rule-strong bg-surface pb-2 max-md:fixed max-md:inset-x-0 max-md:top-[var(--bar)] max-md:w-auto max-md:border-x-0"
+          className="scroll-quiet absolute left-0 top-full z-[59] max-h-[calc(100dvh-var(--bar))] w-72 border border-t-0 border-input bg-popover p-1 max-md:fixed max-md:inset-x-0 max-md:top-[var(--bar)] max-md:w-auto max-md:border-x-0"
         >
           {SETTINGS_CATEGORY_RUNS.map((run, index) => (
             <div key={index} role="group" aria-label={FAMILIES[index]}>
-              <p aria-hidden="true" className="flex h-7 items-end px-2.5 text-micro font-medium text-ink-2">{FAMILIES[index]}</p>
+              <p aria-hidden="true" className="flex h-6 items-end px-2 text-micro font-medium text-muted-foreground">{FAMILIES[index]}</p>
               <ul role="none">
                 {run.map(category => <MenuRow key={category.id} category={category} onOpen={(id) => { setOpen(false); useWorkspace.getState().show(id, undefined, buttonRef.current) }} />)}
               </ul>
@@ -521,11 +511,10 @@ const SHIFT_SIGN = { up: '▴', down: '▾', moved: '▪' } as const
 
 // What a result says at its right end: a setting its value, with the sign of the way it stands off its
 // default, and where it lives; a category, a preset and a command what they are, a command its key
-function HitFacts ({ hit, active }: { hit: Hit, active: boolean }) {
-  const quiet = active ? 'text-carbon/75' : 'text-ink-2'
+function HitFacts ({ hit }: { hit: Hit }) {
   if (hit.kind !== 'setting') {
     return (
-      <span className={cn('shrink-0 truncate text-micro', quiet)}>
+      <span className={'shrink-0 truncate text-micro text-muted-foreground'}>
         {hit.kind === 'category' ? 'Category' : hit.kind === 'preset' ? 'Preset' : hit.kind === 'film' ? hit.scene ? `Scene · ${hit.scene.of}` : 'Film' : hit.command.keys ? keysOrTouch(`Command · ${hit.command.keys}`, 'Command') : 'Command'}
       </span>
     )
@@ -536,13 +525,13 @@ function HitFacts ({ hit, active }: { hit: Hit, active: boolean }) {
   return (
     <>
       {value !== '' && (
-        <span data-changed={!active && shift ? shift : undefined} className={cn('row-value shrink-0 font-mono text-data tabular-nums', shift && 'font-semibold', active && 'text-carbon')}>
+        <span data-changed={shift ?? undefined} className={cn('row-value shrink-0 font-mono text-data tabular-nums', shift && 'font-semibold')}>
           {shift && <span aria-hidden="true">{`${SHIFT_SIGN[shift]} `}</span>}
           {value}
           {shift && <span className="sr-only">, changed</span>}
         </span>
       )}
-      <FoundIn active={active}>{placeOf(hit)}</FoundIn>
+      <FoundIn>{placeOf(hit)}</FoundIn>
     </>
   )
 }
@@ -557,7 +546,7 @@ const paletteLine = (hit: Hit): FindLine => ({
   name: hitName(hit),
   kind: hit.kind,
   title: hit.kind === 'setting' ? hit.hint : hit.kind === 'preset' || hit.kind === 'film' ? hit.description : undefined,
-  facts: active => <HitFacts hit={hit} active={active} />
+  facts: () => <HitFacts hit={hit} />
 })
 // Before a word is typed: the settings the hand moved last, to come back to one without its name or its family. One
 // that is its category's switch is found as the category
@@ -605,7 +594,7 @@ function Palette () {
       marks={PALETTE_MARKS}
       // Short of room, it gives way before the scene's name does. Under 48rem the buttons beside it leave it none for
       // what is typed: it lies over the bar while it holds the focus, and gives the bar back after
-      className="h-full w-60 min-w-40 shrink-[4] border-r border-rule-strong max-md:w-auto max-md:min-w-0 max-md:flex-1 max-md:focus-within:absolute max-md:focus-within:inset-0 max-md:focus-within:z-[1] max-md:focus-within:border-r-0 max-md:focus-within:bg-surface"
+      className="h-full w-60 min-w-40 shrink-[4] border-r border-input max-md:w-auto max-md:min-w-0 max-md:flex-1 max-md:focus-within:absolute max-md:focus-within:inset-0 max-md:focus-within:z-[1] max-md:focus-within:border-r-0 max-md:focus-within:bg-card"
       fieldClassName="pl-3 pr-2"
       listClassName="max-h-[min(26rem,calc(100dvh-var(--bar)-1rem))] max-w-[100vw] border-t-0"
     />
@@ -671,9 +660,9 @@ function History () {
 function Count ({ count, named, wide = false }: { count: number, named: boolean, wide?: boolean }) {
   return (
     <>
-      {named && <span aria-hidden="true" className={cn('text-left font-mono text-micro tabular-nums max-md:hidden', wide ? 'w-[3ch]' : 'w-[2ch]', count === 0 && 'text-ink-3 forced-colors:text-current')}>{count}</span>}
+      {named && <span aria-hidden="true" className={cn('text-left font-mono text-micro tabular-nums max-md:hidden', wide ? 'w-[3ch]' : 'w-[2ch]', count === 0 && 'text-subtle-foreground forced-colors:text-current')}>{count}</span>}
       {count > 0 && (
-        <span aria-hidden="true" className={cn('absolute right-0.5 top-1 min-w-4 rounded-full bg-ink px-1 text-center font-mono text-[0.625rem] font-semibold leading-4 text-carbon', named && 'md:hidden')}>{count}</span>
+        <span aria-hidden="true" className={cn('absolute right-0.5 top-1 min-w-4 rounded-full bg-primary px-1 text-center font-mono text-[0.625rem] font-semibold leading-4 text-primary-foreground', named && 'md:hidden')}>{count}</span>
       )}
     </>
   )
@@ -735,7 +724,7 @@ function BenchButton ({ named }: { named: boolean }) {
         event.preventDefault()
         useWorkspace.getState().pin(key)
       }}
-      className={cn(nameTool(named, STANDS), carrying && 'outline-dashed outline-1 -outline-offset-2 outline-ink', over && 'bg-ink/25 text-ink')}
+      className={cn(nameTool(named, STANDS), carrying && 'outline-dashed outline-1 -outline-offset-2 outline-ring', over && 'bg-muted text-foreground')}
     >
       <Bookmark aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
       {named && <span className="max-md:hidden">Bench</span>}
@@ -809,11 +798,11 @@ function PresetInUse ({ tight }: { tight: boolean }) {
         ? withKeys(`Showing ${comparing} as saved. Bring your settings back`, '\\')
         : `${name}${changed ? ', changed since it was applied' : ''}\n${shown ? 'Close the presets' : `Presets: take another scene${changed ? ' or save this one' : ''}`}`}
       onClick={(event) => { if (held) compare(); else toggleCard('presets', event.currentTarget, 'left') }}
-      className={cn(BAR_BUTTON, STANDS, 'w-52 shrink border-r border-rule-strong pl-3 max-md:hidden', tight ? 'min-w-32' : 'min-w-40', held && 'text-ink outline outline-1 -outline-offset-1 outline-ink focus-visible:outline-2')}
+      className={cn(BAR_BUTTON, STANDS, 'w-52 shrink border-r border-input pl-3 max-md:hidden', tight ? 'min-w-32' : 'min-w-40', held && 'text-foreground outline outline-1 -outline-offset-1 outline-ring focus-visible:outline-2')}
     >
-      <span className={cn('truncate font-medium', !held && 'text-ink')}>{held ? `As saved: ${comparing}` : name}</span>
+      <span className={cn('truncate font-medium', !held && 'text-foreground')}>{held ? `As saved: ${comparing}` : name}</span>
       {held
-        ? <kbd aria-hidden="true" className="ml-auto flex h-5 w-5 shrink-0 items-center justify-center border border-rule-strong font-mono text-micro [@media(pointer:coarse)]:hidden">\</kbd>
+        ? <Kbd aria-hidden="true" className="ml-auto shrink-0 [@media(pointer:coarse)]:hidden">\</Kbd>
         : (
           <>
             {changed && <span aria-hidden="true" data-shift="moved" className="row-pip shrink-0 [--shift:currentColor]" />}
@@ -832,7 +821,7 @@ function FilmOnShow ({ tight }: { tight: boolean }) {
   const { name } = usePresetInUse()
   const shown = useCardShown(FILMS_CARD)
   return (
-    <div data-film-on-show="" className={cn('flex w-52 shrink border-r border-rule-strong max-md:w-auto max-md:shrink-0', tight ? 'md:min-w-32' : 'md:min-w-40')}>
+    <div data-film-on-show="" className={cn('flex w-52 shrink border-r border-input max-md:w-auto max-md:shrink-0', tight ? 'md:min-w-32' : 'md:min-w-40')}>
       <button
         type="button"
         data-back-to-scene=""
@@ -840,7 +829,7 @@ function FilmOnShow ({ tight }: { tight: boolean }) {
         aria-keyshortcuts="Q"
         title={withKeys(`Back to the scene, ${name}`, 'Q')}
         onClick={() => useFilmStore.getState().setOpen(false)}
-        className={cn(TOOL_BUTTON, 'border-r border-rule text-ink')}
+        className={cn(TOOL_BUTTON, 'border-r border-border text-foreground')}
       >
         <ArrowLeft aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
       </button>
@@ -852,7 +841,7 @@ function FilmOnShow ({ tight }: { tight: boolean }) {
         onClick={event => toggleCard(FILMS_CARD, event.currentTarget)}
         className={cn(BAR_BUTTON, STANDS, 'min-w-0 flex-1 shrink max-md:hidden')}
       >
-        <span className="truncate font-medium text-ink">{title}</span>
+        <span className="truncate font-medium text-foreground">{title}</span>
         <ChevronDown aria-hidden="true" className={cn('ml-auto h-3.5 w-3.5 shrink-0', shown && 'rotate-180')} strokeWidth={1.75} />
       </button>
     </div>
@@ -961,7 +950,7 @@ function Bar () {
       ref={ref}
       data-deck-bar=""
       data-fold={fold}
-      className="fixed left-0 right-0 top-0 z-[60] flex h-[var(--bar)] items-stretch border-b border-rule-strong bg-surface"
+      className="fixed left-0 right-0 top-0 z-[60] flex h-[var(--bar)] items-stretch border-b border-input bg-card"
     >
       {film ? <FilmOnShow tight={tight} /> : <PresetInUse tight={tight} />}
       <Palette />

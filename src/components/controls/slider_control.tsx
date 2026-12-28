@@ -554,8 +554,8 @@ function SliderControl ({
       {!bare && <RowGrip settingKey={settingKey} name={name} />}
       <div
         ref={containerRef}
-        className="axis h-[1.625rem] touch-pan-y transition-colors duration-100 hover:bg-ink/[0.05] max-md:h-11
-          has-[:focus]:bg-ink/[0.07] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ink"
+        className="axis h-[1.625rem] touch-pan-y transition-colors duration-100 hover:bg-foreground/[0.05] max-md:h-11
+          has-[:focus]:bg-muted/50 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ring"
         title={`${description ?? ''}${defaultText === undefined ? '' : `${description ? '\n' : ''}Default ${defaultText}`}${unitNote === undefined ? '' : `\n${unitNote}`}${idle === undefined ? '' : `\nChanges nothing now: ${idle}`}${pending === undefined ? '' : '\nThe scene is still preparing this: the picture shows it once it is ready'}` || undefined}
         onKeyDownCapture={handleKeys}
         // A double click on the row puts it back, as the faders of most tools do; on the number it is the field's own,
@@ -581,7 +581,7 @@ function SliderControl ({
           thumbDescribedBy={descriptionId}
           thumbValueText={(speakValue ?? formatValue)(value)}
           thumbKeyShortcuts={markValue === undefined ? 'Enter' : 'Enter Delete'}
-          rangeClassName={tinted ? '' : 'bg-ink/[0.06]'}
+          rangeClassName={tinted ? '' : 'bg-muted/50'}
           rangeStyle={tinted?.range}
           className="w-full touch-pan-y"
         />
@@ -597,17 +597,17 @@ function SliderControl ({
         <span aria-hidden="true" className="axis-needle" style={{ left: along(position, 2), background: tinted?.needle }} />
         {/* The slider itself carries the name and the value for screen readers */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-between gap-3 px-0.5 pb-[0.4375rem]">
-          <span data-row-name="" className="min-w-0 truncate text-label text-ink/90">{label}</span>
+          <span data-row-name="" className="min-w-0 truncate text-label text-foreground">{label}</span>
           <span className={`flex shrink-0 items-baseline gap-1.5 whitespace-nowrap font-mono text-data tabular-nums ${editing !== null ? 'invisible' : ''}`}>
             {/* Off its default the row writes where it came from, before where it stands */}
             <RowWas shown={shift !== null} value={defaultText ?? ''} now={formatValue(value)} back={back} />
             {/* A click on the number opens its field */}
-            <span data-row-value="" className="row-value pointer-events-auto cursor-text font-medium decoration-ink-3 underline-offset-2 hover:underline">{formatValue(value)}</span>
+            <span data-row-value="" className="row-value pointer-events-auto cursor-text font-medium decoration-subtle-foreground underline-offset-2 hover:underline">{formatValue(value)}</span>
           </span>
         </div>
         {/* What was typed is no value: said where the name stands, in the row's own words for its range */}
         {editing !== null && refused && (
-          <span id={refusedId} role="alert" className="absolute left-0 top-0 z-[2] flex h-[calc(100%-0.4375rem)] max-w-[calc(100%-7.75rem)] items-center truncate bg-surface px-0.5 text-micro text-danger">
+          <span id={refusedId} role="alert" className="absolute left-0 top-0 z-[2] flex h-[calc(100%-0.4375rem)] max-w-[calc(100%-7.75rem)] items-center truncate bg-card px-0.5 text-micro text-destructive">
             {`Type ${formatValue(min)} to ${formatValue(max)}`}
           </span>
         )}
@@ -627,8 +627,8 @@ function SliderControl ({
             onKeyDown={handleFieldKeys}
             // Leaving the field takes what it holds, where that is a value, and drops it otherwise
             onBlur={() => { if (!closing.current && !closeField(true, false)) closeField(false, false) }}
-            className={`absolute right-0 top-0 z-[2] h-[calc(100%-0.4375rem)] w-[7.5rem] max-w-[65%] bg-carbon px-1 text-right font-mono text-data font-medium tabular-nums text-ink
-              outline outline-1 -outline-offset-1 focus-visible:outline-1 focus-visible:-outline-offset-1 ${refused ? 'outline-danger focus-visible:outline-danger' : 'outline-ink focus-visible:outline-ink'}`}
+            className={`absolute right-0 top-0 z-[2] h-[calc(100%-0.4375rem)] w-[7.5rem] max-w-[65%] bg-background px-1 text-right font-mono text-data font-medium tabular-nums text-foreground
+              outline outline-1 -outline-offset-1 focus-visible:outline-1 focus-visible:-outline-offset-1 ${refused ? 'outline-destructive focus-visible:outline-destructive' : 'outline-ring focus-visible:outline-ring'}`}
           />
         )}
       </div>

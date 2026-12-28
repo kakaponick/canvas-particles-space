@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { Anchor, ArrowDownToDot, ClipboardPaste, Copy, Crosshair, Eye, Focus, Keyboard, Link2, MapPin, MousePointer2, LogOut, Pause, Play, RotateCcw, SlidersHorizontal } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { MENU, MENU_ITEM, MENU_KEYS } from '@/components/ui/looks'
 import { markUsed, sayOverScene, sceneHand, useScenePointerStore, type ViewSide } from '../store/scene_pointer_store'
 import { useParticleStore } from '../store/particle_store'
 import { activePresetOf, usePresetStore } from '../store/preset_store'
@@ -19,12 +21,9 @@ import { CONTROLS_TITLE } from './deck/cards'
 const OFFSET = 4
 const EDGE = 8
 
-const ITEM = `flex h-8 w-full items-center gap-2 px-3 text-left text-label text-ink/90 transition-colors duration-100
-  hover:bg-ink/10 hover:text-ink focus-visible:bg-ink/10 focus-visible:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink
-  [@media(pointer:coarse)]:h-11`
+const ITEM = MENU_ITEM
 
-const CHOICE = `flex h-full items-center gap-1.5 px-2 text-label text-ink/90 transition-colors duration-100
-  hover:bg-ink/10 hover:text-ink focus-visible:bg-ink/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink`
+const CHOICE = 'flex h-full cursor-default items-center gap-1.5 px-2 text-label hover:bg-accent focus-visible:bg-accent focus-visible:outline-1 focus-visible:-outline-offset-1'
 
 interface Item {
   label: string
@@ -294,30 +293,30 @@ function SceneMenu () {
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) useScenePointerStore.setState({ menu: null })
       }}
-      className="fixed z-[70] overflow-y-auto [scrollbar-width:thin] max-h-[calc(100dvh-16px)] w-max min-w-[13rem] max-w-[min(20rem,calc(100vw-16px))] rounded-sm border border-rule-strong bg-raised outline-none"
+      className={`fixed z-[70] overflow-y-auto [scrollbar-width:thin] max-h-[calc(100dvh-16px)] w-max min-w-[13rem] max-w-[min(20rem,calc(100vw-16px))] ${MENU} outline-none`}
       // Drawn at its place once measured, so it never flashes at the wrong spot
       style={position ? { left: position.left, top: position.top } : { left: 0, top: 0, visibility: 'hidden' }}
     >
       {runs.filter(run => run.length > 0).map((run, index) => (
-        <div key={index} role="group" className="border-t border-rule py-1 first:border-t-0">
+        <div key={index} role="group" className="-mx-1 border-t border-border p-1 first:border-t-0 first:pt-0 last:pb-0">
           {run.map(item => 'choices' in item
             ? (
-              <div key={item.label} role="group" aria-label={item.label} data-choices="" className="flex h-8 items-center gap-2 pl-3 pr-1 text-label text-ink/90 [@media(pointer:coarse)]:h-11">
-                <span aria-hidden="true" className="flex shrink-0 text-ink-3 [&>svg]:h-3.5 [&>svg]:w-3.5">{item.icon}</span>
+              <div key={item.label} role="group" aria-label={item.label} data-choices="" className="flex h-7 items-center gap-2 pl-2 text-label text-foreground [@media(pointer:coarse)]:h-11">
+                <span aria-hidden="true" className="flex shrink-0 text-muted-foreground [&>svg]:h-3.5 [&>svg]:w-3.5">{item.icon}</span>
                 <span aria-hidden="true" className="flex-1">{item.label}</span>
                 {item.choices.map(choice => (
                   <button key={choice.word} type="button" role="menuitem" tabIndex={-1} aria-label={choice.name} aria-keyshortcuts={choice.keys} onClick={choice.run} className={CHOICE}>
-                    <span className="underline decoration-ink-3 decoration-1 underline-offset-[3px]">{choice.word}</span>
-                    <kbd aria-hidden="true" className="font-mono text-micro text-ink-3 [@media(pointer:coarse)]:hidden">{choice.keys}</kbd>
+                    <span className="underline decoration-subtle-foreground decoration-1 underline-offset-[3px]">{choice.word}</span>
+                    <kbd aria-hidden="true" className="font-sans text-micro text-muted-foreground [@media(pointer:coarse)]:hidden">{choice.keys}</kbd>
                   </button>
                 ))}
               </div>
             )
             : (
               <button key={item.label} type="button" role="menuitem" tabIndex={-1} aria-keyshortcuts={item.keys} onClick={item.run} className={ITEM}>
-                <span aria-hidden="true" className="flex shrink-0 text-ink-3 [&>svg]:h-3.5 [&>svg]:w-3.5">{item.icon}</span>
+                <span aria-hidden="true" className="flex shrink-0 text-muted-foreground [&>svg]:h-3.5 [&>svg]:w-3.5">{item.icon}</span>
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                {item.keys && <kbd aria-hidden="true" className="pl-4 font-mono text-micro text-ink-3 [@media(pointer:coarse)]:hidden">{item.keys}</kbd>}
+                {item.keys && <kbd aria-hidden="true" className={cn(MENU_KEYS, '[@media(pointer:coarse)]:hidden')}>{item.keys}</kbd>}
               </button>
             ))}
         </div>

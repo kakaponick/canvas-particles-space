@@ -5,13 +5,14 @@ import {
   RotateCw, Search, SkipForward, Volume1, Volume2, VolumeX, X, type LucideIcon
 } from 'lucide-react'
 import { Button, type ButtonProps } from '@/components/ui/button'
+import { MENU, MENU_ITEM } from '@/components/ui/looks'
 import { Slider } from '@/components/ui/slider'
 import { cn, isTextEntry } from '@/lib/utils'
 import { FILM_RATES, SAVING_HOLDS, sayOverFilm, useFilmStore, type SaveEnd } from '../store/film_store'
 import { useTimelineStore } from '../store/timeline_store'
 import { FILMS_CARD, cardInSight, isListCard, useWorkspace } from '../store/workspace_store'
 import { loadFilmTimeline } from '../lib/mode_chunks'
-import { BLOCKED, LIBRARY_SEARCH_ID, clock, pickFiles, saveEndWords, saveWords, stopWords } from '../lib/film_ui'
+import { LIBRARY_SEARCH_ID, clock, pickFiles, saveEndWords, saveWords, stopWords } from '../lib/film_ui'
 import { libraryFilmOf } from '../lib/film_library'
 import { useSaveStop } from '../hooks/use_save_stop'
 import SaveStopButtons from './film_save_stop'
@@ -79,10 +80,7 @@ const MENU_LEAST_HEIGHT = 160
 // The height the bar takes at the top of the window, with a margin, in px
 const TOOLBAR_CLEAR = 68
 
-const ACTION = 'h-7 gap-1.5 rounded-sm border-rule-strong bg-transparent px-2 text-label font-medium text-ink hover:border-ink-2 hover:bg-ink/10 hover:text-ink [@media(pointer:coarse)]:h-11'
-const TRANSPORT_BUTTON = 'h-9 w-9 shrink-0 border-transparent bg-transparent text-ink hover:border-rule-strong hover:bg-ink/15 hover:text-ink ' +
-  'focus-visible:border-ink [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11'
-const TRANSPORT_ON = 'border-ink-3 bg-ink/15 text-ink'
+const TRANSPORT_ON = 'bg-muted text-foreground'
 // The transport folds by its own width, never the window's: the cards beside it take of it, and large text does. Short of
 // room it has none for Keep beside all else: the film's length, the pace and the loop give it theirs while it stands, the
 // film paused then and turned by hand
@@ -136,7 +134,7 @@ function CenterFlash () {
   const Icon = FLASH_ICONS[shown.kind]
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
-      <div key={shown.count} className="film-flash flex h-16 min-w-16 items-center justify-center gap-2 bg-carbon/75 px-4 text-ink">
+      <div key={shown.count} className="film-flash flex h-16 min-w-16 items-center justify-center gap-2 bg-background/75 px-4 text-foreground">
         {Icon && <Icon className="h-7 w-7" />}
         {shown.text && <span className="font-mono text-data tabular-nums">{shown.text}</span>}
       </div>
@@ -511,9 +509,9 @@ function TimeReadout () {
       aria-label={`${left ? 'Time left' : 'Time played'}: ${shown} of ${clock(duration)}. Press for ${left ? 'time played' : 'time left'}`}
       title={left ? 'Show time played' : 'Show time left'}
       onClick={() => setLeft(!left)}
-      className="shrink-0 px-1 font-mono text-data tabular-nums text-ink"
+      className="shrink-0 px-1 font-mono text-data tabular-nums text-foreground"
     >
-      {shown}<span className={cn('text-ink-3', YIELDS)}> / {clock(duration)}</span>
+      {shown}<span className={cn('text-subtle-foreground', YIELDS)}> / {clock(duration)}</span>
     </button>
   )
 }
@@ -647,31 +645,31 @@ function Timeline () {
       style={{ '--seek-line': '14px' } as CSSProperties}
       className={cn('seek-bar relative h-7 min-w-0 touch-pan-y select-none outline-none [@media(pointer:coarse)]:h-9', waiting ? 'cursor-default' : 'cursor-pointer')}
     >
-      <span aria-hidden="true" className="seek-track absolute inset-x-0 rounded-full bg-ink/20" />
+      <span aria-hidden="true" className="seek-track absolute inset-x-0 rounded-full bg-muted" />
       {hover !== null && scrub === null && (
         // Where a press would seek to, up to the pointer
-        <span aria-hidden="true" className="seek-fill absolute inset-x-0 rounded-full bg-ink/25" style={{ clipPath: `inset(0 ${100 - shareOf(hover, duration)}% 0 0)` }} />
+        <span aria-hidden="true" className="seek-fill absolute inset-x-0 rounded-full bg-muted" style={{ clipPath: `inset(0 ${100 - shareOf(hover, duration)}% 0 0)` }} />
       )}
       <span aria-hidden="true" className="seek-fill absolute inset-x-0 rounded-full bg-now" style={{ clipPath: `inset(0 ${100 - share}% 0 0)` }} />
       {chapters.filter(chapter => chapter.start > 0.01 && chapter.start < duration - 0.01).map(chapter => (
-        <span key={chapter.start} aria-hidden="true" className="seek-cut absolute z-[1] w-[3px] -translate-x-1/2 bg-surface" style={{ left: `${shareOf(chapter.start, duration)}%` }} />
+        <span key={chapter.start} aria-hidden="true" className="seek-cut absolute z-[1] w-[3px] -translate-x-1/2 bg-card" style={{ left: `${shareOf(chapter.start, duration)}%` }} />
       ))}
       {seekTo !== null && (
         // How much of the frames before the sought one are stepped
-        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-ink/10">
-          <span className="seek-done absolute inset-y-0 left-0 bg-ink/70" style={{ width: `${Math.round(seekDone * 100)}%` }} />
+        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-muted">
+          <span className="seek-done absolute inset-y-0 left-0 bg-foreground/70" style={{ width: `${Math.round(seekDone * 100)}%` }} />
         </span>
       )}
       {!waiting && (
-        <span aria-hidden="true" className="seek-thumb absolute z-[2] h-3 w-3 -translate-x-1/2 rounded-full bg-now ring-2 ring-surface" style={{ left: `${share}%` }} />
+        <span aria-hidden="true" className="seek-thumb absolute z-[2] h-3 w-3 -translate-x-1/2 rounded-full bg-now ring-2 ring-card" style={{ left: `${share}%` }} />
       )}
       {label !== null && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-full z-[3] mb-1 -translate-x-1/2 whitespace-nowrap border border-rule-strong bg-surface px-1.5 py-0.5 font-mono text-data tabular-nums text-ink"
+          className="pointer-events-none absolute bottom-full z-[3] mb-1 -translate-x-1/2 whitespace-nowrap border border-input bg-card px-1.5 py-0.5 font-mono text-data tabular-nums text-foreground"
           style={{ left: `clamp(3rem, ${shareOf(label, duration)}%, calc(100% - 3rem))` }}
         >
-          {labelChapter && <span className="text-ink">{labelChapter} · </span>}
+          {labelChapter && <span className="text-foreground">{labelChapter} · </span>}
           {clock(label, true)}
         </span>
       )}
@@ -680,7 +678,7 @@ function Timeline () {
   )
 }
 
-interface TransportButtonProps extends Pick<ButtonProps, 'aria-expanded' | 'aria-controls'> {
+interface TransportButtonProps extends Pick<ButtonProps, 'variant' | 'aria-expanded' | 'aria-controls'> {
   // The one that plays and pauses, which the focus goes to from a button over the picture that goes (GoingButton)
   'data-film-play'?: ''
   label: string
@@ -696,19 +694,19 @@ interface TransportButtonProps extends Pick<ButtonProps, 'aria-expanded' | 'aria
   children: ReactNode
 }
 
-function TransportButton ({ label, keys, shown, onClick, blocked = '', on, pressed, className, children, ...rest }: TransportButtonProps) {
+function TransportButton ({ label, keys, shown, onClick, blocked = '', on, pressed, variant = 'ghost', className, children, ...rest }: TransportButtonProps) {
   return (
     <Button
       {...rest}
-      variant="outline"
-      size="icon"
+      variant={variant}
+      size="icon-lg"
       aria-label={label}
       aria-keyshortcuts={keys}
       aria-pressed={pressed}
       title={blocked || (shown ? `${label} (${shown})` : label)}
       aria-disabled={blocked !== '' || undefined}
       onClick={blocked ? () => sayOverFilm(blocked) : onClick}
-      className={cn(TRANSPORT_BUTTON, on && TRANSPORT_ON, className, BLOCKED)}
+      className={cn(variant === 'ghost' && 'text-foreground', on && TRANSPORT_ON, className)}
     >
       {children}
     </Button>
@@ -747,7 +745,7 @@ function SoundControl () {
         shown="M"
         pressed={sound !== 'on'}
         onClick={toggleMuted}
-        className={cn(sound === 'blocked' && 'border-ink bg-ink text-carbon hover:bg-ink/80 hover:text-carbon')}
+        variant={sound === 'blocked' ? 'default' : 'ghost'}
       >
         <Icon aria-hidden="true" />
       </TransportButton>
@@ -850,7 +848,8 @@ function TransportMenu ({ label, title, keys, heading, choices, face, lit, class
     <div className={cn('relative shrink-0', className)}>
       <Button
         ref={button}
-        variant="outline"
+        variant="ghost"
+        size="lg"
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -858,7 +857,7 @@ function TransportMenu ({ label, title, keys, heading, choices, face, lit, class
         aria-keyshortcuts={keys}
         title={title}
         onClick={() => setOpen(!open)}
-        className={cn(TRANSPORT_BUTTON, 'w-auto min-w-9 max-w-full px-2 font-mono text-data tabular-nums [@media(pointer:coarse)]:w-auto', (open || lit) && TRANSPORT_ON)}
+        className={cn('min-w-9 max-w-full px-2 font-mono text-data tabular-nums text-foreground', (open || lit) && TRANSPORT_ON)}
       >
         {face}
       </Button>
@@ -869,9 +868,9 @@ function TransportMenu ({ label, title, keys, heading, choices, face, lit, class
           role="menu"
           aria-label={heading}
           onKeyDown={onMenuKey}
-          className={cn('absolute bottom-full z-20 mb-2 flex flex-col overflow-y-auto border border-rule-strong bg-raised p-1', menuClassName)}
+          className={cn('absolute bottom-full z-20 mb-2 flex flex-col overflow-y-auto', MENU, menuClassName)}
         >
-          <p aria-hidden="true" className="px-2 pb-1 pt-0.5 text-micro font-semibold text-ink-2">{heading}</p>
+          <p aria-hidden="true" className="px-2 pb-1 pt-0.5 text-micro font-medium text-muted-foreground">{heading}</p>
           {choices.map(choice => (
             <button
               key={choice.key}
@@ -883,11 +882,11 @@ function TransportMenu ({ label, title, keys, heading, choices, face, lit, class
                 choice.choose()
                 close(true)
               }}
-              className="flex h-8 shrink-0 items-center gap-3 px-2 text-left font-mono text-data tabular-nums text-ink outline-none hover:bg-ink/15 focus-visible:bg-ink/15 [@media(pointer:coarse)]:h-11"
+              className={cn(MENU_ITEM, 'shrink-0 gap-3 font-mono text-data tabular-nums')}
             >
-              {choice.aside !== undefined && <span className="w-10 shrink-0 text-ink-2">{choice.aside}</span>}
+              {choice.aside !== undefined && <span className="w-10 shrink-0 text-muted-foreground">{choice.aside}</span>}
               <span className="min-w-0 flex-1 truncate">{choice.label}</span>
-              <span aria-hidden="true" className={cn('h-1.5 w-1.5 shrink-0', choice.checked && 'bg-ink')} />
+              <span aria-hidden="true" className={cn('h-1.5 w-1.5 shrink-0', choice.checked && 'bg-primary')} />
             </button>
           ))}
         </div>
@@ -946,7 +945,7 @@ function ChapterMenu () {
       keys="Shift+ArrowLeft Shift+ArrowRight"
       heading="Chapters"
       choices={choices}
-      face={<span className="truncate"><span className="text-ink-2">{playing + 1}/{chapters.length}</span><span className={NAME_YIELDS}> {now.name}</span></span>}
+      face={<span className="truncate"><span className="text-muted-foreground">{playing + 1}/{chapters.length}</span><span className={NAME_YIELDS}> {now.name}</span></span>}
       lit={false}
       className="min-w-0"
       menuClassName="left-0 w-72"
@@ -1001,7 +1000,7 @@ function TimelineLoading () {
           <div className={DOCK_ROW}><h2 className="sr-only">Timeline</h2></div>
           <div className={DOCK_ROW} />
         </div>
-        <p role="status" className={cn(DOCK_LINE, 'text-ink-2')}>{late && <><Spinner className="h-3 w-3" />Loading the timeline…</>}</p>
+        <p role="status" className={cn(DOCK_LINE, 'text-muted-foreground')}>{late && <><Spinner className="h-3 w-3" />Loading the timeline…</>}</p>
       </header>
       <div className={DOCK_LANES}>
         <div className={DOCK_LEAST}>
@@ -1068,13 +1067,13 @@ function Transport ({ fullscreen, hidden, onFullscreen, onShortcuts, transportRe
         'z-10 flex shrink-0 flex-col px-3 pb-1.5 [container-type:inline-size] transition-opacity duration-300 motion-reduce:transition-none',
         fullscreen
           ? 'absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/70 to-transparent pt-10'
-          : 'border-t border-rule-strong bg-surface pt-1',
+          : 'border-t border-input bg-card pt-1',
         hidden && 'pointer-events-none opacity-0'
       )}
     >
       {!rules && <Timeline />}
       <div data-tight={timelineShown || turned ? '' : undefined} className="group/transport flex h-10 items-center gap-1 [@media(pointer:coarse)]:h-12">
-        <TransportButton data-film-play="" label={label} keys="Space" shown="Space" blocked={blocked} onClick={togglePlaying} className="border-ink-3 text-ink">
+        <TransportButton data-film-play="" label={label} keys="Space" shown="Space" blocked={blocked} onClick={togglePlaying} variant="outline">
           {playing
             ? <Pause aria-hidden="true" />
             : ended ? <RotateCcw aria-hidden="true" /> : <Play aria-hidden="true" />}
@@ -1162,7 +1161,7 @@ function FilmWaitLine ({ fullscreen }: { fullscreen: boolean }) {
   return (
     <>
       {what && pictured && wait && !told && (
-        <p aria-hidden="true" data-film-wait="" className="flex max-w-full items-center gap-2 bg-carbon/85 px-3 py-1.5 text-label tabular-nums text-ink">
+        <p aria-hidden="true" data-film-wait="" className="flex max-w-full items-center gap-2 bg-background/85 px-3 py-1.5 text-label tabular-nums text-foreground">
           <Spinner />
           <span className="min-w-0 break-words">Preparing {what}… {wait.words}</span>
         </p>
@@ -1203,8 +1202,8 @@ function StageMessage () {
 
   if (preparing) {
     return (
-      <p className="flex items-center gap-2 text-label tabular-nums text-ink-2">
-        <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin text-ink motion-reduce:animate-none" />
+      <p className="flex items-center gap-2 text-label tabular-nums text-muted-foreground">
+        <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin text-foreground motion-reduce:animate-none" />
         <span aria-hidden="true" data-film-wait="">{past.words || `Preparing the film…${wait ? ` ${wait.words}` : ''}`}</span>
         <span role="status" className="sr-only">{past.spoken || 'Preparing the film…'}</span>
       </p>
@@ -1213,20 +1212,20 @@ function StageMessage () {
   if (status === 'failed') {
     return (
       <div role="alert" data-film-failed="" className="pointer-events-auto flex max-w-xl flex-col items-center gap-3 text-center">
-        <p className="text-title font-semibold text-ink">{needs.length > 0 ? 'The film needs more files' : 'The film did not load'}</p>
-        <pre className="max-h-[40vh] overflow-auto whitespace-pre-wrap text-left text-label leading-5 text-ink">{problem}</pre>
+        <p className="font-heading text-title font-medium text-foreground">{needs.length > 0 ? 'The film needs more files' : 'The film did not load'}</p>
+        <pre className="max-h-[40vh] overflow-auto whitespace-pre-wrap text-left text-label leading-5 text-foreground">{problem}</pre>
         <div className="flex flex-wrap justify-center gap-2">
           {tries > 0 && (
-            <Button variant="outline" onClick={() => { if (tries > 1) window.location.reload(); else retryFilm() }} className={ACTION}>
+            <Button variant="outline" onClick={() => { if (tries > 1) window.location.reload(); else retryFilm() }}>
               <RotateCcw aria-hidden="true" />
               {tries > 1 ? 'Reload the page' : 'Try again'}
             </Button>
           )}
-          <Button variant="outline" onClick={pickFiles} className={ACTION}>
+          <Button variant="outline" onClick={pickFiles}>
             <FolderOpen aria-hidden="true" />
             {needs.length > 0 ? 'Open the missing files' : 'Open a film file'}
           </Button>
-          <Button variant="outline" onClick={goToLibrary} className={ACTION}>
+          <Button variant="outline" onClick={goToLibrary}>
             <Search aria-hidden="true" />
             Search the library
           </Button>
@@ -1236,10 +1235,10 @@ function StageMessage () {
   }
   if (status === 'empty') {
     return (
-      <div className="pointer-events-auto flex flex-col items-center gap-3 border border-dashed border-rule-strong px-10 py-8 text-center">
-        <Clapperboard aria-hidden="true" className="h-6 w-6 text-ink" />
-        <p className="text-title font-semibold text-ink">Choose a film</p>
-        <p className="text-label text-ink-2">Pick one from the library, film the scene, or drop a film file here</p>
+      <div className="pointer-events-auto flex flex-col items-center gap-3 border border-dashed border-input px-10 py-8 text-center">
+        <Clapperboard aria-hidden="true" className="h-6 w-6 text-foreground" />
+        <p className="font-heading text-title font-medium text-foreground">Choose a film</p>
+        <p className="text-label text-muted-foreground">Pick one from the library, film the scene, or drop a film file here</p>
       </div>
     )
   }
@@ -1280,8 +1279,8 @@ function StartButton () {
       aria-disabled={saving || undefined}
       title={saving ? SAVING_HOLDS : undefined}
       onClick={togglePlaying}
-      className="pointer-events-auto flex h-16 w-16 items-center justify-center border border-ink bg-carbon/75 text-ink transition-colors duration-150 hover:bg-ink hover:text-carbon focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink
-        aria-disabled:cursor-default aria-disabled:border-rule-strong aria-disabled:bg-carbon/75 aria-disabled:text-ink-3"
+      className="pointer-events-auto flex h-16 w-16 items-center justify-center border border-foreground bg-background/75 text-foreground transition-colors duration-150 hover:bg-primary hover:text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring
+        aria-disabled:cursor-default aria-disabled:border-input aria-disabled:bg-background/75 aria-disabled:text-subtle-foreground"
     >
       <Play aria-hidden="true" className="ml-1 h-8 w-8" />
     </button>
@@ -1339,9 +1338,9 @@ function EndOverlay ({ editing }: { editing: boolean }) {
   const counting = next !== null && !held && !changed && !saving
   const why = saving ? { 'aria-disabled': true, title: SAVING_HOLDS } : {}
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-carbon/75">
+    <div className="absolute inset-0 flex items-center justify-center bg-background/75">
       <div className="flex flex-wrap items-center justify-center gap-2 px-4">
-        <GoingButton {...why} onClick={togglePlaying} className={cn(ACTION, 'h-10 px-4 text-label', BLOCKED)}>
+        <GoingButton {...why} onClick={togglePlaying} size="lg" className="px-4">
           <RotateCcw aria-hidden="true" />
           Watch again
         </GoingButton>
@@ -1349,7 +1348,9 @@ function EndOverlay ({ editing }: { editing: boolean }) {
           <GoingButton
             {...why}
             onClick={() => { void openNeighbour(1) }}
-            className={cn(ACTION, 'relative h-10 max-w-[24rem] overflow-hidden px-4 text-label', saving ? BLOCKED : 'bg-ink text-carbon hover:bg-ink/80 hover:text-carbon')}
+            variant="default"
+            size="lg"
+            className="relative max-w-[24rem] overflow-hidden px-4"
           >
             {counting && (
               <span
@@ -1363,7 +1364,7 @@ function EndOverlay ({ editing }: { editing: boolean }) {
             {counting && <span className="relative shrink-0 tabular-nums">· {Math.max(0, left)} s</span>}
           </GoingButton>
         )}
-        <Button variant="outline" onClick={() => useFilmStore.getState().setOpen(false)} className={cn(ACTION, 'h-10 px-4 text-label')}>
+        <Button variant="outline" onClick={() => useFilmStore.getState().setOpen(false)} size="lg" className="px-4">
           <ArrowLeft aria-hidden="true" />
           Back to the scene
         </Button>
@@ -1383,14 +1384,13 @@ function ResumeNotice ({ className }: { className: string }) {
   }, [resumedAt])
   if (resumedAt === null) return null
   return (
-    <div data-film-resumed="" className={cn('pointer-events-auto flex items-center gap-3 bg-carbon/85 py-1.5 pl-3 pr-1.5', className)}>
-      <p role="status" className="text-label text-ink">Resumed at {clock(resumedAt)}</p>
+    <div data-film-resumed="" className={cn('pointer-events-auto flex items-center gap-3 bg-background/85 py-1.5 pl-3 pr-1.5', className)}>
+      <p role="status" className="text-label text-foreground">Resumed at {clock(resumedAt)}</p>
       <GoingButton
         onClick={() => {
           seekFilm(0)
           useFilmStore.setState({ resumedAt: null })
         }}
-        className={ACTION}
       >
         <RotateCcw aria-hidden="true" />
         Start over
@@ -1412,8 +1412,8 @@ function FullscreenTitle ({ hidden }: { hidden: boolean }) {
         hidden && 'opacity-0'
       )}
     >
-      <p className="truncate text-label text-ink">{title}</p>
-      {chapter && <p className="truncate text-label text-ink">{chapter}</p>}
+      <p className="truncate text-label text-foreground">{title}</p>
+      {chapter && <p className="truncate text-label text-foreground">{chapter}</p>}
     </div>
   )
 }
@@ -1498,20 +1498,20 @@ function StageSaveHere () {
     <>
       {saving && (
         // As wide for all it says, so the button that stops the save stays where it was pressed
-        <div ref={plate} tabIndex={-1} data-stage-save="" className="pointer-events-auto flex w-[38rem] max-w-full items-center gap-3 bg-carbon/85 py-1.5 pl-3 pr-1.5 max-sm:flex-wrap">
+        <div ref={plate} tabIndex={-1} data-stage-save="" className="pointer-events-auto flex w-[38rem] max-w-full items-center gap-3 bg-background/85 py-1.5 pl-3 pr-1.5 max-sm:flex-wrap">
           <Spinner />
-          <p id={lineId} className={cn('min-w-0 flex-1 text-ink', stop.armed ? 'text-label' : 'font-mono text-data tabular-nums')}>
+          <p id={lineId} className={cn('min-w-0 flex-1 text-foreground', stop.armed ? 'text-label' : 'font-mono text-data tabular-nums')}>
             {stop.armed ? stopWords(saving, stop.closing) : `Saving the video · ${saveWords(saving)}`}
           </p>
-          <SaveStopButtons save={stop} describedBy={lineId} className={ACTION} />
+          <SaveStopButtons save={stop} describedBy={lineId} />
         </div>
       )}
       {ended && (
-        <div data-stage-save="" className="pointer-events-auto flex max-w-full items-center gap-3 bg-carbon/85 py-1.5 pl-3 pr-1.5">
-          <p aria-hidden="true" className={cn('min-w-0 break-words pr-1.5 text-label', failed ? 'text-danger' : 'text-ink')}>{saveEndWords(ended)}</p>
+        <div data-stage-save="" className="pointer-events-auto flex max-w-full items-center gap-3 bg-background/85 py-1.5 pl-3 pr-1.5">
+          <p aria-hidden="true" className={cn('min-w-0 break-words pr-1.5 text-label', failed ? 'text-destructive' : 'text-foreground')}>{saveEndWords(ended)}</p>
           {failed && (
             <div className="flex shrink-0 gap-1">
-              <Button variant="outline" onClick={() => { void saveVideo() }} className={ACTION}>Save MP4</Button>
+              <Button variant="outline" onClick={() => { void saveVideo() }}>Save MP4</Button>
               <CloseNotice onClose={() => setTold(ended)} />
             </div>
           )}
@@ -1525,7 +1525,7 @@ function StageSaveHere () {
 
 function CloseNotice ({ onClose }: { onClose: () => void }) {
   return (
-    <Button variant="outline" aria-label="Close" title="Close" onClick={onClose} className={cn(ACTION, 'w-7 px-0 [@media(pointer:coarse)]:w-11')}>
+    <Button variant="outline" size="icon" aria-label="Close" title="Close" onClick={onClose}>
       <X aria-hidden="true" />
     </Button>
   )
@@ -1537,14 +1537,13 @@ function UnopenedNotice () {
   const trying = useFilmStore(state => state.unopened !== null && state.opening === state.unopened.path)
   if (!unopened) return null
   return (
-    <div data-film-unopened="" className="pointer-events-auto flex max-w-full items-center gap-1 bg-carbon/85 py-1.5 pl-3 pr-1.5">
+    <div data-film-unopened="" className="pointer-events-auto flex max-w-full items-center gap-1 bg-background/85 py-1.5 pl-3 pr-1.5">
       <NotLoaded
         what={libraryFilmOf(unopened.path)?.title ?? unopened.path}
         again={unopened.tries > 1}
         trying={trying}
         onTry={() => { void openLibraryFilm(unopened.path) }}
-        wordsClass="break-words pr-3.5 text-label text-danger"
-        buttonClass={ACTION}
+        wordsClass="break-words pr-3.5 text-label text-destructive"
       />
       <CloseNotice onClose={() => useFilmStore.setState({ unopened: null })} />
     </div>
@@ -1567,8 +1566,8 @@ function SeekBadge () {
   }, [seeking])
   if (seekTo === null || !late) return null
   return (
-    <p aria-hidden="true" data-film-going="" className="flex items-center gap-2 bg-carbon/85 px-3 py-1.5 font-mono text-data tabular-nums text-ink">
-      <LoaderCircle className="h-3.5 w-3.5 animate-spin text-ink motion-reduce:animate-none" />
+    <p aria-hidden="true" data-film-going="" className="flex items-center gap-2 bg-background/85 px-3 py-1.5 font-mono text-data tabular-nums text-foreground">
+      <LoaderCircle className="h-3.5 w-3.5 animate-spin text-foreground motion-reduce:animate-none" />
       Going to {clock(seekTo)} · {Math.round(seekDone * 100)}%
     </p>
   )
@@ -1592,8 +1591,8 @@ function OpeningBadge () {
   }, [shown])
   if (!shown || !late) return null
   return (
-    <p className="flex max-w-full items-center gap-2 bg-carbon/85 px-3 py-1.5 text-label text-ink">
-      <LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-ink motion-reduce:animate-none" />
+    <p className="flex max-w-full items-center gap-2 bg-background/85 px-3 py-1.5 text-label text-foreground">
+      <LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-foreground motion-reduce:animate-none" />
       <span role="status">Opening {libraryFilmOf(opening)?.title ?? opening}…</span>
     </p>
   )
@@ -1606,8 +1605,8 @@ function PlayProblem () {
   const problem = useFilmStore(state => state.problem)
   if (status !== 'ready' || !problem) return null
   return (
-    <div data-film-problem="" className="pointer-events-auto flex max-w-full items-start gap-3 bg-carbon/85 py-1.5 pl-3 pr-1.5">
-      <p role="alert" className="min-w-0 whitespace-pre-wrap break-words py-1 text-label leading-5 text-ink">{problem}</p>
+    <div data-film-problem="" className="pointer-events-auto flex max-w-full items-start gap-3 bg-background/85 py-1.5 pl-3 pr-1.5">
+      <p role="alert" className="min-w-0 whitespace-pre-wrap break-words py-1 text-label leading-5 text-foreground">{problem}</p>
       <CloseNotice onClose={() => useFilmStore.setState({ problem: '' })} />
     </div>
   )
@@ -1634,12 +1633,12 @@ function FilmSaid () {
       role="status"
       data-film-said=""
       className={cn(
-        'flex max-w-full flex-wrap justify-center gap-x-2 break-words border border-rule-strong bg-carbon/85 px-3 py-1 text-label leading-6 text-ink transition-opacity motion-reduce:transition-none',
+        'flex max-w-full flex-wrap justify-center gap-x-2 break-words border border-input bg-background/85 px-3 py-1 text-label leading-6 text-foreground transition-opacity motion-reduce:transition-none',
         shown ? 'opacity-100 duration-100' : 'opacity-0 duration-300'
       )}
     >
       {shown && <span>{said}</span>}
-      {shown && note && <span className="text-ink-2">{note}</span>}
+      {shown && note && <span className="text-muted-foreground">{note}</span>}
     </p>
   )
 }
@@ -1656,22 +1655,22 @@ function ShortcutsDialog ({ open, onOpenChange, container, onClosed }: Shortcuts
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal container={container}>
-        <Dialog.Overlay className="absolute inset-0 z-50 bg-carbon/75" />
+        <Dialog.Overlay className="absolute inset-0 z-50 bg-background/75" />
         <Dialog.Content
           onCloseAutoFocus={(event) => {
             event.preventDefault()
             onClosed()
           }}
-          className="absolute left-1/2 top-1/2 z-50 flex max-h-[calc(100%-2rem)] w-[min(30rem,calc(100%-2rem))] xl:w-[min(58rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto border border-rule-strong bg-raised p-5 outline-none"
+          className="absolute left-1/2 top-1/2 z-50 flex max-h-[calc(100%-2rem)] w-[min(30rem,calc(100%-2rem))] xl:w-[min(58rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto border border-input bg-popover p-5 outline-none"
         >
           <div className="flex flex-col gap-1">
-            <Dialog.Title className="text-title font-semibold text-ink">Keyboard shortcuts</Dialog.Title>
-            <Dialog.Description className="text-label text-ink-2">They work anywhere on the page while a film is on show.</Dialog.Description>
+            <Dialog.Title className="font-heading text-title font-medium text-foreground">Keyboard shortcuts</Dialog.Title>
+            <Dialog.Description className="text-label text-muted-foreground">They work anywhere on the page while a film is on show.</Dialog.Description>
           </div>
           {/* Two columns where the stage has the width, so the whole list is seen at once */}
           <div className="flex flex-col gap-4 xl:block xl:columns-2 xl:gap-8 xl:[&>section:not(:last-child)]:mb-4"><ShortcutGroups groups={SHORTCUTS} /></div>
           <Dialog.Close asChild>
-            <Button variant="outline" className={cn(ACTION, 'self-end px-4')}>Done</Button>
+            <Button variant="outline" className="self-end px-4">Done</Button>
           </Dialog.Close>
         </Dialog.Content>
       </Dialog.Portal>

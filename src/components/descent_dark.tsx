@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { isDescending } from '../lib/descent_camera'
 import { descentSight, type DescentSight } from '../lib/descent_look'
 import { leaveDescent, lightSky, lookInDescent, rescueDescent } from '../store/descent_hand'
@@ -12,7 +13,6 @@ import { useWorkspace } from '../store/workspace_store'
 // The settings' rest before the frame is judged, ms: a look passing over the dark is no black frame
 const JUDGED_AFTER_MS = 250
 
-const BUTTON = 'flex h-8 items-center border border-rule-strong bg-carbon px-3 text-label text-ink transition-colors duration-100 hover:bg-ink hover:text-carbon max-md:h-11 [@media(pointer:coarse)]:h-11'
 
 interface Words {
   why: string
@@ -74,10 +74,10 @@ function DescentDark () {
     <div role="status" className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center pl-[var(--dock-left,0px)] pr-[var(--dock-right,0px)]">
       {words && (
         <div className="flex max-w-[min(28rem,calc(100vw-2rem))] flex-col items-center gap-1 text-center">
-          <p className="text-label font-medium text-ink">{words.why}</p>
-          <p className="text-label text-ink-2">{words.more}</p>
+          <p className="text-label font-medium text-foreground">{words.why}</p>
+          <p className="text-label text-muted-foreground">{words.more}</p>
           <div className="pointer-events-auto mt-3 flex flex-wrap justify-center gap-2">
-            {words.ways.map(way => <button key={way.label} type="button" onClick={way.run} className={BUTTON}>{way.label}</button>)}
+            {words.ways.map(way => <Button key={way.label} variant="secondary" size="lg" onClick={way.run} className="px-3 max-md:h-11">{way.label}</Button>)}
           </div>
         </div>
       )}

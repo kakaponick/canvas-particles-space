@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Check } from 'lucide-react'
+import { MENU, MENU_ITEM, MENU_KEYS } from '@/components/ui/looks'
 import { cn } from '@/lib/utils'
 import { isLetter } from '../../lib/key_ways'
 import { keysOrTouch } from '../../store/undo_words'
@@ -168,7 +169,7 @@ export function PopMenu ({ label, items, children, className, roving, around }: 
           setOpen(true)
         }}
         className={cn(
-          'flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-ink-2 transition-colors duration-100 hover:bg-ink/10 hover:text-ink aria-expanded:bg-ink/15 aria-expanded:text-ink max-md:h-11 max-md:w-11',
+          'flex h-7 w-7 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-100 hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground max-md:h-11 max-md:w-11',
           className
         )}
       >
@@ -185,12 +186,12 @@ export function PopMenu ({ label, items, children, className, roving, around }: 
           onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget as Node | null) && event.relatedTarget !== buttonRef.current) setOpen(false)
           }}
-          className="scroll-quiet fixed z-[70] max-h-[calc(100dvh-1rem)] w-max min-w-44 max-w-[calc(100vw-1rem)] [scrollbar-gutter:auto] rounded-sm border border-rule-strong bg-raised py-1"
+          className={`scroll-quiet fixed z-[70] max-h-[calc(100dvh-1rem)] w-max min-w-44 max-w-[calc(100vw-1rem)] [scrollbar-gutter:auto] ${MENU}`}
           // Drawn at its place once measured, so it never flashes at the wrong spot
           style={position ? { left: position.left, top: position.top } : { left: 0, top: 0, visibility: 'hidden' }}
         >
           {items.map(item => (
-            <div key={item.label} className={item.rule ? 'mt-1 border-t border-rule pt-1' : undefined}>
+            <div key={item.label} className={item.rule ? '-mx-1 mt-1 border-t border-border px-1 pt-1' : undefined}>
               <button
                 type="button"
                 role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
@@ -206,15 +207,13 @@ export function PopMenu ({ label, items, children, className, roving, around }: 
                 }}
                 className={cn(
                   // One line where the window has the room, two in large text on a phone
-                  'flex min-h-7 w-full items-center gap-2 text-left text-label transition-colors duration-100 max-md:min-h-11 [@media(pointer:coarse)]:min-h-11',
-                  checks ? 'pl-2 pr-4' : 'px-3',
-                  'hover:bg-ink/10 focus-visible:bg-ink/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink data-[off]:pointer-events-none',
-                  item.disabled || item.blocked !== undefined ? 'cursor-default text-ink-3' : item.danger ? 'text-danger' : 'text-ink/90 hover:text-ink focus-visible:text-ink'
+                  MENU_ITEM, checks && 'pl-1.5 pr-4', 'data-[off]:pointer-events-none',
+                  item.disabled || item.blocked !== undefined ? 'text-subtle-foreground' : item.danger && 'text-destructive hover:bg-destructive/20 focus-visible:bg-destructive/20'
                 )}
               >
                 {checks && <span aria-hidden="true" className="flex w-4 shrink-0 justify-center">{item.checked && <Check className="h-3.5 w-3.5" strokeWidth={2.25} />}</span>}
                 <span className="min-w-0">{item.label}</span>
-                {item.keys && keysOrTouch(item.keys, '') && <kbd className="ml-auto pl-4 font-mono text-micro text-ink-2">{item.keys}</kbd>}
+                {item.keys && keysOrTouch(item.keys, '') && <kbd className={MENU_KEYS}>{item.keys}</kbd>}
               </button>
             </div>
           ))}

@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { ChevronDown, ClipboardPaste, Copy, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { FIELD as FIELD_LOOK } from '@/components/ui/looks'
 import { cn, isTextEntry } from '@/lib/utils'
 import { useAway } from '../hooks/use_away'
 import { SAVING_HOLDS, sayOverFilm, useFilmStore } from '../store/film_store'
@@ -35,12 +36,11 @@ type OnHint = (hint: Hint | null) => void
 
 // Under a finger as tall as the transport's buttons
 const TALL = 'h-6 [@media(pointer:coarse)]:h-11'
-const BOX = 'shrink-0 rounded-none border border-rule-strong bg-transparent text-ink'
-const FIELD = cn(TALL, BOX, 'min-w-0 px-1.5 font-mono text-data font-medium tabular-nums placeholder:font-normal placeholder:text-ink-3 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ink ' +
-  'aria-disabled:border-rule aria-disabled:text-ink-2 aria-[invalid=true]:border-danger aria-[invalid=true]:focus-visible:outline-danger')
-const CHOICE = 'h-6 w-auto max-w-[13rem] justify-between gap-1 rounded-none border border-rule-strong px-1.5 text-ink max-md:h-6 max-md:w-auto [@media(pointer:coarse)]:h-11'
+const BOX = cn(FIELD_LOOK, 'shrink-0')
+const FIELD = cn(TALL, BOX, 'px-1.5 font-mono text-data font-medium tabular-nums placeholder:font-normal placeholder:text-subtle-foreground aria-disabled:border-border aria-disabled:text-muted-foreground')
+const CHOICE = 'h-6 w-auto max-w-[13rem] justify-between gap-1 border border-input bg-input-fill px-1.5 text-foreground max-md:h-6 max-md:w-auto [@media(pointer:coarse)]:h-11'
 // The labels leave a dock too narrow for them: a value says its unit, and each control its name
-const LABEL = 'shrink-0 text-ink-2 [@container(max-width:34rem)]:hidden'
+const LABEL = 'shrink-0 text-muted-foreground [@container(max-width:34rem)]:hidden'
 
 interface EntryFieldProps {
   // Its name for a screen reader
@@ -199,8 +199,8 @@ function ColorValue ({ lane, value, change }: ValueProps) {
   const [looked, setLooked] = useState<string | null>(null)
   const color = looked ?? valueWords(lane, value)
   return (
-    <label className={cn(TALL, BOX, 'relative flex cursor-pointer items-center gap-2 px-1.5 focus-within:outline focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-ink')}>
-      <span aria-hidden="true" className="h-3.5 w-3.5 shrink-0 border border-rule-strong forced-colors:[forced-color-adjust:none]" style={{ backgroundColor: color }} />
+    <label className={cn(TALL, BOX, 'relative flex cursor-pointer items-center gap-2 px-1.5 focus-within:outline focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-ring')}>
+      <span aria-hidden="true" className="h-3.5 w-3.5 shrink-0 border border-input forced-colors:[forced-color-adjust:none]" style={{ backgroundColor: color }} />
       <span aria-hidden="true" className="font-mono text-data font-medium tabular-nums">{color.toUpperCase()}</span>
       <input
         type="color"
@@ -271,7 +271,8 @@ function SystemValue ({ lane, value, at, goThere, change }: ValueProps) {
         aria-label={`${lane.name}, value: ${valueWords(lane, value)}. Edit it at ${at}`}
         title={`${valueWords(lane, value)}\nOpens Star System at ${at}. Keep then writes your change into the keyframe`}
         onClick={event => edit(event.currentTarget)}
-        className="h-6 min-w-0 shrink gap-1.5 rounded-sm border-rule-strong bg-transparent px-1.5 text-label font-medium text-ink hover:border-ink-2 hover:bg-ink/10 hover:text-ink [@media(pointer:coarse)]:h-11"
+        size="sm"
+        className="min-w-0 shrink px-1.5"
       >
         <SlidersHorizontal aria-hidden="true" />
         <span className="truncate">{written === '' ? 'Add bodies' : `Edit ${count}`}</span>
@@ -328,7 +329,7 @@ function KeyValue (props: ValueProps) {
 const Chosen = ({ children }: { children: ReactNode }) => (
   <>
     <span className="min-w-0 truncate font-mono text-data font-medium">{children}</span>
-    <ChevronDown aria-hidden="true" className="h-3 w-3 shrink-0 text-ink-3" />
+    <ChevronDown aria-hidden="true" className="h-3 w-3 shrink-0 text-subtle-foreground" />
   </>
 )
 
@@ -389,7 +390,7 @@ export function KeyEditor ({ lane, index, timeline, onHint }: KeyEditorProps) {
       onFocusCapture={away === null ? undefined : pauseFilm}
       className="flex h-full min-w-0 flex-1 items-center gap-2"
     >
-      <span title={lane.name} className="min-w-0 max-w-[12rem] truncate text-ink [@container(max-width:34rem)]:hidden">{lane.name}</span>
+      <span title={lane.name} className="min-w-0 max-w-[12rem] truncate text-foreground [@container(max-width:34rem)]:hidden">{lane.name}</span>
       <span className="flex h-full shrink-0 items-center gap-1.5">
         <span className={LABEL}>At</span>
         {away === null
@@ -408,7 +409,7 @@ export function KeyEditor ({ lane, index, timeline, onHint }: KeyEditorProps) {
               />
             </span>
           )
-          : <span style={wide} className="px-1.5 font-mono text-data font-medium tabular-nums text-ink">{words}</span>}
+          : <span style={wide} className="px-1.5 font-mono text-data font-medium tabular-nums text-foreground">{words}</span>}
       </span>
       <span className="flex h-full min-w-0 items-center gap-1.5">
         <span className={LABEL}>Value</span>
@@ -464,14 +465,14 @@ export function KeysEditor ({ picks, timeline }: { picks: readonly TimelinePick[
   const words = `${countOfKeys(picks.length)}${lanes.size > 1 ? ` on ${lanes.size} lanes` : ` of ${timeline.lanes.find(lane => lanes.has(lane.id))?.name ?? 'a lane'}`}`
   return (
     <div role="group" aria-label={`${words}, picked`} className="flex h-full min-w-0 flex-1 items-center gap-2">
-      <span className="min-w-0 truncate text-ink">{words}</span>
+      <span className="min-w-0 truncate text-foreground">{words}</span>
       <DockTool label={`Copy ${countOfKeys(own.length)}`} title={own.length > 0 ? withKeys('Copy the keyframes', COPY_KEYS) : `Copy the keyframes\n${MADE}`} off={own.length === 0} onClick={copyPicks}>
         <Copy aria-hidden="true" />
       </DockTool>
       <DockTool label={`Delete ${countOfKeys(own.length)}`} title={own.length > 0 ? withKeys('Delete the keyframes', 'Delete') : `Delete the keyframes\n${MADE}`} off={own.length === 0} onClick={() => { if (own.length > 0) removeKeysOf(own); else refuseMade() }}>
         <Trash2 aria-hidden="true" />
       </DockTool>
-      <span className="min-w-0 truncate text-ink-3 [@container(max-width:34rem)]:hidden">Drag one to move them together</span>
+      <span className="min-w-0 truncate text-subtle-foreground [@container(max-width:34rem)]:hidden">Drag one to move them together</span>
     </div>
   )
 }
@@ -491,14 +492,14 @@ export function DockTool ({ label, title, off, onClick, children, className, ...
   return (
     <Button
       variant="outline"
-      size="icon"
+      size="icon-sm"
       data-dock-mark=""
       aria-label={label}
       title={title}
       aria-disabled={off || undefined}
       onClick={onClick}
       {...marks}
-      className={cn('h-6 w-6 shrink-0 rounded-sm border-rule-strong bg-transparent text-ink-2 hover:border-ink-2 hover:bg-ink/10 hover:text-ink aria-disabled:border-rule aria-disabled:text-ink-3 aria-disabled:hover:bg-transparent [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11', className)}
+      className={className}
     >
       {children}
     </Button>

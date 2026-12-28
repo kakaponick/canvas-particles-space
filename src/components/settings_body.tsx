@@ -68,7 +68,7 @@ function MouseLookRows () {
 // What the scene's lengths and times are in life, under the mass that says it
 function HoleLife () {
   const line = useParticleStore(state => lifeLine(lifeOf(state)).line)
-  return <p title={lifeLine(lifeOf(useParticleStore.getState())).says} className="min-h-4 truncate px-[1.625rem] pb-1 pt-0.5 text-micro leading-4 text-ink-2">{line}</p>
+  return <p title={lifeLine(lifeOf(useParticleStore.getState())).says} className="min-h-4 truncate px-[1.625rem] pb-1 pt-0.5 text-micro leading-4 text-muted-foreground">{line}</p>
 }
 
 // Every setting, a category at a time. It is built once with the page, each category into an element of its

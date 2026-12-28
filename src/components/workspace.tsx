@@ -33,7 +33,7 @@ function Stack ({ side, ids, held }: { side: 'left' | 'right', ids: readonly Car
       data-stack={side}
       style={{ width: `${COLUMN_REM}rem` }}
       className={cn(
-        'scroll-quiet fixed top-[var(--bar)] z-50 flex flex-col max-h-[calc(100dvh-var(--bar))] max-w-[100vw] border-rule-strong bg-surface',
+        'scroll-quiet fixed top-[var(--bar)] z-50 flex flex-col max-h-[calc(100dvh-var(--bar))] max-w-[100vw] border-input bg-card',
         side === 'left' ? 'left-0' : 'right-0',
         standing && (side === 'left' ? 'border-b border-r' : 'border-b border-l')
       )}
@@ -55,16 +55,16 @@ function Landing ({ carried }: { carried: Carried }) {
           className={cn(
             'absolute top-[var(--bar)] h-28 border border-t-0 border-dashed transition-colors duration-100',
             side === 'left' ? 'left-0' : 'right-0',
-            carried.zone === side ? 'border-ink bg-ink/15' : 'border-ink-3'
+            carried.zone === side ? 'border-foreground bg-muted' : 'border-ring'
           )}
         >
-          <span className={cn('absolute bottom-2 whitespace-nowrap bg-carbon px-1.5 py-0.5 text-micro font-medium', side === 'left' ? 'left-2' : 'right-2', carried.zone === side ? 'text-ink' : 'text-ink-2')}>
+          <span className={cn('absolute bottom-2 whitespace-nowrap bg-background px-1.5 py-0.5 text-micro font-medium', side === 'left' ? 'left-2' : 'right-2', carried.zone === side ? 'text-foreground' : 'text-muted-foreground')}>
             {side === 'left' ? 'Dock left' : 'Dock right'}
           </span>
         </div>
       ))}
       {carried.zone && (
-        <span style={{ top: carried.line - 1, width: `${COLUMN_REM}rem` }} className={cn('absolute h-0.5 bg-ink', carried.zone === 'left' ? 'left-0' : 'right-0')} />
+        <span style={{ top: carried.line - 1, width: `${COLUMN_REM}rem` }} className={cn('absolute h-0.5 bg-primary', carried.zone === 'left' ? 'left-0' : 'right-0')} />
       )}
     </div>
   )
@@ -79,12 +79,12 @@ function ShowDeck () {
       data-show-deck=""
       aria-keyshortcuts="H"
       onClick={() => useWorkspace.getState().setHidden(false)}
-      className="deck-back fixed right-2 top-2 z-[60] flex h-8 items-center gap-1.5 border border-rule-strong bg-carbon/85 px-2.5 text-label text-ink-2 opacity-0
-        transition-opacity duration-200 hover:text-ink hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:opacity-80"
+      className="deck-back fixed right-2 top-2 z-[60] flex h-8 items-center gap-1.5 border border-input bg-background/85 px-2.5 text-label text-muted-foreground opacity-0
+        transition-opacity duration-200 hover:text-foreground hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:opacity-80"
     >
       <Eye aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
       Show the interface
-      <kbd aria-hidden="true" className="border border-rule-strong px-1 font-mono text-micro text-ink-3 [@media(pointer:coarse)]:hidden">H</kbd>
+      <kbd aria-hidden="true" className="border border-input px-1 font-mono text-micro text-subtle-foreground [@media(pointer:coarse)]:hidden">H</kbd>
     </button>
   )
 }

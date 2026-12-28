@@ -67,7 +67,7 @@ function SceneWaits () {
         aria-hidden="true"
         data-scene-waits=""
         className={`fixed bottom-20 sm:bottom-8 left-[calc(50%_+_(var(--dock-left)_-_var(--dock-right))_/_2)] -translate-x-1/2 z-30 flex w-max max-w-[84vw] items-start justify-center gap-2
-          rounded-sm bg-carbon/75 px-3 py-0.5 forced-colors:bg-[Canvas] text-label leading-6 tabular-nums text-ink
+          rounded-sm bg-background/75 px-3 py-0.5 forced-colors:bg-[Canvas] text-label leading-6 tabular-nums text-foreground
           pointer-events-none transition-opacity duration-500 ease-out ${shown ? 'opacity-100 delay-200' : 'opacity-0'}`}
       >
         <Spinner className="mt-[5px] h-3.5 w-3.5" />

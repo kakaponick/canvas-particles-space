@@ -3,6 +3,8 @@ import {
   type ReactNode, type RefObject
 } from 'react'
 import { Search, X } from 'lucide-react'
+import { Kbd } from '@/components/ui/kbd'
+import { LIST_ACTIVE } from '@/components/ui/looks'
 import { cn } from '@/lib/utils'
 import { pictureOnShow } from '../../lib/film_page'
 
@@ -29,8 +31,8 @@ export interface FindLine {
   title?: string
   // What it is, for a script that looks for one
   kind?: string
-  // What the line says at its right end, which stands on the ink while the line is the active one
-  facts: (active: boolean) => ReactNode
+  // What the line says at its right end
+  facts: () => ReactNode
 }
 
 interface FindFieldProps<T> {
@@ -101,10 +103,10 @@ const Line = memo(function Line<T> ({ hit, index, active, id, query, line, onPoi
       title={title}
       onPointerMove={() => onPoint(index)}
       onClick={() => onTake(hit)}
-      className={cn('flex h-7 cursor-default items-center gap-3 px-3 text-label max-md:h-11 [@media(pointer:coarse)]:h-11', active ? 'bg-ink text-carbon forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:[forced-color-adjust:none]' : 'text-ink')}
+      className={cn('flex h-7 cursor-default items-center gap-3 px-2 text-label max-md:h-11 [@media(pointer:coarse)]:h-11', active ? LIST_ACTIVE : 'text-foreground')}
     >
       <span className="min-w-0 flex-1 truncate"><Marked text={name} query={query} /></span>
-      {facts(active)}
+      {facts()}
     </li>
   )
 }) as <T>(props: LineProps<T>) => ReactNode
@@ -214,7 +216,7 @@ export function FindField<T> ({ label, placeholder, find, line, onTake, takenMov
 
   return (
     <div role="search" className={cn('relative flex items-stretch', className)}>
-      <label className={cn('flex min-w-0 flex-1 items-center gap-2 text-ink-2 focus-within:text-ink focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ink', fieldClassName)}>
+      <label className={cn('flex min-w-0 flex-1 items-center gap-2 text-muted-foreground focus-within:text-foreground focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring', fieldClassName)}>
         <Search aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
         <input
           ref={inputRef}
@@ -235,7 +237,7 @@ export function FindField<T> ({ label, placeholder, find, line, onTake, takenMov
           onClick={() => { if (!asked) setActive(0); setAsked(true) }}
           onBlur={handleBlur}
           onKeyDown={handleKey}
-          className="h-full min-w-0 flex-1 bg-transparent text-label text-ink placeholder:text-ink-2 [outline:none]"
+          className="h-full min-w-0 flex-1 bg-transparent text-label text-foreground placeholder:text-muted-foreground [outline:none]"
         />
         {query
           ? (
@@ -247,18 +249,18 @@ export function FindField<T> ({ label, placeholder, find, line, onTake, takenMov
               tabIndex={-1}
               onMouseDown={event => event.preventDefault()}
               onClick={() => { setQuery(''); inputRef.current?.focus() }}
-              className="flex h-6 w-6 shrink-0 items-center justify-center text-ink-2 hover:text-ink [@media(pointer:coarse)]:-ml-6 [@media(pointer:coarse)]:-mr-1.5 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:justify-end [@media(pointer:coarse)]:pr-1.5"
+              className="flex h-6 w-6 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground [@media(pointer:coarse)]:-ml-6 [@media(pointer:coarse)]:-mr-1.5 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:justify-end [@media(pointer:coarse)]:pr-1.5"
             >
               <X aria-hidden="true" className="h-3.5 w-3.5" />
             </button>
           )
           : shortcut && focused && (
             // On a narrow screen the field in focus covers the bar: the way back to it
-            <button type="button" aria-label="Close the search" tabIndex={-1} onMouseDown={event => event.preventDefault()} onClick={leave} className="flex h-11 w-11 shrink-0 items-center justify-center text-ink-2 hover:text-ink md:hidden">
+            <button type="button" aria-label="Close the search" tabIndex={-1} onMouseDown={event => event.preventDefault()} onClick={leave} className="flex h-11 w-11 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground md:hidden">
               <X aria-hidden="true" className="h-3.5 w-3.5" />
             </button>
           )}
-        {!query && shortcut && <kbd aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center border border-rule-strong font-mono text-micro text-ink-2 max-md:hidden">{shortcut}</kbd>}
+        {!query && shortcut && <Kbd aria-hidden="true" className="shrink-0 max-md:hidden">{shortcut}</Kbd>}
       </label>
       {/* How many were found, or what to try where none was, told to a screen reader as the list changes */}
       <span role="status" className="sr-only">{open ? (found.length === 0 ? nothing : `${found.length} found`) : ''}</span>
@@ -271,15 +273,15 @@ export function FindField<T> ({ label, placeholder, find, line, onTake, takenMov
           data-find-list=""
           // A press in the list must not take the focus from the field before it is taken as a choice
           onMouseDown={event => event.preventDefault()}
-          className={cn('scroll-quiet absolute left-0 top-full z-[59] w-[32rem] border border-rule-strong bg-surface py-1', listClassName)}
+          className={cn('scroll-quiet absolute left-0 top-full z-[59] w-[32rem] border border-input bg-popover p-1', listClassName)}
         >
-          {!typed && offers && <li role="presentation" className="flex h-6 items-center px-3 text-micro text-ink-2">{offers.title}</li>}
-          {hits.length === 0 && <li role="presentation" className="px-3 py-2 text-micro text-ink-2">{nothing}</li>}
+          {!typed && offers && <li role="presentation" className="flex h-6 items-center px-2 text-micro text-muted-foreground">{offers.title}</li>}
+          {hits.length === 0 && <li role="presentation" className="px-2 py-1.5 text-micro text-muted-foreground">{nothing}</li>}
           {hits.map((hit, index) => (
             <Line key={line(hit).key} hit={hit} index={index} active={index === active} id={`${listId}-${index}`} query={query} line={line} onPoint={setActive} onTake={take} />
           ))}
           {found.length > MOST_HITS && (
-            <li role="presentation" data-more="" className="px-3 py-1.5 text-micro text-ink-2">{`${found.length - MOST_HITS} more: add a word to narrow them`}</li>
+            <li role="presentation" data-more="" className="px-2 py-1.5 text-micro text-muted-foreground">{`${found.length - MOST_HITS} more: add a word to narrow them`}</li>
           )}
         </ul>
       )}
@@ -288,6 +290,6 @@ export function FindField<T> ({ label, placeholder, find, line, onTake, takenMov
 }
 
 /** Where a found setting lives, at a line's right end */
-export function FoundIn ({ active, children }: { active: boolean, children: ReactNode }) {
-  return <span className={cn('w-[9.5rem] shrink-0 truncate text-right text-micro max-md:hidden', active ? 'text-carbon/75' : 'text-ink-2')}>{children}</span>
+export function FoundIn ({ children }: { children: ReactNode }) {
+  return <span className="w-[9.5rem] shrink-0 truncate text-right text-micro text-muted-foreground max-md:hidden">{children}</span>
 }

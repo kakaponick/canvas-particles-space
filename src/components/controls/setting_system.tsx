@@ -39,7 +39,7 @@ function SystemEditor ({ category }: { category: string }) {
   const { Editor, failed } = useEditor(shown)
   if (Editor) return <Editor shown={shown} />
   return (
-    <p role="status" className="px-6 py-1.5 text-micro text-ink-3">
+    <p role="status" className="px-6 py-1.5 text-micro text-subtle-foreground">
       {failed ? 'The list could not be loaded: reload the page to edit it.' : 'Loading the list\u2026'}
     </p>
   )
@@ -104,8 +104,8 @@ export const SettingSystem = memo(function SettingSystem ({ field, away }: Setti
     >
       <div className="row">
         <RowGrip settingKey={field} name={spokenName} />
-        <div className="flex h-[1.625rem] min-w-0 items-center justify-between gap-3 border-b border-rule px-0.5 max-md:h-11">
-          <span data-row-name="" className="shrink-0 text-label text-ink/90">{name}</span>
+        <div className="flex h-[1.625rem] min-w-0 items-center justify-between gap-3 border-b border-border px-0.5 max-md:h-11">
+          <span data-row-name="" className="shrink-0 text-label text-foreground">{name}</span>
           {/* In Changed a long name of a preset is cut, never the count beside it nor the line */}
           <span className="flex h-full min-w-0 items-center gap-1.5 [&>[data-row-default]]:!flex-nowrap [&>[data-row-default]]:min-w-0">
             <RowWas shown={shift !== null} value="none" now={count} back={back} />
@@ -116,7 +116,7 @@ export const SettingSystem = memo(function SettingSystem ({ field, away }: Setti
                   title={`${names}\nShow them in Star System`}
                   aria-label={`${names}: show them in Star System`}
                   onClick={event => revealSetting(field, undefined, event.currentTarget)}
-                  className={cn('row-value flex h-full items-center font-mono text-data font-medium decoration-ink-3 underline-offset-2 hover:underline', away === 'changed' ? 'shrink-0 tabular-nums' : 'min-w-0')}
+                  className={cn('row-value flex h-full items-center font-mono text-data font-medium decoration-subtle-foreground underline-offset-2 hover:underline', away === 'changed' ? 'shrink-0 tabular-nums' : 'min-w-0')}
                 >
                   <span className="truncate">{away === 'changed' ? count : names}</span>
                 </button>

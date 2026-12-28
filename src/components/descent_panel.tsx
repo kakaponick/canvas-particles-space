@@ -17,8 +17,8 @@ import { useWorkspace } from '../store/workspace_store'
 // and renders nothing
 
 const BUTTON = cn(
-  'flex h-8 items-center justify-center gap-1.5 px-2 text-label text-ink-2 transition-colors duration-100 hover:bg-ink/10 hover:text-ink',
-  'focus-visible:-outline-offset-2 aria-checked:bg-ink aria-checked:text-carbon',
+  'flex h-8 items-center justify-center gap-1.5 px-2 text-label text-muted-foreground transition-colors duration-100 hover:bg-muted hover:text-foreground',
+  'focus-visible:-outline-offset-2 aria-checked:bg-muted aria-checked:text-foreground',
   'forced-colors:aria-checked:[forced-color-adjust:none] forced-colors:aria-checked:bg-[Highlight] forced-colors:aria-checked:text-[HighlightText]',
   'max-md:h-11 [@media(pointer:coarse)]:h-11'
 )
@@ -117,14 +117,14 @@ function Gauge () {
       onKeyDown={handleKeys}
       className="relative mx-3 h-9 cursor-ew-resize touch-none select-none max-md:h-11 [@media(pointer:coarse)]:h-11"
     >
-      <div className="absolute inset-x-0 top-3 h-px bg-ink-3" />
-      <div ref={inside} className="absolute right-0 top-[11px] h-[3px] bg-ink-3" />
-      <div ref={passed} className="absolute left-0 top-3 h-px bg-ink" />
-      <div ref={photons} title="The photon sphere" className="absolute top-2 h-[9px] w-px bg-ink-3" />
-      <div ref={horizon} className="absolute top-1.5 h-[13px] w-px bg-ink-2">
-        <span ref={name} className="absolute right-0 top-[15px] whitespace-nowrap pr-1 text-micro text-ink-3" />
+      <div className="absolute inset-x-0 top-3 h-px bg-subtle-foreground" />
+      <div ref={inside} className="absolute right-0 top-[11px] h-[3px] bg-subtle-foreground" />
+      <div ref={passed} className="absolute left-0 top-3 h-px bg-primary" />
+      <div ref={photons} title="The photon sphere" className="absolute top-2 h-[9px] w-px bg-subtle-foreground" />
+      <div ref={horizon} className="absolute top-1.5 h-[13px] w-px bg-muted-foreground">
+        <span ref={name} className="absolute right-0 top-[15px] whitespace-nowrap pr-1 text-micro text-subtle-foreground" />
       </div>
-      <div ref={thumb} className="absolute top-1 h-[17px] w-[5px] -translate-x-1/2 bg-ink" />
+      <div ref={thumb} className="absolute top-1 h-[17px] w-[5px] -translate-x-1/2 bg-primary" />
     </div>
   )
 }
@@ -145,8 +145,8 @@ function Readout () {
   }, [])
   return (
     <p aria-hidden="true" className="flex min-w-0 flex-1 flex-col pl-3 leading-tight">
-      <span ref={distance} className="font-mono text-data font-medium tabular-nums text-ink" />
-      <span ref={place} className="truncate text-micro text-ink-2" />
+      <span ref={distance} className="font-mono text-data font-medium tabular-nums text-foreground" />
+      <span ref={place} className="truncate text-micro text-muted-foreground" />
     </p>
   )
 }
@@ -191,10 +191,10 @@ function DescentPanel () {
       role="group"
       aria-label="The descent into the hole"
       data-scene-nav=""
-      className="fixed bottom-3 right-[calc(var(--dock-right,0px)_+_0.75rem_+_var(--nav-shift,0px))] z-30 w-72 border border-rule-strong bg-carbon/85 forced-colors:bg-[Canvas]
+      className="fixed bottom-3 right-[calc(var(--dock-right,0px)_+_0.75rem_+_var(--nav-shift,0px))] z-30 w-72 border border-input bg-background/85 forced-colors:bg-[Canvas]
         max-md:inset-x-2 max-md:bottom-2 max-md:w-auto"
     >
-      <div className="flex items-center border-b border-rule-strong py-0.5">
+      <div className="flex items-center border-b border-input py-0.5">
         <Readout />
         <Press title="Leave the descent, back to the view it began from (G)" keys="G" onPress={leaveDescent}>
           <X aria-hidden="true" className={ICON} strokeWidth={1.75} />
@@ -202,8 +202,8 @@ function DescentPanel () {
         </Press>
       </div>
       <Gauge />
-      <div className="flex border-t border-rule-strong">
-        <Press title={plays !== 0 ? 'Stop here (Space)' : atEnd ? 'The camera goes back up by itself (Space)' : falls ? 'Nothing hovers lower: let go, through the horizon and on inside (Space)' : 'The camera goes down by itself (Space)'} keys="Space" onPress={playDescent} className="flex-1 border-r border-rule-strong text-ink">
+      <div className="flex border-t border-input">
+        <Press title={plays !== 0 ? 'Stop here (Space)' : atEnd ? 'The camera goes back up by itself (Space)' : falls ? 'Nothing hovers lower: let go, through the horizon and on inside (Space)' : 'The camera goes down by itself (Space)'} keys="Space" onPress={playDescent} className="flex-1 border-r border-input text-foreground">
           {plays !== 0
             ? <Pause aria-hidden="true" className={ICON} strokeWidth={1.75} />
             : atEnd ? <ArrowUp aria-hidden="true" className={ICON} strokeWidth={1.75} /> : <ArrowDown aria-hidden="true" className={ICON} strokeWidth={1.75} />}

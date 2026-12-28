@@ -83,15 +83,15 @@ function ColorPickerInput ({ value, onChange, label, ariaLabel, description, res
       <RowGrip settingKey={settingKey} name={name} />
       <label
         title={idle === undefined ? undefined : `Changes nothing now: ${idle}`}
-        className="relative flex h-[1.625rem] min-w-0 cursor-pointer items-center gap-2 border-b border-rule px-0.5 transition-colors duration-100 hover:bg-ink/[0.05] max-md:h-11
-          focus-within:bg-ink/[0.07] focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ink"
+        className="relative flex h-[1.625rem] min-w-0 cursor-pointer items-center gap-2 border-b border-border px-0.5 transition-colors duration-100 hover:bg-foreground/[0.05] max-md:h-11
+          focus-within:bg-muted/50 focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring"
       >
-        <span data-row-name="" className="min-w-0 flex-1 truncate text-label text-ink/90">{label}</span>
+        <span data-row-name="" className="min-w-0 flex-1 truncate text-label text-foreground">{label}</span>
         {/* Off its default the row shows where it came from, before where it stands */}
         <RowWas shown={moved} value={resetValue?.toUpperCase() ?? ''} now={value.toUpperCase()} back={back} swatch />
         {/* Forced colours keep the swatch's own colour: it is the value, not decoration */}
-        <span aria-hidden="true" className="h-3.5 w-3.5 shrink-0 border border-ink/40 forced-colors:[forced-color-adjust:none]" style={{ backgroundColor: value }} />
-        <span aria-hidden="true" data-row-value="" className="shrink-0 font-mono text-data font-medium tabular-nums text-ink">{value.toUpperCase()}</span>
+        <span aria-hidden="true" className="h-3.5 w-3.5 shrink-0 border border-foreground/40 forced-colors:[forced-color-adjust:none]" style={{ backgroundColor: value }} />
+        <span aria-hidden="true" data-row-value="" className="shrink-0 font-mono text-data font-medium tabular-nums text-foreground">{value.toUpperCase()}</span>
         <input
           type="color"
           value={value}

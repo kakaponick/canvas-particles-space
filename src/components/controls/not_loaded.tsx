@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { Spinner } from './pending'
 
@@ -12,7 +13,7 @@ interface NotLoadedProps {
   onTry: () => void
   // The look of the words and of the button in the place they stand in
   wordsClass: string
-  buttonClass: string
+  buttonClass?: string
 }
 
 /** What did not load and what to do about it, a line and its button: try again, and once that has failed too, reload the page */
@@ -22,19 +23,20 @@ function NotLoaded ({ what, again, trying = false, onTry, wordsClass, buttonClas
       <p role="alert" className={cn('min-w-0', wordsClass)}>
         {again ? `${what} did not load again. The page may have been updated since you opened it` : `${what} did not load. Check your connection`}
       </p>
-      <button
-        type="button"
+      <Button
+        variant="outline"
+        size="sm"
         aria-busy={trying || undefined}
         onClick={() => {
           if (trying) return
           if (again) window.location.reload()
           else onTry()
         }}
-        className={cn('flex shrink-0 items-center gap-1.5 whitespace-nowrap border border-rule-strong px-2 font-medium transition-colors duration-100 hover:border-ink-2 hover:text-ink', buttonClass)}
+        className={buttonClass}
       >
         {trying && <Spinner />}
         {again ? 'Reload the page' : 'Try again'}
-      </button>
+      </Button>
     </>
   )
 }

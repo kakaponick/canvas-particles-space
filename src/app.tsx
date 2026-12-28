@@ -51,7 +51,7 @@ function App () {
           event.preventDefault()
           document.querySelector<HTMLElement>('[data-palette]')?.focus()
         }}
-        className="fixed left-2 top-2 z-[80] -translate-y-16 border border-ink bg-carbon px-3 py-2 text-label text-ink focus-visible:translate-y-0"
+        className="fixed left-2 top-2 z-[80] -translate-y-16 border border-foreground bg-background px-3 py-2 text-label text-foreground focus-visible:translate-y-0"
       >
         Skip to the settings
       </a>

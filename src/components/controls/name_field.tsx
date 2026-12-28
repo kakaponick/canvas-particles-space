@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
+import { FIELD } from '@/components/ui/looks'
 
 interface NameFieldProps {
   // The name that stands, which the field opens with, picked
@@ -53,10 +54,10 @@ function NameField ({ name, problemOf, onTake, onLeave }: NameFieldProps) {
         aria-label={`New name of ${name}`}
         aria-invalid={said !== ''}
         aria-describedby={whyId}
-        className={cn('h-full min-w-0 flex-1 border bg-carbon px-1.5 text-label text-ink focus-visible:-outline-offset-1', said ? 'border-danger focus-visible:outline-danger' : 'border-ink')}
+        className={cn(FIELD, 'h-full flex-1 px-1.5 text-label')}
       />
       {/* Over the row under it, as a tip stands, so no row moves */}
-      <p id={whyId} ref={line} role="alert" className={cn('absolute right-0 top-full z-[3] border border-danger bg-raised px-2 py-0.5 text-micro text-danger', !said && 'hidden')}>{said}</p>
+      <p id={whyId} ref={line} role="alert" className={cn('absolute right-0 top-full z-[3] border border-destructive bg-popover px-2 py-0.5 text-micro text-destructive', !said && 'hidden')}>{said}</p>
     </>
   )
 }

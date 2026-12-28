@@ -23,7 +23,7 @@ function Still ({ address, width, height, children, loading = 'lazy', className 
     <span
       aria-hidden="true"
       style={{ width: `${width / 16}rem`, height: `${height / 16}rem` }}
-      className={cn('flex shrink-0 items-center justify-center overflow-hidden border border-rule-strong bg-carbon text-center text-micro text-ink-3', className)}
+      className={cn('flex shrink-0 items-center justify-center overflow-hidden border border-input bg-background text-center text-micro text-subtle-foreground', className)}
     >
       {shown
         // A picture of its own for each address, so the last one never stands beside the next one's name

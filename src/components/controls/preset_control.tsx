@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { FIELD } from '@/components/ui/looks'
 import { cn } from '@/lib/utils'
 import { useFilmStore } from '../../store/film_store'
 import { useParticleStore, type ParticleState } from '../../store/particle_store'
@@ -85,7 +87,7 @@ function whatItChanges (settings: SimulationSettings) {
 
 const describe = (preset: Preset) => preset.description ?? (isBuiltInPreset(preset.id) ? 'The scene as it opens' : whatItChanges(preset.settings))
 
-const SHARE_BUTTON = 'flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 border border-rule-strong px-1.5 text-micro font-medium text-ink-2 transition-colors duration-100 hover:border-ink-2 hover:text-ink max-md:h-11'
+const SHARE_BUTTON = 'min-w-0 flex-1 px-1.5 text-micro max-md:h-11'
 
 // What is done with the setup as a whole: passed on as a link, written to a file, read from one. A text the browser
 // kept from its clipboard stands in their place, picked, until it is copied by hand
@@ -121,25 +123,25 @@ function ShareRow () {
           // Once the browser has taken it
           onCopy={() => window.setTimeout(close, 0)}
           aria-label={`${refused.what === 'link' ? 'The link' : 'The settings as text'}: ${keysOrTouch(`${sayWay(['Ctrl', 'C'])} copies`, 'press and hold to copy')} ${refused.what === 'link' ? 'it' : 'them'}`}
-          className="h-7 min-w-0 flex-1 border border-rule-strong bg-carbon px-2 text-micro text-ink focus-visible:border-ink focus-visible:outline-offset-0 max-md:h-11"
+          className={cn(FIELD, 'h-7 flex-1 px-2 text-micro max-md:h-11')}
         />
-        <button type="button" aria-label="Close the text to copy" title="Close (Esc)" onClick={close} className={cn(SHARE_BUTTON, 'w-7 flex-none px-0 max-md:w-11')}>
+        <Button variant="outline" aria-label="Close the text to copy" title="Close (Esc)" onClick={close} className={cn(SHARE_BUTTON, 'w-7 flex-none px-0 max-md:w-11')}>
           <X aria-hidden="true" className="h-3.5 w-3.5" />
-        </button>
+        </Button>
       </div>
     )
   }
   return (
     <div role="group" aria-label="Share the settings" className="my-2 ml-[1.625rem] mr-6 flex gap-1">
-      <button ref={first} type="button" title="Copy a link that opens the scene with these settings" onClick={copySetupLink} className={SHARE_BUTTON}>
+      <Button variant="outline" ref={first} title="Copy a link that opens the scene with these settings" onClick={copySetupLink} className={SHARE_BUTTON}>
         <span className="truncate">Copy link</span>
-      </button>
-      <button type="button" title="Save these settings and your presets to a file" onClick={exportSetup} className={SHARE_BUTTON}>
+      </Button>
+      <Button variant="outline" title="Save these settings and your presets to a file" onClick={exportSetup} className={SHARE_BUTTON}>
         <span className="truncate">Save file</span>
-      </button>
-      <button type="button" title="Load settings and presets from a file" onClick={pickSetupFile} className={SHARE_BUTTON}>
+      </Button>
+      <Button variant="outline" title="Load settings and presets from a file" onClick={pickSetupFile} className={SHARE_BUTTON}>
         <span className="truncate">Load file</span>
-      </button>
+      </Button>
     </div>
   )
 }
@@ -190,12 +192,12 @@ function PresetControl () {
       onFocusCapture={event => point(event.target, event.target.matches(':focus-visible'))}
       onBlurCapture={() => setPointed(null)}
     >
-      <div data-preset-top="" className="sticky top-[var(--settings-head)] z-[4] border-b border-rule-strong bg-surface">
+      <div data-preset-top="" className="sticky top-[var(--settings-head)] z-[4] border-b border-input bg-card">
         {/* Read with each preset's name by a screen reader (its aria-description), so this one is the eye's */}
         <div aria-hidden="true" data-preset-about="" className="flex h-[4.125rem] items-center gap-2.5 pl-[1.625rem] pr-2">
           <Still address={stillOf(about.id)} width={96} height={54} loading="eager">{picturing === about.id ? '' : 'no picture'}</Still>
-          <p className="line-clamp-4 min-w-0 text-micro text-ink-2">
-            <span className="font-medium text-ink">{about.name}</span>
+          <p className="line-clamp-4 min-w-0 text-micro text-muted-foreground">
+            <span className="font-medium text-foreground">{about.name}</span>
             {` · ${describe(about)}`}
             {keyed && pointed !== null && remove && ` · ${rename ? 'F2 renames it, → goes to its buttons' : '→ goes to Delete'}`}
           </p>

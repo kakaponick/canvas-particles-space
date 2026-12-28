@@ -84,18 +84,18 @@ function CardCount ({ id, rolled }: { id: CardId, rolled: boolean }) {
   // Open, a category's first line says the count beside its reset, the Changed card's does, and the bar
   // says the Bench's: said once
   const shown = rolled ? (id === BENCH_CARD ? pinned : id === CHANGED_CARD ? fromPreset : count) : 0
-  return <span aria-hidden="true" className="w-[3ch] shrink-0 text-right font-mono text-micro tabular-nums text-ink-2">{shown > 0 ? shown : ''}</span>
+  return <span aria-hidden="true" className="w-[3ch] shrink-0 text-right font-mono text-micro tabular-nums text-muted-foreground">{shown > 0 ? shown : ''}</span>
 }
 
 // Whose Bench it is, after its card's name
 function BenchOwner () {
-  return <span className="ml-1.5 font-normal text-ink-2">{useBenchName()}</span>
+  return <span className="ml-1.5 font-normal text-muted-foreground">{useBenchName()}</span>
 }
 
 // A finger's target under 48rem and under a finger, its width in pixels: in rem, text set large pushed the
 // header's last buttons past the screen's edge
 const HEAD_BUTTON = cn(
-  'flex h-7 w-7 shrink-0 items-center justify-center text-ink-2 transition-colors duration-100 hover:bg-ink/10 hover:text-ink focus-visible:-outline-offset-2',
+  'flex h-7 w-7 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-100 hover:bg-muted hover:text-foreground focus-visible:-outline-offset-2',
   'max-md:h-11 max-md:w-[44px] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-[44px]'
 )
 
@@ -443,20 +443,20 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
       // A press anywhere on a floating card brings it before the others
       onPointerDownCapture={mode === 'float' ? () => raise(id) : undefined}
       className={cn(
-        'flex min-h-0 flex-col bg-surface text-ink focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ink',
-        floats && 'card-in fixed border border-rule-strong',
+        'flex min-h-0 flex-col bg-card text-foreground focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring',
+        floats && 'card-in fixed border border-input',
         carried ? 'z-[65] cursor-grabbing select-none !animate-none' : mode === 'peek' && 'z-[56]',
-        mode === 'stack' && !carried && cn('border-b border-rule-strong last:border-b-0', (id !== FILMS_CARD || rolled) && 'shrink-0'),
+        mode === 'stack' && !carried && cn('border-b border-input last:border-b-0', (id !== FILMS_CARD || rolled) && 'shrink-0'),
         // One card along the bottom of a narrow screen: its header alone, as tall as it holds up to under the
         // hole, or nearly all of the screen, as its user sets it
-        mode === 'sheet' && cn('card-in fixed inset-x-0 bottom-0 z-50 border-t border-rule-strong', SHEET_HEIGHT[sheetSize])
+        mode === 'sheet' && cn('card-in fixed inset-x-0 bottom-0 z-50 border-t border-input', SHEET_HEIGHT[sheetSize])
       )}
     >
       <header
         onPointerDown={startMove}
         className={cn(
-          'flex h-8 shrink-0 items-center gap-1 bg-raised pl-0.5 pr-0.5 max-md:h-11 [@media(pointer:coarse)]:h-11',
-          !rolled && 'border-b border-rule-strong',
+          'flex h-8 shrink-0 items-center gap-1 bg-card pl-0.5 pr-0.5 max-md:h-11 [@media(pointer:coarse)]:h-11',
+          !rolled && 'border-b border-border',
           // A drag of the header is the card's, a finger's as well: the browser takes no pan from it
           mode !== 'sheet' && cn('touch-none', carried ? 'cursor-grabbing' : 'cursor-grab')
         )}
@@ -474,14 +474,14 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
         >
           <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
         </button>
-        <h2 className={cn('min-w-[3rem] flex-1 text-label font-semibold', mode === 'sheet' ? 'line-clamp-2 leading-[1.2]' : 'truncate leading-5')}>{title}{id === BENCH_CARD && <BenchOwner />}</h2>
+        <h2 className={cn('min-w-[3rem] flex-1 font-heading text-label font-medium', mode === 'sheet' ? 'line-clamp-2 leading-[1.2]' : 'truncate leading-5')}>{title}{id === BENCH_CARD && <BenchOwner />}</h2>
         <CardCount id={id} rolled={rolled} />
         {mode === 'sheet' && (
           <>
-            <button type="button" aria-label={`Make ${title} shorter`} title="Shorter" aria-disabled={sheetAt === 0 || undefined} onClick={() => setSheet(sheetAt - 1)} className={cn(HEAD_BUTTON, 'aria-disabled:text-ink-3')}>
+            <button type="button" aria-label={`Make ${title} shorter`} title="Shorter" aria-disabled={sheetAt === 0 || undefined} onClick={() => setSheet(sheetAt - 1)} className={cn(HEAD_BUTTON, 'aria-disabled:text-subtle-foreground')}>
               <ChevronDown aria-hidden="true" className="h-4 w-4" />
             </button>
-            <button type="button" aria-label={`Make ${title} taller`} title="Taller" aria-disabled={sheetAt === SHEET_SIZES.length - 1 || undefined} onClick={() => setSheet(sheetAt + 1)} className={cn(HEAD_BUTTON, 'aria-disabled:text-ink-3')}>
+            <button type="button" aria-label={`Make ${title} taller`} title="Taller" aria-disabled={sheetAt === SHEET_SIZES.length - 1 || undefined} onClick={() => setSheet(sheetAt + 1)} className={cn(HEAD_BUTTON, 'aria-disabled:text-subtle-foreground')}>
               <ChevronUp aria-hidden="true" className="h-4 w-4" />
             </button>
           </>

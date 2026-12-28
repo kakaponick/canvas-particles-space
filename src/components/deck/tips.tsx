@@ -212,7 +212,7 @@ function Tips () {
       aria-hidden="true"
       data-tip=""
       style={{ visibility: 'hidden' }}
-      className="pointer-events-none fixed left-0 top-0 z-[90] max-w-[min(18rem,calc(100vw-0.75rem))] whitespace-pre-line rounded-sm border border-rule-strong bg-raised px-2 py-1 text-micro leading-4 text-ink forced-colors:border-[CanvasText]"
+      className="pointer-events-none fixed left-0 top-0 z-[90] max-w-[min(18rem,calc(100vw-0.75rem))] whitespace-pre-line bg-foreground px-2 py-1 text-micro font-medium leading-4 text-background forced-colors:border forced-colors:border-[CanvasText]"
     >
       {tip.text}
     </div>,
