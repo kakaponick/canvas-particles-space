@@ -438,7 +438,14 @@ function print ({ now, machines, running, queue }) {
   queue.forEach(one => console.log(`Ждёт ${one.machine === null ? 'карту компьютера' : 'места на поде'}: ${line(one)}; ${minutes((now - one.asked) / 1000)}${one.starts === undefined ? '' : one.starts === null ? ', когда начнётся, неизвестно' : `, начнётся через ${minutes(one.starts)}`}`))
 }
 
-function serve (port) {
+// Where a server nobody watches says why it ended
+const said = () => { fs.mkdirSync(LOGS, { recursive: true }); const log = fs.openSync(path.join(LOGS, 'queue_page.log'), 'w'); return [log, log] }
+
+async function serve (port) {
+  if (process.env.SPACE_QUEUE_AGAIN && process.send) {
+    await Promise.all([state(), page()])
+    process.send('ready')
+  }
   let closing = false
   const server = http.createServer(async (request, response) => {
     // A page that asks each second would hold its connection, and the port, for good
@@ -466,7 +473,7 @@ function serve (port) {
   let tries = 0
   server.on('error', error => {
     // The one this one takes over from is still giving the port back
-    if (error.code === 'EADDRINUSE' && process.env.SPACE_QUEUE_AGAIN && tries++ < 20) { setTimeout(() => server.listen(port, '127.0.0.1'), 250); return }
+    if (error.code === 'EADDRINUSE' && process.env.SPACE_QUEUE_AGAIN && tries++ < 40) { setTimeout(() => server.listen(port, '127.0.0.1'), 250); return }
     console.error(error.code === 'EADDRINUSE' ? `Port ${port} is taken: the page may be open already at http://127.0.0.1:${port}, or give --port` : error.message)
     process.exit(1)
   })
@@ -478,25 +485,28 @@ function serve (port) {
     keepClaims(readSessions())
   }, 60000)
 
-  // A changed script (a landing, an edit) must stand through two looks, so no half of it is still to come, and print
-  // the queue before it takes this one's place
+  // A changed script (a landing, an edit) must stand through two looks, so no half of it is still to come. The next server
+  // then tells the queue and builds the page before this one gives it the port; one that cannot leaves this one at work
   const stamp = () => files.map(changed).join(' ')
   let tried = stamp()
   let seen = tried
-  setInterval(async () => {
+  setInterval(() => {
     const text = stamp()
     const settled = text === seen
     seen = text
     if (text === tried || !settled) return
     tried = text
-    try { await run(process.execPath, [files[0], 'print'], { windowsHide: true, timeout: 60000 }) } catch { return }
-    closing = true
-    server.close(() => {
-      spawn(process.execPath, [files[0], '--port', String(port)], { cwd: path.join(here, '..'), detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, SPACE_QUEUE_AGAIN: '1' } }).unref()
-      process.exit(0)
+    const next = spawn(process.execPath, [files[0], '--port', String(port)], { cwd: path.join(here, '..'), detached: true, stdio: ['ignore', ...said(), 'ipc'], windowsHide: true, env: { ...process.env, SPACE_QUEUE_AGAIN: '1' } })
+    next.once('message', () => {
+      closing = true
+      server.close(() => {
+        next.disconnect()
+        next.unref()
+        process.exit(0)
+      })
+      server.closeIdleConnections()
+      setTimeout(() => server.closeAllConnections(), 1000)
     })
-    server.closeIdleConnections()
-    setTimeout(() => server.closeAllConnections(), 3000)
   }, 5000)
 }
 
@@ -505,7 +515,7 @@ async function up (port) {
   if (!await served(port)) {
     const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: here, encoding: 'utf8', windowsHide: true, timeout: 20000 }).trim()
     const script = path.join(path.dirname(common), 'scripts', 'queue.mjs')
-    spawn(process.execPath, [fs.existsSync(script) ? script : files[0], '--port', String(port)], { cwd: path.dirname(common), detached: true, stdio: 'ignore', windowsHide: true }).unref()
+    spawn(process.execPath, [fs.existsSync(script) ? script : files[0], '--port', String(port)], { cwd: path.dirname(common), detached: true, stdio: ['ignore', ...said()], windowsHide: true }).unref()
     for (let tries = 0; !await served(port); tries++) {
       if (tries === 40) throw new Error(`the page did not come up: run node scripts/queue.mjs --port ${port} to read why`)
       await new Promise(resolve => setTimeout(resolve, 250))
@@ -521,7 +531,7 @@ else if (word === 'up') await up(PORT)
 else if (word === 'snapshot' && value) {
   fs.writeFileSync(value, await page(await state({ whole: true })))
   console.log(`Wrote ${value}`)
-} else if (word === undefined || (word === '--port' && Number(value) > 0)) serve(Number(value ?? PORT))
+} else if (word === undefined || (word === '--port' && Number(value) > 0)) await serve(Number(value ?? PORT))
 else {
   console.error('node scripts/queue.mjs [--port <port>] | up | print | snapshot <file>')
   process.exit(2)
