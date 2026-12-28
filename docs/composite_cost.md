@@ -35,8 +35,10 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
 | A slow matter front's flare: Blast Clock 5, Matter Speed 0.03, Echo Stays Lit 0, the sheet 4 radii before the hole | 548.1 and 482.3 | 13.12.2026 |
 | A blast round a still pair of Size 0.7 (Orbit Speed 0) | 1 657 to 1 922 | 10.12.2026 |
 | A blast round a still pair of Size 0.7, the main hole at Spin 0.9, its sheet table traced once | 905 and 908 | 11.12.2026, `--rate 60` |
-| A blast round a pair of Size 0.7 that turns, Blast Clock 3 | 3 530 and 3 612; its sheet table 7.89 ms a trace; a frame's draws 7.70 and 7.72 ms | the composite 12.12.2026, the table and the draws 13.12.2026; `--rate 60` |
-| The same with spins 0.9 and 0.7 (`"blackHoleSpin":0.9,"companionOwnSpin":0.7`) | 6 100 and 5 846; the table 9.89 and 9.80 ms a trace; the draws 11.26 and 11.20 ms | the same |
+| A blast round a pair of Size 0.7 that turns, Blast Clock 3 | 3 913, a whole step 3 495 (with the light's pull before the picture's own field 6 445 and 4 378) | 28.12.2026, a pod's RTX A4500 by Vulkan, `--rate 60 --readback 8` |
+| The same with spins 0.9 and 0.7 (`"blackHoleSpin":0.9,"companionOwnSpin":0.7`) | 5 567, a whole step 4 885 (7 464 and 7 927) | the same |
+| The same round two equal holes at Distance 2.2, the closest | 3 755, a whole step 5 112 (7 013 and 7 192) | the same |
+| The same at Light Crossing 50, the holes 10 times as fast as the blast's light | a whole step 348 000, nearly all its sheet table (365 000) | the same, `--readback 2`, 0.2 s |
 | The turning pair round a main hole of Spin 0.9, the Blast Clock held | 17 023 and 16 871; the table 3 394 and 3 389; the draws 20 918 and 20 771 | 12.12.2026, `--rate 60`, before each moving hole's field was boosted and the camera's rays went on a coarse grid |
 | The turning pair at Inspiral 1, the Blast Clock held | 10 831; the table 2 707; the draws 14 179 | the same |
 | The Traced Disc preset at Disc Heat 1 | 619.9 and 674.4 | 12.12.2026, `--rate 60` |
@@ -85,17 +87,17 @@ scene's pace, which is why those rows hold it.
   hole. The table of the blast's light, 128 by 128 shots, is traced only when the pair's shape changes: a still
   pair's frames hold none, and a pair its waves close (Inspiral 50) traces it on 43 to 69% of its frames, some
   730 µs a trace, 316 to 503 a frame (`echo table` among the passes).
-- Round a pair that moves or spins the march's pull is light's own text of the step's (`lightPull`, `lightSpun`),
-  some five times the still pair's a pull and near twice that where a hole spins, 96 RK4 steps at most; asked as
-  the step's pull and its pace in turn it cost the composite a tenth more and the table an eighth to a fifth. Each
-  moving hole's own field boosted, nature's law for moving holes, took the composite to 1.5 to 1.7 of itself and
-  the table to 1.6 to 2.1. Its table over the sheet, 256 by 128 shots of up to 96 marches each, is traced when its
+- Round a pair that moves or spins the march follows the picture's own field (`pairRayFlow` of
+  `pair_light_field.ts`), a momentum in the place of a velocity: 96 RK4 steps at most, a ray's last stage the next
+  step's first. It costs the composite 0.54 to 0.75 of light's pull taken from the step's before it, at a finer step
+  (0.2 of a stride for 0.3). Its table over the sheet, 256 by 128 shots of up to 96 marches each, is traced when its
   shape moves a ten-thousandth in the sheet's own frame (`echoSheetShape`): once for a pair that stood one way at
   the blast, however the camera turns about itself, once too where a spin turns the orbit's plane or the waves
   close the gap, since the table keeps the pair's clock as it stood at the blast, and on every frame with a Blast
   Clock held or run off the scene's pace. A trace costs the main thread the blast's own shot to the camera too,
-  0.45 ms (`sheetHere`), and reads 3% longer on the card where the texels behind a hole, whose shots are many, lie
-  across the table's seam: its angles start a quarter turn before the main hole's side.
+  taken twice (`sheetBlast`), 0.45 ms round Size 0.7 at Distance 8, 0.23 round the closest pair, and reads 3%
+  longer on the card where the texels behind a hole, whose shots are many, lie across the table's seam: its angles
+  start a quarter turn before the main hole's side.
 - The sheet table's time is its slowest texels'. Its texel takes the first light, sought in planes round a hole
   from either side, 96 shots at most: 2.0 to 2.3 times the former search of 32. At 32 shots the search read 1.2 to
   1.4 of that former one and left 313 texels of 44 881 dark or late, at 48 it left 19. The slowest lit texel takes
@@ -110,37 +112,19 @@ scene's pace, which is why those rows hold it.
   a pair whose plane precesses the camera's rays take the steps they take round the same pair on its circle (12.03
   and 12.09 a ray round two equal holes 5.7 r_s apart, 5.62 and 5.61 round Size 0.7 at 20.8, 1 734 rays each in
   Node).
-- **The moving march is its pull** (fxc's assembly by `lab.mjs hlsl`): the loop's round holds 1 848 slots and 18
-  texture reads, its four loops over the two holes 752 slots run twice each (`pairBoosted` lays each hole again in
-  its second loop, which holds the step's temporaries down), at 86 temporaries; a ray takes 20 to 45 pulls at the
-  card's share, so the composite is pixels times pulls times the pull. A step sized by its own error (Dormand and
-  Prince's 5(4), Bogacki and Shampine's 3(2)) took as many pulls a ray as RK4 by the stride at the same gap. Its
-  step held to each hole's turn and short of the merger costs the camera's rays round Size 0.7 at Distance 8 no
-  step (7.16 a ray either way, 719 rays) and round two equal holes 5.7 r_s apart 11% more; the sheet table 1.19 of
-  itself; fxc counts 27 slots and 3 divisions more in each moving variant, its temporaries the same.
-- **Slots cut from the pull buy a third of their share.** `lightBoosted` lays each hole once a pull, the two holes
-  written out where the step loops, and takes each inverse once: the slots a round of the march runs where a hole
-  spins 1 122 -> 843 for the pull (the round some 1 610 -> 1 330) and its divisions 90 -> 37, where neither spins
-  715 -> 528 and 53 -> 27, at 92 temporaries against 86. The composite came to 0.89 to 0.93 of the build before
-  and the sheet table to 0.82 to 0.85; the divisions' part of it was 0 to 4%, and 16 more cut from
-  `pairStillMoved` (22 slots) were left to the card's scatter. A cut is read off the assembly first, in lanes, and
-  judged by its bench.
-- **The moving march is its lanes; the sheet's table its temporaries** (`bench.mjs passes --rate 60` with probes,
-  spins 0.9 and 0.7, Blast Clock 3). The card runs one operation a component, so a slot of fxc's is as many lanes
-  as its write mask is wide (a `dp3` three): a round where a hole spins runs some 2 250 lanes where fxc counts
-  1 280 slots, and on the bench's frame (34.5 pulls a pixel, every pixel facing the sheet) that is 1.6e11 lanes,
-  15 ms at the RTX's peak of single floats where the composite read 21; slots had put it near 8. A probe with 65%
-  more lanes a round read 1.74 of the composite and 1.75 of the table; 24 vec4 carried through the march
-  (temporaries 92 -> 128) 1.12; a warp of 8 by 4 pixels runs 1.02 of its lanes' pulls. A quarter of the pulls are
-  rays that meet no sheet and run the loop's 384 (the loop held to 192 read 0.89 of the composite): a third of
-  them head off the sheet far out, which `leavesPair` stops for 3 to 4% of the pulls, its answers the same; two
+- **The moving march is its flow** (fxc's assembly by `lab.mjs hlsl --loops`): the loop's round holds 1 731 slots in the
+  composite, 1 673 in the sheet table, 141 and 208 components live into it, 301 and 361 at the most inside, at 86
+  and 110 temporaries. The composite is pixels times rounds times the round, so a cut is read off the assembly first
+  and judged by its bench. The table's 361 stand over the 255 registers a thread of the RTX holds (whether its driver
+  spills there is inferred, not measured).
+- **A round's time is its lanes, the sheet table's its temporaries too**: the card runs one operation a component, so a
+  slot of fxc's is as many lanes as its write mask is wide (a `dp3` three). 24 vec4 carried through the march took the
+  composite to 1.12 of itself, and a quarter of the rounds are rays that meet no sheet and run the loop's 384: a third of
+  them head off the sheet far out, which `leavesPair` stops for 3 to 4% of the rounds, its answers the same; two
   thirds circle the main hole by its photon sphere. The table's program marches in the pair's own frame, the pair
-  read from the pass's uniforms: 108 temporaries (125 when it turned the pair into each aim's frame, 0.80 to 0.96
-  of the time), 4.9 ms round spins 0.9 and 0.7 and 3.2 to 3.4 round Size 0.7 turning, where its lanes at the
-  composite's rate are some 1.4; 24 vec4 more took the 125-temporary program to 54. What still stands live through
-  its march over the composite's, 171 components against 107, is the search's own state, and inside the spinning
-  pull the most live, 354, over the 255 registers a thread of the RTX holds (whether its driver spills there is
-  inferred, not measured). A cut of a long loop is read with `lab.mjs hlsl --loops` before its bench.
+  read from the pass's uniforms: turned into each aim's frame it took 15 temporaries more and up to a quarter more time.
+- A step sized by its own error (Dormand and Prince's 5(4), Bogacki and Shampine's 3(2)) took as many stages a ray as
+  RK4 by the stride at the same gap.
 - The camera's rays round a moving pair are marched on a coarse grid (docs/scene/echo_moving.md), a quarter of
   them and the pixels where they part: the grid's own pass is the composite's program drawn over a quarter of the
   pixels and a ring; the composite reads 70% of the pixels facing the sheet between its rays and marches some 1
@@ -166,15 +150,15 @@ at once, and `lab.mjs hlsl --only composite,startVariant`'s slots.
 | none of the parts, the pass every scene has | 5.1 | 5 578 |
 | the traced disc | 6.9 | 6 438 |
 | a supernova's layers; a telescope's sky; both | 6.1; 6.9; 6.8 | 5 466; 6 146; 6 031 |
-| a blast's echo; with the layers; round a pair that moves | 11.1; 11.6; 23.7 | 7 889; 7 781; 10 025 |
+| a blast's echo; with the layers; round a pair that moves | 11.1; 11.6; fxc alone 27.8 | 7 889; 7 781; 8 406 |
 | the falling camera | 4.9 | 4 899 |
 | Kerr's rays (`SPUN_VARIANT`); with the layers; the disc; the echo | 21.7; 21.6; 29.3; 37.8 | 11 697; the disc 13 039; the echo 14 440 |
 
 - **Kerr's rays are half the pass** (`kerr_glsl.ts`: `kerrRayFrom` with Carlson's integrals and the arctangents, some
   5 700 slots), so they stand in a variant a scene takes by its settings (`drawsKerrRays`): a spin, a second hole or the
   Horizon Grid. What only some scenes run and holds hundreds of slots is cut so before its arithmetic is reshaped.
-- **The layers and the disc add little to the longest variant**: Kerr's rays with a moving pair's echo are 16 762 slots and
-  154 s of fxc, with the layers and the disc beside them 18 297 and 171. All 16 samplers of Direct3D are read there
+- **The layers and the disc add little to the longest variant**: Kerr's rays with a moving pair's echo are 11 822 slots and
+  73 s of fxc, with the layers and the disc beside them 13 369 and 86. All 16 samplers of Direct3D are read there
   (`lab.mjs shaders` counts them), so a part that wants one more shares a texture.
 - **Where the slots stand is read in one compile**: fxc's `/Zi /Fc` writes each instruction under the `#line` of the HLSL
   it came from (`lab.mjs hlsl --keep` writes that HLSL), and the lines add up by function. The largest left in the pass

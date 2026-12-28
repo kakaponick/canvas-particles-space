@@ -60,8 +60,8 @@ export function stillField (m, { first, second, sizes }) {
  * moment 0. Each hole is heard everywhere from its retarded moment, as the hole moving on evenly from where it stood then
  * (the Lienard-Wiechert potentials of the linear field, whose slopes hold its acceleration's own field); the terms the two
  * share take the line between them as it stood at those moments, by each hole's nearness. The near zone's row joined to
- * that one over half c / turn to c / turn, as lightRow of blast_echo_moving.ts lays it, is no field to take slopes of: the
- * join itself bends light by 10 to 50 pixels where it lies across the rays, round equal holes at Distances 2 to 4.
+ * that one over half c / turn to c / turn is no field to take slopes of: the join itself bends light by 10 to 50 pixels
+ * where it lies across the rays, round equal holes at Distances 2 to 4.
  * `spins`: each hole's, chi along its axis, Kerr's field then its own.
  */
 export function turningField (m, { first, second, centre, sizes, turn, spins }) {
@@ -130,6 +130,75 @@ export function turningField (m, { first, second, centre, sizes, turn, spins }) 
         const a = c < 3 ? 0 : 1
         out[c] = centre[c % 3] + from[a][c % 3] * cos + on[a][c % 3] * sin
       }
+    }
+  }
+}
+
+/**
+ * The field of a pair as a blast's echo is lit through it (LIGHT_PAIR of blast_echo_moving.ts): on its circle or by its
+ * clock, through closing, precession and merger. Each hole is heard from its retarded moment, solved to the last digit,
+ * the two until the merger's news has come from their centre, moving on evenly past the last moment they are kept at, the
+ * one they leave from then on. The time of its metric is
+ * the light's own, the pair standing Light Crossing times it on.
+ */
+export function heardField (m, pair) {
+  const R = m.pair_metric
+  const E = m.blast_echo_moving
+  const P = E.LIGHT_PAIR
+  const slow = pair[P.slow]
+  const merger = m.pair_clock.clockMerger(pair, P.clock)
+  const last = merger < Infinity ? merger - Math.max(1e-3, 1e-6 * Math.abs(merger)) : Infinity
+  const centre = Array.from(pair.subarray(P.centre, P.centre + 3))
+  const row = new Float64Array(R.PAIR_ROW)
+  const then = [new Float64Array(R.PAIR_ROW), new Float64Array(R.PAIR_ROW)]
+  const place = new Float64Array(3)
+  const away = [0, 0]
+  return {
+    still: false,
+    centre,
+    sizes: [pair[P.sizes], pair[P.sizes + 1]],
+    taken: [0, 3].map(a => nearestPassing(Array.from(pair.subarray(P.spins + a, P.spins + a + 3)))),
+    metric (X, g) {
+      for (let c = 0; c < 3; c++) place[c] = X[1 + c]
+      const time = slow * X[0]
+      const off = Math.hypot(...less(place, centre))
+      const one = time - off >= merger
+      for (const a of [0, 1]) {
+        let delay = off
+        for (let round = 0; round < 40; round++) {
+          const asked = time - delay
+          const moment = one ? Math.max(asked, merger) : Math.min(asked, last)
+          E.layLightPair(pair, moment, then[a])
+          if (moment !== asked) for (let c = 0; c < 6; c++) then[a][R.PAIR_PLACES + c] += (asked - moment) * then[a][R.PAIR_SPEEDS + c]
+          const e = [0, 1, 2].map(c => place[c] - then[a][R.PAIR_PLACES + 3 * a + c])
+          const there = Math.hypot(...e)
+          const miss = (delay - there) / (1 - dot(e, then[a].subarray(R.PAIR_SPEEDS + 3 * a, R.PAIR_SPEEDS + 3 * a + 3)) / there)
+          delay -= miss
+          if (Math.abs(miss) < 1e-13 * (1 + there)) break
+        }
+        away[a] = delay
+        for (let c = 0; c < 3; c++) {
+          const v = then[a][R.PAIR_SPEEDS + 3 * a + c]
+          row[R.PAIR_PLACES + 3 * a + c] = then[a][R.PAIR_PLACES + 3 * a + c] + delay * v
+          row[R.PAIR_SPEEDS + 3 * a + c] = v
+          row[R.PAIR_SPIN + 3 * a + c] = then[a][R.PAIR_SPIN + 3 * a + c]
+        }
+        row[R.PAIR_SIZES + a] = then[a][R.PAIR_SIZES + a]
+        row[R.PAIR_FLOORS + a] = then[a][R.PAIR_FLOORS + a]
+      }
+      row[R.PAIR_LIGHT] = 1
+      const nearer = away[1] ** 2 / (away[0] ** 2 + away[1] ** 2)
+      for (let c = 0; c < 3; c++) {
+        const [one1, one2] = then.map(at => at[R.PAIR_PLACES + 3 + c] - at[R.PAIR_PLACES + c])
+        const [run1, run2] = then.map(at => at[R.PAIR_SPEEDS + 3 + c] - at[R.PAIR_SPEEDS + c])
+        row[R.PAIR_APART + c] = one ? (c === 0 ? 1 : 0) : nearer * one1 + (1 - nearer) * one2
+        row[R.PAIR_APART_RATE + c] = nearer * run1 + (1 - nearer) * run2
+      }
+      R.pairMetric(row, place, g)
+    },
+    holes (time, out) {
+      const now = E.layLightPair(pair, slow * time, then[0])
+      for (let c = 0; c < 6; c++) out[c] = now[c]
     }
   }
 }
@@ -306,17 +375,30 @@ export function lightFrom (field, now) {
     return [-1 / Math.sqrt(-here[0]) - dot(shift, go) / here[0], ...go]
   }
   // The same of light that passes the camera at `U`
-  function sent (U, fine = 1e-9) {
+  const sent = (U, fine = 1e-9) => onward(stateOf(U), fine)
+  function stateOf (U) {
     const go = U.slice(1)
     const s = new Float64Array(8)
     s[0] = now
     s[4] = here[0] * U[0] + dot(shift, go)
     for (let i = 0; i < 3; i++) s[5 + i] = shift[i] * U[0] + dot([here[[4, 5, 6][i]], here[[5, 7, 8][i]], here[[6, 8, 9][i]]], go)
     if (field.turn) kept = s[4] + swept(s)
-    return onward(s, fine)
+    return s
   }
-  // The rest of the way of the light whose state is `s`
-  function onward (s, fine) {
+  /**
+   * The light seen toward `look` back to the plane `way` . x = `level` it comes to from below: its `place` there and the
+   * `time` it ran, or null where a hole takes it or it never does
+   */
+  function toPlane (look, way, level, fine = 1e-9) {
+    const plane = { way, level, met: null }
+    onward(stateOf(launch(look)), fine, plane)
+    return plane.met
+  }
+  // The rest of the way of the light whose state is `s`, or to a `plane` (toPlane)
+  function onward (s, fine, plane = null) {
+    const above = y => y[1] * plane.way[0] + y[2] * plane.way[1] + y[3] * plane.way[2] - plane.level
+    // The step's length that ends on the plane, between two that end below it and past it
+    let [low, lowGap, high, highGap] = [0, 0, 0, 0]
     let far = reach(s)
     let h = 0.05 * far
     rate(s, k[0], 1e-4 * far)
@@ -346,12 +428,28 @@ export function lightFrom (field, now) {
         h *= Number.isFinite(off) ? longer : 0.2
         continue
       }
+      if (plane) {
+        const gap = above(next)
+        if (gap >= 0 || high > 0) {
+          if (Math.abs(gap) < 1e-9) {
+            plane.met = { place: [next[1], next[2], next[3]], time: now - next[0] }
+            return null
+          }
+          if (gap >= 0) [high, highGap] = [h, gap]
+          else [low, lowGap] = [h, gap]
+          if (low === 0) lowGap = above(s)
+          // The secant, held off the bracket's ends, which it nears from one side alone
+          h = low + (high - low) * Math.min(Math.max(-lowGap / (highGap - lowGap), 0.02), 0.98)
+          continue
+        }
+      }
       s.set(next)
       k[0].set(k[6])
       const { far: left, radii } = inRadii(s)
       far = left
       if (radii < (field.taken ? field.taken[closest] : TAKEN)) return { dark: closest + 1, from: null, end: s }
       if (beyond && Math.hypot(s[1], s[2], s[3]) > ONE + field.centre[2]) return beyond.taken(s, fine)
+      if (plane && Math.hypot(s[1], s[2], s[3]) > SKY) return null
       if (Math.hypot(s[1], s[2], s[3]) > SKY) return { dark: 0, from: unit([k[0][1], k[0][2], k[0][3]]), end: s }
       // No step past half the way to the hole it nears: a stage may not stand inside it
       h = Math.min(h * longer, 0.5 * far)
@@ -385,7 +483,7 @@ export function lightFrom (field, now) {
       before = ray
     }
   }
-  return { follow, launch, sent, taken, settled, counted }
+  return { follow, launch, sent, taken, settled, toPlane, counted }
 }
 
 // The composite's main up to where its ray is bent: what it reads the sky along, and which shadow the pixel lies in

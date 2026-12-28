@@ -15,7 +15,7 @@ A blast's dust is a sheet square to the line of sight, Dust Depth radii from the
   - a pair that moves or spins, light's pull, the camera's rays on a grid and the camera's clock: `docs/scene/echo_moving.md`;
   - where such a pair's holes stand at the light's own time, on its orbit, through its merger, its plane and spins precessing: `docs/scene/echo_clock.md`;
   - the blast's light over the dust's sheet round such a pair, the table's frame, its front, its search and its shots: `docs/scene/echo_sheet.md`;
-  - such a pair heard far off, each hole from its retarded moment: `docs/scene/echo_retarded.md`;
+  - how such a pair is heard, each hole from its retarded moment, and its merger: `docs/scene/echo_retarded.md`;
   - a hole that outruns the blast's light: `docs/scene/echo_outrun.md`.
 - **Both fronts are seen at the grain by its delay.** tau holds the grain's whole delay, its distance r included: the light front is seen at the grain while its radius is tau, and the matter front, which clears and lights the dust once it has run r, as it stood tau - r before the frame (`matterAgo` of `blast.ts`, written again in `composite_show.ts`): a flash's own while its radius is r + (Matter Speed)(tau - r), an exploding star's where its drawn shell stood.
 - **The light a grain gets is the blast's as far out as the grain stands.** The front fades by Front Fade and the echo by Echo Fade over the front's run to r, and the matter's flare by the share of its reach spent at r, however late the camera sees the grain: dust behind the blast lights only once its light has come back past it, first as an Einstein ring of the dust straight behind the hole, as bright as the light that reached it.

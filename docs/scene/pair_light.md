@@ -4,7 +4,7 @@ Round two holes every pixel's light is followed once, back through the field of 
 
 ## The ray
 
-- **The field** (`src/lib/pair_rays_glsl.ts`) is `pairMetric`'s ([companion.md](companion.md), "The field of two holes"), each hole heard everywhere from its retarded moment, as the hole moving on evenly from where it stood then. It is not the echo's `lightPull`, whose near zone is joined to the retarded one across the rays of a close pair and bends the sky by up to 30 px there.
+- **The field** (`src/lib/pair_light_field.ts`, `pairRayFlow`) is `pairMetric`'s ([companion.md](companion.md), "The field of two holes"), each hole heard everywhere from its retarded moment, as the hole moving on evenly from where it stood then. A blast's echo is lit through the same text ([echo_moving.md](echo_moving.md)), each hole heard by the pair's clock ([echo_retarded.md](echo_retarded.md)). Joining the near zone's field to the retarded one across a close pair's rays bends them by up to 30 px: neither does.
 - The ray is Hamilton's: place and momentum, the slope of the metric in closed form, with what the retarded moment, the holes' fall and the terms the two share add to it. A step is a share of the way to the nearer horizon and at most half a radian of the pair's turn (`PAIR_RAY_STEPS`), however far off: stepped over, the beat of a turning pair leaves pixels.
 - **Where a ray ends**: in a hole within 1.1 of its r_s, since in the other's well a hole lets light go from nearer than its own circle of light; in the sky past 300 r_s, the rest of the bend in closed form.
 - **How a ray goes past a hole** is told as a vector square to its plane, as long as its impact parameter beside that hole alone, at its nearest point. So a still hole's shadow edge is where the rays part, and a ring, a disc and a grid lie on it. A spinning hole's outline is a lone one's (`kerr_shadow.ts`), and the ray's own fate overrules it (`fallen`, `secondFell`, `pairFreed` in `composite_lens.ts`).
@@ -31,7 +31,7 @@ Changes with it:
 
 - **What is seen along a bent ray round a pair is read off the table** (`pairLook`, `offset`, `fromCompanion`), and the variant stays within 16 samplers: what the fullest one cannot bind goes into the table's spare row, as the ring's bins do (`ringByte`).
 - The camera at rest is the pass's own (`pairRays`' last rows); its zoom, shake, wave and motion are `SEEN_MAIN`'s (`composite_seen.ts`), one text with the composite's.
-- A term added to `pairMetric`'s light belongs in `pairRayFlow` with its slope; `scripts/pair_light.mjs` tells whether the two still agree.
+- A term added to `pairMetric`'s light belongs in `pairRayFlow` and its twin `lightFlow` with its slope; `scripts/pair_light.mjs` and the mirror row `pairRayFlow` tell whether they still agree. One the picture's rays leave out and the echo keeps is a part of the text its reader asks for (`closes`).
 
 Gated: with no second hole there is no program, texture or uniform of the pass, and the picture keeps its bytes. What a frame costs: [composite_cost.md](../composite_cost.md).
 

@@ -1,6 +1,6 @@
 // The blast's light front over the sheet, the sheet table's reference: a place is lit at the least of its images' times
 // wherever light reaches it. The front is the blast's light cone, its null geodesics through the pair's metric
-// (blast_echo_moving.ts: lightPull, the march's own pull and clock, the holes where they stand at the light's time),
+// (blast_echo_moving.ts: flowAt, the march's own flow of place and momentum, the holes heard at the light's time),
 // launched over the whole sky and followed in time past every sphere a row of the sheet's table stands on, each
 // crossing kept, outward and inward, however often the light has gone round a hole.
 //
@@ -97,7 +97,12 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
   const merger = clockMerger(pair, P.clock)
 
   const rowBuf = new Float64Array(M.PAIR_ROW)
-  const pull = [0, 0, 0]
+  const L = m.pair_light_field
+  const flow = new Float64Array(L.LIGHT_FLOW.length)
+  const launched = new Float64Array(3)
+  const floors = [0, 0]
+  // The holes' distances where the step began
+  const from = [0, 0]
   const k1 = new Float64Array(7)
   const k2 = new Float64Array(7)
   const k3 = new Float64Array(7)
@@ -105,29 +110,51 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
   const y = new Float64Array(7)
   const s = new Float64Array(7)
   const xs = [0, 0, 0]
-  const vs = [0, 0, 0]
-  // The state's rate: (v, the pull, light's clock), false at a horizon
+  const ps = [0, 0, 0]
+  const kEnd = new Float64Array(7)
+  // The state is the place, the momentum back in time (the flow's own sense, which light followed forward runs against) and
+  // the light-time; its rate the light's velocity, the momentum's and its clock, false at a horizon. The hearing's lags run
+  // on from the call before: a ray's first asks hearLight
   const rate = (state, out) => {
-    xs[0] = state[0]; xs[1] = state[1]; xs[2] = state[2]
-    vs[0] = state[3]; vs[1] = state[4]; vs[2] = state[5]
-    const clock = E.lightPull(pair, xs, vs, slow * state[6], 1, pull)
-    if (clock < 0) return false
-    out[0] = state[3]; out[1] = state[4]; out[2] = state[5]
-    out[3] = pull[0]; out[4] = pull[1]; out[5] = pull[2]
-    out[6] = clock
+    for (let c = 0; c < 3; c++) {
+      xs[c] = state[c]
+      ps[c] = state[3 + c]
+    }
+    const heard = E.flowAt(pair, xs, ps, slow * state[6], flow)
+    floors[0] = heard[L.LIGHT_HEARD.floors]
+    floors[1] = heard[L.LIGHT_HEARD.floors + 1]
+    if (flow[7] <= floors[0] || flow[8] <= floors[1]) return false
+    // As the march's: a stage within a tenth of a horizon, nearer than the step began, is the hole's
+    if ((flow[7] < from[0] && flow[7] < 1.1 * floors[0]) || (flow[8] < from[1] && flow[8] < 1.1 * floors[1])) return false
+    for (let c = 0; c < 3; c++) {
+      out[c] = -flow[c]
+      out[3 + c] = -flow[4 + c]
+    }
+    out[6] = -flow[3]
     return true
   }
+  // Light's clock at x moving at v by its parameter, `time` after the pair's moment; -1 within a hole
+  const clockAt = (x, v, time) => {
+    const heard = E.hearLight(pair, x, time)
+    L.lightMomentum(heard, -v[0], -v[1], -v[2], launched)
+    L.lightFlow(heard, launched, flow)
+    return flow[7] <= heard[L.LIGHT_HEARD.floors] || flow[8] <= heard[L.LIGHT_HEARD.floors + 1] ? -1 : -flow[3]
+  }
+  // Whether the merger's news has come from the centre to the state's place, and the time's momentum there
+  const passed = state => slow * state[6] - Math.hypot(state[0], state[1], state[2]) >= merger
+  const timed = (state, k) => -(state[3] * k[0] + state[4] * k[1] + state[5] * k[2]) / k[6]
   // A step's length at the state y, the march's own bounds (movingMarch) at share `part`: the still pair's stride from
   // the nearer hole over light's speed, held to the hole's own run within 8 radii of its circle, to a radian's turn of
   // each hole at the card's share, and short of the merger. `hovering` is set within 1.5 horizons of a hole. The
   // triangles' `share` is 0.3, the card's (against the fine steps a ray's landings stand within 0.008 rad and 0.05 r_s
   // / c, 40 rays to 512 r_s round the pair held still with spins 0.9 and 0.7); `polish` takes MOVING_FINE's
   let hovering = false
-  const stepAt = (state, clock, part) => {
+  const stepAt = (state, k, part) => {
+    const clock = k[6]
     hovering = false
     const time = slow * state[6]
     E.layLightPair(pair, time, rowBuf)
-    const speed = Math.hypot(state[3], state[4], state[5])
+    const speed = Math.hypot(k[0], k[1], k[2])
     let h = Infinity
     let turning = Infinity
     for (let a = 0; a < 2; a++) {
@@ -136,21 +163,26 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
       const run = Math.hypot(rowBuf[M.PAIR_SPEEDS + 3 * a], rowBuf[M.PAIR_SPEEDS + 3 * a + 1], rowBuf[M.PAIR_SPEEDS + 3 * a + 2])
       const fall = Math.hypot(rowBuf[M.PAIR_FALLS + 3 * a], rowBuf[M.PAIR_FALLS + 3 * a + 1], rowBuf[M.PAIR_FALLS + 3 * a + 2])
       const circle = Math.hypot(rowBuf[M.PAIR_PLACES + 3 * a] - pair[P.centre], rowBuf[M.PAIR_PLACES + 3 * a + 1] - pair[P.centre + 1], rowBuf[M.PAIR_PLACES + 3 * a + 2] - pair[P.centre + 2])
-      const swift = Math.max(1, slow * run)
+      const swift = Math.max(speed, slow * clock * run)
       if (near < 1.5 * rowBuf[M.PAIR_FLOORS + a]) hovering = true
-      h = Math.min(h, B.pairStride(near, rowBuf[M.PAIR_FLOORS + a] / 1.0001) / (near < 8 * circle ? swift : 1))
+      h = Math.min(h, B.pairStride(near, rowBuf[M.PAIR_FLOORS + a] / 1.0001) / (near < 8 * circle ? swift : speed))
       if (run > 0 && fall > 0) turning = Math.min(turning, run / fall)
     }
-    h *= part / speed
+    h *= part
     const paced = Math.max(slow * clock, 1e-6)
-    h = Math.min(h, part / 0.3 * turning / paced)
-    const ahead = merger - time
-    if (ahead > 0) h = Math.min(h, (ahead > 0.001 ? 0.9 * ahead : 0.002) / paced)
+    h = Math.min(h, 0.5 * part / 0.3 * turning / paced)
+    if (merger < Infinity) {
+      const off = Math.hypot(state[0], state[1], state[2])
+      const toCentre = state[0] * k[0] + state[1] * k[1] + state[2] * k[2]
+      const ahead = merger - (time - off)
+      const meets = paced - toCentre / Math.max(off, 1e-6)
+      if (Math.abs(ahead) > 0.001) h = Math.min(h, 0.9 * E.mergerMeets(merger - time, off, toCentre, speed, paced))
+      else if (ahead * meets > 0) h = Math.min(h, 0.002 / Math.abs(meets))
+    }
     return h
   }
-  // One RK4 step of length h from y into s; false where a stage met a horizon
+  // One RK4 step of length h from y, its rate in k1, into s; false where a stage met a horizon
   const rk4 = h => {
-    if (!rate(y, k1)) return false
     for (let c = 0; c < 7; c++) s[c] = y[c] + 0.5 * h * k1[c]
     if (!rate(s, k2)) return false
     for (let c = 0; c < 7; c++) s[c] = y[c] + 0.5 * h * k2[c]
@@ -166,7 +198,7 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
   const cubic = (u, h, endV) => {
     const u2 = u * u
     const u3 = u2 * u
-    for (let c = 0; c < 3; c++) H[c] = (2 * u3 - 3 * u2 + 1) * y[c] + (u3 - 2 * u2 + u) * h * y[3 + c] + (3 * u2 - 2 * u3) * s[c] + (u3 - u2) * h * endV[c]
+    for (let c = 0; c < 3; c++) H[c] = (2 * u3 - 3 * u2 + 1) * y[c] + (u3 - 2 * u2 + u) * h * k1[c] + (3 * u2 - 2 * u3) * s[c] + (u3 - u2) * h * endV[c]
     return Math.hypot(H[0], H[1], H[2])
   }
   const endV = [0, 0, 0]
@@ -182,8 +214,12 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
     const ends = Math.max(1.05 * cap, 8 * reach)
     const crossings = []
     y[0] = 0; y[1] = 0; y[2] = 0
-    y[3] = d[0]; y[4] = d[1]; y[5] = d[2]
     y[6] = 0
+    from.fill(0)
+    xs.fill(0)
+    L.lightMomentum(E.hearLight(pair, xs, 0), -d[0], -d[1], -d[2], launched)
+    for (let c = 0; c < 3; c++) y[3 + c] = launched[c]
+    if (!rate(y, k1)) return { crossings: [], end: -1 }
     let r = 0
     let counts = null
     if (stop) counts = new Int32Array(chosen.length)
@@ -193,14 +229,29 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
     // card's march counts light within 1.5 r_s that its steps leave there
     let near = 0
     for (let i = 0; i < most; i++) {
-      if (!rate(y, k1)) return { crossings, end: -1 }
-      const h = stepAt(y, k1[6], part)
+      const h = stepAt(y, k1, part)
       if (hovering && (near += h * k1[6]) > hover) return { crossings, end: -1 }
       // Where the horizon's angle winds the light's speed past a million it is the hole's too
-      if (!(h > 0) || !(Math.abs(y[3]) + Math.abs(y[4]) + Math.abs(y[5]) < 1e6)) return { crossings, end: -1 }
-      if (!rk4(h)) return { crossings, end: -1 }
+      if (!(h > 0) || !(Math.abs(k1[0]) + Math.abs(k1[1]) + Math.abs(k1[2]) < 1e6)) return { crossings, end: -1 }
+      if (!rk4(h) || !rate(s, kEnd)) return { crossings, end: -1 }
+      from[0] = flow[7]
+      from[1] = flow[8]
+      // The merger's news passing gives the light its kick (mergerKick of blast_echo_moving.ts)
+      if (merger < Infinity && passed(s) !== passed(y)) {
+        const off = Math.hypot(s[0], s[1], s[2])
+        const before = timed(y, k1)
+        let kicked = 0
+        for (let round = 0; round < 4; round++) {
+          const slope = (s[0] * kEnd[0] + s[1] * kEnd[1] + s[2] * kEnd[2]) / (off * kEnd[6]) - slow
+          if (Math.abs(slope) < 1e-6) break
+          const kick = -(timed(s, kEnd) - before - kicked * slow) / slope
+          kicked += kick
+          for (let c = 0; c < 3; c++) s[3 + c] -= kick * s[c] / off
+          if (!rate(s, kEnd)) return { crossings, end: -1 }
+        }
+      }
       const r1 = Math.hypot(s[0], s[1], s[2])
-      endV[0] = s[3]; endV[1] = s[4]; endV[2] = s[5]
+      endV[0] = kEnd[0]; endV[1] = kEnd[1]; endV[2] = kEnd[2]
       // The spheres between r and r1, in the order the light meets them
       const lo = Math.min(r, r1)
       const hi = Math.max(r, r1)
@@ -242,9 +293,12 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
           }
         }
       }
-      for (let c = 0; c < 7; c++) y[c] = s[c]
+      for (let c = 0; c < 7; c++) {
+        y[c] = s[c]
+        k1[c] = kEnd[c]
+      }
       r = r1
-      if (r > ends && y[0] * y[3] + y[1] * y[4] + y[2] * y[5] > 0) return { crossings, end: 1 }
+      if (r > ends && y[0] * k1[0] + y[1] * k1[1] + y[2] * k1[2] > 0) return { crossings, end: 1 }
       if (y[6] > cap + late) return { crossings, end: 0 }
     }
     return { crossings, end: 0 }
@@ -300,7 +354,7 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
         x[c] = rowBuf[M.PAIR_PLACES + 3 * a + c] + r * u[c]
         v[c] = random() - 0.5
       }
-      const clock = E.lightPull(pair, x, v, slow * time, 1, pull)
+      const clock = clockAt(x, v, slow * time)
       if (clock > 0) most = Math.max(most, Math.hypot(v[0], v[1], v[2]) / clock)
     }
     return 1.05 * most
@@ -323,7 +377,7 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
           v[c] = random() - 0.5
         }
         const time = radius[j] / fastest + random() * late
-        const clock = E.lightPull(pair, x, v, slow * time, 1, pull)
+        const clock = clockAt(x, v, slow * time)
         if (clock > 0) least = Math.min(least, Math.hypot(v[0], v[1], v[2]) / clock)
       }
       slowest[j] = least < Infinity ? 0.95 * least : 0

@@ -35,14 +35,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `scripts/laws/step_model.mjs`, `scripts/laws/birth.mjs`; the habit in `docs/checks.md` ("A past's span is
   read against how long its field takes to stand").
 
-### Light a moving hole's march flung past it at Light Crossing 3 (2026-12-14)
-- Missing: light's clock (and matter's, the law "a falling star keeps its clock's root") where g_tt is above 0
-  beside a moving hole, in `spunTime` of `pair_metric.ts`: within 1 / (1 - v) r_s along a moving hole's motion
-  light heading against the shift has no future root, which `spunTime` clamps to a clock of 1e15.
-- Where: `spunTime` and `timeOf` in `src/lib/pair_metric.ts`, `lightAt` and `movingMarch` in
-  `src/lib/blast_echo_moving.ts` (the habit: a march that breaks within 1.3 r_s of a moving hole, print the pair
-  metric's g_tt there first, `pairMetric`'s out[0]).
-
 ### A remainder that named the moving pair's echo for a camera only a lone hole has (2026-12-14)
 - Missing: a list in `docs/scene/comoving_camera.md` of every part of the frame that reads the lens's camera, each
   with the file its ray is in.

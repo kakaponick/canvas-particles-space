@@ -54,6 +54,7 @@ import { createSteadyTrails } from './steady_trails'
 import { createSystemHand, sendStrokeOrder, strokeOrderUniforms, systemNear, type SystemHand, type SystemLayers, type SystemSeen, type SystemView } from './system_pass'
 import { createNebulaCube, createNebulaMaps, startNebulaPrograms, type NebulaMaps, type NebulaPrograms } from './nebula_map'
 import { MOTION_EYE_ROWS, MOTION_ROWS, motionPlace, sendMotion } from './camera_motion'
+import { PAIR_RAYS } from './pair_rays_glsl'
 import { createPairRays, type PairRaysPass } from './pair_rays_pass'
 import type { PairRaysLaid } from './pair_rays'
 import { cameraPose, holeFrame, POSE_SLOTS, seenSpin } from './camera_pose'
@@ -76,7 +77,7 @@ import {
   SHEET_CLOCK_UNIFORMS,
   echoFrontMarchFragmentShaderSource, echoFrontMarchShaderSource, echoFrontScatterFragmentShaderSource, echoFrontScatterShaderSource, echoMovingFrame,
   echoSheetFragmentShaderSource, echoSheetOutrun, echoSheetOutrunShaderSource, echoSheetShape, frameClockTable, frontRow, lightFloor, sheetClockTable,
-  sheetHere
+  sheetBlast, sheetLaunch, sheetSince
 } from './blast_echo_moving'
 import { CLOCK_SPAN, CLOCK_TABLE, CLOCK_TEXTURE_ROWS, clockTableRows } from './pair_clock'
 import { CRITICAL_IMPACT, REFERENCE_FPS, SHADOW_RADII } from './units'
@@ -1240,13 +1241,14 @@ export function createParticleRenderer (
     // The shape the echo's still table holds (NaN: none); the moving pair's sheet table: the shape it holds (NaN:
     // none), the shape it was traced for, which differs from it in the camera's place alone, and the pass it was traced
     // by (0 the search's, 1 the one that seeks the light over the whole sky too), and how much later than its distance
-    // at c the blast's own light reaches the camera through the pair that shape holds (sheetHere). Two views that ask
-    // two shapes have them traced in turn
+    // at c the blast's own light reaches the camera through the pair that shape holds, and how much sooner the star
+    // exploded than the blast's clock says (`early`; sheetBlast). Two views that ask two shapes have them traced in turn
     echoHeld: new Float64Array(ECHO_TABLE_SHAPE.length).fill(NaN),
     sheetHeld: new Float64Array(ECHO_SHEET.length).fill(NaN),
     sheetTraced: new Float64Array(ECHO_SHEET.length).fill(NaN),
     echoSheetPass: 0,
     echoHere: 0,
+    echoEarly: 0,
     // What the flash's delay field was last solved for: the flash's distance from the hole and the reach, in throat
     // radii, and the medium (its strength NaN: none yet); whether that solve gave a field
     fieldFlash: 0,
@@ -1494,7 +1496,7 @@ export function createParticleRenderer (
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, echoTableTexture, 0)
   // The uniforms of the sheet table's pass (echoSheetFragmentShaderSource)
   const ECHO_SHEET_UNIFORMS = ['sheetFirst', 'sheetSecond', 'sheetSizes', 'sheetTurn', 'sheetFirstSpin', 'sheetSecondSpin', 'sheetNormal', 'sheetAxis',
-    ...SHEET_CLOCK_UNIFORMS] as const
+    'sheetWells', 'sheetEven', 'sheetOdd', ...SHEET_CLOCK_UNIFORMS] as const
   // The pair's clock as the card is sent it (pair_clock.ts): its table, the composite's rows of the frame's clock
   // laid each frame and the sheet's of the clock at the blast laid with each trace, in 32-bit floats read at their
   // texels' centres, with the Sheet Marks' table below them (CLOCK_MARKS_ROW, which createMarksDrawer sends); one
@@ -1582,6 +1584,7 @@ export function createParticleRenderer (
   const echoSheetCleared = new Float32Array([ECHO_NONE, 0, 0, 1])
   const echoSheetFar = new Float32Array([1])
   const echoFrontRow = new Float64Array(4)
+  const sheetBy = new Float64Array(12)
   function startEchoFront () {
     if (!echoFrontMarchBuild && echoFrontMarchProgram === undefined) {
       echoFrontMarchBuild = startProgram(gl, echoFrontMarchShaderSource, echoFrontMarchFragmentShaderSource, {}, ECHO_FRONT_VARYINGS)
@@ -3499,12 +3502,13 @@ export function createParticleRenderer (
   function layMovingEcho (settings: CompositeSettings) {
     echoMovingFrame(echoFrame, settings.echoTurnX, settings.echoTurnY, settings.echoTurnZ, settings.lightCrossTime,
       settings.echoFirstSpinX, settings.echoFirstSpinY, settings.echoFirstSpinZ, settings.echoSecondSpinX, settings.echoSecondSpinY, settings.echoSecondSpinZ, shared.echoHere,
-      settings.echoClock)
+      settings.echoClock, settings.pairRaysOn > 0 ? settings.pairRays[4 * PAIR_RAYS.centre + 3] : undefined)
+    echoFrame[ECHO_PAIR_FRAME.early] = shared.echoEarly
     sendClockTable(0, frameClockTable(echoFrame, settings.echoSince, clockData, frameSpan))
   }
   function prepareMovingEcho (settings: CompositeSettings) {
     layMovingEcho(settings)
-    echoSheetShape(sheetWanted, echoFrame, settings.echoDepth, settings.echoSince)
+    echoSheetShape(sheetWanted, echoFrame, settings.echoDepth, sheetSince(echoFrame, settings.echoSince))
     // The table holds for the whole shape but the camera's place, which the blast's own shot to the camera alone
     // takes: a camera that has moved off along its line of sight asks the shot again and no trace
     let traced = true
@@ -3543,9 +3547,10 @@ export function createParticleRenderer (
         leftOut++
         return
       }
-      const here = sheetHere(sheetWanted)
+      const here = sheetBlast(sheetWanted, echoFrame, settings.echoDepth, settings.echoSince)
       if (here < 0) return
       shared.echoHere = here
+      shared.echoEarly = echoFrame[ECHO_PAIR_FRAME.early]
       layMovingEcho(settings)
       if (!traced) {
         traceSheet(sheetWanted, pass)
@@ -3675,6 +3680,10 @@ export function createParticleRenderer (
     setUniform4f(gl, echoSheetUniforms.sheetSecondSpin, shape[S.spins + 3], shape[S.spins + 4], shape[S.spins + 5], shape[S.span])
     setUniform4f(gl, echoSheetUniforms.sheetNormal, shape[S.normal], shape[S.normal + 1], shape[S.normal + 2], shape[S.depth])
     setUniform4f(gl, echoSheetUniforms.sheetAxis, shape[S.axis], shape[S.axis + 1], shape[S.axis + 2], shape[S.r0])
+    const by = sheetLaunch(sheetBy, shape)
+    setUniform4f(gl, echoSheetUniforms.sheetWells, by[0], by[1], by[2], by[3])
+    setUniform4f(gl, echoSheetUniforms.sheetEven, by[4], by[5], by[6], by[7])
+    setUniform4f(gl, echoSheetUniforms.sheetOdd, by[8], by[9], by[10], by[11])
     for (let k = 0; k < SHEET_CLOCK_UNIFORMS.length; k++) {
       setUniform4f(gl, echoSheetUniforms[SHEET_CLOCK_UNIFORMS[k]], clockSent[4 * k], clockSent[4 * k + 1], clockSent[4 * k + 2], clockSent[4 * k + 3])
     }
@@ -4166,9 +4175,12 @@ export function createParticleRenderer (
       put4(gl, u.echoMoving, 'slow', echoFrame[F.slow], 'here', echoFrame[F.here],
         'firstFloor', lightFloor(echoFrame[F.first + 3], echoFrame[F.firstSpin], echoFrame[F.firstSpin + 1], echoFrame[F.firstSpin + 2]),
         'secondFloor', lightFloor(echoFrame[F.second + 3], echoFrame[F.secondSpin], echoFrame[F.secondSpin + 1], echoFrame[F.secondSpin + 2]))
-      put3(gl, u.echoFirstSpin, 'x', echoFrame[F.firstSpin], 'y', echoFrame[F.firstSpin + 1], 'z', echoFrame[F.firstSpin + 2])
-      put3(gl, u.echoSecondSpin, 'x', echoFrame[F.secondSpin], 'y', echoFrame[F.secondSpin + 1], 'z', echoFrame[F.secondSpin + 2])
-      put3(gl, u.echoSheetAxis, 'x', echoFrame[F.axis], 'y', echoFrame[F.axis + 1], 'z', echoFrame[F.axis + 2])
+      put4(gl, u.echoFirstSpin, 'x', echoFrame[F.firstSpin], 'y', echoFrame[F.firstSpin + 1], 'z', echoFrame[F.firstSpin + 2], 'lag', echoFrame[F.lags])
+      put4(gl, u.echoSecondSpin, 'x', echoFrame[F.secondSpin], 'y', echoFrame[F.secondSpin + 1], 'z', echoFrame[F.secondSpin + 2], 'lag', echoFrame[F.lags + 1])
+      put4(gl, u.echoSeenX, 'x', echoFrame[F.seen], 'y', echoFrame[F.seen + 1], 'z', echoFrame[F.seen + 2], 'rest', echoFrame[F.seen + 3])
+      put4(gl, u.echoSeenY, 'x', echoFrame[F.seen + 4], 'y', echoFrame[F.seen + 5], 'z', echoFrame[F.seen + 6], 'rest', echoFrame[F.seen + 7])
+      put4(gl, u.echoSeenZ, 'x', echoFrame[F.seen + 8], 'y', echoFrame[F.seen + 9], 'z', echoFrame[F.seen + 10], 'rest', echoFrame[F.seen + 11])
+      put4(gl, u.echoSheetAxis, 'x', echoFrame[F.axis], 'y', echoFrame[F.axis + 1], 'z', echoFrame[F.axis + 2], 'sight', echoFrame[F.sight])
       const c = clockTableRows(frameSpan, clockSent)
       put4(gl, u.echoClockX, 'way.x', c[0], 'way.y', c[1], 'way.z', c[2], 'closing', c[3])
       put4(gl, u.echoClockY, 'way.x', c[4], 'way.y', c[5], 'way.z', c[6], 'merger', c[7])

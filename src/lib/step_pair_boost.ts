@@ -3,8 +3,7 @@
 // step_pair.ts joins between the field's own and pairPull.
 // - pairBoosted moves a body by it where a hole moves or spins (pairPull and pairPace take it where a hole moves;
 //   pairSpun and pairSpunPace are it).
-// - pairWhirled of step_pair_whirl.ts writes the same for the speed beside space's own; the light of the blast's echo
-//   moves by it in light's limit (blast_echo_moving.ts).
+// - pairWhirled of step_pair_whirl.ts writes the same for the speed beside space's own.
 // - Twin: pair_metric.ts (its header states the law, "A hole that moves carries its own field"), held together by
 //   scripts/mirrors/rows.mjs; scripts/laws/pair.mjs holds that a body can move with a moving hole wherever it can round
 //   the boosted hole.

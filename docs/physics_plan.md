@@ -17,9 +17,9 @@ is the law's own"); the change that makes the law hold enters it as a law and de
 - **E38, a pair's holes in a growing space**: each takes a body at its grown sphere. Waiting: one law of
   `scripts/laws/birth.mjs`.
 - **F26, a hole that outruns the blast's light**: every place the light reaches lit at its first light, at
-  outruns 10 and 20. Waiting: one law of `scripts/laws/echo.mjs`.
+  outruns 10 and 20. Waiting: one law of `scripts/laws/echo_first.mjs`.
 - **F42, the sheet table by the light front**: the fixed sky's light round the close spinning pair within 2% of
-  the reference front. Waiting: one law of `scripts/laws/echo.mjs`.
+  the reference front. Waiting: one law of `scripts/laws/echo_first.mjs`.
 - **F43, every image where its particle stood when its light left**, at Base Speed 0.3 too. Waiting: one law of
   `scripts/laws/rays.mjs`.
 
@@ -29,7 +29,6 @@ Their laws and mirror rows run at every landing now; what no landing runs is owe
 the code named.
 
 - **E64** (`dragSpan`): a bench of the card's past under drag.
-- **F25** (`hearAt`, `lightRow`, `echoSwing`): the composite's and the sheet table's time and compile.
 - **F26** (`outrunSky`, `echoSheetOutrun`): the survey at an outrun, the outrun table's time and compile,
   `sheetHere` on the main thread.
 - **F41** (`docs/scene/comoving_camera.md`): `lab.mjs hlsl`, a bench of the step under the growth, a still.

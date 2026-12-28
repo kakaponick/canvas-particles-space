@@ -38,9 +38,9 @@ export interface PairHoles {
 // each); sizes, floors; light's speed; velocity and acceleration of the frame a body's place and velocity are counted
 // from (none: the coordinates'; the orbiting stars count theirs from the main hole, which moves); spins, chi along each
 // axis. pairRow lays one from PairHoles; the stars fill theirs in place. Last, the line from the main hole to the
-// second and its rate, 0 unless the places are not its two ends: the blast's light far from a turning pair takes each
-// hole's field from where it stood at the light's retarded moment, moving on from there (blast_echo_moving.ts), and the
-// shared terms from the line as they stood apart
+// second and its rate, 0 unless the places are not its two ends: light takes each hole's field from where it
+// stood at the light's retarded moment, moving on from there (pair_light_field.ts), and the shared terms from the line as
+// they stood apart
 export const PAIR_ROW = 47
 export const PAIR_PLACES = 0
 export const PAIR_SPEEDS = 6
@@ -943,9 +943,6 @@ function spunSolve (from: ArrayLike<number>, at: number, to: Float64Array, toAt:
   to[toAt + 2] = (c0z * y0 + c1z * y1 + c2z * y2) * inWhole
 }
 
-// Whether spunTime last found no root that runs forward (pairRootless)
-const rootless = new Uint8Array(1)
-
 // The body's velocity in the coordinates, U = u + F T, and T = dt / dtau into its fourth place, from g U U = -c^2: (L
 // c^2 - 2 B . F - F h F) T^2 - 2 T (B . u + F h u) - (c^2 + u h u) = 0. Root (c^2 + u h u) / (sqrt(D) - B . u - F h u),
 // which holds inside a spin's ergosphere, where L < 0 (pairTime of step_pair.ts says how it is written and held)
@@ -969,7 +966,6 @@ function spunTime (row: ArrayLike<number>, body: ArrayLike<number>, root: number
   const along = bu + fhu
   const free = lightSq + uhu
   let time
-  rootless[0] = along > 0 && lead < 0 ? 1 : 0
   if (along > 0) {
     const held = Math.max(lead, 0.000001 * lightSq)
     time = (along + Math.sqrt(along * along + held * free)) / held
@@ -1067,20 +1063,6 @@ export function pairMotionTimed (row: ArrayLike<number>, body: ArrayLike<number>
 
 /** d^2 t / dtau^2 where pairMotion last worked out the motion of a pair that spins or moves (0 before it ever did) */
 export const pairTimeRate = () => timeRate[0]
-
-/**
- * Whether pairMotion last read, round a moving or spinning pair, a velocity whose clock has no forward root: -g_00 < 0
- * and B . u > 0, where it holds -g_00 at 1e-6 (light heading against a moving hole's shift along its motion, within 1 /
- * (1 - v) r_s of it); a path there carries its clock (pairMotionTimed)
- */
-export const pairRootless = () => rootless[0] === 1
-
-/**
- * Whether a path's clock is carried through the row's field (pairMotionTimed): a hole spins or moves. A still pair of
- * spinless holes has one root of g U U = -c^2 for any velocity outside both horizons, read off the velocity at no cost
- * to precision
- */
-export const pairCarriesClock = (row: ArrayLike<number>) => spins(row) || moves(row)
 
 // pairMomenta where a hole spins or moves
 function spunMomenta (row: ArrayLike<number>, body: ArrayLike<number>, out: Float64Array | number[]) {

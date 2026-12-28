@@ -1384,10 +1384,12 @@ export function echoTable (shape: ArrayLike<number>, steps: PairSteps = LEG_CARD
 }
 
 // Offsets in echoPairFrame's array; from `turn` on, blast_echo_moving.ts's (a pair that moves or spins): its turn, its
-// light's pace, spins, the blast's own light-time to the camera, the sheet table's axis and PAIR_CLOCK's numbers
+// light's pace, spins, the blast's own light-time to the camera, the sheet table's axis, PAIR_CLOCK's numbers, and the
+// momentum of the light the camera sees with each hole's lag and the camera's moment (echoMovingFrame), and how much sooner the star exploded for it
+// (sheetBlast)
 export const ECHO_PAIR_FRAME = {
   first: 0, second: 4, blast: 8, sheet: 12, look: 16, shared: 25, d1: 26, d2: 27, turn: 28, slow: 31, firstSpin: 32, secondSpin: 35, here: 38, axis: 39,
-  clock: 42, length: 42 + PAIR_CLOCK.length
+  clock: 42, seen: 42 + PAIR_CLOCK.length, lags: 54 + PAIR_CLOCK.length, sight: 56 + PAIR_CLOCK.length, early: 57 + PAIR_CLOCK.length, length: 58 + PAIR_CLOCK.length
 } as const
 
 /**

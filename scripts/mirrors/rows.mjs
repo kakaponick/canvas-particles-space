@@ -392,8 +392,9 @@ export function mirrorRows (m) {
   // Kepler's rate, each hole's spin, and how many times slower than the world's the light runs
   const {
     ECHO_SHEET, ECHO_SHEET_ANGLES, LIGHT_PAIR, SHEET_CLOCK_UNIFORMS, echoMovingFrame, echoMovingTraced, echoSheetShape, frameClockTable, heardBefore, lightFloor, movingLeg, movingLegFine,
-    sheetCell, sheetHere, sheetRel, sheetTexel
+    flowAt, hearLight, pairLaunch, sheetCell, sheetHere, sheetRel, sheetTexel
   } = m.blast_echo_moving
+  const { LIGHT_FLOW, LIGHT_HEARD, lightMomentum } = m.pair_light_field
   const { PAIR_CLOCK, CLOCK_HOLES, clockHoles } = m.pair_clock
   const { closingSpan, closingTop, horizonGap } = m.companion
   const movingRate = ({ size, gap }) => Math.sqrt((1 + size) / 2) / gap ** 1.5
@@ -453,14 +454,12 @@ export function mirrorRows (m) {
     return { ...Object.fromEntries(SHEET_CLOCK_UNIFORMS.map((name, k) => [`u_${name}`, Array.from(rows.subarray(4 * k, 4 * k + 4))])), u_clockTable: texture }
   }
   const SHEET_CLOCK = m.pair_clock.clockArgs('u_sheetClock')
-  // The pair as the echo's march lays it for a stage (echoMovingPull): the main hole of r_s 1 and a second of
-  // `size`, `gap` apart along x about their centre of mass, turned for `before` about the axis (ax, ay, az) at
-  // `rate`, each hole with its speed, its acceleration and that one's rate; the light at (x, y, z) going (vx, vy, vz)
-  const LIGHT_HOLES = 'vec3 first = vec3(-gap * size / (1.0 + size), 0.0, 0.0); vec3 second = vec3(gap / (1.0 + size), 0.0, 0.0); vec4 turned = vec4(ax, ay, az, rate); ' +
-    'vec3 v1; vec3 w1; vec3 j1; vec3 v2; vec3 w2; vec3 j2; ' +
-    'vec3 p1 = pairHoleAt(first, vec3(0.0), second - first, turned, 0.0, -size / (1.0 + size), -before, v1, w1, j1); ' +
-    'vec3 p2 = pairHoleAt(second, vec3(0.0), second - first, turned, 0.0, 1.0 / (1.0 + size), -before, v2, w2, j2); ' +
-    'vec4 sizes = vec4(1.0, size, floor1, floor2); vec3 at = vec3(x, y, z); vec3 go = vec3(vx, vy, vz);'
+  // What the sheet table's pass launches the blast's light by (sheetLaunch), of a pair with the blast at its centre
+  const SHEET_LAUNCH = 'u_sheetWells, u_sheetEven, u_sheetOdd'
+  const sheetLaunchUniforms = input => {
+    const by = pairLaunch(new Array(12).fill(0), movingPairOf(input))
+    return { u_sheetWells: by.slice(0, 4), u_sheetEven: by.slice(4, 8), u_sheetOdd: by.slice(8, 12) }
+  }
   const movingPairOf = input => {
     const pair = new Float64Array(LIGHT_PAIR.length)
     pair[LIGHT_PAIR.first] = -input.gap * input.size / (1 + input.size)
@@ -565,16 +564,17 @@ export function mirrorRows (m) {
       u_echoSecond: four(F.second),
       u_echoBlast: four(F.blast),
       u_echoSheet: four(F.sheet),
-      u_echoLookX: three(F.look),
-      u_echoLookY: three(F.look + 3),
-      u_echoLookZ: three(F.look + 6),
       u_echoTurn: [...three(F.turn).map(c => c / turn), turn],
       u_echoMoving: [frame[F.slow], here, lightFloor(frame[F.first + 3], ...three(F.firstSpin)), lightFloor(frame[F.second + 3], ...three(F.secondSpin))],
-      u_echoFirstSpin: three(F.firstSpin),
-      u_echoSecondSpin: three(F.secondSpin),
-      u_echoSheetAxis: three(F.axis),
+      u_echoFirstSpin: [...three(F.firstSpin), frame[F.lags]],
+      u_echoSecondSpin: [...three(F.secondSpin), frame[F.lags + 1]],
+      u_echoSeenX: four(F.seen),
+      u_echoSeenY: four(F.seen + 4),
+      u_echoSeenZ: four(F.seen + 8),
+      u_echoSheetAxis: [...three(F.axis), frame[F.sight]],
       u_echoSheetTable: table(ECHO_SHEET_ANGLES, ECHO_TABLE_RADII, data),
-      ...clockOfFrame(frame, input.since)
+      // (the clock's table as far back as a frame that shows the grain lit has it)
+      ...clockOfFrame(frame, Math.max(input.since, grain ? grain[4] : 0))
     }
   }
   // The frame's clock as the composite is sent it: its table as frameClockTable lays it and its rows
@@ -1462,9 +1462,9 @@ export function mirrorRows (m) {
       law: 'how long the light of a blast between two holes that turn or spin takes to a place, through the pair where it stands at each moment of the light, against the first of every image of the blast there, found from launches over the whole sky and followed in steps forty times finer to a thousand millionth of the distance',
       sides: [
         glsl('echo sheet table', 'echoMovingLeg', {
-          run: 'float late = echoMovingLeg(vec3(tx, ty, tz), vec3(-gap * size / (1.0 + size), 0.0, 0.0), vec3(gap / (1.0 + size), 0.0, 0.0), vec3(0.0), vec4(1.0, size, floor1, floor2), vec4(0.0, 0.0, 1.0, rate), slow, vec3(c1x, c1y, c1z), vec3(c2x, c2y, c2z), ' + SHEET_CLOCK + ');',
+          run: 'float late = echoMovingLeg(vec3(tx, ty, tz), vec3(-gap * size / (1.0 + size), 0.0, 0.0), vec3(gap / (1.0 + size), 0.0, 0.0), vec3(0.0), vec4(1.0, size, floor1, floor2), vec4(0.0, 0.0, 1.0, rate), slow, vec3(c1x, c1y, c1z), vec3(c2x, c2y, c2z), ' + SHEET_CLOCK + ', ' + SHEET_LAUNCH + ');',
           gives: ['length(vec3(tx, ty, tz)) + late'],
-          uniforms: input => sheetClockUniforms(clockOf(input), -heardBefore(input.slow, Math.hypot(400, 60, -40), input.gap), 2 * input.slow * Math.hypot(400, 60, -40))
+          uniforms: input => ({ ...sheetLaunchUniforms(input), ...sheetClockUniforms(clockOf(input), -heardBefore(input.slow, Math.hypot(400, 60, -40), input.gap), 2 * input.slow * Math.hypot(400, 60, -40)) })
         }),
         ts('blast_echo_moving.ts', 'movingLegFine', input => [Math.hypot(input.tx, input.ty, input.tz) + movingLegSeen(input)])
       ],
@@ -1494,9 +1494,9 @@ export function mirrorRows (m) {
       law: 'how long the light of a blast between two holes that outrun it takes to a place, the first light found over the whole sky by rings of launches round the place, a bracket along a ring and Newton\'s steps, and in planes through each hole, the marches the card\'s steps times the outrun',
       sides: [
         glsl('echo sheet outrun table', 'echoMovingLeg', {
-          run: 'float late = echoMovingLeg(vec3(tx, ty, tz), vec3(-gap * size / (1.0 + size), 0.0, 0.0), vec3(gap / (1.0 + size), 0.0, 0.0), vec3(0.0), vec4(1.0, size, floor1, floor2), vec4(0.0, 0.0, 1.0, rate), slow, vec3(c1x, c1y, c1z), vec3(c2x, c2y, c2z), ' + SHEET_CLOCK + ');',
+          run: 'float late = echoMovingLeg(vec3(tx, ty, tz), vec3(-gap * size / (1.0 + size), 0.0, 0.0), vec3(gap / (1.0 + size), 0.0, 0.0), vec3(0.0), vec4(1.0, size, floor1, floor2), vec4(0.0, 0.0, 1.0, rate), slow, vec3(c1x, c1y, c1z), vec3(c2x, c2y, c2z), ' + SHEET_CLOCK + ', ' + SHEET_LAUNCH + ');',
           gives: ['length(vec3(tx, ty, tz)) + late'],
-          uniforms: input => sheetClockUniforms(clockOf(input), -heardBefore(input.slow, Math.hypot(input.tx, input.ty, input.tz), input.gap), 2 * input.slow * Math.hypot(input.tx, input.ty, input.tz))
+          uniforms: input => ({ ...sheetLaunchUniforms(input), ...sheetClockUniforms(clockOf(input), -heardBefore(input.slow, Math.hypot(input.tx, input.ty, input.tz), input.gap), 2 * input.slow * Math.hypot(input.tx, input.ty, input.tz)) })
         }),
         ts('blast_echo_moving.ts', 'movingLeg', input => [Math.hypot(input.tx, input.ty, input.tz) + movingLeg(movingPairOf(input), input.tx, input.ty, input.tz)])
       ],
@@ -1540,48 +1540,42 @@ export function mirrorRows (m) {
       tolerance: 0.02,
       ...(waits ? { waits, inDoubles: true } : {})
     })),
-    ...[
-      // Light's own pull and clock on the card against the step's own text in light's limit: asked at LIMIT v
-      // (ECHO_LIGHT_LIMIT, where the body's c^2 is lost in a float's last digit) and taken over LIMIT squared,
-      // its pace over LIMIT. Both sides lay the pair as the echo's march lays it (LIGHT_HOLES)
-      {
-        name: 'lightPull',
-        of: 'pairPull',
-        law: 'light\'s acceleration by its affine parameter and its clock, dt / dl, between two holes that move: the geodesic of their metric in light\'s limit, one function written for light against the step\'s pull and pace asked far past light\'s speed',
-        light: 'vec3 pull; float clock = lightPull(at, go, p1, p2, v1, v2, w1, w2, j1, j2, sizes, pull);',
-        step: limit => `vec3 pull = pairPull(at, ${limit} * go, p1, p2, v1, v2, w1, w2, j1, j2, sizes, 1.0, 2) / (${limit} * ${limit}); ` +
-          `float clock = 1.0 / (${limit} * pairPace(at, ${limit} * go, p1, p2, v1, v2, w1, w2, sizes, 1.0, 2));`,
-        spins: [[0, 0, 0, 0, 0, 0]]
-      },
-      {
-        name: 'lightSpun',
-        of: 'pairSpun',
-        law: 'the same where a hole spins, each hole\'s own field Kerr\'s: one function written for light against the step\'s pull and pace of a spinning pair asked far past light\'s speed',
-        light: 'vec3 pull; float clock = lightSpun(at, go, p1, p2, v1, v2, w1, w2, j1, j2, vec3(c1x, c1y, c1z), vec3(c2x, c2y, c2z), sizes, pull);',
-        step: limit => `vec3 pull = pairSpun(at, ${limit} * go, p1, p2, v1, v2, w1, w2, j1, j2, vec3(c1x, c1y, c1z), vec3(c2x, c2y, c2z), sizes, 1.0, 2) / (${limit} * ${limit}); ` +
-          `float clock = 1.0 / (${limit} * pairSpunPace(at, ${limit} * go, p1, p2, v1, v2, w1, w2, vec3(c1x, c1y, c1z), vec3(c2x, c2y, c2z), sizes, 1.0, 2));`,
-        spins: [[0.3, 0.2, 0.8, 0, -0.6, 0.5], [0, 0, 0.95, 0, 0, 0], [0, 0, 0, 0.5, 0.5, -0.5]]
-      }
-    ].map(({ name, of, law, light, step, spins }) => ({
-      name,
-      law,
+    {
+      name: 'pairRayFlow',
+      law: 'light\'s velocity, its clock and the slope its momentum follows between two holes that move, spin, close or merge, each heard from its retarded moment by the pair\'s clock: the field\'s one text (pair_light_field.ts) as the echo reads it against its twin',
       sides: [
-        glsl('composite with the moving echo', name, { run: LIGHT_HOLES + ' ' + light, gives: ['pull.x', 'pull.y', 'pull.z', 'clock'] }),
-        glsl('step', of, { run: LIGHT_HOLES + ' ' + step(m.blast_echo_moving.ECHO_LIGHT_LIMIT.toFixed(1)), gives: ['pull.x', 'pull.y', 'pull.z', 'clock'] })
+        glsl('echo sheet table', 'pairRayFlow', {
+          run: 'vec3 push; vec2 near; vec4 held; vec4 run; float turning; vec2 lags = vec2(lag1, lag2); vec4 flow = pairRayFlow(vec3(x, y, z), time, vec3(px, py, pz), ' +
+            'vec3(-gap * size / (1.0 + size), 0.0, 0.0), vec3(gap / (1.0 + size), 0.0, 0.0), vec3(0.0), vec4(1.0, size, floor1, floor2), vec4(0.0, 0.0, 1.0, rate), slow, vec3(c1x, c1y, c1z), vec3(c2x, c2y, c2z), ' +
+            SHEET_CLOCK + ', lags, push, near, held, run, turning);',
+          gives: ['flow.x', 'flow.y', 'flow.z', 'flow.w', 'push.x', 'push.y', 'push.z'],
+          uniforms: input => sheetClockUniforms(clockOf(input), -60, 140)
+        }),
+        ts('pair_light_field.ts', 'lightFlow', input => {
+          const pair = movingPairOf(input)
+          hearLight(pair, [input.x, input.y, input.z], input.time)
+          const out = new Float64Array(LIGHT_FLOW.length)
+          flowAt(pair, [input.x, input.y, input.z], [input.px, input.py, input.pz], input.time, out)
+          return [0, 1, 2, 3, 4, 5, 6].map(k => out[k])
+        })
       ],
-      // The closest equal pair, a lighter second hole and the default pair's gap, each turning at its own rate
-      // about an axis that leans, as it stands and 7.3 r_s / c on; light beside the main hole, between the two,
-      // behind the second, off the orbit's plane and far off, running four ways, against the turn among them
-      inputs: [{ size: 1, gap: 5.7 }, { size: 0.5, gap: 6 }, { size: 0.7, gap: 20.8 }].flatMap(pair => spins.flatMap(([c1x, c1y, c1z, c2x, c2y, c2z]) =>
-        [0, 7.3].flatMap(before => [[-0.5, 1.4, 0.2], [0.1, 0.3, -0.2], [1.2, -0.9, 0.4], [0.4, 0.5, 2.2], [5.3, -0.7, 0.35]].flatMap(([ex, ey, ez]) =>
-          [[1, 0, 0], [-0.6, 0.64, 0.48], [0, -0.8, -0.6], [0.36, 0.48, -0.8]].map(([vx, vy, vz]) => ({
-            ...pair, c1x, c1y, c1z, c2x, c2y, c2z, before, x: ex * pair.gap, y: ey * pair.gap, z: ez * pair.gap, vx, vy, vz, ax: 0.28, ay: 0, az: 0.96,
-            rate: movingRate(pair), floor1: lightFloor(1, c1x, c1y, c1z), floor2: lightFloor(pair.size, c2x, c2y, c2z)
-          })))))),
-      // Pulls of up to some tenths and clocks of 1 to 3 r_s / c a unit of the path: the step's side works at
-      // 16 384 times light's speed in single floats, through a 3 x 3 inverse, and keeps them to some millionths
+      // Each pair of MOVING_PAIRS, the closing one before its merger, as its news passes and after it; light beside the
+      // main hole, between the two, behind the second, off the orbit's plane and far off, running four ways
+      inputs: MOVING_PAIRS.flatMap(pair => [0, 7.3, ...(pair.inspiral > 0 ? [84, 95] : [])].flatMap(time =>
+        [[-0.5, 1.4, 0.2], [0.1, 0.3, -0.2], [1.2, -0.9, 0.4], [0.4, 0.5, 2.2], [5.3, -0.7, 0.35]].flatMap(([ex, ey, ez]) =>
+          [[1, 0, 0], [-0.6, 0.64, 0.48], [0, -0.8, -0.6], [0.36, 0.48, -0.8]].map(way => {
+            const at = [ex * pair.gap, ey * pair.gap, ez * pair.gap]
+            const heard = hearLight(movingPairOf(pair), at, time)
+            const p = new Float64Array(3)
+            lightMomentum(heard, ...way, p)
+            const [lag1, lag2] = [0, 1].map(a => heard[LIGHT_HEARD.delays + a] - Math.hypot(...at))
+            return {
+              ...pair, x: at[0], y: at[1], z: at[2], time, px: p[0], py: p[1], pz: p[2], lag1, lag2, rate: movingRate(pair),
+              floor1: lightFloor(1, pair.c1x, pair.c1y, pair.c1z), floor2: lightFloor(pair.size, pair.c2x, pair.c2y, pair.c2z)
+            }
+          })))),
       tolerance: 0.0001
-    })),
+    },
     {
       name: 'traceSweep',
       law: 'how far round a hole that does not spin a ray travels before it is off to infinity',

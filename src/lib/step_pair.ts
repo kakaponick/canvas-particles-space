@@ -29,8 +29,7 @@ import { PAIR_HOLDS_GLSL } from './step_space_pair'
 // spinning hole), round a moving or spinning pair in the hole's own frame (pairOwnFloor, step_space_pair.ts).
 
 // The pair's field as functions of plain values, each its own text: the step joins them in PAIR_GLSL below, and
-// blast_echo_moving.ts takes a hole's place and the pull's parts for the pull on a blast's light round a pair that
-// moves or spins (LIGHT_PULL_GLSL)
+// blast_echo_moving.ts takes a hole's place for a blast's light round a pair that moves or spins
 export const PAIR_HOLE_GLSL = `  // A hole of the pair "before" the frame's end, standing at "own" now: moved back by the centre's "drift" and by
   // "share" (its share of the mass, signed toward the line's end it stands at) of the line "apart"'s turn
   // "turned" and of its closing (gapClosing), the line e^(closing before) as long then; its speed, its acceleration and
