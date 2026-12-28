@@ -14,7 +14,13 @@
 //   size      [width, height] of this frame alone
 //   steps     in order: {"click": sel} {"hover": sel} {"press": "?" | "Control+z" | "Escape"} {"fill": [sel, text]}
 //             {"wait": sel} {"gone": sel} {"sleep": ms} {"eval": "<expression>"} (window.space.set({...}))
-//   region    a selector: the frame is that element alone; or [x, y, width, height]
+//   region    a selector: the frame is what of that element stands in the window; or [x, y, width, height]
+//
+// What the page's parts answer to: [data-preset-in-use] the scene's name, [data-palette] the search, [data-hit] a line it
+// found, [data-family="0".."6"] View to Image, then [data-category="<id>"] a row of its menu, [data-all-families] the menu
+// of a narrow bar, [data-changed-button], [data-bench-button], [data-films-toggle], [aria-label="Interface"] the … menu;
+// [data-card="<id>"] a card: a category's id (settings_categories.ts), "changed", "bench", "controls"; in it
+// [data-setting-key="<key>"] a row of a setting, [data-preset-id="<id>"] one of a preset.
 //
 // A check of its own is a script in scratch/, run from the worktree's root:
 //
@@ -127,6 +133,15 @@ export async function openUi ({ width = 1440, height = 900, url = '', storage = 
       await until(selector, `${one(selector)} != null`, SELECTOR_MS)
       return evaluate(`(() => { const element = ${one(selector)}; element.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const { x, y, width, height } = element.getBoundingClientRect(); return { x, y, width, height } })()`)
     }
+    // What of an element stands in the window: a docked card is as tall as its rows, and past the window a picture is black
+    async function inView (selector) {
+      const rect = await box(selector)
+      const window = await evaluate('({ width: innerWidth, height: innerHeight })')
+      const [x, y] = [Math.max(rect.x, 0), Math.max(rect.y, 0)]
+      const seen = { x, y, width: Math.min(rect.x + rect.width, window.width) - x, height: Math.min(rect.y + rect.height, window.height) - y }
+      if (!(seen.width > 0 && seen.height > 0)) throw new Error(`${selector} stands outside the window`)
+      return seen
+    }
     async function middle (selector) {
       const { x, y, width: w, height: h } = await box(selector)
       if (!(w > 0 && h > 0)) throw new Error(`${selector} takes no room on the page`)
@@ -199,7 +214,7 @@ export async function openUi ({ width = 1440, height = 900, url = '', storage = 
     }
     async function shot (name, region) {
       at = `the picture ${name}`
-      const rect = Array.isArray(region) ? { x: region[0], y: region[1], width: region[2], height: region[3] } : region ? await box(region) : null
+      const rect = Array.isArray(region) ? { x: region[0], y: region[1], width: region[2], height: region[3] } : region ? await inView(region) : null
       const answer = await send('Page.captureScreenshot', { format: 'png', ...(rect ? { clip: { scale: 1, ...rect } } : {}) })
       if (answer.error) throw new Error(answer.error.message)
       fs.mkdirSync(OUT, { recursive: true })
