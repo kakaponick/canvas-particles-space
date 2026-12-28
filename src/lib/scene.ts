@@ -30,6 +30,7 @@ import {
 import { matchState, secondScale } from './second_view'
 import { PLACE_WORK } from './field_feedback'
 import { copyState, putState, type StateCopy } from './state_copy'
+import type { StateNames } from './state_file'
 import { blastCrossing, blastReach, createBlastFrame, sampleBlast, layBlastSweep, layBlastSeen, layBlastWaves } from './blast'
 import { getRingdownTiming, type RingdownTiming } from './ringdown'
 import { cameraVelocity, layCameraMotion, layMotionLens, motionPlace, type CameraRates } from './camera_motion'
@@ -328,6 +329,10 @@ export interface Scene {
   save: (into?: SceneCopy | null) => SceneCopy | null
   load: (copy: SceneCopy) => boolean
   drop: (copy: SceneCopy) => void
+  // What a copy keeps by reference and a file of it goes by the name of (copy_file.ts); and the second view opened, as the
+  // first frame that asks for one opens it, for a copy that holds its numbers
+  readonly names: StateNames
+  openSecond: (input: SceneInput) => void
   // Moves the camera's memory of the step before by a turn no step made, `yaw` and `pitch` degrees: a
   // viewer's turn of a film that differs from the one a copy put back was taken under (film_render.ts,
   // load). The next step's strokes then start where its particles were seen through the camera as it now
@@ -1101,6 +1106,29 @@ function createSceneParts (seed: number, input: SceneInput) {
 
 type SceneParts = ReturnType<typeof createSceneParts>
 
+// What a copy of the scene does with each of its parts, so a new one is not built until it is said:
+// - copied: a step reads what an earlier one left in it, or another part names it
+// - anew: every step that reads it writes it first, or works it out again where what it was made from is not what is asked;
+//   scripts/laws/resume.mjs plays a scene on in one just made, where these are as they were at the start
+// - handed: whoever made the scene hands it, and hands it to the next
+const PARTS_KEPT = {
+  own: 'copied', hole: 'copied', pointer: 'copied', blast: 'copied', titleLife: 'copied', ringTiming: 'copied', mergerRing: 'copied',
+  streams: 'copied', ringEnergy: 'copied', nebulaTurn: 'copied', field: 'copied', orbiters: 'copied', orbitTuning: 'copied',
+  starIndexTable: 'copied', system: 'copied', pair: 'copied', shadowShape: 'copied', companionShape: 'copied', spawn: 'copied',
+  settings: 'copied', world: 'copied', view: 'copied', pose: 'copied', equator: 'copied', pairPlane: 'copied', holeMotion: 'copied',
+  flowLeaned: 'copied', flowBase: 'copied', lonePlane: 'copied', spins: 'copied', turned: 'copied', seen: 'copied',
+  background: 'copied', frame: 'copied', photonTrace: 'copied', fieldTrace: 'copied', marksView: 'copied', sheetLaid: 'copied',
+  marksWork: 'anew', starTurn: 'anew', struck: 'anew', ringNow: 'anew', mergerFits: 'anew', merged: 'anew', mergerAsked: 'anew',
+  mergerFrom: 'anew', kickAsked: 'anew', kickFrom: 'anew', held: 'anew', pairOval: 'anew', holeShape: 'anew', struckShape: 'anew',
+  struckQuad: 'anew', ringRead: 'anew', echoLined: 'anew', starBodies: 'anew', systemHoles: 'anew', systemTuning: 'anew',
+  starDraw: 'anew', carryEarth: 'anew', einsteinRatioAt: 'anew', companionRatioAt: 'anew', climbPair: 'anew', climbPlace: 'anew',
+  climbMetric: 'anew', discAxis: 'anew', flowAxis: 'anew', flowOrbits: 'anew', sceneClock: 'anew', holesStood: 'anew',
+  mainBeside: 'anew', secondBeside: 'anew', frameRest: 'anew', sheetAsked: 'anew', made: 'anew',
+  handed: 'handed',
+  // What each slot last showed goes with the copy, the places themselves by their name (names)
+  shapes: 'handed'
+} satisfies Record<keyof SceneParts, 'copied' | 'anew' | 'handed'>
+
 // A stage's record as the stage hands it on: a stage that reads it cannot be called before the one that writes it
 declare const made: unique symbol
 type Made<T, Stage extends string> = Readonly<T> & { readonly [made]: Stage }
@@ -1316,10 +1344,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // The scene's own objects (createSceneParts), each by its name
   const parts = createSceneParts(seed, input)
   const {
-    handed, held, own, shapes, pointer, hole, photonTrace, fieldTrace,
-    marksView, blast, titleLife, ringTiming, mergerRing, sheetLaid, streams, ringEnergy, nebulaTurn, field,
-    orbiters, orbitTuning, system, systemHoles, pair, shadowShape, companionShape, spawn, settings, world, view, pose, equator,
-    pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned, seen, background, frame
+    handed, held, own, shapes, pointer, hole, marksView, streams, field, orbiters, system, systemHoles, pair, spawn, settings,
+    world, view, pose, pairPlane, frame
   } = parts
   // A point the camera sees for the page's pointer, asked between frames (headHoleFor), and where the last frame
   // drew the hole
@@ -1543,15 +1569,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     return from.drawn ? beside : null
   }
 
-  // Everything the scene carries from one step to the next on the main thread, these objects whole, `own`'s
-  // numbers first. What it is handed (the title's words, the shapes' places, the planet's map, the palette's
-  // colours) is kept by reference, and so are the particles' records as they were born, which only a newborn's
-  // step reads: the field's count and capacity are copied with the arrays they were of
-  const carried = [
-    own, hole, pointer, blast, titleLife, ringTiming, mergerRing, streams, ringEnergy, orbiters, orbitTuning, system, pair, shadowShape,
-    companionShape, spawn, settings, world, view, pose, equator, pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned,
-    seen, background, frame, nebulaTurn, photonTrace, fieldTrace, marksView, shapes.shown, sheetLaid
-  ]
+  // Everything the scene carries from one step to the next on the main thread, these objects whole (PARTS_KEPT). What it
+  // is handed (the title's words, the shapes' places, the planet's map, the palette's colours) is kept by reference, and
+  // so are the particles' records as they were born, which only a newborn's step reads: the field's count and capacity
+  // are copied with the arrays they were of
+  const carried: object[] = [shapes.shown]
+  for (const key of Object.keys(PARTS_KEPT) as (keyof SceneParts)[]) if (PARTS_KEPT[key] === 'copied') carried.push(parts[key])
   // What of them is no number of the scene's, handed over as it is
   const byReference = () => new Set<unknown>([
     ...Object.values(field).filter(value => ArrayBuffer.isView(value)), spawn.palette, frame.palette, shapes.shown[0], shapes.shown[1], handed.magnetosphere,
@@ -1590,6 +1613,22 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     if (copy.gpu && copy.renderer === renderer) renderer?.drop(copy.gpu)
     copy.gpu = null
     copy.bytes = 0
+  }
+
+  // What a copy keeps by reference, by a name a file can hold (state_file.ts). The palette is the settings' own, which no
+  // film's track moves
+  const names: StateNames = {
+    nameOf: (value) => {
+      if (value === spawn.palette || value === frame.palette) return 'palette'
+      if (value === handed.magnetosphere) return 'magnetosphere'
+      for (const [written, table] of shapes.tables) if (table !== null && table === value) return `shape ${written}`
+      return null
+    },
+    named: (name) => {
+      if (name === 'palette') return spawn.palette
+      if (name === 'magnetosphere') return handed.magnetosphere ?? undefined
+      return shapes.tables.get(name.slice('shape '.length)) ?? undefined
+    }
   }
 
   function measure (from?: number, to?: number, light?: readonly [number, number, number, number]) {
@@ -1701,6 +1740,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     save,
     load,
     drop,
+    names,
+    openSecond: (from) => {
+      if (!from.second || !renderer) return
+      second ??= createSecondParts(parts, seed, from.second, byReference())
+      renderer.openSecond(scene.screenRatio * secondScale(from.second))
+    },
     turnBefore: (yaw, pitch) => {
       // The circle is far below every angle before the first step
       if (view.circle <= -1e8) return

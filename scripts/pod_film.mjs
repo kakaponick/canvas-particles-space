@@ -18,6 +18,7 @@
 //   instead draws its strokes and stars, told in pixels, that much finer.
 // - --quality max is 40 MB a second of a 4K film: a part of 25 s passes the gigabyte a pod sends back and stays there, and the
 //   film is not joined. In 4K take high at most.
+// - A part that was cut off goes on where this is run again and the part falls to the pod that began it (docs/film_rules/resume.md).
 // - Sound stays here, laid under the whole.
 // - ffmpeg is the film server's: SPACE_FFMPEG, ~/.space-film or the PATH.
 import { spawn, spawnSync } from 'node:child_process'

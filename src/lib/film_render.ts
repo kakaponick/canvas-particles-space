@@ -10,6 +10,9 @@ import { filmPrograms, layableNow, programsLacking, programsWith } from './film_
 import { beginFilmWait } from './film_wait'
 import { createScene, type Scene, type SceneCopy, type SceneInput } from './scene'
 import { copyState, putState, type StateCopy } from './state_copy'
+import { packScene, unpackScene, type PackedScene } from './copy_file'
+import { cardName, createKeeper, readCopy, type CopyTold } from './render_copy'
+import { layState, tellState, type BytesOut, type StateTree } from './state_file'
 import type { TitleSprite } from './title_sprite'
 import { makeTitleSprite } from './title_draw'
 import { TITLE_DRAWN_KEYS, titleStyleOf } from './title_life'
@@ -33,7 +36,7 @@ import { SHAPE_KEYS, type ShapeTable } from './shape_spec'
 import { clamp, fail } from './agent_values'
 import { createFramePacker, packable, type FramePacker } from './frame_pack'
 import { createPastPace, followPast, pastWords, type PastPace } from './past_pace'
-import { note } from './plan_notes'
+import { note, type PlanNote } from './plan_notes'
 import { fieldOf, glErrors, tilesTold, watchFilm, watchTiles, type TileNumbers } from './film_watch'
 import type { FilmPart } from './picture_numbers'
 import { hasFace } from './star_system'
@@ -159,6 +162,7 @@ function makeFilmScene (plan: FilmPlan, input: SceneInput) {
   }
   return {
     glCanvas,
+    gl,
     scene,
     // The browser took the context back (the card was reset, or its watchdog stopped a task that held it):
     // nothing drawn on it shows, and a film scene is never restored, so the film stops with words that say so
@@ -222,9 +226,10 @@ async function sceneBuilt (made: FilmScene, programs: FilmPrograms, goesOn: () =
 // frame the caller will draw: a looping film makes its second scene only when that reaches the frames the
 // second scene's work starts in, so a preview of its earlier frames pays nothing for it. `opened`: settings the
 // viewer has taken over already (setOverrides), whose programs are waited for with the film's own. `awaited`: whether
-// the film is still waited for; once it is not, the player being made throws at its next wait and lets its scene go
-export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls?: Record<string, string>, through = Infinity, measure = true, opened: Readonly<Record<string, unknown>> = {}, awaited: () => boolean = () => true) {
-  const goesOn = () => {
+// the film is still waited for; once it is not, the player being made throws at its next wait and lets its scene go.
+// `goesOn`: the player is to go on from a render's copy (its goOn), so its field is not born and nothing warms up
+export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls?: Record<string, string>, through = Infinity, measure = true, opened: Readonly<Record<string, unknown>> = {}, awaited: () => boolean = () => true, goesOn = false) {
+  const stillAsked = () => {
     checkCancelled()
     if (disposed || !awaited()) fail('The film was left while it was prepared')
   }
@@ -279,11 +284,11 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const waited = beginFilmWait(performance.now())
   const scenes = twoScenes ? 2 : 1
   try {
-    if (!await sceneBuilt(made, programs, goesOn, (done, total) => waited.tell(done, scenes * total))) fail('The scene could not start: its shaders did not build')
+    if (!await sceneBuilt(made, programs, stillAsked, (done, total) => waited.tell(done, scenes * total))) fail('The scene could not start: its shaders did not build')
     // Made once the first has its programs, which the driver then hands the second as they are: made together, each was
     // compiled twice at once
     if (twoScenes) second = makeSecondScene(plan, input)
-    if (twoScenes && !(second && await sceneBuilt(second, programs, goesOn, (done, total) => waited.tell(total + done, scenes * total)))) {
+    if (twoScenes && !(second && await sceneBuilt(second, programs, stillAsked, (done, total) => waited.tell(total + done, scenes * total)))) {
       dropSecond()
       plan.notes.push(note('loop', 'loop', 'loop: the second scene could not be made, so the film\'s end does not dissolve into its start'))
     }
@@ -526,7 +531,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     // Again where a setting of the viewer's opened more programs meanwhile (prepares)
     do {
       has = programs
-      built = await sceneBuilt(next, has, goesOn).catch(() => false)
+      built = await sceneBuilt(next, has, stillAsked).catch(() => false)
     } while (built && !disposed && programsLacking(programs, has))
     if (disposed || !built || second) {
       next.dispose()
@@ -584,7 +589,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const carryPast = async () => {
     for (let left = scene.settle(input); left > 0; left = scene.settle(input)) {
       try {
-        goesOn()
+        stillAsked()
       } catch (error) {
         dispose()
         throw error
@@ -602,9 +607,11 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   }
 
   filmSteps.start(scene)
-  await carryPast()
-  for (let step = 0; step < warmSteps; step++) filmSteps.warmStep(scene, step)
-  for (let index = -lead; index < 0; index++) filmSteps.frame(scene, index, false)
+  if (!goesOn) {
+    await carryPast()
+    for (let step = 0; step < warmSteps; step++) filmSteps.warmStep(scene, step)
+    for (let index = -lead; index < 0; index++) filmSteps.frame(scene, index, false)
+  }
 
   // The turn and the zoom take effect at the next step.
   // A globe, and a mapped planet in the scene, hold the viewer's turn instead of easing back (holds), as a ball in the hand does
@@ -703,6 +710,36 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const drop = (copy: FilmCopy) => {
     if (copy.scene === scene) scene.drop(copy.at)
   }
+  // The player as the last frame drawn left it, told for a file (render_copy.ts), its bytes laid into `out`, without the
+  // trails and the lines unless `light`; null where it cannot be copied. One copy on the card serves them all
+  let telling: FilmCopy | null = null
+  const tell = (out: BytesOut, light = true): CopyTold | null => {
+    telling = save(telling)
+    if (!telling) return null
+    const { packed, come } = packScene(made.gl, scene, telling.at, out, light)
+    // What crowds the film's words is kept in Maps of plain things
+    const words = crowd && Object.entries(crowd).map(([key, value]) => [key, value instanceof Map ? [...value] : []])
+    return { told: { scene: packed, drawn, title: telling.title, keptAny, numbers: tellState(telling.numbers, out), words } satisfies ToldFilm, come }
+  }
+  // Goes on from what another player of this film told, this one just made to (goesOn): false where it does not fit
+  const goOn = (told: ToldFilm, bytes: Uint8Array) => {
+    if (told.scene.second) scene.openSecond(input)
+    const copy = save()
+    if (!copy) return false
+    unpackScene(made.gl, scene, copy.at, told.scene, bytes)
+    copy.at.title = told.title < 0 ? startTitle : keyTitles[told.title]
+    copy.drawn = told.drawn
+    copy.title = told.title
+    copy.keptAny = told.keptAny
+    copy.numbers = layState(told.numbers, bytes, copy.numbers)
+    const fits = load(copy)
+    drop(copy)
+    for (const [key, entries] of told.words ?? []) {
+      const into = crowd?.[key as keyof typeof crowd]
+      if (into instanceof Map) for (const [name, value] of entries as [never, never][]) into.set(name, value)
+    }
+    return fits
+  }
   // A looping film's second scene as it is before its work begins, made in place of one that has begun it: its
   // programs compile while the film plays on, as the next round's do (nextSecond), and it catches up on its work
   // once it is there (secondWork)
@@ -795,7 +832,17 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const field = () => fieldOf(scene.measure())
   const refused = () => [...errors(), ...(second?.errors() ?? [])]
 
-  return { canvas, drawFrame, dispose, field, refused, crowded: (shift = 0) => crowd ? crowdNotes(crowd, shift) : [], setLook, looks, zooms, holds, setTilt, setSubtitleFloor, prepares, setOverrides, retrack, filmValues, system, wraps, save, load, drop, round, mark, fadeFrames, brightest }
+  return { canvas, drawFrame, dispose, field, refused, crowded: (shift = 0) => crowd ? crowdNotes(crowd, shift) : [], setLook, looks, zooms, holds, setTilt, setSubtitleFloor, prepares, setOverrides, retrack, filmValues, system, wraps, save, load, drop, tell, goOn, round, mark, fadeFrames, brightest }
+}
+
+/** A film player as a file of a render's copy tells it (createFilmPlayer's tell): FilmCopy, and what crowds the words */
+export interface ToldFilm {
+  scene: PackedScene
+  drawn: number
+  title: number
+  keptAny: boolean
+  numbers: StateTree
+  words: (string | unknown[])[][] | null
 }
 
 // A film player as one frame left it (createFilmPlayer's save): the scene it was of and that scene's copy, the
@@ -882,6 +929,20 @@ export interface RenderOptions {
   // From the film server on a machine that encodes outside the browser: the path the mp4 is written at.
   // The frames then go to that encoder (`encodeLocally`) and nothing is uploaded
   local?: string
+  // From the film server too, for a render by that encoder: where the render leaves copies of itself as it draws, how many
+  // milliseconds apart at the least, or at which frames (createKeeper of render_copy.ts), and the address of the copy it
+  // goes on from
+  keeps?: string
+  keepsEvery?: number
+  keepsAt?: number[]
+  // Whether the copies hold the trails and the lines; without them they are small, and what goes on from one shows the trails
+  // some seconds later (LAID_AGAIN of particle_renderer.ts): `from` lies that far past the copy
+  keepsTrails?: boolean
+  goesOn?: string
+  // The part of the film the file holds, for the same encoder: from frame `from`, the first drawn unless said, up to `to`, the
+  // film's end unless said. The frames between a copy and `from` are drawn and not shown, which lays the trails again
+  from?: number
+  to?: number
 }
 
 // The lowest H.264 level a stream of this frame, rate and bitrate fits in
@@ -890,6 +951,8 @@ function avcLevel (width: number, height: number, fps: number, bitrate: number) 
   const fits = AVC_LEVELS.find(([, frame, second, bits]) => blocks <= frame && blocks * fps <= second && bitrate <= bits)
   return (fits ?? AVC_LEVELS[AVC_LEVELS.length - 1])[0]
 }
+
+const keyFramesApart = (fps: number) => Math.max(1, Math.round(KEY_FRAME_SECONDS * fps))
 
 // The browser's software encoder names level 5.2 at most, whatever the frame rate. A stream above its
 // named level gets the true one written into the decoder's description, so a player is told what it is
@@ -929,8 +992,11 @@ export interface EncodeJob {
   fps: number
   frames: number
   duration: number
-  // Draws frame `index` onto the canvas. Frames come in order
+  // Draws frame `index` onto the canvas. Frames come in order, the first `first`, 0 unless it is said
   draw: (index: number) => unknown
+  first?: number
+  // Hears that a frame is drawn and on its way to the encoder; the file is then written in fragments, each whole by itself
+  drawn?: (index: number) => Promise<void>
 }
 
 // The frame rates the card's encoder may be told a film has, when it refuses the film's own
@@ -983,6 +1049,8 @@ export async function encodeVideo (job: EncodeJob, options: RenderOptions, start
     const packer = createFramePacker(canvas)
     if (packer) return encodeLocally(job, options.local, options.audio, bitrate, QUALITY_QUANTIZER[quality], window.spaceEncoder, packer, started)
   }
+
+  if ((job.first ?? 0) > 0) fail('A part of a film, or a render that goes on, is encoded outside the browser alone')
 
   // Either way the index of the file is at its start, so it plays before it is all there. A file
   // sent in pieces keeps room for the index and fills it in at the end; one held in the page is
@@ -1109,8 +1177,8 @@ async function encodeLocally (
 ) {
   const { canvas } = job
   const encoder = outside.open({
-    path, width: canvas.width, height: canvas.height, fps: job.fps, bitrate, quantizer, keyFrameSeconds: KEY_FRAME_SECONDS,
-    duration: job.frames / job.fps, audio, audioBitrate: AUDIO_BITRATE
+    path, width: canvas.width, height: canvas.height, fps: job.fps, bitrate, quantizer, keyFrames: keyFramesApart(job.fps),
+    fragments: job.drawn !== undefined, duration: job.frames / job.fps, audio, audioBitrate: AUDIO_BITRATE
   })
   // A buffer is the encoder's from the write until it has taken the frame
   const free: Uint8Array[] = []
@@ -1137,16 +1205,18 @@ async function encodeLocally (
   }
 
   progress.phase = 'rendering'
+  const first = job.first ?? 0
   let bytes = 0
   try {
     for (let index = 0; index < job.frames; index++) {
       checkCancelled()
-      await job.draw(index)
+      await job.draw(first + index)
       // The slot's earlier frame is collected before the slot reads this one
       const slot = index % packer.slots
       if (index >= packer.slots) await send(slot)
       packer.start(slot)
-      progress.frame = index + 1
+      await job.drawn?.(first + index)
+      progress.frame = first + index + 1
       if (index % FRAMES_PER_BREATH === 0) await breathe()
     }
     progress.phase = 'finishing'
@@ -1182,22 +1252,78 @@ async function encodeLocally (
 // A film's shots as frames, what its picture is told by; a stretch no shot names has no line of its own
 const partsOf = (plan: FilmPlan): FilmPart[] => plan.shots.map(shot => ({ name: shot.name, from: Math.round(shot.from * plan.fps), to: Math.round(shot.to * plan.fps) }))
 
-// Draws the whole film into an mp4. Returns what was made: the file as `blob` when it was held in the page
+// What a render of a film or a reel is drawn by
+interface Drawn {
+  canvas: HTMLCanvasElement
+  // Draws a frame, or only moves on to it
+  drawFrame: (index: number, show?: boolean) => unknown
+  refused: () => string[]
+  tell: (out: BytesOut, light?: boolean) => CopyTold | null
+  goOn: (told: never, bytes: Uint8Array) => boolean | Promise<boolean>
+  dispose: () => void
+}
+
+/**
+ * Encodes the frames of a film or a reel, whole or the part `options` ask for, leaving copies of itself where they say and
+ * going on from the copy they name. `make` makes its player, told whether it is to go on from a copy.
+ */
+export async function drawVideo<Player extends Drawn> (
+  plan: { fps: number, frames: number, notes: PlanNote[] }, parts: readonly FilmPart[], options: RenderOptions, make: (goesOn: boolean, first: number) => Promise<Player>
+) {
+  const started = performance.now()
+  const to = clamp(Math.round(options.to ?? plan.frames), 1, plan.frames)
+  let copy = options.goesOn ? await readCopy(options.goesOn) : null
+  const card = copy ? cardName() : ''
+  if (copy && copy.head.card !== card) fail(`The copy the render was to go on from was made on ${copy.head.card}, and ${card} rounds its numbers otherwise`)
+  const begins = copy?.head.frame ?? 0
+  const from = clamp(Math.round(options.from ?? begins), begins, to - 1)
+  const player = await make(copy !== null, begins)
+  try {
+    // A reel's canvas has its size from here
+    if (copy && !await player.goOn(copy.head.player as never, copy.bytes)) fail('The copy the render was to go on from does not fit its film')
+    const watch = watchFilm(player.canvas, player.drawFrame, player.refused, plan.fps, parts)
+    if (copy) watch.goOn(copy.head.watch as StateTree, copy.bytes)
+    copy = null
+    for (let index = begins; index < from; index++) {
+      checkCancelled()
+      await player.drawFrame(index, false)
+      if (index % FRAMES_PER_BREATH === 0) await breathe()
+    }
+    const keeper = options.keeps && options.local
+      ? createKeeper({ url: options.keeps, apart: keyFramesApart(plan.fps), every: options.keepsEvery, at: options.keepsAt }, out => {
+        const told = player.tell(out, options.keepsTrails ?? true)
+        return told && { ...told, watch: watch.tell(out) }
+      })
+      : null
+    const frames = to - from
+    const part = from > 0 || to < plan.frames
+    const job = { canvas: player.canvas, fps: plan.fps, frames, duration: frames / plan.fps, draw: watch.draw, first: from, drawn: keeper?.drawn }
+    const { blob, facts } = await encodeVideo(job, part ? { ...options, audio: undefined } : options, started)
+    await keeper?.rest()
+    const kept = keeper?.kept
+    if (kept?.wrong) plan.notes.push(note('render', 'render', `the render left no more copies of itself to go on from: ${kept.wrong}`))
+    return {
+      blob, player,
+      summary: {
+        ...facts, ...(part ? { fromFrame: from, toFrame: to } : {}),
+        ...(kept && kept.copies > 0 ? { copies: kept.copies, copyMegabytes: kept.megabytes, copyHeldMs: kept.held } : {}),
+        picture: watch.told()
+      }
+    }
+  } finally {
+    player.dispose()
+  }
+}
+
+// Draws the film into an mp4. Returns what was made: the file as `blob` when it was held in the page
 export async function renderFilm (source: unknown, options: RenderOptions = {}) {
   const plan = planFilm(source)
   readQuality(options)
 
   return exclusively(plan.frames, async () => {
-    const started = performance.now()
-    const player = await createFilmPlayer(plan, plan.scale, options.images)
-    try {
-      const watch = watchFilm(player.canvas, player.drawFrame, player.refused, plan.fps, partsOf(plan))
-      const job = { canvas: player.canvas, fps: plan.fps, frames: plan.frames, duration: plan.duration, draw: watch.draw }
-      const { blob, facts } = await encodeVideo(job, options, started)
-      return { blob, summary: { ...facts, seed: plan.seed, notes: plan.notes, crowded: player.crowded(), picture: watch.told() } }
-    } finally {
-      player.dispose()
-    }
+    const { blob, player, summary } = await drawVideo(plan, partsOf(plan), options, goesOn =>
+      createFilmPlayer(plan, plan.scale, options.images, Infinity, true, {}, undefined, goesOn))
+    return { blob, summary: { ...summary, seed: plan.seed, notes: plan.notes, crowded: player.crowded() } }
   })
 }
 

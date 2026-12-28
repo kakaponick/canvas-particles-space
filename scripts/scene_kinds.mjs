@@ -102,7 +102,7 @@ const JOINTS = {
 const WAITING = []
 
 // What a frame is handed, read by its type alone: the settings, and who paints the Earth, by its laws (globe_*.ts), on a canvas of its own
-const INPUT_TYPES = ['simulation_presets.ts', 'earth_painter.ts', '../store/particle_store.ts']
+const INPUT_TYPES = ['simulation_presets.ts', 'state_file.ts', 'earth_painter.ts', '../store/particle_store.ts']
 
 // The names a module the scene reaches does not read: the page, its clock, the network
 const PAGE_NAMES = new Set([

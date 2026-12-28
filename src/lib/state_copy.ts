@@ -7,12 +7,12 @@
 // - Putting back writes every object, array and typed array in place, as the object it was when copied: code that holds
 //   one keeps holding it.
 
-const OBJECT = 0
-const ARRAY = 1
-const TYPED = 2
-const SAME = 3
+export const OBJECT = 0
+export const ARRAY = 1
+export const TYPED = 2
+export const SAME = 3
 
-type TypedArray = Float32Array | Float64Array | Int32Array | Uint32Array | Uint8Array | Int8Array | Uint16Array | Int16Array | Uint8ClampedArray
+export type TypedArray = Float32Array | Float64Array | Int32Array | Uint32Array | Uint8Array | Int8Array | Uint16Array | Int16Array | Uint8ClampedArray
 
 interface ObjectCopy { kind: typeof OBJECT, of: Record<string, unknown>, keys: string[], values: unknown[] }
 interface ArrayCopy { kind: typeof ARRAY, of: unknown[], values: unknown[] }

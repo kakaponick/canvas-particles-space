@@ -6,6 +6,8 @@
 //   it lies between
 import { CELLS_ACROSS, createFilmNumbers, filmNumbersTold, motionBetween, percent, readFrameNumbers, type FilmPart, type FrameNumbers, type Motion } from './picture_numbers'
 import type { SceneMeasure } from './scene_measure'
+import { copyState, putState } from './state_copy'
+import { layState, tellState, type BytesOut, type StateTree } from './state_file'
 
 const SHEET_ACROSS = 8
 const SHEET_FRAMES = SHEET_ACROSS * 8
@@ -47,12 +49,10 @@ export function watchFrames (
   const sheet = canvasOf(columns * SHEET_ACROSS, rows * SHEET_FRAMES / SHEET_ACROSS)
   // Read from a canvas of its own, so the sheet the frames are laid into stays on the card
   const read = canvasOf(sheet.canvas.width, sheet.canvas.height, { willReadFrequently: true })
-  let cells = new Float32Array(columns * rows)
-  let before = new Float32Array(columns * rows)
+  // What one frame leaves for the next, which a render's copy takes
+  const own = { cells: new Float32Array(columns * rows), before: new Float32Array(columns * rows), first: true, refused: [] as string[] }
   const scratch = new Float32Array(columns * rows)
-  let first = true
   const held: number[] = []
-  const refused: string[] = []
 
   const flush = () => {
     if (held.length === 0 || !read.ctx) return
@@ -61,13 +61,13 @@ export function watchFrames (
     held.forEach((frame, slot) => {
       const left = slot % SHEET_ACROSS * columns
       const top = Math.floor(slot / SHEET_ACROSS) * rows
-      const numbers = readFrameNumbers(data, read.canvas.width, left, top, columns, rows, cells, scratch)
-      hear(frame, numbers, first ? null : motionBetween(before, cells, columns, rows), { cells, columns, rows })
-      first = false
-      ;[before, cells] = [cells, before]
+      const numbers = readFrameNumbers(data, read.canvas.width, left, top, columns, rows, own.cells, scratch)
+      hear(frame, numbers, own.first ? null : motionBetween(own.before, own.cells, columns, rows), { cells: own.cells, columns, rows })
+      own.first = false
+      ;[own.before, own.cells] = [own.cells, own.before]
     })
     const found = errors()
-    if (found.length > 0) refused.push(`WebGL refused a call (${found.join(', ')}) by frame ${held[held.length - 1]}, after frame ${held[0] - 1}`)
+    if (found.length > 0) own.refused.push(`WebGL refused a call (${found.join(', ')}) by frame ${held[held.length - 1]}, after frame ${held[0] - 1}`)
     held.length = 0
   }
   const see = (frame: number) => {
@@ -81,7 +81,7 @@ export function watchFrames (
     held.push(frame)
     if (held.length === SHEET_FRAMES) flush()
   }
-  return { see, flush, refused }
+  return { see, flush, own }
 }
 
 // Call the returned `draw` in place of the job's own; `told` gives the film in lines at the end. `parts` are its shots
@@ -102,9 +102,15 @@ export function watchFilm (
       await draw(index)
       watch.see(index)
     },
+    // What is heard so far as a copy of the render tells it, and such a copy heard on from
+    tell: (out: BytesOut): StateTree => {
+      watch.flush()
+      return tellState(copyState([numbers, watch.own]), out)
+    },
+    goOn: (tree: StateTree, bytes: Uint8Array) => putState(layState(tree, bytes, copyState([numbers, watch.own]))),
     told: () => {
       watch.flush()
-      return [...watch.refused, ...filmNumbersTold(numbers, fps, parts)]
+      return [...watch.own.refused, ...filmNumbersTold(numbers, fps, parts)]
     }
   }
 }
@@ -132,13 +138,13 @@ export function watchTiles (source: HTMLCanvasElement, errors: () => string[]) {
     heard = { numbers, motion, laid: { ...laid, cells: laid.cells.slice() } }
   })
   return (frame: number, second: number, field: TileNumbers['field'], against?: TileCells) => {
-    const before = watch.refused.length
+    const before = watch.own.refused.length
     watch.see(frame)
     watch.flush()
     if (!heard) throw new Error('A 2D canvas is not available')
     const { numbers, motion, laid } = heard
     const changed = against ? motionBetween(against.cells, laid.cells, laid.columns, laid.rows).changed : motion?.changed ?? null
-    return { tile: { ...numbers, second, changed, field, refused: watch.refused.slice(before) }, cells: laid }
+    return { tile: { ...numbers, second, changed, field, refused: watch.own.refused.slice(before) }, cells: laid }
   }
 }
 

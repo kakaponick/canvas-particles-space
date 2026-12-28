@@ -3,14 +3,16 @@
 // the upload in pieces, the sound and the contact sheet are the film renderer's own (film_render.ts).
 import { clamp, fail } from './agent_values'
 import {
-  DEFAULT_SHEET_FRAMES, MAX_SHEET_FRAMES, PROGRAMS_POLL_MS, breathe, checkCancelled, createFilmPlayer, createSheet, encodeVideo, exclusively,
+  DEFAULT_SHEET_FRAMES, MAX_SHEET_FRAMES, PROGRAMS_POLL_MS, breathe, checkCancelled, createFilmPlayer, createSheet, exclusively,
   framesAt, progress, readQuality, sheetLayout, stillSecond, stillSize, type PreviewOptions, type RenderOptions
 } from './film_render'
-import type { FilmCopy } from './film_render'
+import { drawVideo, type FilmCopy, type ToldFilm } from './film_render'
+import type { CopyTold } from './render_copy'
+import type { BytesOut } from './state_file'
 import { planReel, type ReelClip, type ReelPlan } from './reel'
 import { note, type PlanNote } from './plan_notes'
 import type { Scene } from './scene'
-import { tilesTold, watchFilm, watchTiles, type TileNumbers } from './film_watch'
+import { tilesTold, watchTiles, type TileNumbers } from './film_watch'
 
 // Hidden frames a clip is stepped through between two breaths of the page, on its way to the first one shown
 const STEPS_PER_BREATH = 120
@@ -64,6 +66,9 @@ interface ClipPlayer {
   load: (copy: FilmCopy) => boolean
   drop: (copy: FilmCopy) => void
   round: () => FilmCopy | null
+  // The clip's player told for a render's copy, and put where such a copy stood (film_render.ts)
+  tell: (out: BytesOut, light?: boolean) => CopyTold | null
+  goOn: (told: ToldFilm, bytes: Uint8Array) => boolean
   // Whether the card is done with all it was handed until now, asked until it is (cardMark)
   mark: () => () => boolean
   // How many frames back from one of its own frames light as bright as a given light still shows in it, and
@@ -81,15 +86,27 @@ export interface ReelCopy {
   next: number[]
 }
 
+// The reel as a file of a render's copy tells it: the one clip open and its player, the next frame each clip's player draws,
+// the dissolves played through black, and what crowded the words of the clips gone by
+interface ToldReel {
+  clip: number
+  film: ToldFilm
+  next: number[]
+  through: boolean[]
+  notes: PlanNote[]
+  crowds: string[][]
+}
+
 // A scene only goes forward, so every frame before the one shown is stepped
-async function makePlayer (clip: ReelClip, pixel: number, images: Record<string, string> | undefined, measure: boolean, opened: Record<string, unknown>, awaited?: () => boolean): Promise<ClipPlayer> {
-  const player = await createFilmPlayer(clip.plan, pixel, images, Infinity, measure, opened, awaited)
-  return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, field: player.field, refused: player.refused, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, prepares: player.prepares, setOverrides: player.setOverrides, filmValues: player.filmValues, system: player.system, crowded: player.crowded, wraps: player.wraps, save: player.save, load: player.load, drop: player.drop, round: player.round, mark: player.mark, fadeFrames: player.fadeFrames, brightest: player.brightest }
+async function makePlayer (clip: ReelClip, pixel: number, images: Record<string, string> | undefined, measure: boolean, opened: Record<string, unknown>, awaited?: () => boolean, goesOn = false): Promise<ClipPlayer> {
+  const player = await createFilmPlayer(clip.plan, pixel, images, Infinity, measure, opened, awaited, goesOn)
+  return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, field: player.field, refused: player.refused, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, prepares: player.prepares, setOverrides: player.setOverrides, filmValues: player.filmValues, system: player.system, crowded: player.crowded, wraps: player.wraps, save: player.save, load: player.load, drop: player.drop, round: player.round, tell: player.tell, goOn: player.goOn, mark: player.mark, fadeFrames: player.fadeFrames, brightest: player.brightest }
 }
 
 // The reel's player at `pixel` video pixels a film pixel. `first` is the first frame of the reel that will
-// be asked for: its clip's player is made now, and its canvas gives the reel's canvas its size
-export async function createReelPlayer (plan: ReelPlan, pixel: number, options: ReelOptions & { images?: Record<string, string> }, first: number) {
+// be asked for: its clip's player is made now, and its canvas gives the reel's canvas its size. `goesOn`: the reel is to go
+// on from a render's copy (its goOn), whose clip is then the first made
+export async function createReelPlayer (plan: ReelPlan, pixel: number, options: ReelOptions & { images?: Record<string, string> }, first: number, goesOn = false) {
   const { clips } = plan
   const notes: PlanNote[] = []
   const players: (ClipPlayer | null)[] = clips.map(() => null)
@@ -106,10 +123,10 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
   let overrides: Record<string, unknown> = {}
   // The clip the last frame drawn was of
   let current = 0
-  const open = async (index: number) => {
+  const open = async (index: number, resumes = false) => {
     let made = players[index]
     if (!made) {
-      made = await makePlayer(clips[index], pixel, options.images, options.measure ?? true, { ...options.opened, ...overrides }, options.awaited)
+      made = await makePlayer(clips[index], pixel, options.images, options.measure ?? true, { ...options.opened, ...overrides }, options.awaited, resumes)
       // Settings taken over while it was made may open more programs
       while (made.prepares(overrides).left > 0) await new Promise(resolve => setTimeout(resolve, PROGRAMS_POLL_MS))
       players[index] = made
@@ -144,10 +161,13 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
     return index
   }
 
-  const sized = await open(clipAt(first))
   const canvas = document.createElement('canvas')
-  canvas.width = sized.canvas.width
-  canvas.height = sized.canvas.height
+  const size = ({ canvas: { width, height } }: ClipPlayer) => {
+    canvas.width = width
+    canvas.height = height
+  }
+  // One that goes on opens the copy's clip, which goOn names
+  if (!goesOn) size(await open(clipAt(first)))
   const ctx = canvas.getContext('2d', { alpha: false })
   if (!ctx) {
     dispose()
@@ -348,10 +368,30 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
     return { clip: 0, player, copy, next: before }
   }
 
+  // The reel told for a file as a film's player is (createFilmPlayer's tell), while one film clip alone is open
+  const tell = (out: BytesOut, light = true): CopyTold | null => {
+    const player = players[current]
+    if (!player || openCount() !== 1) return null
+    const copy = player.tell(out, light)
+    if (!copy) return null
+    return { told: { clip: current, film: copy.told as ToldFilm, next: [...next], through: [...through], notes: [...notes], crowds: crowds.map(each => [...each]) } satisfies ToldReel, come: copy.come }
+  }
+  const goOn = async (told: ToldReel, bytes: Uint8Array) => {
+    const player = await open(told.clip, true)
+    size(player)
+    if (!player.goOn(told.film, bytes)) return false
+    current = told.clip
+    next.splice(0, next.length, ...told.next)
+    through.splice(0, through.length, ...told.through)
+    notes.push(...told.notes)
+    told.crowds.forEach((each, index) => { crowds[index] = each })
+    return true
+  }
+
   const field = () => players[current]?.field() ?? null
   const refused = () => players.flatMap(player => player?.refused() ?? [])
 
-  return { canvas, drawFrame, dispose, notes, crowded, field, refused, setLook, looks, zooms, holds, setTilt, setSubtitleFloor, prepares, setOverrides, filmValues, system, wraps, save, load, drop, step, round, mark, fadeFrames, brightest }
+  return { canvas, drawFrame, dispose, notes, crowded, field, refused, setLook, looks, zooms, holds, setTilt, setSubtitleFloor, prepares, setOverrides, filmValues, system, wraps, save, load, drop, tell, goOn, step, round, mark, fadeFrames, brightest }
 }
 
 // Draws the whole reel into an mp4
@@ -360,17 +400,13 @@ export async function renderReel (source: unknown, options: RenderOptions & Reel
   readQuality(options)
 
   return exclusively(plan.frames, async () => {
-    const started = performance.now()
-    const player = await createReelPlayer(plan, plan.scale, options, 0)
-    try {
-      const parts = plan.clips.map((clip, index) => ({ name: clip.name, from: clip.start, to: plan.clips[index + 1]?.start ?? plan.frames }))
-      const watch = watchFilm(player.canvas, player.drawFrame, player.refused, plan.fps, parts)
-      const job = { canvas: player.canvas, fps: plan.fps, frames: plan.frames, duration: plan.duration, draw: watch.draw }
-      const { blob, facts } = await encodeVideo(job, options, started)
-      return { blob, summary: { ...facts, clips: plan.clips.length, notes: [...plan.notes, ...player.notes], crowded: player.crowded(), picture: watch.told() } }
-    } finally {
-      player.dispose()
-    }
+    const parts = plan.clips.map((clip, index) => ({ name: clip.name, from: clip.start, to: plan.clips[index + 1]?.start ?? plan.frames }))
+    const { blob, player, summary } = await drawVideo(plan, parts, options, async (goesOn, first) => {
+      const player = await createReelPlayer(plan, plan.scale, options, first, goesOn)
+      // A frame no one sees is only stepped where one clip plays alone
+      return { ...player, drawFrame: (frame: number, show = true) => (!show && player.step(frame)) || player.drawFrame(frame) }
+    })
+    return { blob, summary: { ...summary, clips: plan.clips.length, notes: [...plan.notes, ...player.notes], crowded: player.crowded() } }
   })
 }
 

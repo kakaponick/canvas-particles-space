@@ -12,8 +12,7 @@ The operator alone adds a piece. What a task meets on its way goes where CLAUDE.
 | Piece | After | What it gives |
 |---|---|---|
 | 2.6 The real Earth is a row of the list | | The Moon and the Sun past the Earth's edge in one frame |
-| 3.2 A render stops and goes on | | A render that breaks off loses nothing |
-| 3.3 One shot over several pods | 3.2 | A film without cuts shares its frames among pods |
+| 3.3 One shot over several pods | | A film without cuts shares its frames among pods |
 
 ## Taking a piece
 
@@ -60,22 +59,13 @@ look stay the scene's, one look of a kind. How the panel leads from such a body 
 
 ## 3. The matter apart from its picture
 
-### 3.2 A render stops and goes on
-
-- **Now.** A copy of the scene lives in its renderer's memory and fits that one alone (`SceneCopy` in `scene.ts`); a render
-  that breaks off starts again from its first frame.
-- **Target.** The matter and the main thread's numbers (`state_copy.ts`) go to a file and come back in another browser; the
-  trails are laid again by drawing the seconds they last.
-- **Way.** The matter is its record alone, 64 bytes a particle (docs/render.md, "The step is two programs"); a picture's
-  record holds the last light times, which the next step's solve starts from, so the same bytes ask for it too.
-- **Done when.** A render killed half way and resumed gives, byte for byte, the frames of one never stopped, on one card.
-
 ### 3.3 One shot over several pods
 
 - **Now.** `scripts/pod_film.mjs` parts a reel at its plain cuts, so a film without them takes one card.
 - **Target.** One pod steps the matter alone through the film and leaves a copy where each part begins; each pod draws its
   part from its copy.
-- **Way.** The pods of one film have one model of card and one driver: another rounds a sine otherwise, and the seam would
+- **Way.** A copy at a frame and a render from a to b stand (docs/film_rules/resume.md, "A copy at a frame, a render from a to
+  b"). The pods of one film have one model of card and one driver: another rounds a sine otherwise, and the seam would
   show it. The join copies the streams, so the light's levels at a seam are read too.
 - **Done when.** Two parts from two pods are the whole render's frames, byte for byte. The seconds one and three pods take
   over a minute's film without cuts stand in the commit.

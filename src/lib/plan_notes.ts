@@ -38,6 +38,8 @@ export type NoteCode =
   | 'powers'
   // A part of a film left out or given way, a script's value held on its way, a reel's clips and seams
   | 'ignored' | 'script' | 'reel'
+  // A render that stops and goes on: what it could not go on from, or could not leave
+  | 'render'
 
 export interface PlanNote {
   code: NoteCode

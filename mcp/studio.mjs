@@ -177,6 +177,8 @@ export async function openStudio (way, { also, closed: ended } = {}) {
   // Files that go in (audio) and come out (the mp4) pass through this server under one-off tokens
   const uploads = new Map()
   const downloads = new Map()
+  // The copies a render leaves of itself (render_keep.mjs), by token: what takes each
+  const copies = new Map()
   const server = http.createServer((request, response) => {
     const url = new URL(request.url, 'http://localhost')
     const [, area, kind, token] = url.pathname.split('/')
@@ -219,6 +221,26 @@ export async function openStudio (way, { also, closed: ended } = {}) {
           response.writeHead(204).end()
         })
       })
+      return
+    }
+    if (area === '__film' && kind === 'copy' && request.method === 'POST' && copies.has(token)) {
+      const keep = copies.get(token)
+      const into = keep.incoming()
+      const file = fs.createWriteStream(into)
+      const refuse = error => { if (!response.headersSent) response.writeHead(500).end(String(error.message ?? error)) }
+      file.once('error', refuse)
+      request.once('error', refuse)
+      file.once('close', () => {
+        try {
+          // One cut on its way is no copy
+          if (!request.complete || response.headersSent) throw new Error('the copy did not come whole')
+          keep.keep(into, Number(url.searchParams.get('frame')))
+          response.writeHead(204).end()
+        } catch (error) {
+          refuse(error)
+        }
+      })
+      request.pipe(file)
       return
     }
     if (area === '__film' && kind === 'file' && downloads.has(token)) {
@@ -312,7 +334,7 @@ export async function openStudio (way, { also, closed: ended } = {}) {
     await evaluate('window.space.pause()')
 
     return {
-      way, origin, uploads, evaluate, talksAt: target.webSocketDebuggerUrl, local: local !== null,
+      way, origin, uploads, copies, evaluate, talksAt: target.webSocketDebuggerUrl, local,
       hand: (token, file) => { downloads.set(token, file) }, take: token => { downloads.delete(token) },
       close: () => close(() => send('Browser.close'))
     }

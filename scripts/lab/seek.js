@@ -19,8 +19,9 @@ import { secondInput } from './views'
 
 const WIDTH = 1280
 const HEIGHT = 720
+export const SIZE = [WIDTH, HEIGHT]
 
-function readFrame (gl) {
+export function readFrame (gl) {
   const pixels = new Uint8Array(WIDTH * HEIGHT * 4)
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   gl.readPixels(0, 0, WIDTH, HEIGHT, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
@@ -29,7 +30,7 @@ function readFrame (gl) {
 
 const UNREAD = new Set(['frame.field', 'frame.palette', 'frame.step.palette'])
 
-function leaves (value, path, out) {
+export function leaves (value, path, out) {
   if (UNREAD.has(path) || typeof value === 'function') return out
   if (value !== null && typeof value === 'object') {
     for (const [key, item] of Object.entries(value)) leaves(item, path ? `${path}.${key}` : key, out)
@@ -39,10 +40,10 @@ function leaves (value, path, out) {
   return out
 }
 
-const same = (a, b) => a === b || (Number.isNaN(a) && Number.isNaN(b))
+export const same = (a, b) => a === b || (Number.isNaN(a) && Number.isNaN(b))
 
-export function seekField (gl, { frames = 240, at = 120, preset = null, settings = {}, change = -1, then = {}, seed = 7, filmed = false, second = null } = {}) {
-  if (!(at > 0 && at < frames)) throw new Error(`the copy is taken after a frame between the first and the last: --at ${at} of --frames ${frames}`)
+// The settings a scene is drawn from, before and after its change, and what it is handed
+export function sceneGiven ({ preset, settings, then, filmed, second = null }) {
   const state = {}
   for (const [key, value] of Object.entries(useParticleStore.getState())) if (typeof value !== 'function') state[key] = value
   let given = {}
@@ -53,7 +54,12 @@ export function seekField (gl, { frames = 240, at = 120, preset = null, settings
   }
   const before = { ...state, ...given, ...settings }
   const after = { ...before, ...then }
-  const input = { settings: before, reducedMotion: false, tilt: { x: 0, y: 0 }, filmed, second: second && secondInput(before, second) }
+  return { before, after, input: { settings: before, reducedMotion: false, tilt: { x: 0, y: 0 }, filmed, second: second && secondInput(before, second) } }
+}
+
+export function seekField (gl, { frames = 240, at = 120, preset = null, settings = {}, change = -1, then = {}, seed = 7, filmed = false, second = null } = {}) {
+  if (!(at > 0 && at < frames)) throw new Error(`the copy is taken after a frame between the first and the last: --at ${at} of --frames ${frames}`)
+  const { before, after, input } = sceneGiven({ preset, settings, then, filmed, second })
   gl.canvas.width = WIDTH
   gl.canvas.height = HEIGHT
   const scene = createScene(gl, seed, input)

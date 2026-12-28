@@ -165,6 +165,13 @@
 // changes is where a memo kept outside the copy is found: its key comes back as it was last, its output as
 // it was then. About a minute, most of it the scene's cold compile.
 //
+// resume holds a render that goes on from a file of its scene (docs/film_rules/resume.md) to
+// one never stopped: a scene steps to frame --at, its copy is told as a file's bytes (src/lib/copy_file.ts), and a second
+// scene, just made on a context of its own, takes them and steps on (lab/resume.js). It fails on a byte of any frame after,
+// or a number of the last, that parts. The defaults are told once more without the trails and the lines, as a copy that is
+// to stay small, and it tells after how many frames the picture is the same again. It takes seek's options; with no --preset,
+// --set or --then it runs RESUME_SCENES.
+//
 // views holds a second view of the matter (src/lib/second_view.ts) to the first, in VIEW_SCENES or the scene --preset and --set
 // give: the first's own camera seen again over the whole picture draws the bytes of the scene alone, and another camera's in a
 // window leaves the picture beside it and the matter as they were (lab/views.js). --cost times a frame of 1920 by 1080
@@ -268,6 +275,7 @@ const USAGE = 'node scripts/lab.mjs shaders [--moved <commit>]\n' +
   'node scripts/lab.mjs units [--frames 30] [--set \'<json>\']\n' +
   'node scripts/lab.mjs system [--frames 120] [--set \'<json>\'] [--cost]\n' +
   'node scripts/lab.mjs seek [--frames 240] [--at 120] [--preset <id>] [--set \'<json>\'] [--change <frame> --then \'<json>\'] [--seed 7]\n' +
+  'node scripts/lab.mjs resume [--frames 200] [--at 60] [the rest as seek\'s]\n' +
   'node scripts/lab.mjs views [--preset <id>] [--set \'<json>\'] [--frames 400] [--cost]\n' +
   'node scripts/lab.mjs hlsl [<before> [<after>]] [--only <words>] [--keep <folder>] [--loops] [--gates <sum>]   (each a checkout\'s folder or a commit)\n' +
   'node scripts/lab.mjs sheet [--tables <names>] [--every 1] [--deep 4] [--far 5] [--beyond 0] [--keep <file>]'
@@ -689,7 +697,23 @@ function tellViewsCost (results) {
   return true
 }
 
-function seekOptions (args) {
+// The scenes resume runs when given none: each of the card's own memories in a scene it works in, the trails and the ring's
+// light, a torn star's table, a merged pair's ring on the sheet, the bodies of every face, the marks, the blast's echo round
+// a moving pair, the traced disc's map
+const row = body => JSON.stringify([body].flat())
+const RESUME_SCENES = [
+  { name: 'the defaults', frames: 260, at: 60, dark: true },
+  { name: 'a star torn after the copy', preset: 'tidal-disruption', frames: 150, at: 60 },
+  { name: 'two holes merged before the copy, over the sheet', preset: 'merger', settings: { companionDistance: 3 }, frames: 130, at: 100 },
+  { name: 'a star seen near, a moon before it and a mapped world', settings: { starSystem: row([{ name: 'Sun', face: 'sun', mass: 0.0001, radius: 2, closest: 9 }, { name: 'Moon', mass: 0.00001, radius: 0.5, closest: 7 }, { name: 'Earth', face: 'planet', radius: 1, closest: 12 }]) }, frames: 100, at: 60 },
+  { name: 'a neutron star fed by a neighbour', settings: { starSystem: row([{ name: 'Dead', face: 'neutron', stead: 'main', radius: 1.35 }, { name: 'Neighbour', face: 'donor', mass: 0.7, radius: 9, closest: 20, heat: 4100 }]), neutronBeam: 1, orbitCount: 3 }, frames: 100, at: 60 },
+  { name: 'the sheet with its marks, beams and photons', preset: 'gravity-well', settings: { lightPath: 1, spinAxisLine: 1, dragRings: 1, gridBeams: 1, gridFront: 1, gridFrontPhotons: 1, blackHoleSpin: 0.9 }, frames: 100, at: 60 },
+  { name: 'a blast round a moving pair, in dust', settings: { companionSize: 0.5, blast: 2, supernova: 1, dustVolume: 1, bloom: 1 }, frames: 100, at: 60 },
+  { name: 'the traced disc round a spin', settings: { flowA: 1, flowTrace: 1, blackHoleSpin: 0.9, fieldOrbit: 0.5 }, frames: 100, at: 60 },
+  { name: 'a second view over a pair', settings: { companionSize: 0.7, orbitCount: 6 }, filmed: true, second: { camera: { cameraPitch: 80, cameraSpin: 30 } }, frames: 240, at: 73, dark: true }
+]
+
+function seekOptions (args, scenes = SEEK_SCENES) {
   const opts = {}
   for (let i = 0; i < args.length; i++) {
     const flag = args[i]
@@ -711,7 +735,28 @@ function seekOptions (args) {
   }
   if ((opts.then === undefined) !== (opts.change === undefined)) throw new Error('--then and --change go together: what changes, and from which frame')
   const own = opts.preset !== undefined || opts.settings !== undefined || opts.then !== undefined
-  return own ? [{ name: 'the scene given', ...opts }] : SEEK_SCENES.map(scene => ({ ...scene, seed: opts.seed, frames: opts.frames ?? scene.frames, at: opts.at ?? scene.at }))
+  return own ? [{ name: 'the scene given', ...opts }] : scenes.map(scene => ({ ...scene, seed: opts.seed, frames: opts.frames ?? scene.frames, at: opts.at ?? scene.at }))
+}
+
+function tellResume (results) {
+  const wrong = []
+  for (const { name, frames, at, results: files, error } of results) {
+    for (const { light, size, held, ms, back, last, apart, differ, error: laid } of files) {
+      const cost = `${short(size / 1e6)} MB, asked in ${short(held)} ms and here in ${short(ms)}, laid back in ${short(back)}`
+      if (!light) {
+        console.log(`${name}, without the trails: ${cost}; ${last < 0 ? 'every frame after is the same' : last + 1 < apart.length ? `the same bytes from frame ${last + 2} after the copy on` : `not the same by frame ${apart.length}`} (bytes apart at frames 1, 31, 61, 91, 121: ${[0, 30, 60, 90, 120].map(k => apart[k]?.[0] ?? '-').join(', ')})`)
+        continue
+      }
+      console.log(`${name}: the copy after frame ${at} of ${frames}, ${cost}`)
+      const first = apart.findIndex(([bytes]) => bytes > 0)
+      console.log(`  frames that part: ${apart.filter(([bytes]) => bytes > 0).length}${first < 0 ? '' : `, the first ${first + 1} after the copy by ${apart[first][0]} bytes, ${apart[first][1]} at most`}; numbers apart at the last: ${differ.length}`)
+      for (const { path, played, sought } of differ.slice(0, 8)) console.log(`    ${path}: played ${played}, gone on ${sought}`)
+      if (first >= 0 || differ.length > 0) wrong.push(name)
+      if (error !== 0 || laid !== 0) wrong.push(`${name}: a context said error ${error || laid}`)
+    }
+  }
+  console.log(wrong.length > 0 ? `VERDICT a scene that goes on from a file draws another frame than the one that left it: ${wrong.join('; ')}` : `VERDICT a scene just made goes on from a file as the scene that left it, in ${results.length} scenes`)
+  return wrong.length === 0
 }
 
 function tellSeek (results) {
@@ -976,7 +1021,7 @@ async function hlsl (opts) {
 }
 
 const [command, ...rest] = process.argv.slice(2)
-if (!['shaders', 'mirrors', 'step', 'disc', 'units', 'system', 'seek', 'views', 'hlsl', 'sheet'].includes(command)) {
+if (!['shaders', 'mirrors', 'step', 'disc', 'units', 'system', 'seek', 'resume', 'views', 'hlsl', 'sheet'].includes(command)) {
   console.log(USAGE)
   process.exit(command ? 1 : 0)
 }
@@ -1005,7 +1050,7 @@ try {
   const widest = names.includes('--widest') ? Number(names.splice(names.indexOf('--widest'), 2)[1]) : undefined
   if (widest !== undefined && !(widest >= 1)) throw new Error('--widest takes how many gaps to tell, 1 or more')
   if (names.some(name => name.startsWith('--'))) throw new Error(`mirrors has no option ${names.find(name => name.startsWith('--'))}`)
-  const opts = command === 'step' ? stepOptions(rest) : ['disc', 'units', 'system'].includes(command) ? discOptions(rest) : command === 'seek' ? seekOptions(rest) : command === 'views' ? viewsOptions(rest) : null
+  const opts = command === 'step' ? stepOptions(rest) : ['disc', 'units', 'system'].includes(command) ? discOptions(rest) : command === 'seek' ? seekOptions(rest) : command === 'resume' ? seekOptions(rest, RESUME_SCENES) : command === 'views' ? viewsOptions(rest) : null
   const script = await bundle()
   if (command === 'shaders' || command === 'mirrors') {
     await getReady(async () => {
@@ -1045,6 +1090,10 @@ try {
       const results = []
       for (const scene of opts) results.push({ ...JSON.parse(await browser.evaluate(`lab.run.seek(${JSON.stringify(scene)})`)), name: scene.name, waits: scene.waits })
       ok = tellSeek(results)
+    } else if (command === 'resume') {
+      const results = []
+      for (const scene of opts) results.push({ ...JSON.parse(await browser.evaluate(`lab.run.resume(${JSON.stringify(scene)})`)), name: scene.name })
+      ok = tellResume(results)
     } else if (command === 'views') {
       const results = []
       for (const { name, ...scene } of opts.scenes) {

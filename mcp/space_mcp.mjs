@@ -19,6 +19,8 @@
 //                                   (warm_browser.mjs), and one drawn before from the same film, pictures and page is
 //                                   given as it was; space.mjs sets it
 //   SPACE_FRESH=1                   such a one is drawn again
+//   SPACE_KEEP=0                    a render leaves no copies of itself and goes on from none (render_keep.mjs)
+//   SPACE_KEEP_EVERY=s              seconds between two of its copies, for a check
 //   SPACE_HERE=operator             draw on this machine's card, by the operator's yes for the run at hand: on Windows it
 //                                   refuses otherwise (mayDraw)
 //
@@ -38,6 +40,7 @@ import { describeText } from './describe_text.mjs'
 import { createReader } from './film_reader.mjs'
 import { DIST, ROOT, openStudio } from './studio.mjs'
 import { keyOf, standing } from './warm_browser.mjs'
+import { openKeep, pageHash } from './render_keep.mjs'
 
 const SERVER = { name: 'space-film', version: '1.0.0' }
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
@@ -209,13 +212,33 @@ const inPage = (call, ...args) => `window.space.${call}(${args.map(arg => JSON.s
 const PICTURES_KEPT = path.join(process.env.POD_KEPT ?? '', 'stills')
 const PICTURES_LIMIT = 3e9
 
-async function pictureKey (args) {
+// What a call draws, by what it says and what the pictures and the other files it reads hold
+async function filmHash (args, said, others = []) {
   const film = reelOf(filmOf(args))
-  const files = []
+  const files = [...others]
   await filmPictures({ ...FILMS_OF_NODE, serve: file => { files.push(file); return '' } }, film, args.input)
-  const sum = crypto.createHash('sha256').update(JSON.stringify([keyOf(wayOf('space_preview', args)), film, args])).update(fs.readFileSync(path.join(ROOT, 'mcp', 'space_mcp.mjs')))
+  const sum = crypto.createHash('sha256').update(JSON.stringify([film, said]))
   for (const file of files) sum.update(file).update(crypto.createHash('sha256').update(fs.readFileSync(file)).digest())
   return sum.digest('hex')
+}
+async function pictureKey (args) {
+  const drawn = await filmHash(args, [keyOf(wayOf('space_preview', args)), args])
+  return crypto.createHash('sha256').update(drawn).update(fs.readFileSync(path.join(ROOT, 'mcp', 'space_mcp.mjs'))).digest('hex')
+}
+// The render a call asks for, as render_keep.mjs finds it again: its film, pictures, sound and quality; the page and the
+// programs that draw and encode it; its place, by the checkout's name, a pod's own folder of it (`<name>.<job>`) too
+async function keepOf (args, out, page, say) {
+  const { out: _out, ...said } = args
+  const code = crypto.createHash('sha256').update(JSON.stringify([pageHash(DIST), page.way, page.local.electron, page.local.encoder, process.env.SPACE_WAY ?? '']))
+  for (const name of ['local_encoder.cjs', 'local_host.cjs', 'studio.mjs']) code.update(fs.readFileSync(path.join(ROOT, 'mcp', name)))
+  return openKeep({
+    film: await filmHash(args, said, args.audio === undefined ? [] : [path.resolve(process.cwd(), String(args.audio))]),
+    code: code.digest('hex'),
+    card: await page.evaluate('window.space.film.card()'),
+    place: `${path.basename(ROOT).split('.')[0]}/${path.relative(ROOT, out).replaceAll('\\', '/')}`,
+    ffmpeg: page.local.ffmpeg,
+    say
+  })
 }
 function keptPicture (key) {
   const file = path.join(PICTURES_KEPT, `${key}.json`)
@@ -567,31 +590,67 @@ async function runTool (name, args, report) {
     options.upload = `${page.origin}/__film/upload/${token}`
     // Where this machine encodes outside the browser, the page's encoder writes the file itself; a frame
     // that encoder cannot take is still sent the other way
-    if (page.local) options.local = target.path
+    const said = []
+    const say = line => { said.push(line); console.error(line) }
+    // and leaves what a render of the same film goes on from, should it stop (SPACE_KEEP=0: it leaves nothing and goes on from nothing)
+    const keep = page.local && process.env.SPACE_KEEP !== '0' ? await keepOf(args, out, page, say) : null
+    const { audio } = options
+    let done = false
+    if (page.local) options.local = keep ? keep.begin(target.path) : target.path
+    if (keep) {
+      const copies = crypto.randomUUID()
+      page.copies.set(copies, keep)
+      tokens.push(() => page.copies.delete(copies))
+      options.keeps = `${page.origin}/__film/copy/${copies}`
+      if (process.env.SPACE_KEEP_EVERY) options.keepsEvery = Number(process.env.SPACE_KEEP_EVERY) * 1000
+      if (keep.copy) {
+        const copy = crypto.randomUUID()
+        await page.hand(copy, keep.copy)
+        tokens.push(() => page.take(copy))
+        options.goesOn = `${page.origin}/__film/file/${copy}`
+        delete options.audio
+        say(`A render of this film stopped here: this one goes on from its frame ${keep.frame}.`)
+      }
+    }
 
     try {
       const draw = () => withProgress(page, report, () => page.evaluate(inPage('film.render', film, options)))
       // An encoder outside the browser is another program, and it may be stopped under the film. The film
       // is then drawn again for the browser's own encoder, and the answer says so
-      let stopped = ''
       const summary = await draw().catch(error => {
         if (!options.local || !String(error.message).startsWith('ffmpeg stopped')) throw error
-        stopped = `\nThe encoder outside the browser failed (${error.message}); the browser encoded this film.`
-        delete options.local
+        said.push(`The encoder outside the browser failed (${error.message}); the browser encoded this film.`)
+        for (const key of ['local', 'keeps', 'goesOn']) delete options[key]
+        options.audio = audio
         fs.rmSync(target.path, { force: true })
         return draw()
       })
-      const arrived = target.written || (summary.encoder.startsWith('ffmpeg') && fs.existsSync(target.path))
+      const outside = summary.encoder.startsWith('ffmpeg')
+      const arrived = target.written || (outside && fs.existsSync(options.local))
       if (target.error || !arrived) throw target.error ?? new Error('The file did not arrive from the page')
       closeFile()
-      fs.renameSync(target.path, out)
+      // In fragments as it was encoded, it is laid end to end with what the renders before it encoded and gets one index at its
+      // start; one taken away as it was encoded stays as it is
+      if (outside && keep && !(options.local === target.path && process.env.SPACE_STREAM === '1')) {
+        const laid = `${target.path}.whole`
+        try {
+          const frames = keep.frame + summary.frames
+          const sound = keep.frame > 0 && args.audio !== undefined ? { file: path.resolve(process.cwd(), String(args.audio)), seconds: frames / summary.fps } : null
+          keep.finish(laid, frames, sound)
+          fs.renameSync(laid, out)
+        } finally {
+          fs.rmSync(laid, { force: true })
+        }
+      } else fs.renameSync(target.path, out)
+      done = true
       const { notes, crowded, picture, ...facts } = summary
-      const note = oldBuild() + toldLines(notes).map(line => `\n${line}`).join('') + crowdedLines(crowded) + pictureLines(picture) + stopped
+      const note = oldBuild() + toldLines(notes).map(line => `\n${line}`).join('') + crowdedLines(crowded) + pictureLines(picture) + said.map(line => `\n${line}`).join('')
       return whole(text(`Wrote ${out}\n${Object.entries(facts).filter(([, value]) => value !== null).map(([key, value]) => `${key}: ${value}`).join(', ')}${note}`), { notes })
     } finally {
       for (const release of tokens) release()
       closeFile()
       fs.rmSync(target.path, { force: true })
+      keep?.end(!done)
     }
   }
 

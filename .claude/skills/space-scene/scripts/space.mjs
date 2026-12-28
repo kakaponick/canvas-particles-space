@@ -20,6 +20,8 @@
 //   further call costs its own.
 // - Each job takes the card's turn by itself, and other agents' drawing comes between: put the seconds to read into one
 //   preview's list; a still only for a frame wanted at full size.
+// - A render that was cut off (its job stopped, the browser gone) goes on where the same command is sent again on the same
+//   pod, from a copy a minute back at most (docs/film_rules/resume.md); SPACE_KEEP=0 draws it from the first frame.
 // - A seconds list of "-" leaves the frames to the film: one a shot, or nine spread over it. A preview prints check's
 //   timeline, so no check is needed before it.
 // - guide, describe and check read src/ in Node: under a second, no browser, no turn. preview, still and render go to a

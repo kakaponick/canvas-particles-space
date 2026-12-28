@@ -3,6 +3,7 @@
 // it imports (esbuild) and reads each command's answer as JSON.
 import { readDisc } from './disc'
 import { seekField } from './seek'
+import { resumeScene } from './resume'
 import { viewsCost, viewsField } from './views'
 import { CONTEXT_ATTRIBUTES } from '../../src/lib/particle_renderer'
 import { mirrorNames, mirrors } from './mirrors'
@@ -40,5 +41,6 @@ export const run = {
   system: opts => JSON.stringify(opts.counts ? costSystem(context(), opts) : readSystem(context(), opts)),
   seek: opts => JSON.stringify(seekField(context(), opts)),
   views: opts => JSON.stringify(viewsField(context(), opts)),
-  viewsCost: opts => JSON.stringify(viewsCost(context(), opts))
+  viewsCost: opts => JSON.stringify(viewsCost(context(), opts)),
+  resume: async opts => JSON.stringify(await resumeScene(opts))
 }

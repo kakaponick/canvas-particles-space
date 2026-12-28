@@ -57,15 +57,16 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   and the show's (`layTitle`, `layShape`, `layFilm`, `layWhiteHole`) and works none of them out itself, and the composite's show declares
   the uniforms only it reads in its own modules (`SHOW_UNIFORMS`, `SKY_UNIFORMS`, `FILM_UNIFORMS`); a law's GLSL reads none of them, and a show's number a law's light gives way by is handed to the law as a uniform of its own (White Hole to the Horizon Grid, `u_horizonGrowth_given`).
 - **The scene's state is in one place.** What a step leaves for a later one on the main thread is a field of
-  `own` or an object of `carried` in `createScene` (`scene.ts`), which a film's copy takes whole
-  (`state_copy.ts`, save); the `Scene`'s time and readouts are `own`'s. A memo whose output the copy takes keeps
+  `own` or an object of `createSceneParts` (`scene.ts`), and `PARTS_KEPT` there says of each whether a film's copy takes it
+  whole (`state_copy.ts`, save), every step makes it anew, or the scene is handed it; the `Scene`'s time and readouts are `own`'s. A memo whose output the copy takes keeps
   its key there too (`own.starIndexMade` beside `settings.starTable`, `sheetLaid` beside the merger's table),
   or a seek finds the key of a later frame over the output of its own; one whose output it leaves out (the
   merger's ring, the kick) is worked out again from the same numbers. A module the scene reaches keeps nothing
   from one call to the next at its top level: what one function leaves for another is handed between them
   (the well's rim to `laySheet`), and scratch a call fills is made with the scene (`createMarksWork`,
   `createBeamTrace`, `createRingRatio`), so the two scenes of a film's render share none. `node scripts/lab.mjs
-  seek` holds a seek to its play.
+  seek` holds a seek to its play, and `lab.mjs resume` a scene just made to the one whose file it goes on from
+  (docs/film_rules/resume.md): what a copy forgets, a seek in the same scene may still find where it was.
 - **The renderer's state is in one place too.** A number a frame reads from the one before is a field of `own`
   in `createParticleRenderer` (`particle_renderer.ts`), which its copy takes whole (`save`, `state_copy.ts`): the
   trails' ring, the zoom the layers were drawn at, each layer's `lit` (a `Layer`'s `own`), the fade owed, and the

@@ -13,7 +13,10 @@ export interface LocalEncoderJob {
   bitrate: number
   // How fine the processor's encoder keeps the picture, lower finer, for as many bits as `bitrate` at most; the card's goes by the bitrate
   quantizer: number
-  keyFrameSeconds: number
+  // Frames from one key frame to the next, on each multiple of them; whether the file is written in fragments, one a key frame,
+  // each whole by itself, and is not taken away where the encoding stops (render_copy.ts)
+  keyFrames: number
+  fragments: boolean
   duration: number
   // Address of a sound file laid under the picture, and the bits a second it is given
   audio?: string

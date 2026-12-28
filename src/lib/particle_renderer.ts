@@ -853,6 +853,8 @@ export interface ParticleRenderer {
   // Draws again what a copy does not hold and the next frame reads, from the frame put back with it: a star system's
   // layer, whose bodies' trails the next frame's are parted from
   layAgain: (frame: FrameInput, beside?: FrameInput | null) => void
+  // Makes the second view, at so many device pixels a CSS pixel, for a copy that holds one
+  openSecond: (ratio: number) => void
   drop: (copy: RendererCopy) => void
   // The field's records as the last step left them, read back from the card (`read` in field_feedback.ts):
   // for scene.measure, on demand, and never for a frame
@@ -895,8 +897,10 @@ export interface SecondDrawn {
 
 // What a view keeps between frames, copied
 export interface ViewCopy {
+  // Its size and its device pixels a CSS pixel
   width: number
   height: number
+  ratio: number
   // Its `own` whole, every number a frame reads from the one before (state_copy.ts), with the first's what the views share
   own: StateCopy | null
   scene: CopyTarget | null
@@ -907,7 +911,7 @@ export interface ViewCopy {
   disc: CopyTarget | null
   discKept: boolean
 }
-const createViewCopy = (): ViewCopy => ({ width: 0, height: 0, own: null, scene: null, front: null, lines: null, frontLines: null, disc: null, discKept: false })
+const createViewCopy = (): ViewCopy => ({ width: 0, height: 0, ratio: 1, own: null, scene: null, front: null, lines: null, frontLines: null, disc: null, discKept: false })
 
 // What the renderer keeps between frames, copied (save above): the first view's, and the second's while a frame has one;
 // `bytes` the memory it takes, on the card and off it
@@ -919,6 +923,9 @@ export interface RendererCopy extends ViewCopy {
   traceRoom: number
   bytes: number
 }
+// The layers of a copy that a file of it may leave out (copy_file.ts): the trails, whose light goes out, and the lines,
+// drawn anew by every frame that moves. Put back without them the frames after the copy lay them again
+export const LAID_AGAIN = ['scene', 'front', 'lines', 'frontLines'] as const satisfies readonly (keyof RendererCopy)[]
 
 // Sends a hole's direction and the right and down square to it (holeFrame, written into `frame`)
 function sendHoleFrame (gl: WebGL2RenderingContext, ahead: CachedUniform, right: CachedUniform, down: CachedUniform, x: number, y: number, focal: number, frame: Float64Array) {
@@ -3318,6 +3325,21 @@ export function createParticleRenderer (
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
   }
 
+  // Gives the traced disc's map its size, and leaves its unit active
+  function sizeDiscMap () {
+    discSized = true
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.discMap)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, DISC_CROSSINGS * DISC_MAP_SIZE, DISC_MAP_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    // Seen nearly edge on, the disc is squeezed across its orbits many times more than along them: the map
+    // is read from its levels of detail, DISC_ANISOTROPY samples along the squeeze (16 cost the traced
+    // disc a third of its frame rate)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    const anisotropic = gl.getExtension('EXT_texture_filter_anisotropic')
+    if (anisotropic) {
+      gl.texParameterf(gl.TEXTURE_2D, anisotropic.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(DISC_ANISOTROPY, gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number))
+    }
+  }
+
   // The traced disc's map, drawn anew with the flows: it starts empty, without coverage, and the flows the
   // disc takes are drawn into it, the brighter of a stroke and what is there and the coverage of both. One map a
   // crossing of the disc's plane the composite reads (DISC_CROSSINGS, side by side in one texture, discLight), each
@@ -3325,18 +3347,7 @@ export function createParticleRenderer (
   // Leaves the screen bound
   function drawDiscMap (frame: FrameInput) {
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.discMap)
-    if (!discSized) {
-      discSized = true
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, DISC_CROSSINGS * DISC_MAP_SIZE, DISC_MAP_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
-      // Seen nearly edge on, the disc is squeezed across its orbits many times more than along them: the map
-      // is read from its levels of detail, DISC_ANISOTROPY samples along the squeeze (16 cost the traced
-      // disc a third of its frame rate)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-      const anisotropic = gl.getExtension('EXT_texture_filter_anisotropic')
-      if (anisotropic) {
-        gl.texParameterf(gl.TEXTURE_2D, anisotropic.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(DISC_ANISOTROPY, gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number))
-      }
-    }
+    if (!discSized) sizeDiscMap()
     gl.bindFramebuffer(gl.FRAMEBUFFER, discFramebuffer)
     gl.viewport(0, 0, DISC_CROSSINGS * DISC_MAP_SIZE, DISC_MAP_SIZE)
     gl.clearColor(0, 0, 0, 0)
@@ -4468,20 +4479,24 @@ export function createParticleRenderer (
     else if (frame.updateScene) secondOn = false
   }
 
+  // Takes the second view, made by the first call, at `asked` device pixels a CSS pixel, and as new where the frame before had none
+  function takeSecond (asked: number) {
+    second ??= makeView(field.createView(), system.createView)
+    takeView(second)
+    if (ratio !== asked || width !== Math.max(1, Math.round(cssWide * ratio)) || height !== Math.max(1, Math.round(cssHigh * ratio))) sizeView(asked)
+    if (secondOn) return
+    secondOn = true
+    wipeScene()
+    own.zoomLaid = false
+    field.forgetPicture()
+  }
+
   // The second view of the matter the first has just stepped, by its own frame, and over the first's picture the window of
   // it `beside` asks for. The first is left taken, the screen bound
   function drawBeside (beside: SecondDrawn) {
-    second ??= makeView(field.createView(), system.createView)
-    takeView(second)
-    if (ratio !== beside.ratio || width !== Math.max(1, Math.round(cssWide * ratio)) || height !== Math.max(1, Math.round(cssHigh * ratio))) sizeView(beside.ratio)
-    if (!secondOn) {
-      secondOn = true
-      wipeScene()
-      own.zoomLaid = false
-      field.forgetPicture()
-    }
+    takeSecond(beside.ratio)
     drawView(beside.frame, false)
-    const picture = second.picture
+    const picture = second?.picture
     const wide = width
     const high = height
     takeView(first)
@@ -4953,6 +4968,7 @@ export function createParticleRenderer (
   function saveView (copy: ViewCopy, ...beside: object[]) {
     copy.width = width
     copy.height = height
+    copy.ratio = ratio
     copy.own = copyState([own, ...beside])
     copy.scene = keepLayer(copy.scene, sceneFramebuffer, width, height, gl.RGBA16F)
     // The layers a later frame reads without drawing them again first: the trails in front of the holes while
@@ -4989,18 +5005,29 @@ export function createParticleRenderer (
     return copy
   }
 
-  // Whether a view's copy fits the view taken: not one from before a resize, or of a layer it has not opened at this size
+  // Whether a view's copy fits the view taken: not one from before a resize. A layer or the disc's map the view has not
+  // opened at this size, as in a scene just made, is opened for it
   function fits (copy: ViewCopy) {
-    if (copy.width !== width || copy.height !== height || !copy.own || !copy.scene) return false
-    return !((copy.front && !frontScene.sized) || (copy.lines && !lines.sized) || (copy.frontLines && !frontLines.sized) ||
-      (copy.discKept && (!copy.disc || !discSized)))
+    if (copy.width !== width || copy.height !== height || !copy.own || (copy.discKept && !copy.disc)) return false
+    if (copy.front && !frontScene.sized) openLayer(frontScene)
+    if (copy.lines && !lines.sized) openLayer(lines)
+    if (copy.frontLines && !frontLines.sized) openLayer(frontLines)
+    if (copy.discKept && !discSized) sizeDiscMap()
+    return true
   }
 
   // Everything the frames carried of the view taken, its layers' lit with it
   function loadView (copy: ViewCopy) {
-    if (!copy.own || !copy.scene) return
+    if (!copy.own) return
     putState(copy.own)
-    copyPixels(gl, copy.scene.framebuffer, sceneFramebuffer, width, height)
+    if (copy.scene) copyPixels(gl, copy.scene.framebuffer, sceneFramebuffer, width, height)
+    else {
+      // A file's copy without its layers (LAID_AGAIN): black, the fade owed as it was, so the next falls on the same frame
+      const owed = own.trailOwed
+      wipeScene()
+      own.lines.lit = own.frontLines.lit = own.flowsLaid = own.frontLinesShown = false
+      own.trailOwed = owed
+    }
     if (copy.front) copyPixels(gl, copy.front.framebuffer, frontScene.framebuffer, width, height)
     if (copy.lines) copyPixels(gl, copy.lines.framebuffer, lines.framebuffer, width, height)
     if (copy.frontLines) copyPixels(gl, copy.frontLines.framebuffer, frontLines.framebuffer, width, height)
@@ -5013,9 +5040,12 @@ export function createParticleRenderer (
   }
 
   function load (copy: RendererCopy) {
-    if (!copy.field || !fits(copy) || (copy.second && !second)) return false
+    if (!copy.field || !fits(copy)) return false
+    if (copy.second && !second) return false
     if (copy.second && second) {
       takeView(second)
+      // As fine as it was
+      if (ratio !== copy.second.ratio || width !== copy.second.width || height !== copy.second.height) sizeView(copy.second.ratio)
       const stands = fits(copy.second)
       if (stands) loadView(copy.second)
       takeView(first)
@@ -5260,5 +5290,5 @@ export function createParticleRenderer (
     dropTarget(gl, brightestTarget)
   }
 
-  return { resize, setSmooth: screenPass.setSmooth, setSmaaTables: screenPass.setTables, setTitle, setPlanetMap, setEarth, clearScene, render, settle, prepare, compiling: () => leftOut + field.leftOut(), waiting, expect, drawWhole, save, load, layAgain, drop, fieldStands: field.stands, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, dispose }
+  return { resize, setSmooth: screenPass.setSmooth, setSmaaTables: screenPass.setTables, setTitle, setPlanetMap, setEarth, clearScene, render, settle, prepare, compiling: () => leftOut + field.leftOut(), waiting, expect, drawWhole, save, load, layAgain, openSecond: (asked: number) => { takeSecond(asked); takeView(first) }, drop, fieldStands: field.stands, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, dispose }
 }

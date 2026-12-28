@@ -16,6 +16,7 @@ import { playFromAddress, playInScene, sceneFilmTime, stopInScene, type SceneFil
 import { sceneHooks } from './scene_hooks'
 import { REFERENCE_FPS } from './units'
 import { cancelFilm, filmProgress, previewFilm, renderFilm, type PreviewOptions, type RenderOptions } from './film_render'
+import { cardName } from './render_copy'
 import { isReel } from './reel'
 import { previewReel, renderReel, type ReelOptions } from './reel_render'
 
@@ -242,6 +243,7 @@ export const sceneApi = {
       return { ...summary, notes: [...read.notes, ...summary.notes] }
     },
     progress: filmProgress,
+    card: cardName,
     cancel: cancelFilm,
     live: (film: unknown, options?: SceneFilmOptions) => playInScene(film, options),
     liveStop: (options?: { keep?: boolean }) => stopInScene(options),
