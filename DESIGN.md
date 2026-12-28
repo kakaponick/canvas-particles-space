@@ -4,7 +4,7 @@ description: "The deck over a WebGL particle flight, in shadcn's Mira: one bar a
 colors:
   background: "#09090b"
   card: "#18181b"
-  popover: "#18181b"
+  popover: "#2d2d31"
   muted: "#27272a"
   accent: "#27272a"
   primary: "#e4e4e7"
@@ -97,7 +97,7 @@ is for in `PRODUCT.md`.
 - A shell of zinc: hue is data alone.
 - State is said by form before hue.
 - What is chosen has the accent ground; one button of a card at most is filled.
-- One elevation: an edge.
+- One elevation: an edge and a lighter ground.
 - Fixed rem geometry: reserved cells and lines.
 
 ## Colors
@@ -125,8 +125,10 @@ which way a setting moved; a value with no order (a colour, a shape, words) is `
 
 ### Neutral
 - **Background** (`background`): the deepest ground: the plate under the words and the controls over the scene.
-- **Card and popover** (`card`, `popover`): a card's ground and the bar's, a menu's: one tone, told apart by their edges.
-- **Muted and accent** (`muted`, `accent`): one tone too: what is under the pointer, an open menu's button, what is chosen, a key cap.
+- **Card** (`card`): a card's ground and the bar's.
+- **Popover** (`popover`): the raised step, a tone lighter: whatever lies over a card or the bar (a menu, the palette's list, a dialog), and a
+  plate on the timeline.
+- **Muted and accent** (`muted`, `accent`): one tone, a step over the ground it lies on, a card's or the raised one: what is under the pointer, an open menu's button, what is chosen, a key cap.
 - **A control's ground** (`input-fill`): an outline button's and a field's.
 - **Hairlines** (`border`, `input`): white at a tenth, under a row, inside a menu, round a button; at 15%, a card's
   edge, a menu's, a field's, a group's rule, an axis's baseline.
@@ -140,6 +142,11 @@ which way a setting moved; a value with no order (a colour, a shape, words) is `
 **The Data Hue Rule.** Hue is data alone, one colour to one job. A colour's swatch and a palette colour's
 share slider show the value itself, which is data too. Nothing else is tinted: a coloured surround would
 move what the picture's white looks like.
+
+**The Raised Step Rule.** Two surfaces that lie one over the other never share a ground: the bar and the cards on `card`, what opens over them
+on `popover` (the operator, 28.12.2026). An element on the raised step wears `raised` (`src/index.css`), which lifts with the ground every tone
+that goes on it: what is chosen, the edges, the second and third ink, red and the ring. A slider's row whose loop's editor stands open
+is raised with it, one ground and one edge round both.
 
 **The Form First Rule.** State is said by form before hue. A row's mark is a point up, a point down or a
 square; the mark of a group is hollow, for what is inside; a switch is filled or hollow. Under forced colours
@@ -218,7 +225,7 @@ there whether or not it shows anything, a count keeps its width.
 
 ## Elevation & Depth
 
-One elevation: an edge. There are no shadows, no blur and no glass: frame time over a
+One elevation: an edge and a lighter ground. There are no shadows, no blur and no glass: frame time over a
 WebGL canvas is the constraint. A `box-shadow` is only ever a drawn line (a hollow mark, the seek bar's focus
 ring). The words over the scene hold on the brightest picture on a flat plate of 75% `background`, as the controls
 over it stand on 85%.
@@ -260,7 +267,7 @@ chevron at the slot's end; a comparison puts its words and its key there, edged 
 `muted-foreground` before the tools while FPS Counter is on.
 
 ### Card (`deck/card.tsx`)
-A `card` block as large as what it holds: a `popover` header (its icon, which is the keyboard's handle,
+A `card` block as large as what it holds: a `card` header (its icon, which is the keyboard's handle,
 the name in heading Label (after the Bench's, its preset's in 400 `muted-foreground`), its count while it is rolled up (the
 Bench's always), in a slot that is there while empty, and `muted-foreground` icon buttons: roll up, keep, its menu, close), then its rows. A
 peek and a floating card are edged all round with a strong hairline; a stack is one column on an edge, its

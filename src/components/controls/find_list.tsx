@@ -273,7 +273,7 @@ export function FindField<T> ({ label, placeholder, find, line, onTake, takenMov
           data-find-list=""
           // A press in the list must not take the focus from the field before it is taken as a choice
           onMouseDown={event => event.preventDefault()}
-          className={cn('scroll-quiet absolute left-0 top-full z-[59] w-[32rem] border border-input bg-popover p-1', listClassName)}
+          className={cn('raised scroll-quiet absolute left-0 top-full z-[59] w-[32rem] border border-input bg-popover p-1', listClassName)}
         >
           {!typed && offers && <li role="presentation" className="flex h-6 items-center px-2 text-micro text-muted-foreground">{offers.title}</li>}
           {hits.length === 0 && <li role="presentation" className="px-2 py-1.5 text-micro text-muted-foreground">{nothing}</li>}

@@ -1661,7 +1661,7 @@ function ShortcutsDialog ({ open, onOpenChange, container, onClosed }: Shortcuts
             event.preventDefault()
             onClosed()
           }}
-          className="absolute left-1/2 top-1/2 z-50 flex max-h-[calc(100%-2rem)] w-[min(30rem,calc(100%-2rem))] xl:w-[min(58rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto border border-input bg-popover p-5 outline-none"
+          className="raised absolute left-1/2 top-1/2 z-50 flex max-h-[calc(100%-2rem)] w-[min(30rem,calc(100%-2rem))] xl:w-[min(58rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto border border-input bg-popover p-5 outline-none"
         >
           <div className="flex flex-col gap-1">
             <Dialog.Title className="font-heading text-title font-medium text-foreground">Keyboard shortcuts</Dialog.Title>

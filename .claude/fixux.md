@@ -31,7 +31,9 @@ scene moves as meant, at the pace meant.
   hand sets it. The start changed with the editor open, 2 actions (it closed) → 1. A circle the other way, a word to work out → Up or Down.
   The editor 128 px tall over five rows → 92 px over three and a half.
 - Next: a loop drawn by one gesture on the axis, from its start to its other end, the hand's own time its round.
-- Decided: «тут референсы не нужны» (28.12.2026), of this editor: it is built by the page's own rows.
+- Decided: «тут референсы не нужны» (28.12.2026), of this editor: it is built by the page's own rows. «твой дизайн сливается друг с
+  другом, разные поверхности ничем друг от друга не отличаются» (28.12.2026), of the editor on the card's own ground: it and its row are one
+  raised block, by DESIGN.md's Raised Step Rule.
 
 ## Films: the card, the player, the timeline
 

@@ -17,11 +17,12 @@ import SliderControl from './slider_control'
 // The editor of a slider's loop (knob_loops.ts), one for the page: more lines of the row it was opened from, on that row's own
 // columns and as wide. The row above names it and sets where the loop starts, so it stays in work; here are the way it goes, the
 // one thing that way asks for (the other end, or which way round) in a line that keeps its place, and how long a round takes.
+// The row and the editor are one raised block over the card (data-loop-open in index.css), so neither reads as the card's own rows.
 // The loop goes on while it is changed, and stands at the end the hand is setting. Escape, a press elsewhere or the row
 // scrolled out of its card closes the editor and the loop stays; Stop ends the loop
 
-// Gap to the row, which leaves the mark on its axis clear, the margin from the window's edges, and the narrowest it reads at
-const OFFSET = 4
+// How far under the row the editor begins, which leaves the mark on its axis clear, the margin from the window's edges, and the narrowest it reads at
+const OFFSET = 2
 const EDGE = 8
 const LEAST_REM = 17.5
 
@@ -128,7 +129,8 @@ function Editor ({ row, loop, spec }: { row: HTMLElement, loop: KnobLoop, spec: 
       const width = Math.min(Math.max(at.width, least) + 2, window.innerWidth)
       const left = Math.max(Math.min(at.left - 1, window.innerWidth - width), Math.min(at.left - 1, 0))
       const under = at.bottom + OFFSET + element.offsetHeight <= window.innerHeight - EDGE
-      setPlace(under ? { left, width, top: at.bottom + OFFSET } : { left, width, bottom: window.innerHeight - at.top + OFFSET })
+      setPlace(under ? { left, width, top: at.bottom + OFFSET } : { left, width, bottom: window.innerHeight - at.top })
+      row.dataset.loopOpen = under ? 'under' : 'over'
     }
     stand()
     window.addEventListener('scroll', stand, { capture: true, passive: true })
@@ -136,6 +138,7 @@ function Editor ({ row, loop, spec }: { row: HTMLElement, loop: KnobLoop, spec: 
     return () => {
       window.removeEventListener('scroll', stand, { capture: true })
       window.removeEventListener('resize', stand)
+      delete row.dataset.loopOpen
     }
   }, [row, paused])
   // Hidden until it stands at its place, and a hidden element takes no focus
@@ -198,7 +201,7 @@ function Editor ({ row, loop, spec }: { row: HTMLElement, loop: KnobLoop, spec: 
       role="dialog"
       aria-label={`Loop of ${name}`}
       data-loop-editor=""
-      className={cn('fixed z-[70]', MENU, 'px-0 py-1')}
+      className={cn('fixed z-[70]', MENU, 'px-0 py-1.5', place?.top === undefined ? 'border-b-0' : 'border-t-0')}
       style={place ?? { left: 0, top: 0, visibility: 'hidden' }}
     >
       <div className="flex items-center justify-between gap-2 pb-1 pl-6 pr-1">

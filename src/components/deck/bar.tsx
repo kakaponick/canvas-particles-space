@@ -381,7 +381,7 @@ function Families () {
             onLeave={unrest}
           />
           {open === index && (
-            <ul role="menu" aria-label={FAMILIES[index]} onPointerEnter={unrest} className="scroll-quiet absolute left-0 top-full z-[59] max-h-[calc(100dvh-var(--bar))] [scrollbar-gutter:auto] w-64 border border-t-0 border-input bg-popover p-1 py-1">
+            <ul role="menu" aria-label={FAMILIES[index]} onPointerEnter={unrest} className="raised scroll-quiet absolute left-0 top-full z-[59] max-h-[calc(100dvh-var(--bar))] [scrollbar-gutter:auto] w-64 border border-t-0 border-input bg-popover p-1 py-1">
               {run.map(category => (
                 <MenuRow
                   key={category.id}
@@ -463,7 +463,7 @@ function AllFamilies ({ named }: { named: boolean }) {
           aria-label="Categories of settings"
           onKeyDown={handleKey}
           // Under its button; across the whole of a narrow screen
-          className="scroll-quiet absolute left-0 top-full z-[59] max-h-[calc(100dvh-var(--bar))] w-72 border border-t-0 border-input bg-popover p-1 max-md:fixed max-md:inset-x-0 max-md:top-[var(--bar)] max-md:w-auto max-md:border-x-0"
+          className="raised scroll-quiet absolute left-0 top-full z-[59] max-h-[calc(100dvh-var(--bar))] w-72 border border-t-0 border-input bg-popover p-1 max-md:fixed max-md:inset-x-0 max-md:top-[var(--bar)] max-md:w-auto max-md:border-x-0"
         >
           {SETTINGS_CATEGORY_RUNS.map((run, index) => (
             <div key={index} role="group" aria-label={FAMILIES[index]}>

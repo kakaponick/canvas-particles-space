@@ -2,8 +2,8 @@
 // shadcn's have not: a row's menu under a long press, one Tab stop, a list walked from a field. No blur and no shadow: what
 // lies over the scene has its edge alone (DESIGN.md, "Elevation & Depth")
 
-/** A menu's box. Its place, its size and its scroll are its own */
-export const MENU = 'border border-input bg-popover p-1 text-popover-foreground'
+/** A menu's box, on the raised step (index.css). Its place, its size and its scroll are its own */
+export const MENU = 'raised border border-input bg-popover p-1 text-popover-foreground'
 
 /** A line of a menu, a hairline between runs of them, and the key at a line's end */
 export const MENU_ITEM = 'flex min-h-7 w-full cursor-default select-none items-center gap-2 px-2 text-left text-label hover:bg-accent focus-visible:bg-accent focus-visible:outline-1 focus-visible:-outline-offset-1 max-md:min-h-11 [@media(pointer:coarse)]:min-h-11'
