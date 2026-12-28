@@ -61,11 +61,10 @@ hundred and keeps an eye on what is changed; done, the scene or the setting stan
 The operator looks at it from beside a chat, a panel some 700 px wide, many times a day and once after a night's work, to
 see whether the tasks move, what the pods cost and whether one stands for nothing; done, it is read and left.
 
-- 28.12.2026: "is my task at work" on a page led by this computer's card, which computes nothing now, and a pod that had
-  ended shown as "не отвечает" for hours, 3 decisions → 1, read in the first line. What a night cost and how much of it the
-  pods stood idle, not told at all → one line. A task's commands over all its pods, not told → 1 press.
-- 28.12.2026, a second pass by four reviewers and one who tried to break it: "is it stuck" and "is a pod burning money" were
-  answered by reading five lines or not at all → a red line for a pod that does not answer, the pods idle over five
-  minutes named with their dollars. A row keeps its two lines whatever its commands do.
+- 28.12.2026, the third pass: a verdict, then three lists on one grid (a mark, a name, what it does, one figure): the tasks
+  now, those that ended, the pods with their money. "Is it moving, must I act" is the first line; what a task asks of the
+  operator stands in its own row with the message to copy, 1 press. Three lines of prose, boxes, charts on the main
+  screen, a legend and four greys → none; the strips and the commands lie under a press on a row.
 - Next: a delegate's row under the task that sent it: a night has fifteen of them, and the operator knows one.
-- Decided: «сделай с нуля новый UI/UX» (28.12.2026).
+- Decided: «сделай с нуля новый UI/UX»; of the page with charts and sentences, «СИСТЕМАТИЗИРУЙ UI, ЭТО НЕЧИТАБЕЛЬНО,
+  DISTILL» and «ИИ слоп, 2/10» (28.12.2026): what is added goes into a row or under it, never as a new kind of block.

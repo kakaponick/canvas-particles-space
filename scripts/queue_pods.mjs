@@ -168,6 +168,25 @@ function readDay (now) {
   return day.log
 }
 
+// What landed on master over the day (land.mjs): when, its commit, and whose, the thread that sent the most commands from
+// that checkout, since a dispatcher sends a few from its delegates'
+let landed = { size: -1, all: [] }
+export function landedNow (now, threadOf) {
+  const size = sizeOf('landings.jsonl')
+  if (size !== landed.size) {
+    const sent = new Map()
+    for (const one of readDay(now)) {
+      const names = sent.get(one.checkout) ?? new Map()
+      const name = threadOf(one.session, one.checkout)
+      if (name) names.set(name, (names.get(name) ?? 0) + 1)
+      sent.set(one.checkout, names)
+    }
+    const most = checkout => [...sent.get(checkout) ?? []].sort((a, b) => b[1] - a[1])[0]?.[0] ?? threadOf(null, checkout)
+    landed = { size, all: readLog('landings.jsonl').filter(one => one.outcome === 'landed' && Date.parse(one.ended) > now - DAY_MS).map(one => ({ at: Date.parse(one.ended), hash: one.landed, thread: most(one.checkout) })) }
+  }
+  return landed.all
+}
+
 // How long commands like this one ran: by their script and its first word, else by the script
 let lengths = null
 const LEAST = 3

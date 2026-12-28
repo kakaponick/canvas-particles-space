@@ -24,7 +24,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { inTurn, tickets as podTickets } from './pod_queue.mjs'
-import { askPods, boot, pastSince, podsNow } from './queue_pods.mjs'
+import { askPods, boot, landedNow, pastSince, podsNow } from './queue_pods.mjs'
 import { LOGS, WHO, alive, readLog } from './turn.mjs'
 
 const run = promisify(execFile)
@@ -129,6 +129,19 @@ function checkoutHolding (pid, chain) {
   return found
 }
 
+// What each landed commit says it did, asked of git once
+const titles = new Map()
+function withTitles (landings) {
+  const unknown = landings.map(one => one.hash).filter(hash => !titles.has(hash))
+  if (unknown.length) {
+    for (const hash of unknown) titles.set(hash, null)
+    run('git', ['log', '--no-walk', '--format=%H%x09%s', ...unknown], { cwd: here, windowsHide: true, timeout: 20000 })
+      .then(({ stdout }) => { for (const line of stdout.split('\n').filter(Boolean)) titles.set(line.slice(0, 40), line.slice(41)) })
+      .catch(() => { for (const hash of unknown) titles.delete(hash) })
+  }
+  return landings.map(({ hash, ...one }) => ({ ...one, title: titles.get(hash) ?? null }))
+}
+
 // The agents running now, by process, from every home of Claude Code here
 let sessions = new Map()
 function readSessions () {
@@ -140,9 +153,9 @@ function readSessions () {
     try { files = fs.readdirSync(folder).filter(name => /^\d+\.json$/.test(name)) } catch { continue }
     for (const file of files) {
       try {
-        const { pid, sessionId, name, cwd } = JSON.parse(fs.readFileSync(path.join(folder, file), 'utf8'))
+        const { pid, sessionId, name, cwd, status, statusUpdatedAt } = JSON.parse(fs.readFileSync(path.join(folder, file), 'utf8'))
         if (!name || !alive(pid)) continue
-        sessions.set(pid, { id: sessionId, name })
+        sessions.set(pid, { id: sessionId, name, status, since: statusUpdatedAt })
         keep('sessions', sessionId, name)
         claim(claims, checkouts.find(one => slashes(one.path) === slashes(cwd ?? '')), name)
       } catch { /* a file being written is read at the next look */ }
@@ -203,7 +216,9 @@ const NAMES = [
   [/warm_up\.mjs/, 'Подготовка пода'], [/^python/, 'Расчёт'],
   [/^(nvidia-smi|true|sleep|echo|ls|cat|mkdir|rm|df|free|ps|find|head|tail|du)\b/, 'Служебная команда']
 ]
-const named = key => NAMES.find(([pattern]) => pattern.test(key))?.[1] ?? 'Свой скрипт агента'
+const OWN = 'Свой скрипт агента'
+// An agent's own script is told by its file, or a day's third would read alike
+const named = key => NAMES.find(([pattern]) => pattern.test(key))?.[1] ?? (file => file ? `Скрипт ${file}` : OWN)(/([\w.-]+\.(?:[cm]?js|sh|py))\b/.exec(key)?.[1])
 
 const titleOf = (film, checkout) => {
   for (const folder of [checkout?.path, main?.path]) {
@@ -249,7 +264,7 @@ let held = { pid: null, after: 0 }
 const onPod = (session, folder, words) => {
   const line = (words ?? []).join(' ')
   const { job } = jobOf(READYING, [line], checkoutIn(folder ?? ''))
-  return { thread: threadOf(session, folder), job: job === named('') ? named(line) : job }
+  return { thread: threadOf(session, folder), job: job === OWN ? named(line) : job }
 }
 
 const files = [fileURLToPath(import.meta.url), path.join(here, 'queue_page.html'), path.join(here, 'turn.mjs'), path.join(here, 'pod_queue.mjs'), path.join(here, 'queue_pods.mjs'), path.join(here, 'pod_yes.mjs')]
@@ -358,7 +373,11 @@ async function lookNow (whole) {
   const waiting = podTickets()
   const line = (waiting.length ? inTurn(waiting) : []).map(one => ({ id: `pod ticket ${one.pid}`, machine: 'shared', asked: one.asked, ...onPod(one.session, one.top, one.line) }))
   looked = now
-  return { now, page: changed(files[1]), boot, machines, running: [...running ? [running] : [], ...onPods], unfetched, queue: [...queue, ...line] }
+  // What the agent of each thread does itself: `busy` in its turn, `idle` once it has answered; one that is not here has ended.
+  // A thread moved to a new process has two for a moment
+  const agents = {}
+  for (const { name, status, since } of sessions.values()) if (agents[name]?.status !== 'busy') agents[name] = { status, since }
+  return { now, page: changed(files[1]), boot, agents, landed: withTitles(landedNow(now, threadOf)), machines, running: [...running ? [running] : [], ...onPods], unfetched, queue: [...queue, ...line] }
 }
 
 const page = shot => fs.readFileSync(files[1], 'utf8').replace('/*SNAPSHOT*/null', () => shot ? JSON.stringify(shot).replaceAll('<', '\\u003c') : 'null')
