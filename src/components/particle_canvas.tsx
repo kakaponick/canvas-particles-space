@@ -73,7 +73,7 @@ const LOOP_GRAIN = 1e4
 // history, apart from the settings' (setting_history.ts, byHand)
 const writeByHand = (patch: Parameters<typeof useParticleStore.setState>[0]) => byHand(() => useParticleStore.setState(patch))
 
-// The opening's light front reaches the title about 0.85 s in; a face that is not ready by then is swapped in later
+// How long the words wait for their face; one that is not ready by then is swapped in later
 const TITLE_FONT_TIMEOUT_MS = 700
 
 // What a shape that is no words was made in: no look of the title changes it

@@ -55,8 +55,8 @@ The page opens on its own, no click needed. A star brightens and explodes: its l
 the on-screen speed of light, visible only where it strikes dust, which keeps glowing for a moment
 (a light echo). The ejected matter follows more slowly and becomes the particle field. The core's light
 reddens away as it collapses, a black hole forms and rings down, its shadow wobbling as its horizon does, and
-it swallows the title and then drifts to your cursor. The whole opening takes
-about 6 seconds. With the system "reduce motion" setting the explosion, fronts and wobble are skipped and
+then drifts to your cursor. The scene is yours after
+about 6 seconds; the afterglow fades for 25 more. With the system "reduce motion" setting the explosion, fronts and wobble are skipped and
 the scene fades in.
 
 ## Controls
