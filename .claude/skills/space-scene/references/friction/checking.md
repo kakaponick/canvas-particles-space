@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node but the mirrors, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A film whose bytes part only from a cold start (2026-12-28)
+- Missing: `space.mjs repeat <film> [--runs 10]`: the film drawn that many times, several at once, each by a browser whose
+  driver has an empty shader cache, its frames' hashes compared, and for the first frame that parts the channel and the
+  columns or rows it parts in. One warm run repeats itself where cold ones do not: the empty sky stood in stripes in
+  films with a blast, and no check drew one twice cold.
+- Where: `SPACE_FRAMES_TOLD` of `mcp/local_encoder.cjs`; the habit: each run its own `__GL_SHADER_DISK_CACHE_PATH`, with
+  `SPACE_KEEP=0`, `SPACE_STREAM=0` and `SPACE_TURN_HELD=1`. A stage of the composite is then shown by its own band of
+  the picture, all in one frame, since two runs may differ by the driver's state alone.
+
 ### Whole frames of two builds held to the same bytes (2026-12-28)
 - Missing: `step_pair.mjs frames <dist> <dist> --set '<json>' ...`, a hash of the frame each build draws from one seed,
   scene by scene, each build read twice so a scene that does not repeat itself is told from one that changed. A change of

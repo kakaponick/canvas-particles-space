@@ -94,6 +94,13 @@ export const STROKE_REACH = '0.5625'
 // composite reads the trails no brighter than a half float's most anyway
 export const STROKE_MOST = 64512
 
+// What those layers are cleared to in the stead of 0, which the fade takes back off: the least that red, green and blue
+// all hold there, so what a stroke lays beside it is rounded as over 0. NVIDIA's driver (595, Vulkan) at times read such a
+// layer cleared to 0 by the colour another texture was cleared to: a layer of bodies' (0, 0, 0, 1) in half floats
+// (body_layer.ts), read as words of 11, 11 and 10 bits, is blue 0.0059 in every second column, and the empty sky stood in
+// stripes, in one run of a film and not in the next. A colour that is not 0 it kept in every run
+export const FRESH_EMPTY = 2 ** -19
+
 export const fadeVertexShaderSource = MODERN_VERTEX + `
   attribute vec2 a_position;
 
@@ -112,14 +119,15 @@ export const fadeFragmentShaderSource = `#version 300 es
   // gains the frame's light (particle_renderer.ts, FADE_FLOOR). A frame without a fade sends both as 0
   uniform sampler2D u_fresh;
   uniform sampler2D u_freshFront;
+  const float FRESH_EMPTY = ${FRESH_EMPTY.toFixed(19)};
 ${declareRows(FADE_ROWS)}
   layout(location = 0) out vec4 behind;
   layout(location = 1) out vec4 before;
 
   void main () {
     ivec2 at = ivec2(gl_FragCoord.xy);
-    behind = vec4(texelFetch(u_fresh, at, 0).rgb - u_fade_step, u_fade_share);
-    before = vec4(texelFetch(u_freshFront, at, 0).rgb - u_fade_step, u_fade_share);
+    behind = vec4(texelFetch(u_fresh, at, 0).rgb - FRESH_EMPTY - u_fade_step, u_fade_share);
+    before = vec4(texelFetch(u_freshFront, at, 0).rgb - FRESH_EMPTY - u_fade_step, u_fade_share);
   }
 `
 

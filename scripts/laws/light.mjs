@@ -20,7 +20,7 @@
 // body's climb (the step's pairLapse) and the camera's together are the pair's metric's (F34).
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl, table } from '../mirrors/glsl_run.mjs'
-import { frameOf, sceneOf } from './stand_in.mjs'
+import { frameOf, sceneOf, standIn } from './stand_in.mjs'
 
 // Radii of a disc in device pixels: the least the stamp draws (a particle under a pixel wide), one of the
 // field's near particles at the default size, and a wide one
@@ -515,5 +515,45 @@ export default function light ({ law }, m) {
     }
     const stepText = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
     t.is('the step\'s climb of a body carried with the growth is its comoving frame\'s pace squared, and where its past is stepped of one the past carried where its light left', /k == 0 && \(pastClimbs \? pastGrown && !pastWithin\(from\) : pushed < 0\.0\)\) \{[^}]*float pace = comoving\(from\)\.x;\s*climb \*= pace \* pace;/.test(stepText), true)
+  })
+
+  // A driver may read a layer cleared to 0 by the colour another texture was cleared to (FRESH_EMPTY of
+  // stroke_shaders.ts), and what it gives there stands in the empty sky, in one run of a film and not in the next. Read
+  // off the scene's own calls: the format each texture was made in, the texture each framebuffer draws into, the colour
+  // each clear laid; and the fade's text takes that colour back off
+  law('A layer of the frame\'s strokes is cleared to a colour that is not 0, which the fade takes back off: in the field, behind holes and beside a blast', t => {
+    const { fadeFragmentShaderSource: text } = m.webgl_shaders
+    const taken = Number(/const float FRESH_EMPTY = ([0-9.]+);/.exec(text)?.[1])
+    t.is('the fade\'s reads of the two layers, each less the colour they are cleared to', text.match(/texelFetch\(u_fresh(Front)?, at, 0\)\.rgb - FRESH_EMPTY\b/g)?.length, 2)
+    for (const [name, settings] of [['the defaults', {}], ['a blast', { supernova: 1, blast: 1, fieldEnabled: false }], ['no hole', { blackHoleFormed: 0, lensingFormed: 0 }]]) {
+      const calls = []
+      const gl = standIn(640, 360, calls)
+      const input = { settings: { ...m.particle_store.useParticleStore.getState(), ...settings }, reducedMotion: false, tilt: { x: 0, y: 0 }, unsettled: true }
+      const scene = m.scene.createScene(gl, 1, input)
+      scene.resize(640, 360, 1, true)
+      scene.ready(true)
+      scene.placeHole(input)
+      for (let frame = 0; frame < 2; frame++) scene.advance(1 / 60, input)
+      const bound = new Map()
+      const strokes = new Set()
+      const drawnInto = new Map()
+      const cleared = []
+      let unit = null
+      let target = null
+      let colour = null
+      for (const [call, args] of calls) {
+        if (call === 'activeTexture') unit = args[0]
+        else if (call === 'bindTexture' && args[0] === gl.TEXTURE_2D) bound.set(unit, args[1])
+        else if (call === 'texImage2D' && args[2] === gl.R11F_G11F_B10F) strokes.add(bound.get(unit))
+        else if (call === 'bindFramebuffer') target = args[1]
+        else if (call === 'framebufferTexture2D') drawnInto.set(target, [...drawnInto.get(target) ?? [], args[3]])
+        else if (call === 'clearColor') colour = args
+        else if (call === 'clear' && drawnInto.get(target)?.some(texture => strokes.has(texture))) cleared.push(...colour.slice(0, 3))
+      }
+      t.is(`${name}: layers of strokes made`, strokes.size, 2)
+      t.above(`${name}: colours they were cleared to`, cleared.length, 0)
+      t.above(`${name}: the least of them`, Math.min(...cleared), 0)
+      t.within(`${name}: the widest gap from what the fade takes off`, Math.max(...cleared.map(light => Math.abs(light - taken))), 0, 0)
+    }
   })
 }

@@ -5,7 +5,7 @@ import {
   RIDE_ROWS
 } from './sheet_glsl'
 import {
-  QUAD_VERTICES, QUAD_VERTEX_COUNT, fadeVertexShaderSource, fadeFragmentShaderSource, brightestFragmentShaderSource, BRIGHTEST_BLOCK, particleVertexShaderSource, particleFragmentShaderSource, lineFragmentShaderSource, plainLineFragmentShaderSource, FADE_ROWS, PARTICLE_ROWS
+  QUAD_VERTICES, QUAD_VERTEX_COUNT, fadeVertexShaderSource, fadeFragmentShaderSource, brightestFragmentShaderSource, BRIGHTEST_BLOCK, FRESH_EMPTY, particleVertexShaderSource, particleFragmentShaderSource, lineFragmentShaderSource, plainLineFragmentShaderSource, FADE_ROWS, PARTICLE_ROWS
 } from './stroke_shaders'
 import {
   orbitVertexShaderSource, orbitFramedVertexShaderSource, orbitCutVertexShaderSource, latticeVertexShaderSource, flowVertexShaderSource, flowCutVertexShaderSource, flowMapVertexShaderSource, flowScanVertexShaderSource, flowScanFragmentShaderSource, flowLookupVertexShaderSource, flowLookupFragmentShaderSource, SIDE_ROWS, ORBIT_ROWS, LATTICE_ROWS, FLOW_ROWS
@@ -4601,7 +4601,7 @@ export function createParticleRenderer (
       // src + dst * (1 - share) (fadeFragmentShaderSource), share and step 0 on a frame that owes on; half
       // floats are not clamped at 0
       gl.bindFramebuffer(gl.FRAMEBUFFER, system.shown ? system.strokes : frontScene.own.lit ? freshBoth : freshFramebuffer)
-      gl.clearColor(0, 0, 0, 0)
+      gl.clearColor(FRESH_EMPTY, FRESH_EMPTY, FRESH_EMPTY, 0)
       gl.clear(gl.COLOR_BUFFER_BIT)
       if (anew) drawSteady(frame, energy)
       else drawParticles(frame, energy)
