@@ -5,6 +5,7 @@
 // is built here without a line of this file. A program's seconds run from its own link.
 import { TELESCOPE_VARIANT } from '../../src/lib/composite_shader'
 import { PROGRAM_PARTS, VARIANT_ORDER, createParticleRenderer, startFlowCutProgram, startFlowMapProgram, startFlowProgram, startRendererPrograms } from '../../src/lib/particle_renderer'
+import { startMeetPrograms } from '../../src/lib/galaxies_meet_pass'
 import { startClusterPrograms } from '../../src/lib/star_cluster_pass'
 import { startSupernovaPrograms } from '../../src/lib/supernova_pass'
 import { startSteadyPrograms } from '../../src/lib/steady_trails'
@@ -133,7 +134,7 @@ export async function shaders (gl, known = []) {
   // The renderer's own, each by its name in what startRendererPrograms returns
   // and those it starts on the first frame that asks for them: the flows' three (startFlowProgram, startFlowMapProgram,
   // startFlowCutProgram), a supernova's, a near star's, a star cluster's, a star system's and the trails' drawn anew
-  const built = { ...startRendererPrograms(gl), flow: startFlowProgram(gl), flowMap: startFlowMapProgram(gl), flowCut: startFlowCutProgram(gl), supernova: startSupernovaPrograms(gl), sun: startSunPrograms(gl), cluster: startClusterPrograms(gl), system: startSystemPrograms(gl), steady: startSteadyPrograms(gl) }
+  const built = { ...startRendererPrograms(gl), flow: startFlowProgram(gl), flowMap: startFlowMapProgram(gl), flowCut: startFlowCutProgram(gl), supernova: startSupernovaPrograms(gl), sun: startSunPrograms(gl), cluster: startClusterPrograms(gl), meet: startMeetPrograms(gl), system: startSystemPrograms(gl), steady: startSteadyPrograms(gl) }
   const missing = []
   const name = (programs, prefix) => {
     for (const [key, build] of Object.entries(programs)) {

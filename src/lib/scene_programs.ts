@@ -64,7 +64,7 @@ const SHRINKS = 2
 export const OPENERS: Readonly<Record<string, (value: unknown) => boolean | number>> = {
   ...Object.fromEntries([
     'blackHoleSize', 'blackHoleFormed', 'lensingEnabled', 'lensingFormed', 'cameraFall', 'neutronTwist', 'neutronLoopLight', 'neutronBeam', 'companionSize',
-    'blackHoleSpin', 'blast', 'star', 'supernova', 'dustVolume', 'dustDims', 'dustStarlight', 'dustCore', 'galaxy', 'cluster', 'nebula',
+    'blackHoleSpin', 'blast', 'star', 'supernova', 'dustVolume', 'dustDims', 'dustStarlight', 'dustCore', 'galaxy', 'cluster', 'meet', 'nebula',
     'flowTrace', 'gridRide', 'gridFrontPhotons', 'gridPhotonCount', 'gridBeams', 'gridFrontField', 'gridFrontFieldLine', 'lightPath', 'lightPathStraight',
     'spinAxisLine', 'dragRings', 'fieldLines', 'orbitCount', 'shape', 'shapeShare', 'cameraMoveIn', 'fieldEnabled', 'gridHorizon'
   ].map(key => [key, on])),
@@ -133,6 +133,7 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
   add('nebula', is('nebula'))
   add('galaxy', is('galaxy'))
   add('cluster', is('cluster'))
+  add('meet', is('meet'))
   add('system', is('starSystem'))
   add('neutron', (answers.starSystem & NEUTRON) > 0)
   add('sun', (answers.starSystem & SUN) > 0)
@@ -201,7 +202,7 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
   for (const { holeSeen, centreSeen } of seen) {
     const layers = (centreSeen && blown) || (hole && (answers.starSystem & DONOR_CENTRE) > 0) || dust || earth
     // A galaxy or a cluster round a hole is parted by it where it reaches before it, which its place and size tell, not these
-    const parts = (is('galaxy') || is('cluster')) && hole
+    const parts = (is('galaxy') || is('cluster') || is('meet')) && hole
     for (const layered of (dustLit || parts) && !layers ? EITHER : [layers]) {
       // The echo is the light of a blast at the centre
       for (const lit of centreSeen ? echo : [false]) {

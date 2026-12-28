@@ -12,7 +12,7 @@ const bodyOf = (state: Pick<SimulationSettings, 'starSystem'>) => bodyInStead(st
 const kindOf = (body: SystemBody) => isWorld(body) ? 'planet' : 'star'
 
 type Standing = Pick<SimulationSettings,
-  'blackHoleSize' | 'blackHoleFormed' | 'companionSize' | 'whiteHole' | 'earthFlight' | 'blast' | 'star' | 'galaxy' | 'cluster' | 'starSystem'>
+  'blackHoleSize' | 'blackHoleFormed' | 'companionSize' | 'whiteHole' | 'earthFlight' | 'blast' | 'star' | 'galaxy' | 'cluster' | 'meet' | 'starSystem'>
 type Circled = Standing & Pick<SimulationSettings, 'earthPlace'>
 
 /** Whether the camera flies round the real Earth (earth.ts), which holds the frame wherever the scene's centre stands */
@@ -37,6 +37,7 @@ export function nameOf (state: Standing) {
   if (state.blast > 0) return 'blast'
   if (state.star > 0) return 'star'
   if (state.galaxy > 0 || state.cluster > 0) return state.galaxy > 0 ? 'galaxy' : 'cluster'
+  if (state.meet > 0) return 'pair of galaxies'
   const bodies = readStarSystem(state.starSystem)
   return bodies.length === 1 ? kindOf(bodies[0]) : bodies.length > 1 ? 'star system' : ''
 }

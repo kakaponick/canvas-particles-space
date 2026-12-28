@@ -64,9 +64,9 @@ export const TEXTURE_UNITS = {
   // The light of a galaxy or a star cluster with nothing at the centre, the field's trails over it (body_layer.ts), which the
   // composite reads in the trails' stead
   galaxy: 23,
-  // No texture a program reads: the unit textures no shader reads are made on (copyTarget in field_feedback.ts:
+  // No 2D texture a program reads (the array meetStars below is, bound at each of its draws): the unit textures no shader reads are made on (copyTarget in field_feedback.ts:
   // a copy the scene keeps of itself to seek to, save in scene.ts, and the small target the trails' brightest
-  // light is found in, brightest in particle_renderer.ts), no sampler pointed here
+  // light is found in, brightest in particle_renderer.ts), no 2D sampler pointed here
   make: 24,
   // The table the spares of the stars' traces and of the flows find their trails in, with the ring of traces
   // below it and Gravity Pace's paths between, words the line programs read (TABLE_GLSL in line_shaders.ts)
@@ -172,6 +172,8 @@ export const ARRAY_UNITS = {
   // A neighbour star's gas as it is solved, which the programs that step it alone read, and as the pair's march reads it (donor_gas_pass.ts)
   gasSolved: TEXTURE_UNITS.title,
   gasLook: TEXTURE_UNITS.shadowShape,
+  // The stars of two galaxies that meet, and the light of them (galaxies_meet_pass.ts), which its own programs alone read, bound at each draw
+  meetStars: TEXTURE_UNITS.make,
   // An old shock's threads at their own size (supernova_threads.ts), which the program that lays them over alone reads
   supernovaThreads: TEXTURE_UNITS.photons
 } as const

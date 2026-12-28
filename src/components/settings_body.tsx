@@ -1436,6 +1436,32 @@ function SettingsBody () {
           </SettingsFine>
         </SettingsSection>
 
+        <SettingsSection id="galaxies">
+          {/* How bright, when and how large; what makes their way; then the picture's own terms */}
+          <SettingSlider field="meet" />
+          <SettingSlider field="meetClock" />
+          <SettingSlider field="meetPace" />
+          <SettingSlider field="meetSpan" />
+          <SettingsGroup label="Way">
+            <SettingSlider field="meetAside" />
+            <SettingSlider field="meetMass" />
+          </SettingsGroup>
+          <SettingsFine>
+            <SettingsGroup label="Stars">
+              <SettingSlider field="meetArms" />
+              <SettingSlider field="meetStars" />
+              <SettingSlider field="meetPoint" />
+              <SettingSlider field="meetRange" />
+              <SettingSlider field="meetSeed" />
+            </SettingsGroup>
+            <SettingsGroup label="Colors">
+              <SettingColor field="meetOld" />
+              <SettingColor field="meetYoung" />
+              <SettingColor field="meetHydrogen" />
+            </SettingsGroup>
+          </SettingsFine>
+        </SettingsSection>
+
         <SettingsSection id="star-cluster">
           {/* How bright and how large, what its stars are and how they stand, its dust, then the photograph's own terms */}
           <SettingSlider field="cluster" />

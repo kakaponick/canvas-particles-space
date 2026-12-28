@@ -159,6 +159,12 @@ Parted by a hole (28.12.2026, the same card and command, `cameraPitch` 0, `galax
   its default, 1, for both every frame. The shade is laid while Core or a front gives light.
 - With no galaxy the pass draws nothing and the composite holds six instructions more.
 
+## Two galaxies that meet
+
+`galaxies_meet_pass.ts` (`docs/scene/galaxies_meet.md`): a whole step of the scene with 400 000 stars, `meetPace` 100 and `meetSpan` 500 takes 211 µs of a Tesla V100 (a pod, Vulkan,
+the card waited for). A step of the stars moves every star once, 100 million years a second is a step a
+frame, and a frame draws each star's spot. The past from today to a clock of 3 300 is 1 650 steps before a film's first frame.
+
 ## A star cluster
 
 `star_cluster_pass.ts` (`docs/scene/star_cluster.md`), an RTX 3070 under Vulkan on a pod, 26.12.2026, `bench.mjs passes dist

@@ -42,6 +42,7 @@ its default, nature's value or its end where the words say so.
 | Sheet Light | [sheet-light.md](knobs/sheet-light.md) | a flash running over the sheet, its photons, two beams |
 | Sheet Marks | [sheet-marks.md](knobs/sheet-marks.md) | the path of light, the spin's axis, the drag's rings, the field's lines |
 | Background Stars | [stars.md](knobs/stars.md) | the eye's stars; the stars as Hubble, Webb or a ground telescope photographs them; the sky's colour |
+| Galaxies Meet | [galaxies-meet.md](knobs/galaxies-meet.md) | the Milky Way and Andromeda, star by star, until they are one |
 | Galaxy, Star Cluster, Nebula, Cosmic Web, Primordial Plasma | [galaxy.md](knobs/galaxy.md), [star-cluster.md](knobs/star-cluster.md), [nebula.md](knobs/nebula.md), [web.md](knobs/web.md), [plasma.md](knobs/plasma.md) | a spiral galaxy, its core's flare and echo; a globular or open cluster; the sky's three layers |
 | Bloom, Grade, Film Look | [bloom.md](knobs/bloom.md), [grade.md](knobs/grade.md), [film.md](knobs/film.md) | the finish, a telescope's noise |
 

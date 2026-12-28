@@ -79,6 +79,7 @@ export default function filmPrograms ({ law }, m) {
     ['the Earth before the scene\'s own camera', filmOf({ blackHoleSize: 0, starSystem: [REAL_EARTH, { name: 'Sun', closest: 90, radius: 1, heat: 5772 }], earthFlight: 0 })],
     ['a galaxy half way', filmOf({}, half('galaxy', 1))],
     ['a star cluster half way', filmOf({}, half('cluster', 1))],
+    ['two galaxies that meet, half way', filmOf({}, half('meet', 1))],
     ['the traced disc half way', filmOf({ flowA: 1 }, half('flowTrace', 1))],
     ['a blast half way', filmOf({}, half('blast', 2))],
     ['a blast round a second hole half way', filmOf({ companionSize: 0.5 }, half('blast', 2))],
@@ -121,7 +122,7 @@ export default function filmPrograms ({ law }, m) {
 
   law('The film of the default scene waits for no program of an effect it has not: none of the supernova\'s, the neighbour star\'s, the echo\'s, the flows\', the sun\'s, the Earth\'s, the cluster\'s, the galaxy\'s and a star system\'s, and no variant of the composite', t => {
     const programs = filmPrograms(planFilm(filmOf()))
-    const NOT = ['supernova', 'donor', 'echoTable', 'echoSheet', 'flows', 'disc', 'sun', 'earth', 'cluster', 'galaxy', 'system']
+    const NOT = ['supernova', 'donor', 'echoTable', 'echoSheet', 'flows', 'disc', 'sun', 'earth', 'cluster', 'galaxy', 'meet', 'system']
     t.is('parts it has not', text(partsOf(programs).filter(name => NOT.includes(name))), 'none')
     t.is('variants of the composite', text([...programs.variants]), 'none')
     t.is('variants of the step', programs.steps.length, 1)

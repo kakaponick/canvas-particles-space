@@ -69,6 +69,7 @@ const LAWS = {
   'a nebula: its turbulent gas, its dust and the stars that light both, and the maps of the sky they are laid into, built (gl_program.ts) and sent (gl_uniforms.ts) from the ground': ['nebula.ts', 'nebula_map.ts'],
   'a spiral galaxy: its stars, gas and dust in closed form, their light along a ray, the dust between its middle and each place, and the layer they are drawn into, built and sent from the ground': ['galaxy.ts', 'galaxy_shaders.ts', 'galaxy_pass.ts'],
   'a star cluster: where its stars stand, what each is, how it is exposed': ['star_cluster.ts'],
+  'two galaxies that meet: the way of the two by their halos and their friction, and the pull a star flies in': ['galaxies_meet.ts'],
   'the layers the bodies drawn by passes of their own hand the composite, its part that lays them, and what stands at the centre: the ball that hides matter and the plane that parts it': ['body_layer.ts', 'composite_layers.ts', 'centre.ts'],
   'the state in numbers: the world, the pair, the stars and the field, measured, and what its lengths and times are in life': ['scene_measure.ts', 'life_size.ts']
 }
@@ -80,6 +81,7 @@ const SHOW = {
   'the title, its layout in a frame, and the blast\'s light on it': ['title_sprite.ts', 'title_life.ts', 'composite_show.ts'],
   'the sky': ['composite_sky.ts'],
   'a star cluster as the sky\'s telescope shows it: its stars, the dust they light and the glow of the rest, drawn into the bodies\' layer': ['star_cluster_shaders.ts', 'star_cluster_pass.ts'],
+  'two galaxies that meet, their stars stepped on the card and drawn into the bodies\' layer': ['galaxies_meet_shaders.ts', 'galaxies_meet_pass.ts'],
   'the particles\' trails without the camera\'s own motion in them, drawn anew while it moves': ['steady_shaders.ts', 'steady_trails.ts'],
   'a star system\'s bodies as they are drawn: their faces, the passes that draw them and lay the strokes and the lines under their depth, their part of the composite': ['system_shaders.ts', 'donor_ground.ts', 'neutron_shaders.ts', 'planet_shaders.ts', 'system_pass.ts'],
   'a near star of the list as it is drawn: its face, the gas on its field\'s lines and the passes that draw both': ['sun_glsl.ts', 'sun_corona.ts', 'sun_pass.ts'],

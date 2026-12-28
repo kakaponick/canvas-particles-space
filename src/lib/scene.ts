@@ -95,6 +95,7 @@ import { layTracedDisc } from './disc_trace'
 import { STAR_SPREAD, laySky } from './composite_sky'
 import { layBall, sortByCentre } from './centre'
 import { createGalaxyFrame, layGalaxy } from './galaxy'
+import { createMeetingFrame, layMeeting } from './galaxies_meet'
 import { createClusterFrame, layCluster } from './star_cluster'
 import { createFallLaid, layFall } from './falling_camera'
 export type { TitleSprite } from './title_sprite'
@@ -673,6 +674,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     } satisfies Omit<TitleSettings, TitleCopy> as TitleSettings,
     galaxy: createGalaxyFrame(),
     cluster: createClusterFrame(),
+    meeting: createMeetingFrame(),
     system: createSystemFrame(),
     composite: {
       time: 0,
@@ -2644,6 +2646,8 @@ function layWaves (
   layGalaxy(frame.galaxy, state, settings, p.pose, pivotOf(state), shortSide, dt)
   // and a star cluster there (star_cluster.ts)
   layCluster(frame.cluster, state, settings, p.pose, pivotOf(state), shortSide)
+  // and two galaxies that meet (galaxies_meet.ts)
+  layMeeting(frame.meeting, state, settings, p.pose, pivotOf(state), shortSide, dt)
   readSceneColor(composite.colorFlash, state.colorFlash)
   readSceneColor(composite.colorLight, state.colorLight)
   readSceneColor(composite.colorDust, state.colorDust)

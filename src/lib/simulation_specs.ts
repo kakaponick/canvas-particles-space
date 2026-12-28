@@ -21,7 +21,7 @@ import { COSMIC_KELVIN, LIGHT_SPEED, REFERENCE_FPS, SUN_KM, lifeSize } from './u
 export const SETTINGS_CATEGORY_IDS = [
   'presets', 'playback', 'camera', 'particles', 'shape', 'lighting', 'black-hole', 'photon-ring', 'lensing', 'companion',
   'star-system', 'sun', 'planet', 'earth', 'neutron-star', 'neighbour-star', 'orbiting-stars', 'flows', 'supernova', 'ringdown', 'title', 'space-grid', 'sheet-light', 'sheet-marks',
-  'stars', 'nebula', 'galaxy', 'star-cluster', 'web', 'plasma', 'bloom', 'grade', 'film'
+  'stars', 'nebula', 'galaxy', 'galaxies', 'star-cluster', 'web', 'plasma', 'bloom', 'grade', 'film'
 ] as const
 
 export type SettingsCategoryId = typeof SETTINGS_CATEGORY_IDS[number]
@@ -2338,6 +2338,29 @@ export const SIMULATION_SETTING_SPECS = {
     // (Morrison and McCammon 1983)
     galaxyFrontDim: curved(spoken(spec('Front Dimming', 0, 1, 0.001, share(1), 'Dust dims the flash: 0.6% for X-rays', { default: 0.006, real: 0.006, gate: ['galaxy', 'galaxyDust', 'galaxyFront', 'galaxyFrontLight'] }), 'Galaxy Front Dimming'), 3)
   }),
+  ...within('galaxies', {
+    // Ends: 0, off; 8, where the picture stops: its discs white
+    meet: curved(spoken(spec('Brightness', 0, 8, 0.01, times(2), 'Two galaxies that meet; 0 = off', { default: 0 }), 'Galaxies Meet Brightness'), 3),
+    // Ends: 0, today; 10 000, precision and frame time: 5 000 steps from today, long past the merger
+    meetClock: spoken(spec('Clock', 0, 10000, 1, myr(0), 'From today; they pass at 3 860', { default: 3300, gate: ['meet'] }), 'Galaxies Meet Clock'),
+    // Ends: 0, still; 1 000, frame time: eight steps of the stars a frame
+    meetPace: curved(spoken(spec('Pace', 0, 1000, 1, myrPerSecond(0), 'How fast it goes by itself; 0 = still', { default: 100, gate: ['meet'] }), 'Galaxies Meet Pace'), 2),
+    // Ends: 50, a galaxy's disc; 10 000, a galaxy ten pixels across
+    meetSpan: curved(spoken(spec('Frame', 50, 10000, 10, lightYears(0), 'The short side; 100 000 a disc', { default: 750, gate: ['meet'] }), 'Galaxies Meet Frame'), 3),
+    // Ends: 0, straight into each other; 150, nature's: past the fastest that is measured, 82 +- 38 km/s (Salomon and others 2021)
+    meetAside: spoken(spec('Sideways', 0, 150, 1, plain(0), 'km/s Andromeda goes aside at; 17 = real', { default: 17, real: 17, gate: ['meet'] }), 'Galaxies Meet Sideways Speed'),
+    // Ends: 0.3 and 3, nature's: a tenfold about what is measured of both
+    meetMass: curved(spoken(spec('Mass', 0.3, 3, 0.01, times(2), 'Of both, dark halos too; 1 = real', { default: 1, real: 1, gate: ['meet'] }), 'Galaxies Meet Mass'), 2),
+    // Ends: 0, none; 3, where the picture stops
+    meetArms: spoken(spec('Arms', 0, 3, 0.01, times(2), 'How far the spiral arms stand out', { default: 1, gate: ['meet'] }), 'Galaxies Meet Arms'),
+    // Ends: 1 000, a scatter of dots; 1 000 000, frame time and memory: 128 MB
+    meetStars: curved(spoken(spec('Stars', 1000, 1000000, 1000, count, 'How many are followed one by one', { default: 400000, gate: ['meet'] }), 'Galaxies Meet Stars'), 2),
+    // Ends: 0.3, a pixel; 4, a mist
+    meetPoint: curved(spoken(spec('Star Size', 0.3, 4, 0.01, times(2), 'Larger: a smoother mist', { default: 1, gate: ['meet'] }), 'Galaxies Meet Star Size'), 2),
+    // Ends: 1, light as it is; 100 000, where the picture stops
+    meetRange: curved(spoken(spec('Range', 1, 100000, 1, plain(0), 'Higher: faint tails lifted', { default: 400, gate: ['meet'] }), 'Galaxies Meet Range'), 4),
+    meetSeed: spoken(spec('Seed', 0, 999, 1, count, 'Other stars of the same two', { default: 1, gate: ['meet'] }), 'Galaxies Meet Seed')
+  }),
   ...within('star-cluster', {
     // Ends: 0, off; 50, where the picture stops: its faintest star white
     cluster: curved(spoken(spec('Brightness', 0, 50, 0.01, times(2), 'A star cluster at the hole; 0 = off', { default: 0 }), 'Star Cluster Brightness'), 3),
@@ -2615,6 +2638,11 @@ export const SIMULATION_COLOR_SPECS = {
     galaxyOld: color('Old Stars', '#fdf5e0', 'The bulge, the bar and the old disc', 'Galaxy Old Stars Color', ['galaxy']),
     galaxyYoung: color('Young Stars', '#b2c8ff', 'The hot stars born along the arms', 'Galaxy Young Stars Color', ['galaxy']),
     galaxyHydrogen: color('Hydrogen', '#ff6a72', 'Gas that glows round the hottest stars', 'Galaxy Hydrogen Color', ['galaxy', 'galaxyHydrogenLight'])
+  }),
+  ...tinted('galaxies', {
+    meetOld: color('Old Stars', '#ffdca8', 'The bulges and the old discs', 'Galaxies Meet Old Stars Color', ['meet']),
+    meetYoung: color('Young Stars', '#86aaff', 'The hot stars along the arms', 'Galaxies Meet Young Stars Color', ['meet']),
+    meetHydrogen: color('Hydrogen', '#ff6a86', 'Gas that glows where stars are born', 'Galaxies Meet Hydrogen Color', ['meet', 'meetArms'])
   }),
   ...tinted('nebula', {
     nebulaHydrogen: color('Hydrogen', '#ff5468', 'Gas lit as far as a star shines', 'Nebula Hydrogen Color', ['nebula', 'nebulaLit', 'nebulaReach', 'skyLight']),

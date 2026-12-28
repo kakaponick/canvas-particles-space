@@ -59,6 +59,7 @@ export const shaderTexts = m => ({
   'echo sheet table': m.blast_echo_moving.echoSheetFragmentShaderSource,
   'echo sheet outrun table': m.blast_echo_moving.echoSheetOutrunShaderSource,
   'galaxy map': m.galaxy_shaders.galaxyMapFragmentShaderSource,
+  'galaxies meet': m.galaxies_meet_shaders.meetStepFragment,
   step: m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL),
   sheet: m.webgl_shaders.gridVertexShaderSource,
   'line program': m.marks_program.marksVertexShaderSource,
@@ -1683,6 +1684,18 @@ export function mirrorRows (m) {
       // The middle, the core's edge, the arms' corotation, the Sun, the disc's end and the map's
       inputs: [0, 0.3, 2.6, 8.2, 8.5, 15, 25].map(r => ({ r })),
       // Radians a million years: over the slider's 13 600 a float's last digit of a rate turns nothing by a pixel
+      tolerance: 1e-7
+    },
+    {
+      name: 'roundPull',
+      law: 'the pull of a galaxy that meets another, its halo\'s, its bulge\'s and its disc\'s, the disc round: what the way of the two is laid by and, once they are one, a star flies in',
+      sides: [
+        glsl('galaxies meet', 'pullOf', { run: 'vec3 f = pullOf(int(k), vec3(x, y, z), 1.0, heavy);', gives: ['f.x', 'f.y', 'f.z'] }),
+        ts('galaxies_meet.ts', 'roundPull', ({ k, x, y, z, heavy }) => { const f = new Float64Array(3); m.galaxies_meet.roundPull(k, x, y, z, heavy, f); return [...f] })
+      ],
+      // Within a bulge, at the Sun's distance, in the halo and as far as Andromeda stands today
+      inputs: each({ k: [0, 1], x: [0.3, 8.2, 60], y: [-0.5, 25], z: [0.2, 400], heavy: [0.5, 1] }),
+      // Kiloparsecs a million years squared; the strongest is some 0.1: a last digit of three terms
       tolerance: 1e-7
     },
     {

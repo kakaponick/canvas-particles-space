@@ -40,7 +40,8 @@ Milky Way at the defaults; the `Spiral Galaxy` preset is one ready.
   3. It passes where `galaxySize` falls to 8 700 over the distance of step 1 (16:9 and 9:16; Andromeda 5.2). At tenfold in
      three seconds that takes a tenth of a second: brake over 3 seconds to a hundredth of a power of ten a second,
      reached as it passes, hold for 3, then pick up again.
-- **There is one galaxy**: a second in the same shot is a still of the first, drawn as an image once that one is small
+- **There is one galaxy** of this detail. The Milky Way and Andromeda together, falling in or merging, are `meet`
+  (galaxies-meet.md). Any other second in the same shot is a still of the first, drawn as an image once that one is small
   (`films/tenfold/milky_way.png`). Draw it square on black from the shot's `cameraYaw` and `cameraPitch`, with `galaxySize`
   25, `cameraZoom` 3 and `bloom`, `nebula` and `starsBrightness` 0; give each pixel its largest channel as its alpha and
   divide its colour by that. The image is then the disc's width over 0.75 wide. It lies over the body whatever its

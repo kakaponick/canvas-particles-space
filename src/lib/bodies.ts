@@ -11,6 +11,8 @@ import { createEarthBody } from './earth_pass'
 import type { EarthFrame } from './earth'
 import { createGalaxyBody } from './galaxy_pass'
 import type { GalaxyFrame } from './galaxy'
+import { createMeetBody } from './galaxies_meet_pass'
+import type { MeetingFrame } from './galaxies_meet'
 import { createClusterBody } from './star_cluster_pass'
 import type { ClusterFrame } from './star_cluster'
 import { createSupernovaBody, type SupernovaInput } from './supernova_pass'
@@ -21,6 +23,8 @@ export interface BodiesInput extends SupernovaInput {
   // A spiral galaxy (layGalaxy in galaxy.ts) and a star cluster (layCluster in star_cluster.ts) at the holes' place or off it
   galaxy: GalaxyFrame
   cluster: ClusterFrame
+  // Two galaxies that meet, the middle of both there (layMeeting in galaxies_meet.ts)
+  meeting: MeetingFrame
   // The Earth seen from a spacecraft (layEarth in earth.ts)
   earth: EarthFrame
   // A star system's bodies, among them the neighbour stars that feed what they go round (layDonors in donor.ts), and the step's camera
@@ -49,6 +53,7 @@ const always = () => true
 export const BODIES = {
   galaxy: { asked: ({ galaxy }) => galaxy.brightness > 0, parts: { galaxy: { programs: 6, taken: always } }, falls: true, create: createGalaxyBody },
   cluster: { asked: ({ cluster }) => cluster.brightness > 0, parts: { cluster: { programs: 4, taken: always } }, falls: true, create: createClusterBody },
+  meet: { asked: ({ meeting }) => meeting.brightness > 0, parts: { meet: { programs: 4, taken: always } }, falls: true, create: createMeetBody },
   earth: { asked: ({ earth }) => earth.light > 0, parts: { earth: { programs: 1, taken: always } }, falls: false, create: createEarthBody },
   // (four of its programs step and tell its gas: donor_gas_pass.ts; one, the ground, is the star system's hand's: system_pass.ts)
   donor: { asked: ({ system }) => system.donors.count > 0, parts: { donor: { programs: 7, taken: always } }, falls: false, create: createDonorBody },

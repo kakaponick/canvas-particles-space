@@ -1,4 +1,4 @@
-// Почему Галактика плоская, clip 6: where many of the balls come from: two discs, the Milky Way and Andromeda, closing.
+// Почему Галактика плоская, clip 6: where many of the balls come from: two discs, the Milky Way and Andromeda, till they are one.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/flat_galaxy/clips/06_merge.js out.jpg -
 /* global film, set, to, wait, shot, caption, draw, drive, mark, now, at, meanwhile, input, speak */
 const LINES = {
@@ -31,18 +31,21 @@ const lift = (share, roll) => ({ cameraLookPitch: s => -Math.atan(2 * share * Ma
 // ---- end of the kit ----
 const START = 0.3
 const US = START + long('merge') + 0.35
-const END = US + long('us') + 0.7
-// The scene's own galaxy drawn from two sides as pictures (films/tenfold), their edges softened; Andromeda is half as wide again as the Milky Way
-const near = s => 1 - 0.5 * (s / END) ** 1.6
-film({ size: 'vertical', fps: 60, seed: 8, platforms: 'all', warmup: 0, settings: { ...BARE, starsBrightness: 1 } })
+const END = 12.8
+// Both galaxies star by star, from today's measured places, speeds and tilts (Galaxies Meet). The clock runs evenly from first to last, a quarter
+// of a thousand million years a second: they pass at 3.86, come back at 5.3 and are one by 5.5
+const FROM = 3520
+const TILL = 6650
+const clock = s => FROM + (TILL - FROM) * s / END
+film({ size: 'vertical', fps: 60, seed: 8, platforms: 'all', warmup: 0, settings: { ...BARE, starsBrightness: 1, bloom: 0.35, meet: 1, meetPace: 0, meetClock: FROM, meetSpan: 440, meetStars: 700000, blackHoleY: 0.38, cameraPitch: -14 } })
 shot('two discs', () => {
-  draw({ kind: 'image', src: 'films/flat_galaxy/andromeda.png', center: ['x', 'y'], width: 0.86, fade: 0.4, values: { x: s => 0.5 + 0.09 * near(s), y: s => 0.36 - 0.115 * near(s) } }, END)
-  draw({ kind: 'image', src: 'films/flat_galaxy/milky_way.png', center: ['x', 'y'], width: 0.58, fade: 0.4, values: { x: s => 0.5 - 0.17 * near(s), y: s => 0.36 + 0.135 * near(s) } }, END)
+  meanwhile(() => drive({ meetClock: clock, cameraYaw: s => -8 + 34 * s / END, cameraPitch: s => -14 - 30 * smooth(s / END), cameraZoom: s => 1 + 0.95 * smooth((s - 4) / 5) }, END))
+  small('через *{#{whole:0},#{tenth:0} млрд лет}', END - 0.5, { at: [0.5, 0.15], size: 0.042, color: INK, accent: GOLD, values: { whole: s => Math.floor(clock(s) / 1000), tenth: s => Math.floor(clock(s) / 100) % 10 } })
   at(START, () => say('merge'))
-  at(US, () => {
-    say('us')
-    caption('Андромеда', 2.6, { at: ['x', 'y'], font: 'noto', size: 0.036, color: SOFT, fade: 0.3, values: { x: s => 0.62 + 0.09 * near(US + s), y: s => 0.27 - 0.115 * near(US + s) } })
-    caption('Млечный Путь', 2.6, { at: ['x', 'y'], font: 'noto', size: 0.036, color: SOFT, fade: 0.3, values: { x: s => 0.8 - 0.17 * near(US + s), y: s => 0.4 + 0.135 * near(US + s) } })
+  at(0.2, () => {
+    small('Андромеда', 1.6, { at: [0.7, 0.29] })
+    small('Млечный Путь', 1.6, { at: [0.26, 0.52] })
   })
+  at(US, () => say('us'))
   until(END)
 })

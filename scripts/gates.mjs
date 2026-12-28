@@ -115,6 +115,7 @@ const OPEN = {
   nebula: 1,
   galaxy: 1,
   galaxyFront: 24,
+  meet: 1,
   cluster: 1,
   clusterDust: 1,
   cosmicWeb: 1,
