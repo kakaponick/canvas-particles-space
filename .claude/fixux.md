@@ -72,5 +72,5 @@ see whether the tasks move, what the pods cost and whether one stands for nothin
 - Decided (28.12.2026): «сделай с нуля новый UI/UX»; «СИСТЕМАТИЗИРУЙ UI, ЭТО НЕЧИТАБЕЛЬНО, DISTILL»: what is added goes
   into a row or under it; of the opened row, «вот это ты прям хорошо сделал»; of a heading "Работа идёт", «микрокопия
   выглядит как ИИ слоп»: a heading tells a fact; «стили выглядят как plain html, используй shadcn»: its components and its
-  neutral theme (`src/queue/ui`, `queue.css`), not the shell's of DESIGN.md; «использование badge статуса это антипаттерн,
+  neutral theme, then «я хочу чтобы ты взял mira стили» (preset b1D0dv72) (`src/queue/ui`, `queue.css`), not the shell's of DESIGN.md; «использование badge статуса это антипаттерн,
   используй для индикации цветную точку»: one dot (`dot.tsx`) beside plain words, the heading's too.

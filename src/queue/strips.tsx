@@ -21,16 +21,16 @@ export function Strips ({ lines, from, to, wide = false }: Span & { lines: Line[
   // Moves by steps, so what is read is not written anew each second
   const end = live ? Math.ceil(to / 30e3) * 30e3 : to
   const at = (ms: number) => (Math.min(Math.max(ms, from), end) - from) / (end - from) * 100
-  const step = (TICKS.find(minutes => minutes * MIN / (end - from) * room > 58) ?? 480) * MIN
+  const step = (TICKS.find(minutes => minutes * MIN / (end - from) * room > 66) ?? 480) * MIN
   const ticks: number[] = []
   for (let ms = Math.ceil((from + MOSCOW) / step) * step - MOSCOW; ms < end; ms += step) if (at(ms) / 100 * room > 60 && at(ms) / 100 * room < room - 70) ticks.push(ms)
   const bar = (start: number, stop: number) => ({ x: `${at(start)}%`, width: `${Math.max(0.4, at(stop) - at(start))}%` })
-  const grid = wide ? 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-4' : 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 sm:grid-cols-[6.5rem_minmax(0,1fr)_7.5rem]'
+  const grid = wide ? 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-4' : 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 sm:grid-cols-[5.5rem_minmax(0,1fr)_7rem]'
   const bars = wide ? 'col-span-2' : 'col-span-2 sm:col-span-1 sm:col-start-2 sm:row-start-1'
   return (
-    <div className="flex flex-col gap-1.5 text-sm">
+    <div className="flex flex-col gap-1">
       <div className={grid} aria-hidden>
-        <div ref={axis} className={`relative h-5 text-xs text-muted-foreground ${bars}`}>
+        <div ref={axis} className={`relative h-5 tabular-nums text-muted-foreground ${bars}`}>
           <span className="absolute left-0">{hhmm(from)}</span>
           {ticks.map(ms => <span key={ms} className="absolute -translate-x-1/2" style={{ left: `${at(ms)}%` }}>{hhmm(ms)}</span>)}
           <span className="absolute right-0">{live && !SNAPSHOT ? 'сейчас' : dayOf(end) !== dayOf(from) && hhmm(end) === '00:00' ? '24:00' : hhmm(end)}</span>
@@ -47,7 +47,7 @@ export function Strips ({ lines, from, to, wide = false }: Span & { lines: Line[
         return (
           <div key={name} className={grid}>
             <span className="min-w-0 break-words text-muted-foreground">{name}</span>
-            <span className={`text-right ${wide ? '' : 'sm:col-start-3'}`}>{words}</span>
+            <span className={`text-right tabular-nums ${wide ? '' : 'sm:col-start-3'}`}>{words}</span>
             <svg role="img" aria-label={told} className={`h-4 w-full ${bars}`}>
               {lives.map(one => at(one.to ?? end) > at(one.from) && <rect key={one.from} {...bar(one.from, one.to ?? end)} y={7} height={2} rx={1} className="fill-muted-foreground/50"><title>{`Включён с ${hhmm(one.from)}${one.to ? ` до ${hhmm(one.to)}` : ''}`}</title></rect>)}
               {drawn.map(one => <rect key={one.from} {...bar(one.from, one.to)} y={2} height={12} rx={2} className="fill-foreground/70"><title>{`Считал с ${hhmm(one.from)} до ${hhmm(one.to)}, ${long(one.to - one.from)}`}</title></rect>)}

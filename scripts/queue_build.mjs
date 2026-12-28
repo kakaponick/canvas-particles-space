@@ -1,5 +1,5 @@
 // The queue's page (queue.mjs) out of its sources, src/queue: React and shadcn's components, joined into one file that
-// needs nothing beside it but its fonts. It is built when it is asked for and its sources have changed since, in about a
+// needs nothing beside it. It is built when it is asked for and its sources have changed since, in about a
 // second, so nothing built is kept in git and a landing shows at once.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -17,31 +17,21 @@ export function pageStamp () {
   return stamped.stamp
 }
 
-// shadcn's tokens as Tailwind's names (queue.css gives their values)
-const token = name => `hsl(var(--${name}) / <alpha-value>)`
-const pair = name => ({ DEFAULT: token(name), foreground: token(`${name}-foreground`) })
-const tailwind = {
-  darkMode: ['class'],
-  content: [`${FROM.replaceAll('\\', '/')}/**/*.{ts,tsx}`],
-  theme: {
-    extend: {
-      colors: {
-        background: token('background'), foreground: token('foreground'), border: token('border'), input: token('input'), ring: token('ring'), now: token('now'),
-        card: pair('card'), primary: pair('primary'), secondary: pair('secondary'), muted: pair('muted'), accent: pair('accent'),
-        destructive: { ...pair('destructive'), text: token('destructive-text') }
-      },
-      borderRadius: { lg: 'var(--radius)', md: 'calc(var(--radius) - 2px)', sm: 'calc(var(--radius) - 4px)' },
-      fontFamily: { sans: ['Noto Sans', 'system-ui', 'sans-serif'] }
-    }
-  }
+// Inter's letters, Latin and Cyrillic, within the page: a snapshot then needs nothing beside it
+const INTER = path.join(root, 'node_modules', '@fontsource-variable', 'inter', 'files')
+const face = (set, range) => `@font-face { font-family: 'Inter Variable'; font-weight: 100 900; src: url(data:font/woff2;base64,${fs.readFileSync(path.join(INTER, `inter-${set}-wght-normal.woff2`)).toString('base64')}) format('woff2-variations'); unicode-range: ${range}; }`
+async function styled () {
+  const [{ compile, optimize }, { Scanner }] = await Promise.all([import('@tailwindcss/node'), import('@tailwindcss/oxide')])
+  const wind = await compile(fs.readFileSync(path.join(FROM, 'queue.css'), 'utf8'), { base: FROM, onDependency () {} })
+  const css = wind.build(new Scanner({ sources: wind.sources }).scan())
+  return `${face('latin', 'U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2212')}${face('cyrillic', 'U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116')}${optimize(css, { minify: true }).code}`
 }
 
 async function build () {
-  const [{ build: join }, { default: postcss }, { default: wind }] = await Promise.all([import('esbuild'), import('postcss'), import('tailwindcss')])
-  const css = path.join(FROM, 'queue.css')
+  const { build: join } = await import('esbuild')
   const [script, style] = await Promise.all([
     join({ entryPoints: [path.join(FROM, 'main.tsx')], bundle: true, minify: true, write: false, format: 'iife', target: 'es2022', jsx: 'automatic', tsconfig: path.join(root, 'tsconfig.json'), define: { 'process.env.NODE_ENV': '"production"' }, legalComments: 'none', logLevel: 'silent' }),
-    postcss([wind(tailwind)]).process(fs.readFileSync(css, 'utf8'), { from: css })
+    styled()
   ])
   return `<!doctype html>
 <html lang="ru" class="dark">
@@ -50,7 +40,7 @@ async function build () {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Поды и задачи</title>
 <link rel="icon" id="icon" href="data:,">
-<style>${style.css}</style>
+<style>${style}</style>
 </head>
 <body>
 <div id="root"></div>

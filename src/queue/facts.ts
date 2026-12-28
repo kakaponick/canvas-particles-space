@@ -89,7 +89,9 @@ export const placeOf = (machine: string | null) => machine ?? 'этот комп
 
 // ---- Tasks ----
 
-export interface Need { bad?: boolean, head: string, state: string, words: string, send: string, label?: string }
+// `fact` and `order` make the message to its agent, `order` alone where the fact is of the agent itself (`own`); `more` is for
+// the reader
+export interface Need { bad?: boolean, head: string, state: string, fact: string, more?: string, order?: string, own?: boolean }
 // What a thread does now: `works` computes, `queued` waits for a place or a card, `thinks` its agent is in its turn, `asks`
 // it waits for a word of the reader, `cut` its process is gone in the middle of a turn, `trouble` its pod does not answer
 export interface AtWork {
@@ -108,7 +110,7 @@ export interface Task { name: string, jobs: Job[], landed: Landed[], last: numbe
 export interface Group extends Task { own: Task | null, helpers: Task[] }
 export interface Period extends WholeDay { from: number, to: number, words: string }
 export interface Span { from: number, to: number }
-export interface Place { machine: string | null, jobs: Job[], lives: Life[], ms: number, price: number }
+export interface Place { machine: string | null, jobs: Job[], lives: Life[], ms: number }
 
 export const failed = (one: Job) => one.to !== null && !['0', null, undefined, 'killed'].includes(one.code)
 export const failedOf = (jobs: Job[]) => jobs.filter(failed).length
@@ -157,22 +159,49 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
   }
   // What times of a pod cost: each at the rate of the machine that stood then, since a name is raised many times
   const priceOf = (spans: Span[], lives: Life[]) => spans.reduce((sum, span) => sum + lives.reduce((all, life) => all + Math.max(0, Math.min(span.to, life.to ?? now) - Math.max(span.from, life.from)) / HOUR * life.rate, 0), 0)
-  // Where the commands ran, how long, and what that time of the pod cost
-  const placesOf = (jobs: Job[], period: Period): Place[] => [...by(jobs, one => one.machine)].map(([machine, its]) => {
-    const spans = spansOf(its, period)
-    const lives = period.lives.filter(one => one.name === machine)
-    return { machine, jobs: its, lives, ms: lengthOf(spans), price: priceOf(spans, lives) }
-  }).filter(one => one.ms > 0).sort((a, b) => b.ms - a.ms)
+  // Where the commands ran, and how long
+  const placesOf = (jobs: Job[], period: Period): Place[] => [...by(jobs, one => one.machine)].map(([machine, its]) => ({ machine, jobs: its, lives: period.lives.filter(one => one.name === machine), ms: lengthOf(spansOf(its, period)) }))
+    .filter(one => one.ms > 0).sort((a, b) => b.ms - a.ms)
+  // What each thread's time cost over a period. Those who computed on one pod at once share its price for that while, so
+  // the tasks and the time it waited make what it cost
+  const prices = new Map<Period, Map<string, number>>()
+  function pricesOf (period: Period) {
+    const known = prices.get(period)
+    if (known) return known
+    const told = new Map<string, number>()
+    for (const [machine, jobs] of by(period.jobs, one => one.machine)) {
+      if (machine === null) continue
+      const lives = period.lives.filter(one => one.name === machine)
+      const turns = [...by(jobs, nameOf)].flatMap(([name, its]) => spansOf(its, period).flatMap(({ from, to }) => [{ at: from, name, by: 1 }, { at: to, name, by: -1 }])).sort((a, b) => a.at - b.at)
+      const here = new Set<string>()
+      turns.forEach((turn, at) => {
+        if (turn.by > 0) here.add(turn.name)
+        else here.delete(turn.name)
+        const next = turns[at + 1]
+        if (!next || next.at === turn.at || !here.size) return
+        const price = priceOf([{ from: turn.at, to: next.at }], lives) / here.size
+        for (const name of here) told.set(name, (told.get(name) ?? 0) + price)
+      })
+    }
+    prices.set(period, told)
+    return told
+  }
+  const costOf = (group: Group, period: Period) => cents([...new Set([group.name, ...group.helpers.map(one => one.name)])].reduce((sum, name) => sum + (pricesOf(period).get(name) ?? 0), 0))
 
   // ---- Periods ----
 
   const allJobs = [...past, ...state.unfetched ?? [], ...state.running.map(one => ({ ...one, from: one.since, to: null }))]
   const allLives = state.machines.flatMap(one => one.lives.map(life => ({ ...life, name: one.name })))
-  const lately: Period = { from: now - DAY, to: now, words: 'За сутки', jobs: allJobs, lives: allLives, landed: state.landed }
+  const lately: Period = { from: now - DAY, to: now, words: 'За 24 часа', jobs: allJobs, lives: allLives, landed: state.landed }
+  // The same one each time it is asked for, so what follows from it is reckoned once
+  const known = new Map<string, Period>()
   function dayPeriod (day: string, whole?: WholeDay): Period | null {
     const from = startOf(day)
-    if (day === dayOf(now)) return { ...lately, from, words: 'Сегодня', landed: state.landed.filter(one => one.at >= from) }
-    return whole ? { ...whole, from, to: from + DAY, words: dayWords(day) } : null
+    if (!known.has(day)) {
+      if (day === dayOf(now)) known.set(day, { ...lately, from, words: 'Сегодня', landed: state.landed.filter(one => one.at >= from) })
+      else if (whole) known.set(day, { ...whole, from, to: from + DAY, words: dayWords(day) })
+    }
+    return known.get(day) ?? null
   }
   function tasksOf ({ from, to, jobs, landed }: Period) {
     const tasks = new Map<string, Task>()
@@ -210,26 +239,25 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
   function needOf (task: AtWork): Need | null {
     if (task.state === 'trouble') {
       const pod = silentPod(task.running[0].machine)!
-      return { bad: true, head: `Под ${pod.name} не отвечает`, state: 'нет связи', words: `Под ${pod.name} не отвечает ${since(pod.since)}. Если он ещё включён, до ${coming(pod.until)} уйдёт не больше ${dollars((pod.until - now) / HOUR * pod.rate)}.`, send: `Под ${pod.name} не отвечает ${since(pod.since)}. Проверь его и выключи, если он завис.` }
+      return { bad: true, head: `Под ${pod.name} не отвечает`, state: 'нет связи', fact: `Под ${pod.name} не отвечает ${since(pod.since)}.`, more: `Если он ещё включён, до ${coming(pod.until)} уйдёт не больше ${dollars((pod.until - now) / HOUR * pod.rate)}.`, order: 'Проверь его и выключи, если он завис.' }
     }
-    if (task.state === 'asks') return { head: 'Агент ждёт ответа', state: `ждёт вас ${long(now - task.agent!.since)}`, words: 'Агент задал вопрос. Ответьте в чате задачи.', send: task.name, label: 'Скопировать название' }
-    if (task.state === 'cut') return { head: 'Агент закрылся посреди работы', state: 'агент пропал', words: `Последний знак от агента был ${sameDay(task.agent!.since) ? '' : 'вчера '}в\u00a0${hhmm(task.agent!.since)}.`, send: 'Продолжай с того места, где остановился.' }
+    if (task.state === 'asks') return { head: 'Агент ждёт ответа', state: `ждёт вас ${long(now - task.agent!.since)}`, fact: 'Агент задал вопрос. Ответьте в его чате.' }
+    if (task.state === 'cut') return { head: 'Агент закрылся посреди работы', state: 'агент пропал', own: true, fact: `Агент остановился ${sameDay(task.agent!.since) ? '' : 'вчера '}в\u00a0${hhmm(task.agent!.since)}.`, order: 'Продолжай с того же места.' }
     // A command its pod will not wait for
     for (const one of task.heard) {
       const pod = state.machines.find(its => its.name === one.machine && its.state === 'works')
       const left = leftOf(one)
       if (!pod || (left === null ? pod.until - now > ENDING_MS : left < pod.until - now)) continue
       const enough = left === null ? 'может не успеть' : `не успеет, нужно ещё около ${long(left)}`
-      return { head: `Под ${pod.name} выключится раньше времени`, state: left === null ? 'может не успеть' : 'не успеет', words: `Под ${pod.name} выключится через ${long(pod.until - now)}, а ${lower(one.job)} ${enough}.`, send: `Под ${pod.name} выключится в ${coming(pod.until)}, а ${lower(one.job)} ${enough}. Перенеси на другой под.` }
+      return { head: `Под ${pod.name} ${left === null ? 'может выключиться' : 'выключится'} раньше времени`, state: left === null ? 'может не успеть' : 'не успеет', fact: `Под ${pod.name} выключится в ${coming(pod.until)}, а ${lower(one.job)} ${enough}.`, order: 'Перенеси на другой под.' }
     }
     const stuck = task.heard.find(isStuck)
     if (stuck) {
       const [runs, usual] = [long(now - stuck.since), long(stuck.usual! * 1000)]
-      const words = `${stuck.job}: идёт ${runs}, обычно ${usual}.`
-      return { head: `Команда идёт ${runs} вместо ${usual}`, state: 'считает долго', words, send: `${words} Проверь, не зависло ли.` }
+      return { head: `Команда идёт ${runs} вместо ${usual}`, state: 'считает долго', fact: `${stuck.job}: идёт ${runs}, обычно ${usual}.`, order: 'Проверь, не зависло ли.' }
     }
     const wrote = Math.max(quietFrom(task), task.agent?.wrote ?? now)
-    if (task.state === 'thinks' && now - wrote > LONG_MS) return { head: `Агент молчит ${long(now - wrote)}`, state: `молчит ${long(now - wrote)}`, words: 'Агент в работе, но давно ничего не пишет и не считает.', send: 'Что делаешь и что мешает?' }
+    if (task.state === 'thinks' && now - wrote > LONG_MS) return { head: `Агент молчит ${long(now - wrote)}`, state: `молчит ${long(now - wrote)}`, own: true, fact: `Агент ${long(now - wrote)} ничего не пишет и не считает.`, order: 'Что делаешь и что мешает?' }
     return null
   }
 
@@ -302,28 +330,35 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
     const silent = paid.filter(one => one.state === 'silent')
     const needs = [...atWork.values()].flatMap(one => one.need ?? [])
     const works = [...atWork.values()].filter(one => one.state === 'works').length
-    const inWork = `${count(atWork.size, 'задача', 'задачи', 'задач')} в работе`
+    // A thread that another sent is its helper, no task of its own
+    const inWork = `${count(workGroups.length, 'задача', 'задачи', 'задач')} в работе`
+    const helpers = workGroups.reduce((sum, one) => sum + one.helpers.length, 0)
     // One that no task is at work on has no row to tell of it
     const orphan = silent.find(pod => !state.running.some(one => one.machine === pod.name))
     const lost = silent.length > 1 && silent.length === paid.length
-    const head = lost ? 'Поды не отвечают' : needs.length > 1 ? `Проверьте ${count(needs.length, 'задачу', 'задачи', 'задач')}` : needs.length ? needs[0].head : orphan ? `Под ${orphan.name} не отвечает`
+    const head = lost ? 'Поды не отвечают' : needs.length > 1 ? `Проверьте ${count(needs.length, 'агента', 'агентов', 'агентов')}` : needs.length ? needs[0].head : orphan ? `Под ${orphan.name} не отвечает`
       : atWork.size ? inWork : paid.length ? 'Задач нет, а поды включены' : 'Ничего не запущено'
     return {
       sign: silent.length ? 'bad' : needs.length ? 'needs' : works ? 'works' : atWork.size ? 'thinks' : 'off', head,
-      sum: [head === inWork || !atWork.size ? '' : inWork, works ? `${works} ${plural(works, 'считает', 'считают', 'считают')}` : atWork.size ? 'сейчас никто не считает' : ''].filter(Boolean).join(', '),
+      sum: [head === inWork || !atWork.size ? '' : inWork, helpers ? count(helpers, 'помощник', 'помощника', 'помощников') : '', works ? `${works} ${plural(works, 'считает', 'считают', 'считают')}` : atWork.size ? 'никто не считает' : ''].filter(Boolean).join(', '),
       words: lost ? 'Молчат сразу все: возможно, на этом компьютере пропал интернет.' : orphan ? 'Напишите любому агенту, чтобы проверил его и выключил, если он завис.' : ''
     }
   }
 
-  return { state, now, days, today: dayOf(now), lately, tasksLately, atWork, workGroups, up, paid, isGoing, silentPod, knownTo, rootOf, coming, dayWords, dayTitle, spansOf, priceOf, placesOf, dayPeriod, tasksOf, groupsOf, podsOf, stateOf, podOf, tellPod, verdict }
+  return { state, now, days, today: dayOf(now), lately, tasksLately, atWork, workGroups, up, paid, isGoing, silentPod, knownTo, rootOf, coming, dayWords, dayTitle, spansOf, priceOf, placesOf, costOf, dayPeriod, tasksOf, groupsOf, podsOf, stateOf, podOf, tellPod, verdict }
 }
 
 // ---- What is found ----
 
 // Day by day, the tasks whose name holds the words, and those with an edit that does
 export interface Found { day: string, tasks: { name: string, at: number, edits: Landed[], landed: Landed[] }[] }
+// Every word asked for, in any order and by its stem: «звезда» finds «звёзды», "camera speed" finds "the camera's own speed"
+const ENDING = /(иями|ями|ами|ого|его|ому|ему|ыми|ими|ией|иях|ах|ях|ов|ев|ей|ой|ый|ий|ая|яя|ое|ее|ые|ие|ам|ям|ом|ем|ую|юю|ия|ию|ии|[аяоеыиуюьй])$/
+const flat = (words: string) => words.toLowerCase().replace(/ё/g, 'е')
+const stem = (word: string) => { const cut = word.replace(ENDING, ''); return cut.length > 2 ? cut : word }
 export function findIn (days: Pick<PastDay, 'day' | 'landed' | 'tasks'>[], text: string, rootOf: (name: string) => string): Found[] {
-  const holds = (words: string | null) => (words ?? '').toLowerCase().includes(text)
+  const asked = flat(text).split(/[^\p{L}\p{N}.]+/u).filter(Boolean).map(stem)
+  const holds = (words: string | null) => { const all = flat(words ?? ''); return asked.length > 0 && asked.every(word => all.includes(word)) }
   return days.map(({ day, landed, tasks }) => {
     const edits = by(landed.filter(one => holds(one.title)), nameOf)
     const last = new Map<string, number>()

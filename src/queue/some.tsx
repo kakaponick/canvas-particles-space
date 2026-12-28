@@ -11,7 +11,7 @@ export function useSome<T> (id: string, all: T[], first: number, words?: [string
   const cut = all.length <= have + 1 ? all.length : have
   const rest = all.length - cut
   const more = rest > 0 || cut > first + 1
-    ? <Button variant="ghost" size="sm" className="-ml-3 self-start text-muted-foreground" onClick={() => kept.show(id, rest > 0 ? cut + MORE : 0)}>{rest <= 0 ? 'Свернуть' : words ? `Ещё ${count(rest, ...words)}` : 'Показать ещё'}</Button>
+    ? <Button variant="ghost" className="-ml-2 self-start text-muted-foreground" onClick={() => kept.show(id, rest > 0 ? cut + MORE : 0)}>{rest <= 0 ? 'Свернуть' : words ? `Ещё ${count(rest, ...words)}` : 'Показать ещё'}</Button>
     : null
   return { some: all.slice(0, cut), more }
 }

@@ -1,37 +1,67 @@
-@font-face { font-family: 'Noto Sans'; font-weight: 100 900; font-display: swap; src: url('fonts/noto-sans-cyrillic-variable.woff2') format('woff2'); unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
-@font-face { font-family: 'Noto Sans'; font-weight: 100 900; font-display: swap; src: url('fonts/noto-sans-latin-variable.woff2') format('woff2'); unicode-range: U+0020-007E, U+00A0-00FF, U+2013-2014, U+2018-201E, U+2026; }
+/* shadcn's mira, preset b1D0dv72 as its own command writes it: neutral, Inter, its variants of a state. Tailwind 4 is this
+   page's alone (scripts/queue_build.mjs); the site keeps its own */
+@import 'tailwindcss4' source(none);
+@source './**/*.tsx';
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@custom-variant dark (&:is(.dark *));
+@custom-variant data-active (&:where([data-state="active"]));
+@custom-variant data-open (&:where([data-state="open"]));
+@custom-variant data-horizontal (&:where([data-orientation="horizontal"]));
+@custom-variant data-vertical (&:where([data-orientation="vertical"]));
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: 'Inter Variable', sans-serif;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-now: var(--now);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --radius: 0.625rem;
+  /* The one colour of the page's own: what computes at this moment, amber as in the shell (DESIGN.md) */
+  --now: #f1c15b;
+}
 
 @layer base {
-  /* shadcn's neutral theme, dark, its cards a step above the ground; `now` is the project's amber: what computes at this
-     moment (DESIGN.md) */
-  :root {
-    color-scheme: dark;
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 7%;
-    --card-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 66%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 40%;
-    --destructive-foreground: 0 0% 98%;
-    --destructive-text: 0 100% 74%;
-    --border: 0 0% 16%;
-    --input: 0 0% 20%;
-    --ring: 0 0% 83.1%;
-    --now: 41 84% 65%;
-    --radius: 0.625rem;
-  }
-  * { @apply border-border; }
-  body { @apply bg-background text-foreground font-sans antialiased; font-variant-numeric: tabular-nums; }
-  input[type=search]::-webkit-search-cancel-button { display: none; }
+  * { @apply border-border outline-ring/50; }
+  body { @apply bg-background text-foreground antialiased; }
+  button:not(:disabled), [role='button']:not(:disabled) { cursor: pointer; }
+  html { @apply font-sans; }
+  input[type='search']::-webkit-search-cancel-button { display: none; }
 }
