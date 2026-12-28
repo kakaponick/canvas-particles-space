@@ -28,13 +28,15 @@ export const DONOR_ROWS = {
   // Where the gas ends on the body fed, its light, how far in its equations' last ring is, what the pair's speed is in light's
   dnDisc: ['inner', 'light', 'last', 'speed'],
   // The heat its light is told against, the clock of what boils, the depth that stands for none
-  dnGas: ['kelvin', 'clock', 'none'],
+  dnGas: ['kelvin', 'clock', 'none', 'since'],
   // The body's north magnetic pole in the pair's frame, and the light of the gas that falls on it
   dnFall: ['pole.x', 'pole.y', 'pole.z', 'light'],
   // The side of the centre a pair elsewhere is laid on, -1 behind and 1 before (0: it feeds the centre); the nearest the camera
   // sees, in the distance between the two, which the bodies' depth is counted from (rayOrder); and what the camera's own climb out
   // of the holes' wells makes of its light; and how far the neighbour reaches from its middle on the side turned from the body fed
-  dnLaid: ['side', 'near', 'climb', 'reach']
+  dnLaid: ['side', 'near', 'climb', 'reach'],
+  // How far past its lobe's potential the neighbour's air is seen into, and over how much of its tip the gas is its face
+  dnTip: ['skin', 'over']
 } as const satisfies UniformRows
 
 // The most steps a ray takes: some 30 through empty space, 60 through the disc seen slanted, near all of them along its plane
@@ -99,15 +101,23 @@ ${WELL_GLSL}  // and its slope
     return -(1.0 - u_dnPair_share) * p / (a * a * a) - u_dnPair_share * q / (b * b * b) + vec3(p.x - u_dnPair_share, p.y, 0.0);
   }
 
+  // The potential of the face: its air is seen into as far as the skin over the lobe's own; by the first point the gas itself is what is seen,
+  // and under it the lobe comes to its point
+  float faceAt (float x) { return u_dnPair_level + u_dnTip_skin * (1.0 - smoothstep(0.0, u_dnTip_over, x - u_dnPair_first)); }
+
   // How far outside the neighbour's surface a place is, by the slope of the potential, whose length is "pull". On the other side of the
   // first point it is not the neighbour's ("beside"); and far out the turning frame lifts the potential past the surface's again, right
   // behind a light neighbour: it reaches no farther from its middle than its far end does there, and than the first point before it
   float outside (vec3 p, float pull, float beside) {
-    return max(max((u_dnPair_level - well(p)) / max(pull, 0.05), beside), length(p - vec3(1.0, 0.0, 0.0)) - (p.x > 1.0 ? u_dnLaid_reach : 1.0 - u_dnPair_first));
+    return max(max((faceAt(p.x) - well(p)) / max(pull, 0.05), beside), length(p - vec3(1.0, 0.0, 0.0)) - (p.x > 1.0 ? u_dnLaid_reach : 1.0 - u_dnPair_first));
   }
 
   vec3 starFace (vec3 p, vec3 up, float pull, vec3 way, float pixel) {
+    // What runs off by the tip is drawn out and boils no more
+    float boils = smoothstep(u_dnPair_first - 0.01, u_dnPair_first + 0.08, p.x);
     float square = clamp(-dot(up, way), 0.0, 1.0);
+    // By the tip its air is as deep as the face is curved, and no slant look meets a cooler skin
+    square = mix(0.65, square, smoothstep(0.05, 0.6, pull / u_dnPair_pole));
     vec3 q = (p - vec3(1.0, 0.0, 0.0)) / starSize();
     // Boiling: sheets of cells drifting through each other, broad cells of many small ones
     vec3 drift = vec3(0.0031, 0.0043, 0.0026) * u_dnGas_clock;
@@ -119,16 +129,17 @@ ${WELL_GLSL}  // and its slope
     // Bright rising cells, dark sinking lanes: the creases of |noise|
     vec4 speck = eddy(q * 21.0 + 0.05 * grain.xyz - 5.0 * drift, level + 1.1);
     float lanes = 0.70 * (fine.b - 0.34) + 1.05 * (grain.b - 0.34) + 0.95 * (speck.b - 0.34) + 0.45 * (wide.b - 0.34) + 0.5 * (broad.r - 0.5);
+    lanes *= boils;
     // Spots: a dark heart and a paler rim combed outward, in the two belts a fast star wears them in
     float belt = exp(-pow((abs(q.z) - 0.17) / 0.11, 2.0));
     float mark = broad.g + 0.30 * (wide.g - 0.5) + 0.16 * (fine.g - 0.5) + 0.09 * belt;
-    float rim = smoothstep(0.600, 0.640, mark) * u_dnStar_spots, heart = smoothstep(0.650, 0.690, mark) * u_dnStar_spots;
+    float rim = smoothstep(0.600, 0.640, mark) * u_dnStar_spots * boils, heart = smoothstep(0.650, 0.690, mark) * u_dnStar_spots * boils;
     // Von Zeipel's law with a convective star's exponent (Lucy 1967): cooler where the pull is weak, down to the heat
     // its gas leaves the tip at, 0.846 of its own: what flows is no air at rest
     float own = u_dnStar_kelvin * pow(clamp(pull / u_dnPair_pole, 0.124, 2.0), 0.08);
     own *= 1.0 + 0.30 * lanes - 0.13 * rim * (1.0 + 1.6 * (grain.r - 0.5)) - 0.17 * heart;
     // Toward the limb the cells' walls show over their lanes as a bright net
-    own *= 1.0 + 0.10 * (1.0 - square) * smoothstep(0.40, 0.62, wide.g + 0.5 * (grain.b - 0.34));
+    own *= 1.0 + 0.10 * (1.0 - square) * boils * smoothstep(0.40, 0.62, wide.g + 0.5 * (grain.b - 0.34));
     // The body fed heats the side that faces it, but for what stands in its disc's shadow
     float away = length(p);
     float met = max(dot(up, -p) / away, 0.0);
@@ -137,11 +148,14 @@ ${WELL_GLSL}  // and its slope
     float top = 0.0;
     vec2 toward = normalize(p.xy);
     for (int k = 0; k < 7; k++) {
-      vec4 gas = gasOver(toward * u_dnPair_first * exp(-0.12 - 0.27 * float(k)), 2.0);
+      vec4 gas = gasOver(toward * u_dnPair_first * exp(-0.12 - 0.27 * float(k)), 4.0);
       top = max(top, gas.z * sqrt(max(1.386 * (gas.x - 1.0), 0.0)));
     }
-    float shade = mix(1.0, smoothstep(0.6 * top, 1.5 * top + 1e-4, rise), min(u_dnDisc_light, 1.0));
-    float thrown = u_dnStar_heated * sqrt(sqrt(met * shade)) / sqrt(away) * (1.0 + 0.16 * lanes);
+    // (what heats it is the inner disc, no point: its shadow has a wide half-light)
+    float shade = mix(1.0, smoothstep(0.0, 2.4 * top + 1e-4, rise), min(u_dnDisc_light, 1.0));
+    // (and none is thrown before the gas has come in to the body fed)
+    float fed = smoothstep(-6.0, 1.0, gasOver(vec2(2.0 * u_dnDisc_last, 0.0), 7.0).x);
+    float thrown = u_dnStar_heated * sqrt(sqrt(met * shade * mix(1.0, fed, min(u_dnDisc_light, 1.0)))) / sqrt(away) * (1.0 + 0.16 * lanes);
     float kelvin = sqrt(sqrt(own * own * own * own + thrown * thrown * thrown * thrown));
     // Eddington's grey air: the slanted ray comes from higher up, where it is cooler
     kelvin *= sqrt(sqrt(0.5 + 0.75 * square)) / 1.0574;
@@ -237,7 +251,7 @@ ${WELL_GLSL}  // and its slope
             for (int k = 0; k < 7; k++) {
               float half_ = 0.5 * (from + to_);
               vec3 q = p + go * half_;
-              if (u_dnPair_level > well(q) || q.x < u_dnPair_first) from = half_; else to_ = half_;
+              if (faceAt(q.x) > well(q) || q.x < u_dnPair_first) from = half_; else to_ = half_;
             }
             p += go * to_;
             up = slope(p);
@@ -260,7 +274,8 @@ ${WELL_GLSL}  // and its slope
             pull = length(up);
             float least = max(outside(q, pull, u_dnPair_first - q.x), 0.0);
             out_ = -up / max(pull, 1e-4);
-            if (least < nearest && q.x > u_dnPair_first) {
+            // (nor is there a rim where the gas is the face)
+            if (least < nearest && min(p.x, q.x) > u_dnPair_first + u_dnTip_over) {
               nearest = least;
               rimPast = past;
               rimCover = smoothstep(1.2 * pixel, 0.0, least) * min(u_dnStar_light, 1.0);
@@ -284,7 +299,7 @@ ${WELL_GLSL}  // and its slope
         else {
           float level = clamp(log2(along / u_dnView_focal / (r * ${GAS_CELL.toFixed(6)})), 0.0, 4.0);
           gas = gasOver(p.xy, level);
-          height = max(gas.z * r, 1e-5);
+          height = max(textureLod(u_dnGasMap, vec3(gasPlace(p.xy * max(u_dnDisc_last * 1.03 / r, 1.0)), 0.0), max(level, 2.0)).z * r, 1e-5);
           // Over the gas as far as it is away, through it a quarter of its height and under two of its map's cells, and where there is none near none is missed
           bool bare = textureLod(u_dnGasMap, vec3(gasPlace(p.xy), 0.0), 3.0).x < u_dnGas_none + 0.04;
           // (nor a hot place that stands high beside a cool one)
@@ -302,20 +317,48 @@ ${WELL_GLSL}  // and its slope
       // and no longer than the body's gravity lets the ray run straight
       step_ = min(step_, u_dnBody_bend > 0.0 ? 0.14 * ball : 0.5 * ball + 0.05);
       if (gap < 1e8) step_ = min(step_, max(0.75 * gap, 6e-4));
+      // By the tip the face falls away under the gas faster than its slope tells: no step leaps over what gas stands there
+      if (stars_ && gassy) step_ = min(step_, max(0.004, 0.5 * (length(p - vec3(u_dnPair_first, 0.0, 0.0)) - 0.09)));
 
       if (height > 0.0 && r > 0.93 * u_dnDisc_inner && gas.x > u_dnGas_none + 0.5) {
         float high = p.z / height;
         if (abs(high) < 4.4) {
           float deep = exp2(gas.x) * smoothstep(0.93 * u_dnDisc_inner, 1.05 * u_dnDisc_inner, r) * smoothstep(u_dnGas_none + 0.5, u_dnGas_none + 2.0, gas.x);
-          // The neighbour's own face is where its air is seen no further through: over it no more is drawn
-          deep *= 1.0 - smoothstep(u_dnPair_first - 0.004, u_dnPair_first + 0.012, p.x);
+          // Where the grid ends the neighbour's own face stands as high as the gas: over it no more is drawn
+          float under = max((p.x - u_dnPair_first) / u_dnPair_first - 0.06, 0.0) / 0.03;
+          deep *= exp2(-6.0 * under * under);
+          // and past the first point it rests in the neighbour's well, so it ends where the face does
+          float beyond = smoothstep(-0.02, 0.02, p.x - u_dnPair_first);
+          if (beyond > 0.0) deep *= mix(1.0, smoothstep(-0.15, 0.10, (well(p) - u_dnPair_level) / max(u_dnTip_skin, 1e-6)), beyond);
           float part = min(deep, ${DEEPEST}.0) * exp(-0.5 * high * high) / (2.50663 * height);
-          // Its heat at the depth it is seen to, by Eddington's grey air, over what the star's own light keeps it at
+          // Its heat at the depth it is seen to, by Eddington's grey air, over what the light that falls on it keeps it at: the neighbour's, by the
+          // share of the sky its ball fills there (a half at the first point, so the stream leaves as warm as the face and cools on its
+          // way), and that of the hot gas about it: means over ever wider squares of the plane add up to
+          // what falls off as the distance squared
           float x_ = abs(high) * 0.70711, covers = deep * 0.56419 * exp(-x_ * x_) / (x_ + sqrt(x_ * x_ + 1.27324));
-          float own = u_dnGas_kelvin * exp2(0.25 * gas.y), lit4 = 0.846 * u_dnStar_kelvin;
-          float kelvin = sqrt(sqrt(own * own * own * own * 0.75 * (min(covers, 2.0) + 0.6667) + lit4 * lit4 * lit4 * lit4));
+          float own = u_dnGas_kelvin * exp2(0.25 * gas.y), glow = 0.0;
+          for (int k = 3; k < 10; k += 2) glow += 0.16 / (r * r) * textureLod(u_dnGasMap, vec3(gasPlace(p.xy), 0.0), float(k)).w;
+          // Which way its face looks there, by where it thins: the light of either side falls on that side, and a slanted look meets a cooler skin
+          vec2 on = gasPlace(p.xy), out1 = p.xy / r;
+          float thinsRound = textureLod(u_dnGasMap, vec3(on + vec2(${(2 / 512).toFixed(8)}, 0.0), 0.0), 1.0).x - textureLod(u_dnGasMap, vec3(on - vec2(${(2 / 512).toFixed(8)}, 0.0), 0.0), 1.0).x;
+          float thinsIn = textureLod(u_dnGasMap, vec3(on + vec2(0.0, ${(2 / 256).toFixed(8)}), 0.0), 1.0).x - textureLod(u_dnGasMap, vec3(on - vec2(0.0, ${(2 / 256).toFixed(8)}), 0.0), 1.0).x;
+          float by = 0.6931 / (4.0 * ${GAS_CELL.toFixed(6)} * r);
+          vec3 face = normalize(vec3(by * (thinsIn * out1 - thinsRound * vec2(-out1.y, out1.x)), p.z / (height * height)) - 0.02 / height * go);
+          vec3 star_ = vec3(1.0, 0.0, 0.0) - p;
+          float far2 = dot(star_, star_), sky = 0.5 - 0.5 * sqrt(max(1.0 - pow(1.0 - u_dnPair_first, 2.0) / far2, 0.0));
+          float warmed = pow(u_dnStar_kelvin, 4.0) * sky * (1.0 + dot(face, star_) / sqrt(far2)) + pow(u_dnGas_kelvin, 4.0) * glow * (1.0 - 0.8 * dot(face, p) / ball);
+          float kelvin = sqrt(sqrt((own * own * own * own * 0.75 * (min(covers, 2.0) + 0.6667) + warmed) * (0.4 + 0.6 * abs(dot(face, go)))));
           // Its light as its speed and its clock beside the body shift it
-          vec2 moves = textureLod(u_dnGasMap, vec3(gasPlace(p.xy * max(u_dnDisc_last * 1.03 / r, 1.0)), 1.0), 0.0).xy * u_dnDisc_speed;
+          vec4 told = textureLod(u_dnGasMap, vec3(gasPlace(p.xy * max(u_dnDisc_last * 1.03 / r, 1.0)), 1.0), 0.0);
+          vec2 moves = told.xy * u_dnDisc_speed;
+          // What fell from the star keeps the warmth of the cell of its face it left by: a cell some 0.02 wide and a quarter of a radian old,
+          // which the fall, forty times a sound's speed at its end, draws out into a thread
+          float threads = 1.0;
+          if (told.z > 0.0) {
+            vec4 cells_ = eddy(vec3(0.5 * (u_dnGas_since - told.z), 0.8 * told.w, 0.3 * high), 0.0);
+            vec4 lanes = eddy(vec3(0.5 * (u_dnGas_since - told.z) + 0.4, 1.9 * told.w, 0.7 * high), 0.0);
+            threads = 1.0 + 1.1 * smoothstep(0.0, 0.6, told.z) * (0.9 * (cells_.b - 0.34) + 0.9 * (lanes.b - 0.34) + 0.5 * (cells_.r - 0.5));
+          }
           moves.y *= sqrt(max(u_dnDisc_last / r, 1.0));
           vec2 out2 = p.xy / r;
           float beta2 = min(dot(moves, moves), 0.8);
@@ -324,12 +367,13 @@ ${WELL_GLSL}  // and its slope
           opaque += part * min(u_dnDisc_light, 1.0);
           vec3 glows = hotLight(kelvin) * warm(smoothstep(3600.0, 13000.0, kelvin)) * (${GAS_LIGHT} * shift * shift);
           // By the first point its light goes over into the face's it rose from
-          float rises = smoothstep(u_dnPair_first - 0.10, u_dnPair_first, p.x);
+          float rises = smoothstep(u_dnPair_first - 0.2, u_dnPair_first, p.x);
           if (rises > 0.0 && stars_) {
             vec3 up = slope(p);
             float pull = length(up);
-            glows = mix(glows, starFace(p, -up / max(pull, 1e-4), max(pull, 0.3), go, along / u_dnView_focal), rises);
+            glows = mix(glows, starFace(p, normalize(mix(face, -up / max(pull, 1e-4), beyond)), pull * smoothstep(-0.02, 0.05, p.x - u_dnPair_first), go, along / u_dnView_focal), rises);
           }
+          glows *= mix(clamp(threads, 0.6, 1.5), 1.0, smoothstep(-0.05, -0.005, p.x - u_dnPair_first));
           light += glows * (part * u_dnDisc_light);
         }
       }

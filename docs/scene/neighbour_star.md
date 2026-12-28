@@ -31,8 +31,11 @@ the orbit's axis z. The mass ratio and the share of its lobe it fills set the sh
 
 - **The neighbour** is the potential's surface that holds a ball of its radius (`layDonorShape`, `levelAt`), cooler where the pull is weak (von
   Zeipel's law, Lucy's 0.08). One that feeds is seen a little past its lobe's surface (`GasLaid.skin`): as far as its air, which thins by e as
-  the potential falls by a sound's speed squared, lets no light through. That surface is open at Lagrange's first point, so the face goes over into the stream
-  with no seam.
+  the potential falls by a sound's speed squared, lets no light through.
+- **At its tip nothing is cut across or has a rim**: by Lagrange's first point that surface sinks to the lobe's own
+  (`faceAt`), a cone's point inside the gas, and the gas, ended by the same potential, is the face there (`u_dnTip_over`). A neck
+  cut at the point is drawn as a volcano's mouth. Its cells and spots fade toward the tip.
+- **What the body fed throws on it** passes over the disc and comes only once gas has reached the body.
 - **The poles** take the gas along a dipole's lines, r = L sin^2, off the neutron star's magnetic axis as its face has it.
 - **The light** is a black body's over one of 5800 K (`starLight` of `black_body.ts`) at the fourth root of its
   brightness (`hotLight`), since no exposure holds a red star and the disc's inner edge both; `warm` then takes the blue
@@ -55,7 +58,7 @@ three facts.
 - **Whether a disc forms is the pair's own**: the stream misses a body narrower than some 4.5 % of the distance (a neighbour of 0.7 of its
   mass), comes round into itself and winds up; round one wider than 7 % it falls straight in, and between the two the first loop decides, stirred or calm. For a
   hole of no spin 4.5 % is a `closest` of 26 radii.
-- **The scheme** is Godunov's of second order (van Leer's slopes, HLLC), conserving mass, turning and energy; every ring is
+- **The scheme** is Godunov's of second order (van Leer's slopes, steeper round a ring than across the rings, HLLC), conserving mass, turning and energy; every ring is
   first carried round by its own circular orbit (FARGO), so a step is as long as the gas's own motion asks. A step holds the fastest gas to `FASTEST` of a cell.
 - **Past the first point the star's air is told, not stepped** (`airAt`, the nozzle's own solution, `NECK_RINGS` rings on the finest grid alone): it
   thins by e in less than a cell there, and stepped it slips aside and starves the stream.
@@ -64,7 +67,12 @@ three facts.
   A grid just laid rings for some turns: a mean of what passes a ring is taken after them.
 - **It runs by the pair's own turn** (`own.donorRun`), 2 400 steps a second of the scene at the most, so a pair that turns faster than once in some 17
   seconds lags. It is state: a copy of the scene takes it (`save`, `load`).
-- **What the march reads** is `gasLookFragment`'s: depth, light and height of a place, and its speeds. The light is spread as far as the gas is high.
+- **What the march reads** is `gasLookFragment`'s: depth, light and height of a place, its speeds, and for gas that falls when and where it left
+  the star. The light is spread as far as the gas is high.
+- **Its height follows its heat by a swing's time**: a mean of what the heat holds up along the way the gas came, over the last radian of the pull across
+  the plane. The balance of the moment stands the hot spot up as a wall.
+- **It is lit as well as hot**: the star and the gas about keep it warm (`warmed`; the map's coarse levels sum the gas's light by the distance squared), and the
+  stream carries the warmth of the face's cells, drawn out into threads by its fall.
 
 The gas on the magnetic field's lines alone is laid (the head of `donor.ts`).
 

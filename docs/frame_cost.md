@@ -321,8 +321,8 @@ node scripts/bench.mjs passes dist --rate 60 --seconds 2 --readback 8 --readback
 
 ## A neighbour star
 
-`donor_pass.ts` and `donor_gas_pass.ts` (`docs/scene/neighbour_star.md`), a pod's Tesla V100 by Vulkan, read back, no field, the pair filling the
-frame. The composite that reads its layers takes some 470 µs. Its ground, 15 000 triangles among the bodies, is not timed.
+`donor_pass.ts` and `donor_gas_pass.ts` (`docs/scene/neighbour_star.md`), a pod's RTX 5080 by Vulkan, read back, no field, the pair filling the
+frame. The composite that reads its layers takes some 175 µs. Its ground, 15 000 triangles among the bodies, is not timed.
 
 ```
 node scripts/bench.mjs passes --rate 60 --seconds 3 --readback 8 --readback-passes "neighbour star,composite" --set '{"fieldEnabled":false,"ringEnabled":false,"systemSpeed":0.3,"cameraYaw":0,"cameraPitch":0,"blackHoleSize":0.5,"blackHoleX":0.546,"cameraZoom":7,"starSystem":"[{\"name\":\"Neighbour\",\"face\":\"donor\",\"mass\":0.7,\"radius\":17.1,\"closest\":38,\"tilt\":60,\"phase\":-20,\"heat\":4100}]"}'
@@ -330,13 +330,14 @@ node scripts/bench.mjs passes --rate 60 --seconds 3 --readback 8 --readback-pass
 
 | **Now**, µs a frame | The march |
 |---|---|
-| The command's: the disc and the star across the frame | 4 804 |
-| `cameraZoom` 14: the disc from near | 7 067 |
-| `tilt` 86: along the disc | 4 939 |
+| The command's: the disc and the star across the frame | 3 054 |
+| `cameraZoom` 14: the disc from near | 5 052 |
+| `tilt` 86: along the disc | 2 855 |
 
 **What sets it.**
 - **The pixels the pair covers**: a ray that goes by both the gas's ball and the neighbour's returns at once.
-- **The steps through the gas**, each a black body's colour and some five lookups of the gas's map.
+- **The steps through the gas**, each a black body's colour and some fifteen lookups of the gas's map, four of them the light of the gas about;
+  by the first point the star's face too, in short steps.
 - **The step's length**: a quarter of the gas's height, or two cells of its map where it stands high.
 - **The gas's own steps** (`GAS_STEP`) go with the pair's turn, 40 a frame at the most, and a few with a slow pair. Its past, 6 turns, takes some
   second before a film's first frame, most of it the last half turn on the two finer grids.

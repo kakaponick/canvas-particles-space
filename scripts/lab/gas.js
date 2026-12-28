@@ -137,7 +137,11 @@ export function readGas (gl, cases) {
       told.light = over(one => rings.reduce((sum, { r }, row) => sum + share_(row) * ring(row, one).shines * r * r * GAS_CELL * TAU, 0)) /
         (over(one => passes(from, one).energy - passes(last, one).energy) - (kept(taken[taken.length - 1]) - kept(cells)) / (2 * TAU * (1 - 1 / taken.length)))
     }
-    if (asks.includes('round')) told.round = rings.reduce((sum, { behind }) => sum + behind, 0) / mass
+    if (asks.includes('round')) {
+      // (of what has left the star's own air)
+      const loose = rings.filter(({ r }) => r < 0.95 * first)
+      told.round = loose.reduce((sum, { behind }) => sum + behind, 0) / loose.reduce((sum, { over }) => sum + over, 0)
+    }
     if (asks.includes('again')) {
       const other = new Uint8Array(read()[0].buffer)
       told.again = new Uint8Array(cells.buffer).reduce((sum, byte, k) => sum + (byte === other[k] ? 0 : 1), 0)

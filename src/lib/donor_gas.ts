@@ -22,7 +22,12 @@
 //   hundred cells to the disc's height.
 // - The body's pull is Paczynski and Wiita's, GM / (r - r_s)^2: it puts the last stable orbit where Schwarzschild's is and is some
 //   tenths off within two r_s. A spin's drag is left out. Nature's: the equations on Kerr's metric.
-// - The gas leaves the star at SOUND of the pair's own speed. Nature's is a tenth of that or less, a stream narrower than a cell.
+// - The gas leaves the star at SOUND of the pair's own speed, a stream as narrow as the cells hold. Nature's is a hundredth of that
+//   or less for a pair this close, a thread. Nature's: cells a tenth as wide along the stream, a grid of its own.
+// - Its height is drawn as a mean over the last radian of its swing, not stepped: it leaves out the swing past the balance and what that swing does
+//   to the pressure. It stops holding where a shock is sharper than a radian's way, by the hot spot. Nature's: two more numbers to a cell, a second texture.
+// - The warmth its threads carry from the star is drawn by chance and carried whole: it leaves out what they lose to one another by light. It stops holding
+//   past the hot spot, where they are drawn no more. Nature's: one more number to a cell, on cells a tenth as wide.
 // - Between the star's face and the first point the gas is Lubow and Shu's nozzle, a closed solution of the same equations for gas as warm as the
 //   star. It leaves out how the outflow bends aside there, under a cell of the grid, and stops holding where the neighbour's lobe is cut
 //   short by a passage. Nature's: the equations on cells a tenth as wide, a grid of its own, some 100 times the steps.
@@ -35,14 +40,14 @@ export const GAS_RINGS = 256
 /** An angle between two cells of it; a ring is as wide as its cells are long, so each ring is e^-GAS_CELL of the last */
 export const GAS_CELL = 2 * Math.PI / GAS_ROUND
 /** The finest grid's rings past the first point, in the neighbour's own air */
-export const NECK_RINGS = 4
+export const NECK_RINGS = 8
 /** How far that grid reaches, over the first point's distance */
 export const NECK = Math.exp(NECK_RINGS * GAS_CELL)
 /** A step, in cells round and radians of the pair's turn over 2 pi: the fastest gas a step holds goes FASTEST of a cell in it */
 export const GAS_STEP = 0.0122 * GAS_CELL
 export const FASTEST = 0.4
 /** The sound's speed where the gas leaves the star, in the pair's own speed */
-export const SOUND = 0.045
+export const SOUND = 0.024
 // The gas's depth where the disc's own numbers are told, and that place, in the first point's distance
 const DEEP = 1000
 const RIM = 0.45
@@ -52,7 +57,7 @@ export const GAMMA = 5 / 3
 export const NOTHING = 1e-6
 
 /** The turns a grid of a coarser cell is run before the finest: a grid's cells round, and its turns; the first takes what is left */
-export const SETTLES = [{ round: GAS_ROUND / 4, turns: 0 }, { round: GAS_ROUND / 2, turns: 0.4 }, { round: GAS_ROUND, turns: 0.1 }] as const
+export const SETTLES = [{ round: GAS_ROUND / 4, turns: 0, sound: 2 * SOUND }, { round: GAS_ROUND / 2, turns: 0.4, sound: 1.5 * SOUND }, { round: GAS_ROUND, turns: 0.15, sound: SOUND }] as const
 
 /** The most steps a second of the scene takes. A pair that turns faster than one in some 17 seconds has its gas lag behind its turn */
 const STEPS_A_SECOND = 2400
@@ -101,8 +106,9 @@ export function layGas (out: GasLaid, share: number, first: number, inner: numbe
   const given = Math.sqrt(2 * Math.PI / (out.neck - 1)) * SOUND * SOUND
   const over = given / (3 * Math.PI * drag * heat / turn)
   out.deep = DEEP / over
-  // The air at rest thins by e as its potential falls by a sound's speed squared
-  out.skin = SOUND * SOUND * Math.log(Math.max(out.deep * feed, 1))
+  // The air at rest thins by e as its potential falls by a sound's speed squared, and is seen from aside through more of it
+  // (and through what a cell of the grid blurs it by, or the stream would leave a neck narrower than itself)
+  out.skin = (SOUND * SOUND + 0.4 * (GAS_CELL * first) ** 2 * (out.neck - 1)) * Math.log(1 + Math.E * out.deep * feed)
   out.rim = 9 / 4 * drag * heat * turn * over
   out.cool = out.rim * DEEP / heat ** 4
 }

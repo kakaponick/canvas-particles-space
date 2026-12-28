@@ -620,7 +620,7 @@ function tellSystem (scenes) {
 // The pairs gas runs: the stream alone before it has reached the body, of a light neighbour, one of 0.7 and one heavier than the body;
 // a disc fed for thirty turns; and a body the stream does not miss
 const GAS_CASES = [
-  ...[0.2, 0.7, 2].map(ratio => ({ name: `the first gas of a neighbour of ${ratio}`, ratio, inner: 0.03, well: 0.01, fed: 0.12, asks: ['mass', 'strays'] })),
+  ...[[0.2, 0.16], [0.7, 0.145], [2, 0.13]].map(([ratio, fed]) => ({ name: `the first gas of a neighbour of ${ratio}`, ratio, inner: 0.03, well: 0.01, fed, asks: ['mass', 'strays'] })),
   { name: 'a disc fed for thirty turns', ratio: 0.7, inner: 0.03, well: 0.0101, fed: 30, asks: ['light'] },
   { name: 'the same pair at six turns', ratio: 0.7, inner: 0.03, well: 0.0101, fed: 6, asks: ['round', 'again'] },
   { name: 'a body too wide to miss', ratio: 0.7, inner: 0.082, well: 0.0275, fed: 3, asks: ['round'] }

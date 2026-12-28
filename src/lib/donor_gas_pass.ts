@@ -8,7 +8,7 @@
 // - The gas is state: a copy of the scene takes it (save, load), as it does the field.
 
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
-import { put3, put4, rowUniforms } from './gl_uniforms'
+import { put4, rowUniforms } from './gl_uniforms'
 import { copyPixels, copyTarget, dropTarget, type CopyTarget } from './field_feedback'
 import { GAS_CELL, GAS_RINGS, GAS_ROUND, GAS_STEP, NECK, NECK_RINGS, NOTHING, SETTLES } from './donor_gas'
 import { GAS_ROWS, gasFinerFragment, gasLookFragment, gasStepFragment, gasTurnFragment } from './donor_gas_glsl'
@@ -77,7 +77,7 @@ export function createGasPass (gl: WebGL2RenderingContext, builds: GasPrograms) 
     const texture = gl.createTexture()
     gl.activeTexture(gl.TEXTURE0 + unit)
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture)
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, layers > 1 ? 5 : 1, format, round, round * GAS_RINGS / GAS_ROUND, layers)
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, layers > 1 ? 1 + Math.log2(round) : 1, format, round, round * GAS_RINGS / GAS_ROUND, layers)
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, layers > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST)
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, layers > 1 ? gl.LINEAR : gl.NEAREST)
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, layers > 1 ? gl.REPEAT : gl.CLAMP_TO_EDGE)
@@ -116,7 +116,7 @@ export function createGasPass (gl: WebGL2RenderingContext, builds: GasPrograms) 
     put4(gl, u.gsPair, 'share', frame.share, 'well', well, 'step', GAS_STEP * by, 'drag', gas.drag)
     put4(gl, u.gsGas, 'cool', gas.cool, 'deep', gas.deep, 'feed', gas.feed, 'rim', gas.rim)
     put4(gl, u.gsEdge, 'neck', gas.neck, 'coldest', gas.coldest, 'stirred', gas.stirred, 'time', time)
-    put3(gl, u.gsTip, 'level', frame.levels[frame.levels.length - 1], 'air', level === FINEST ? 1 : 0, 'out', out)
+    put4(gl, u.gsTip, 'level', frame.levels[frame.levels.length - 1], 'air', level === FINEST ? 1 : 0, 'out', out, 'sound', SETTLES[level].sound)
   }
 
   function run (kept: Kept, laid: DonorLaid, level: number, count: number) {

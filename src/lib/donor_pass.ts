@@ -4,10 +4,10 @@
 
 import { LAID, LEFT, NEVER, type BodyCamera, type BodyPass } from './body_layer'
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
-import { getUniform, put2, put3, put4, rowUniforms, setUniform3f } from './gl_uniforms'
+import { getUniform, put2, put4, rowUniforms, setUniform3f } from './gl_uniforms'
 import { DONOR_ROWS, donorFragment } from './donor_glsl'
 import type { DonorLaid } from './donor'
-import { GAS_CELL, NECK, NOTHING } from './donor_gas'
+import { GAS_STEP, GAS_CELL, NECK, NOTHING } from './donor_gas'
 import { createGasPass, dropGasPrograms, gasProgramsLeft, startGasPrograms, type GasCopy, type GasPrograms } from './donor_gas_pass'
 import { SYSTEM_MOST } from './star_system'
 import { motionBluer } from './camera_motion'
@@ -93,11 +93,12 @@ function createDonorPass (gl: WebGL2RenderingContext, builds = startDonorProgram
     setUniform3f(gl, u.eye, x * turn[0] + y * turn[1] + z * turn[2], x * turn[3] + y * turn[4] + z * turn[5], x * turn[6] + y * turn[7] + z * turn[8])
     put4(gl, u.dnLaid, 'side', laid.side, 'near', SYSTEM_NEAR * shared / apart, 'climb', climb, 'reach', laid.reach)
     put2(gl, u.dnBody, 'well', laid.well, 'bend', laid.bend)
+    put2(gl, u.dnTip, 'skin', laid.gas.skin, 'over', 0.07 * frame.first)
     put4(gl, u.dnPair, 'share', frame.share, 'first', frame.first, 'level', laid.level, 'pole', frame.pole)
     put4(gl, u.dnStar, 'light', light, 'kelvin', laid.kelvin, 'heated', look.donorHeated, 'spots', look.donorSpots)
     // (the pair's own speed is the root of both masses over its length, half a Schwarzschild radius a mass)
     put4(gl, u.dnDisc, 'inner', laid.inner, 'light', look.donorDisc * light, 'last', NECK * frame.first * Math.exp(-laid.gas.rings * GAS_CELL), 'speed', Math.sqrt(0.5 * laid.well / (1 - frame.share)))
-    put3(gl, u.dnGas, 'kelvin', look.donorDiscHeat, 'clock', laid.clock, 'none', Math.log2(laid.gas.deep * NOTHING))
+    put4(gl, u.dnGas, 'kelvin', look.donorDiscHeat, 'clock', laid.clock, 'none', Math.log2(laid.gas.deep * NOTHING), 'since', laid.gas.run * GAS_STEP % 2)
     put4(gl, u.dnFall,
       'pole.x', magnet[0] * turn[0] + magnet[1] * turn[1] + magnet[2] * turn[2],
       'pole.y', magnet[0] * turn[3] + magnet[1] * turn[4] + magnet[2] * turn[5],
