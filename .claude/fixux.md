@@ -102,6 +102,10 @@ see whether the tasks move, what the pods cost and whether one stands for nothin
   second line says when it ends. Of now, what needs the operator comes first, then an order that holds. A figure of a period
   names it, a time of another day its day. A count is of the lines it opens, or the line says how many times. An opened row
   sticks while none within it is open. What is cut short is whole in the opened row or under the pointer.
+- Its money is Runpod's bill, which the machine's queue (`q`) holds and `scripts/queue_bill.mjs` asks it for: a pod that is over
+  costs what was billed, one that stands its price by the hour, and what was billed with no pod known for it counts as waiting. The
+  account's balance stands under the day's sum; it is asked to be filled up once it ends within 3 hours and before the pods do, in
+  red within one.
 - Its address holds the day chosen (`day`, Back returns to the one before), the order of its tasks (`order`) and what is looked for
   (`find`), by `useAddress` in `live.ts`; what is opened stays with the tab. A figure that is not known is «—». A row of a table is one
   button, so each figure carries its column's name for who hears the page (`Figure`, `head`).

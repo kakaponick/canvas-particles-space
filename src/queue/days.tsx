@@ -118,7 +118,7 @@ function IdlePanel ({ id, period }: { id: string, period: Period }) {
     <Panel>
       <Strips id={id} all={period.jobs} lines={lines.map(one => ({ ...one, name: placeOf(one.name), words: long(one.ms), idle: dollars(one.idle), cost: dollars(one.cost) }))} from={period.from} to={period.to} />
       <Commands id={id} all={period.jobs} whose={null} day={period.to - 1} cut />
-      {pods.some(one => one.lives.some(life => life.reckoned)) && <p className="text-muted-foreground">Когда включались первые поды, не записано: их цена посчитана по времени команд и может быть занижена.</p>}
+      {period.unknown! >= 0.01 && <p className="text-muted-foreground">Ещё {dollars(period.unknown!)} Runpod списал за время, о котором нет записи: поды были включены, но что они делали, неизвестно.</p>}
     </Panel>
   )
 }

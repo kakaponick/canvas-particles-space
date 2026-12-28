@@ -27,8 +27,9 @@ export interface Machine {
   since: number
 }
 export interface Agent { ours: boolean, status: string, since: number, wrote: number | null }
-// `ms`: how long its pods and this machine's card computed, `own` the card's part; `idle`: what the pods' waiting cost
-export interface PastDay { day: string, tasks: [string | null, number][], cost: number, ms: number, own: number, idle: number }
+// `ms`: how long its pods and this machine's card computed, `own` the card's part; `idle`: what the pods' waiting cost, with
+// `unknown`, what Runpod took for a time nobody wrote down
+export interface PastDay { day: string, tasks: [string | null, number][], cost: number, ms: number, own: number, idle: number, unknown?: number }
 export interface WholeDay { jobs: Job[], lives: Life[] }
 export interface State {
   now: number
@@ -42,6 +43,9 @@ export interface State {
   parents?: Record<string, string>
   created?: Record<string, number>
   chats?: Record<string, string>
+  // Dollars left on the account, where it was heard of lately; `unknown` of today, as in PastDay
+  balance?: number | null
+  unknown?: number
   agents: Record<string, Agent>
   machines: Machine[]
   running: Running[]
@@ -62,6 +66,9 @@ const STUCK_TIMES = 2
 const STUCK_MS = 10 * MIN
 // A command with no usual length is feared for on a pod this near its last moment
 const ENDING_MS = 20 * MIN
+// The money left is spoken of once it ends so soon, and before the pods do; in red once a pod may be cut off within an hour
+const MONEY_MS = 3 * HOUR
+export const BILLING = 'https://console.runpod.io/user/billing'
 
 // ---- Words ----
 
@@ -119,8 +126,9 @@ export const atToAgent = (machine: string | null) => machine === null ? 'на э
 // ---- Tasks ----
 
 // `head` is all of it in a line, `note` the one thing more worth knowing; `send` is the message to its agent, none where the
-// agent waits for words of the reader's own, and `ask` names it on the button. `bad`: money or work is being lost; `pod` it is about, `soon` when it is too late
-export interface Need { bad?: boolean, ask: string, head: string, note?: string, send?: string, pod?: string, soon?: number }
+// agent waits for words of the reader's own, and `ask` names it on the button. `to`: a page to go to, where no agent can help.
+// `bad`: money or work is being lost; `pod` it is about, `soon` when it is too late
+export interface Need { bad?: boolean, ask: string, to?: string, head: string, note?: string, send?: string, pod?: string, soon?: number }
 // What a thread does now: `works` computes, `queued` waits for a place or a card, `thinks` its agent is in its turn, `asks`
 // it waits for a word of the reader, `cut` its process is gone in the middle of a turn, `trouble` its pod does not answer
 export interface AtWork {
@@ -138,7 +146,7 @@ export interface Task { name: string, jobs: Job[], last: number }
 // The task the operator knows, with the threads it sent
 export interface Group extends Task { own: Task | null, helpers: Task[] }
 // `words` begins a sentence, `during` ends one
-export interface Period extends WholeDay { from: number, to: number, words: string, during: string }
+export interface Period extends WholeDay { from: number, to: number, words: string, during: string, unknown?: number }
 export interface Span { from: number, to: number }
 export interface Place { machine: string | null, jobs: Job[], lives: Life[], ms: number }
 
@@ -285,8 +293,8 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
   function dayPeriod (day: string, whole?: WholeDay): Period | null {
     const from = startOf(day)
     if (!known.has(day)) {
-      if (day === dayOf(now)) known.set(day, { ...cutOf(from, now), words: 'Сегодня', during: 'за день' })
-      else if (whole) known.set(day, { ...whole, from, to: from + DAY, words: dayWords(day), during: 'за день' })
+      if (day === dayOf(now)) known.set(day, { ...cutOf(from, now), words: 'Сегодня', during: 'за день', unknown: state.unknown })
+      else if (whole) known.set(day, { ...whole, from, to: from + DAY, words: dayWords(day), during: 'за день', unknown: days.find(one => one.day === day)?.unknown })
     }
     return known.get(day) ?? null
   }
@@ -333,7 +341,7 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
     const places = placesOf(period.jobs, period)
     const pods = podsOf(period)
     const groups = groupsOf(tasksOf(period))
-    const cost = cents(pods.reduce((sum, one) => sum + one.cost, 0))
+    const cost = cents(pods.reduce((sum, one) => sum + one.cost, period.unknown ?? 0))
     const lasts = (those: Place[]) => those.reduce((sum, one) => sum + one.ms, 0)
     return { ms: lasts(places), own: lasts(places.filter(one => one.machine === null)), cost, idle: Math.max(0, cents(cost - groups.reduce((sum, one) => sum + costOf(one, period), 0))), tasks: groups.length, pods: pods.length }
   }
@@ -505,10 +513,22 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
   // All that is asked of the reader, the most pressing first. A pod that does not answer is asked after once, of any one of
   // those who compute there, or of any agent where nobody does (`name` null)
   const silentPods = paid.filter(one => one.state === 'silent')
+  // Without money Runpod turns every pod off, whatever it computes
+  function moneyNeed (): Need | null {
+    const rate = paid.reduce((sum, one) => sum + one.rate, 0)
+    if (typeof state.balance !== 'number' || !rate) return null
+    const left = Math.max(0, state.balance) / rate * HOUR
+    if (left > MONEY_MS || paid.reduce((sum, one) => sum + Math.max(0, one.until - now) / HOUR * one.rate, 0) <= state.balance) return null
+    return { bad: left < HOUR, ask: 'Пополнить счёт', to: BILLING, soon: now + left, head: left < MIN ? 'Деньги на счету Runpod кончились' : `Денег на счету Runpod хватит на ${long(left)}`, note: `${dollars(cents(state.balance))}, потом поды выключатся` }
+  }
+  const money = moneyNeed()
   const asked: { need: Need, name: string | null }[] = [
     ...needy.filter((one, at) => !silentPod(one.need!.pod ?? null) || needy.findIndex(other => other.need!.pod === one.need!.pod) === at).map(one => ({ need: one.need!, name: one.name })),
     ...silentPods.filter(pod => !needy.some(one => one.need!.pod === pod.name)).map(pod => ({ need: silence(pod), name: null }))
   ]
+  // Before all that costs less than it, or later
+  const after = asked.reduce((last, { need }, at) => need.bad && (need.soon ?? 0) < (money?.soon ?? 0) ? at : last, -1)
+  if (money) asked.splice(after + 1, 0, { need: money, name: null })
   // Those at work with no pod under them: they wait for a place, or think; whoever needs the reader is told of already
   const loose = [...atWork.values()].filter(one => !one.need && (one.state === 'queued' || ![...placesNow(one)].some(machine => machine === null ? one.running.length > 0 : up.some(pod => pod.name === machine)))).sort((a, b) => born.get(a.name)! - born.get(b.name)!)
   // How much of the last hour it computed, of the time it stood

@@ -2,6 +2,7 @@
 // and what it cost, and every command that ran there over the last day. Only read: a pod is asked, never kept up.
 import fs from 'node:fs'
 import path from 'node:path'
+import { billedOf } from './queue_bill.mjs'
 import { DIR, folder, isGone, isShared, jobsAt, look, podsLog, readJson, standing } from './pod_queue.mjs'
 import { hourly, lastMoment, rented, yesOf } from './pod_yes.mjs'
 import { LOGS, alive, readLog } from './turn.mjs'
@@ -112,7 +113,11 @@ export function livesNow (now) {
   lives = { at: now, up: ids, all: [...all, ...unlogged(now, all)].sort((a, b) => a.from - b.from) }
   return lives.all
 }
-export const lifeTold = ({ name, from, to, rate, disk, reckoned }) => ({ name, from, to, rate: hourly(rate, disk), reckoned })
+// One that is over costs what Runpod took for it, which is now and then below its price; one that stands, its price
+export function lifeTold ({ id, name, from, to, rate, disk, reckoned }) {
+  const usd = to === null ? undefined : billedOf(id)
+  return { id, name, from, to, rate: usd !== undefined && to - from > 1000 ? usd / ((to - from) / 3600e3) : hourly(rate, disk), reckoned }
+}
 // The first pods were raised before their orders were logged: they stood, as far as is known, while their commands ran, no
 // longer apart than an idle pod waits, each command naming the rate
 let bare = { size: -1, all: [] }
@@ -152,7 +157,7 @@ export function podsNow (now, whose) {
       // Of the yes it stands by, every pod of it counted; null where one of them is older than the day shown
       spent: yes && of.length === yes.pods.length ? of.reduce((sum, one) => sum + (one.billed?.dollars ?? ((one.to ?? now) - one.from) / 3600e3 * hourly(one.rate, one.disk)), 0) : null,
       budget: yes?.budget ?? null,
-      lives: stood.map(({ from, to, rate, disk }) => ({ from, to, rate: hourly(rate, disk) }))
+      lives: stood.map(lifeTold).map(({ from, to, rate }) => ({ from, to, rate }))
     }
     if (!pod) return { ...machine, state: raising.includes(name) ? 'raising' : 'ended', since: stood.at(-1)?.to ?? null }
     if (machine.lives.at(-1)?.to !== null) machine.lives.push({ from: pod.created, to: null, rate: hourly(pod.rate, pod.disk) })

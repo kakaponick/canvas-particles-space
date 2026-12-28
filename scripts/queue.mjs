@@ -25,7 +25,8 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { inTurn, tickets as podTickets } from './pod_queue.mjs'
 import { page, pageStamp } from './queue_build.mjs'
-import { dayWhole, daysNow } from './queue_days.mjs'
+import { dayWhole, daysNow, unknownToday } from './queue_days.mjs'
+import { billNow } from './queue_bill.mjs'
 import { DAY_MS, askPods, boot, pastSince, podsNow } from './queue_pods.mjs'
 import { threadsNow } from './queue_threads.mjs'
 import { LOGS, WHO, alive, readLog } from './turn.mjs'
@@ -314,7 +315,7 @@ export async function wholeDay (day) {
   return dayWhole(day, Date.now(), one => onPod(one.session, one.checkout, one.what.split(' ')), onTurn)
 }
 
-const files = [fileURLToPath(import.meta.url), path.join(here, 'queue_build.mjs'), path.join(here, 'turn.mjs'), path.join(here, 'pod_queue.mjs'), path.join(here, 'queue_pods.mjs'), path.join(here, 'queue_days.mjs'), path.join(here, 'queue_threads.mjs'), path.join(here, 'pod_yes.mjs')]
+const files = [fileURLToPath(import.meta.url), path.join(here, 'queue_build.mjs'), path.join(here, 'turn.mjs'), path.join(here, 'pod_queue.mjs'), path.join(here, 'queue_pods.mjs'), path.join(here, 'queue_days.mjs'), path.join(here, 'queue_bill.mjs'), path.join(here, 'queue_threads.mjs'), path.join(here, 'pod_yes.mjs')]
 const changed = file => { try { return fs.statSync(file).mtimeMs } catch { return 0 } }
 
 // A checkout one thread alone works in is that thread's
@@ -432,7 +433,7 @@ async function lookNow (whole) {
   }
   const { parents, created, chats } = threadsNow(main?.path ?? '')
   const { version, days } = daysNow(now, threadOf, [...created].length)
-  return { now, page: pageStamp(), boot, agents, days: { version, all: days }, parents: Object.fromEntries(parents), created: Object.fromEntries(created), chats: Object.fromEntries(chats), machines, running: [...running ? [running] : [], ...onPods], unfetched, queue: [...queue, ...line] }
+  return { now, page: pageStamp(), boot, balance: billNow().balance, unknown: unknownToday(now), agents, days: { version, all: days }, parents: Object.fromEntries(parents), created: Object.fromEntries(created), chats: Object.fromEntries(chats), machines, running: [...running ? [running] : [], ...onPods], unfetched, queue: [...queue, ...line] }
 }
 
 const minutes = seconds => seconds < 60 ? 'меньше минуты' : `${Math.round(seconds / 60)} мин`

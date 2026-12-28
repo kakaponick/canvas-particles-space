@@ -54,6 +54,7 @@ function Hours ({ period, slots }: { period: Period, slots: number }) {
 export function Figures ({ head }: { head: string }) {
   const { world, lost } = usePage()
   const { works, rate, idle, silent, mute, raising, card, off } = world.tellNow()
+  const { balance } = world.state
   const pods = world.up.length
   const today = world.dayPeriod(world.today)!
   const before = world.days.find(one => one.day === dayOf(world.now - DAY))
@@ -77,7 +78,7 @@ export function Figures ({ head }: { head: string }) {
             </Cell>
           </>
         ) : <Cell wide label="Сейчас" value={card ? 'Считает ваш компьютер' : 'Поды выключены'} words={card ? <>{world.jobAt(null)}<br />поды выключены, деньги не тратятся</> : <>{off || 'больше суток'}, деньги не тратятся<br />{own}</>} />}
-        <Cell label={night ? 'Потрачено за ночь' : 'Потрачено сегодня'} value={dollars(spent.cost)} words={night ? `с полуночи ${dollars(world.tellDay(today).cost)}` : `вчера ${dollars(before?.cost ?? 0)}`}>{spent.cost > 0 && <Hours period={period} slots={night ? 10 : 24} />}</Cell>
+        <Cell label={night ? 'Потрачено за ночь' : 'Потрачено сегодня'} value={dollars(spent.cost)} words={<>{night ? `с полуночи ${dollars(world.tellDay(today).cost)}` : `вчера ${dollars(before?.cost ?? 0)}`}{typeof balance === 'number' && <><br />на счету {dollars(cents(balance))}</>}</>}>{spent.cost > 0 && <Hours period={period} slots={night ? 10 : 24} />}</Cell>
         <Cell mark="note" label={night ? 'Простой за ночь' : 'Простой сегодня'} value={spent.cost > 0 ? idleShare(spent) : dollars(0)} words={[spent.cost > 0 && dollars(spent.idle), !night && before && before.cost > 0 && `вчера ${idleShare(before)}`].filter(Boolean).join(', ')}>{spent.cost > 0 && <Meter className="h-2" parts={[{ share: spent.idle / spent.cost, fill: 'bg-idle' }]} />}</Cell>
       </dl>
     </Card>
@@ -90,17 +91,17 @@ export function Figures ({ head }: { head: string }) {
 // for money or work being lost; the rest is told apart by its sign
 function Asked ({ need, name }: { need: Need, name: string | null }) {
   const { world } = usePage()
-  const chat = world.chatOf(name, need.send)
-  const Sign = need.bad ? OctagonAlert : need.send ? TriangleAlert : MessageCircleQuestion
+  const chat = need.to ?? world.chatOf(name, need.send)
+  const Sign = need.bad ? OctagonAlert : need.send || need.to ? TriangleAlert : MessageCircleQuestion
   const press = chat
-    ? <Button asChild variant="outline"><a href={chat}>{need.ask}</a></Button>
+    ? <Button asChild variant="outline"><a href={chat} {...need.to && { target: '_blank', rel: 'noreferrer' }}>{need.ask}</a></Button>
     : <CopyButton words={need.send ?? name!} label={need.send ? 'Скопировать сообщение' : 'Скопировать название чата'} />
   return (
     <li className="flex items-center gap-3 px-3.5 py-2.5 max-sm:flex-wrap max-sm:*:last:ml-7">
       <Sign aria-hidden className={cn('size-4 shrink-0 self-start mt-0.5', need.bad ? 'text-destructive' : 'text-foreground')} />
       <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-1.75rem)]">
         <p className="font-medium text-balance">{tied(need.head)}</p>
-        <p className="flex gap-x-3 text-muted-foreground max-sm:flex-col"><span className="truncate" title={name ?? undefined}>{name ?? 'Ни одна задача на нём не считала'}</span>{need.note && <span className="shrink-0">{tied(need.note)}</span>}</p>
+        <p className="flex gap-x-3 text-muted-foreground max-sm:flex-col">{!need.to && <span className="truncate" title={name ?? undefined}>{name ?? 'Ни одна задача на нём не считала'}</span>}{need.note && <span className="shrink-0">{tied(need.note)}</span>}</p>
       </div>
       {chat && need.send ? <Tooltip><TooltipTrigger asChild>{press}</TooltipTrigger><TooltipContent collisionPadding={8} side="bottom" className="block">Откроется чат, в поле уже будет: {quoted(tied(need.send))}</TooltipContent></Tooltip> : press}
     </li>

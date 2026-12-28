@@ -2,6 +2,7 @@
 // of them all, small enough to be held by a page and searched, and one day whole when it is opened.
 // A day is Moscow's, from midnight to midnight, and never changes once it is over.
 import { podsLog } from './pod_queue.mjs'
+import { billNow } from './queue_bill.mjs'
 import { DAY_MS, lifeTold, livesNow } from './queue_pods.mjs'
 import { readLog } from './turn.mjs'
 
@@ -21,12 +22,26 @@ function covered (spans) {
   return sum
 }
 
+// What the bill of a day holds past the pods known by their orders and commands (`stood`, their lives cut to the day): the
+// first pods stood before and after their commands, and nobody wrote when
+function unknownOf (day, stood) {
+  const known = new Set(stood.map(life => life.id))
+  const more = Object.entries(billNow().days[day] ?? {}).reduce((sum, [id, usd]) => known.has(id) ? sum : sum + usd, 0)
+  const guessed = stood.reduce((sum, life) => life.reckoned ? sum + (life.to - life.from) / 3600e3 * life.rate : sum, 0)
+  return Math.round(Math.max(0, more - guessed) * 100) / 100
+}
+export function unknownToday (now) {
+  const from = startOf(dayOf(now))
+  return unknownOf(dayOf(now), livesNow(now).map(lifeTold).filter(one => (one.to ?? now) > from).map(one => ({ ...one, from: Math.max(from, one.from), to: one.to ?? now })))
+}
+
 // Of every day that is over: whose commands ran and when the last ended, how long its pods and this machine's card computed
-// (`ms`, the card's part of it `own`), what the pods cost and how much of that they waited (`idle`). It changes with the day, and as threads get their names (`named`)
+// (`ms`, the card's part of it `own`), what the pods cost and how much of that they waited (`idle`), with what no pod is known for (`unknown`). It changes with
+// the day, with the bill, and as threads get their names (`named`)
 let index = { version: null, days: [] }
 export function daysNow (now, threadOf, named) {
   const today = dayOf(now)
-  const version = `${today.replaceAll('-', '')}.${named}`
+  const version = `${today.replaceAll('-', '')}.${named}.${billNow().at}`
   if (version === index.version) return index
   const days = new Map()
   const of = ms => { const day = dayOf(ms); if (!days.has(day)) days.set(day, { day, tasks: new Map(), pods: new Map(), spans: new Map(), stood: [] }); return days.get(day) }
@@ -53,9 +68,10 @@ export function daysNow (now, threadOf, named) {
   index = { version, days: [...days.values()].filter(one => one.day !== today).sort((a, b) => b.day.localeCompare(a.day))
     // Each pod in whole cents, as an opened day shows them, so the parts make the sum
     .map(({ pods, spans, stood, ...one }) => {
-      const cost = [...pods.values()].reduce((sum, cost) => sum + Math.round(cost * 100), 0) / 100
+      const unknown = unknownOf(one.day, stood)
+      const cost = ([...pods.values()].reduce((sum, cost) => sum + Math.round(cost * 100), 0) + Math.round(unknown * 100)) / 100
       const busy = stood.reduce((sum, life) => sum + covered((spans.get(life.name) ?? []).map(([from, to]) => [Math.max(from, life.from), Math.min(to, life.to)]).filter(([from, to]) => to > from)) / 3600e3 * life.rate, 0)
-      return { ...one, tasks: [...one.tasks], ms: [...spans.values()].reduce((sum, those) => sum + covered(those), 0), own: covered(spans.get('') ?? []), cost, idle: Math.max(0, cost - busy) }
+      return { ...one, tasks: [...one.tasks], ms: [...spans.values()].reduce((sum, those) => sum + covered(those), 0), own: covered(spans.get('') ?? []), cost, unknown, idle: Math.max(0, cost - busy) }
     }) }
   return index
 }
