@@ -32,7 +32,7 @@ import path from 'node:path'
 import net from 'node:net'
 import process from 'node:process'
 import { createServer } from 'node:http'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { findFilm } from './films.mjs'
 
@@ -77,25 +77,26 @@ function answers (port) {
   })
 }
 
-// A port is one starter's from the choice until its server answers: two worktrees that start at once found the same one
-// free, and one of them then opened the other's page. The claim of a process that is gone counts for nothing
-const claimOf = port => path.join(os.tmpdir(), `space-dev-port-${port}.claim`)
-function claim (port) {
+// A port, and a worktree, is one starter's from the choice until its server answers: two worktrees that start at once found
+// the same port free, and one then opened the other's page; two starts in one worktree left a server nobody knew. The
+// claim of a process that is gone counts for nothing
+const claimOf = what => path.join(os.tmpdir(), `space-dev-${String(what).replaceAll(/[^\w-]+/g, '_')}.claim`)
+function claim (what) {
   for (let tries = 0; tries < 2; tries++) {
     try {
-      fs.writeFileSync(claimOf(port), String(process.pid), { flag: 'wx' })
+      fs.writeFileSync(claimOf(what), String(process.pid), { flag: 'wx' })
       return true
     } catch {
       let holder = NaN
-      try { holder = Number(fs.readFileSync(claimOf(port), 'utf8')) } catch { /* let go just now */ }
+      try { holder = Number(fs.readFileSync(claimOf(what), 'utf8')) } catch { /* let go just now */ }
       // Made and not yet written, it is a living one's
       if (holder === 0 || alive(holder)) return false
-      fs.rmSync(claimOf(port), { force: true })
+      fs.rmSync(claimOf(what), { force: true })
     }
   }
   return false
 }
-const letGo = port => fs.rmSync(claimOf(port), { force: true })
+const letGo = what => fs.rmSync(claimOf(what), { force: true })
 
 // A port nothing answers on, claimed: its own from the last time, else the first that is free
 async function freePort (taken, own) {
@@ -150,10 +151,29 @@ async function show (address, label, by) {
 // serves a module older than the rest, such as a store without the settings its newer specs ask for, which throws and
 // leaves the page black. Without `fresh` (the screen playing an old show from master) a server that answers is reused
 export async function devServer (checkout = root, fresh = false) {
+  // Another start in this worktree ends first, and its server is then the one known
+  for (let tries = 0; !claim(checkout); tries++) {
+    if (tries > 160) throw new Error(`Another start of the dev server of ${checkout} has not ended in 40 s`)
+    await sleep(250)
+  }
+  try {
+    return await startServer(checkout, fresh)
+  } finally {
+    letGo(checkout)
+  }
+}
+
+const gitIn = (checkout, words) => spawnSync('git', words, { cwd: checkout, encoding: 'utf8', windowsHide: true })
+const headOf = checkout => gitIn(checkout, ['rev-parse', 'HEAD']).stdout?.trim() || undefined
+// The branch no longer holds the commit the server began at: a rebase wrote hundreds of files at once under it, and its page
+// then never came to the settings' rows
+const rebased = (checkout, head) => head !== undefined && gitIn(checkout, ['merge-base', '--is-ancestor', head, 'HEAD']).status === 1
+
+async function startServer (checkout, fresh) {
   const state = readState()
   const known = state.servers[checkout]
   if (known && alive(known.pid) && await answers(known.port)) {
-    if (!fresh) return known.port
+    if (!fresh && !rebased(checkout, known.head)) return known.port
     process.kill(known.pid)
     for (let tries = 0; tries < 40 && await answers(known.port); tries++) await sleep(250)
   }
@@ -161,12 +181,13 @@ export async function devServer (checkout = root, fresh = false) {
   const vite = path.join(checkout, 'node_modules', 'vite', 'bin', 'vite.js')
   if (!fs.existsSync(vite)) throw new Error(`No ${vite}: run pnpm install --offline --frozen-lockfile in this worktree first (CLAUDE.md, "Working here")`)
   const port = await freePort(taken, known?.port)
+  const head = headOf(checkout)
   try {
     const child = spawn(process.execPath, [vite, '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { cwd: checkout, detached: true, stdio: 'ignore', windowsHide: true })
     child.unref()
     if (!(await waitFor(port, 30))) throw new Error(`The dev server of ${checkout} did not come up on port ${port}`)
     const next = readState()
-    next.servers[checkout] = { port, pid: child.pid }
+    next.servers[checkout] = { port, pid: child.pid, head }
     writeState(next)
     return port
   } finally {

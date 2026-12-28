@@ -43,7 +43,7 @@
 // lies over the scene and follows it (the hints, the gizmo, a hole's handles), a film, a preset's still, a frame's cost.
 //
 // The page is this worktree's dev server (screen.mjs), started where none runs, and left running: the next call is faster,
-// and `node scripts/screen.mjs stop` ends it. --fresh starts it again, after a rebase or a change of tailwind.config.js.
+// and `node scripts/screen.mjs stop` ends it. --fresh starts it again, after a change of tailwind.config.js; after a rebase it does so itself.
 import { Buffer } from 'node:buffer'
 import fs from 'node:fs'
 import path from 'node:path'
