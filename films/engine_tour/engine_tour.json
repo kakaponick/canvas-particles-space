@@ -1,0 +1,1115 @@
+{
+ "size": "1080p",
+ "fps": 60,
+ "clips": [
+  {
+   "name": "Поток частиц",
+   "film": {
+    "duration": 10,
+    "warmup": 0,
+    "settings": {
+     "fieldEnabled": true,
+     "bloom": 1.2,
+     "bloomThreshold": 0.2,
+     "vignette": 0.3,
+     "starsBrightness": 2.5,
+     "blackHoleSize": 6,
+     "cameraYaw": 11,
+     "cameraPitch": -65,
+     "cameraZoom": 1,
+     "cameraMoveIn": 5.933,
+     "cameraFloat": 0,
+     "numParticles": 60000
+    },
+    "tracks": {
+     "cameraYaw": [
+      [
+       0,
+       11
+      ],
+      [
+       10,
+       60,
+       "linear"
+      ]
+     ]
+    },
+    "captions": [
+     {
+      "text": "Материя считается отдельно от картинки",
+      "from": 0.4,
+      "to": 5.4,
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     }
+    ]
+   }
+  },
+  {
+   "name": "Скорость камеры",
+   "film": {
+    "duration": 10,
+    "warmup": 0,
+    "settings": {
+     "fieldEnabled": false,
+     "bloom": 1.2,
+     "bloomThreshold": 0.2,
+     "vignette": 0.3,
+     "starsBrightness": 4,
+     "blackHoleSize": 5,
+     "cameraYaw": 11,
+     "cameraPitch": -8,
+     "cameraZoom": 1,
+     "cameraMoveIn": 1.78,
+     "cameraFloat": 0,
+     "starDensity": 0.4,
+     "nebula": 0.6,
+     "nebulaSize": 22,
+     "cameraOwnSpeed": 1
+    },
+    "tracks": {
+     "cameraSpin": [
+      [
+       0,
+       0
+      ],
+      [
+       7,
+       45
+      ]
+     ]
+    },
+    "captions": [
+     {
+      "text": "Камера разгоняется вокруг дыры: небо сгущается впереди и синеет",
+      "from": 0.4,
+      "to": 5.4,
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     }
+    ]
+   }
+  },
+  {
+   "name": "Сосед кормит дыру",
+   "film": {
+    "duration": 10,
+    "warmup": 0,
+    "settings": {
+     "fieldEnabled": false,
+     "bloom": 1.2,
+     "bloomThreshold": 0.6,
+     "vignette": 0.3,
+     "starsBrightness": 2.5,
+     "blackHoleSize": 4,
+     "cameraYaw": 11,
+     "cameraPitch": -40,
+     "cameraZoom": 3,
+     "cameraMoveIn": -25.81,
+     "cameraFloat": 0,
+     "starSystem": "[{\"name\":\"Сосед\",\"face\":\"donor\",\"mass\":0.7,\"radius\":6,\"closest\":14,\"tilt\":60,\"phase\":-50,\"heat\":4100,\"light\":1}]",
+     "systemSpeed": 0.2,
+     "donorDisc": 1.3
+    },
+    "tracks": {},
+    "captions": [
+     {
+      "text": "Капля звезды, струя и диск. Сосед теперь строка списка тел",
+      "from": 0.4,
+      "to": 5.4,
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     }
+    ]
+   }
+  },
+  {
+   "name": "Солнце за дырой",
+   "film": {
+    "duration": 10,
+    "warmup": 0,
+    "settings": {
+     "fieldEnabled": false,
+     "bloom": 0.6,
+     "bloomThreshold": 0.2,
+     "vignette": 0.3,
+     "starsBrightness": 2.5,
+     "blackHoleSize": 5,
+     "cameraYaw": 60,
+     "cameraPitch": 20,
+     "cameraZoom": 3,
+     "cameraMoveIn": -24.92,
+     "cameraFloat": 0,
+     "starSystem": [
+      {
+       "name": "Солнце",
+       "face": "sun",
+       "mass": 0.02,
+       "radius": 2.6,
+       "closest": 6.5,
+       "tilt": 70,
+       "phase": -20,
+       "heat": 5772,
+       "light": 0.8
+      },
+      {
+       "name": "Планета",
+       "face": "planet",
+       "mass": 0,
+       "radius": 0.8,
+       "round": "Солнце",
+       "closest": 4.5,
+       "tilt": 80,
+       "phase": 80
+      }
+     ],
+     "sunTint": 1,
+     "sunActivity": 1,
+     "systemSpeed": 0.35
+    },
+    "tracks": {
+     "cameraYaw": [
+      [
+       0,
+       60
+      ],
+      [
+       10,
+       10,
+       "linear"
+      ]
+     ]
+    },
+    "captions": [
+     {
+      "text": "Дыра разрезает Солнце линзой, рядом идёт планета",
+      "from": 0.4,
+      "to": 5.4,
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     }
+    ]
+   }
+  },
+  {
+   "name": "Солнце в ультрафиолете",
+   "film": {
+    "duration": 8,
+    "warmup": 0,
+    "settings": {
+     "fieldEnabled": false,
+     "bloom": 0.6,
+     "bloomThreshold": 0.2,
+     "vignette": 0.3,
+     "starsBrightness": 2.5,
+     "blackHoleSize": 4,
+     "cameraYaw": 11,
+     "cameraPitch": -25,
+     "cameraZoom": 3,
+     "cameraMoveIn": -20.47,
+     "cameraFloat": 0,
+     "starSystem": [
+      {
+       "name": "Солнце",
+       "face": "sun",
+       "mass": 0.02,
+       "radius": 2.6,
+       "closest": 6.5,
+       "tilt": 70,
+       "phase": -20,
+       "heat": 5772,
+       "light": 0.8
+      },
+      {
+       "name": "Планета",
+       "face": "planet",
+       "mass": 0,
+       "radius": 0.8,
+       "round": "Солнце",
+       "closest": 4.5,
+       "tilt": 80,
+       "phase": 80
+      }
+     ],
+     "sunSeen": 1,
+     "sunActivity": 1,
+     "systemSpeed": 0.2
+    },
+    "tracks": {},
+    "captions": [
+     {
+      "text": "То же Солнце: петли и корона",
+      "from": 0.4,
+      "to": 5.4,
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     }
+    ]
+   }
+  },
+  {
+   "name": "Затмение",
+   "film": {
+    "duration": 8,
+    "warmup": 0,
+    "preset": "Eclipse",
+    "settings": {
+     "cameraFloat": 0
+    },
+    "tracks": {
+     "cameraZoom": [
+      [
+       0,
+       11.1
+      ],
+      [
+       8,
+       14
+      ]
+     ]
+    },
+    "captions": [
+     {
+      "text": "Луна закрыла Солнце: видна корона",
+      "from": 0.4,
+      "to": 5.4,
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     }
+    ]
+   }
+  },
+  {
+   "name": "Тень Луны на Земле",
+   "from": 7,
+   "to": 15,
+   "film": {
+    "duration": 46,
+    "warmup": 0,
+    "settings": {
+     "fieldEnabled": false,
+     "lensingEnabled": false,
+     "ringEnabled": false,
+     "blackHoleSize": 0,
+     "starsBrightness": 0,
+     "cameraYaw": 0,
+     "cameraPitch": 0,
+     "cameraFloat": 0,
+     "starDensity": 0,
+     "filmKnee": 0.99,
+     "starSystem": [
+      {
+       "name": "Earth",
+       "face": "earth",
+       "mass": 1.44687375e-10,
+       "radius": 0.04
+      },
+      {
+       "name": "Moon",
+       "mass": 1.77965472e-12,
+       "radius": 0.0109081777,
+       "closest": 2.41343588,
+       "tilt": 69.03,
+       "phase": -109.818949,
+       "color": "#9a9590"
+      },
+      {
+       "name": "Sun",
+       "face": "sun",
+       "mass": 0.0000481730828,
+       "radius": 4.36791712,
+       "closest": 939.242635,
+       "tilt": 69.31,
+       "phase": -108.90182,
+       "heat": 5772
+      }
+     ],
+     "earthPlace": 0,
+     "earthLatitude": 0,
+     "earthLongitude": -60,
+     "earthHeight": 400,
+     "earthLens": 62,
+     "earthDown": 4,
+     "earthHeading": 135,
+     "earthSunAt": 158,
+     "earthSunUp": 83.1,
+     "earthTime": 100,
+     "earthStretch": 0,
+     "earthNight": 0.004,
+     "earthExposure": 0.55,
+     "earthContrast": 1.2,
+     "earthColor": 1,
+     "earthClear": 0.9,
+     "earthFalloff": 0,
+     "earthCourse": 45
+    },
+    "captions": [
+     {
+      "text": "Полёт на высоте 400 км, время в 100 раз быстрее",
+      "from": 7.4,
+      "to": 12.4,
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     }
+    ]
+   }
+  },
+  {
+   "name": "Солнце заходит за Землю",
+   "from": 25.5,
+   "to": 33,
+   "film": {
+    "duration": 46,
+    "warmup": 0,
+    "settings": {
+     "fieldEnabled": false,
+     "lensingEnabled": false,
+     "ringEnabled": false,
+     "blackHoleSize": 0,
+     "starsBrightness": 0,
+     "cameraYaw": 0,
+     "cameraPitch": 0,
+     "cameraFloat": 0,
+     "starDensity": 0,
+     "filmKnee": 0.99,
+     "starSystem": [
+      {
+       "name": "Earth",
+       "face": "earth",
+       "mass": 1.44687375e-10,
+       "radius": 0.04
+      },
+      {
+       "name": "Moon",
+       "mass": 1.77965472e-12,
+       "radius": 0.0109081777,
+       "closest": 2.41343588,
+       "tilt": 69.03,
+       "phase": -109.818949,
+       "color": "#9a9590"
+      },
+      {
+       "name": "Sun",
+       "face": "sun",
+       "mass": 0.0000481730828,
+       "radius": 4.36791712,
+       "closest": 939.242635,
+       "tilt": 69.31,
+       "phase": -108.90182,
+       "heat": 5772
+      }
+     ],
+     "earthPlace": 0,
+     "earthLatitude": 0,
+     "earthLongitude": -60,
+     "earthHeight": 400,
+     "earthLens": 62,
+     "earthDown": 4,
+     "earthHeading": 135,
+     "earthSunAt": 158,
+     "earthSunUp": 83.1,
+     "earthTime": 100,
+     "earthStretch": 0,
+     "earthNight": 0.004,
+     "earthExposure": 0.55,
+     "earthContrast": 1.2,
+     "earthColor": 1,
+     "earthClear": 0.9,
+     "earthFalloff": 0,
+     "earthCourse": 45
+    },
+    "captions": [
+     {
+      "text": "Солнце краснеет в воздухе и уходит за край",
+      "from": 25.9,
+      "to": 30.9,
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     }
+    ]
+   }
+  },
+  {
+   "name": "Земля рядом с дырой",
+   "film": {
+    "duration": 10,
+    "warmup": 0,
+    "settings": {
+     "fieldEnabled": false,
+     "bloom": 0.8,
+     "bloomThreshold": 0.2,
+     "vignette": 0.3,
+     "starsBrightness": 2.5,
+     "blackHoleSize": 4,
+     "cameraYaw": 11,
+     "cameraPitch": -20,
+     "cameraZoom": 3,
+     "cameraMoveIn": -25.81,
+     "cameraFloat": 0,
+     "starSystem": [
+      {
+       "name": "Земля",
+       "face": "earth",
+       "mass": 0.002,
+       "radius": 3,
+       "closest": 6.5,
+       "tilt": 75,
+       "phase": 20
+      },
+      {
+       "name": "Луна",
+       "mass": 0,
+       "radius": 0.7,
+       "round": "Земля",
+       "closest": 5,
+       "tilt": 80,
+       "phase": 60,
+       "color": "#a8a49c"
+      }
+     ],
+     "earthFlight": 0,
+     "systemSpeed": 0.15
+    },
+    "tracks": {
+     "cameraYaw": [
+      [
+       0,
+       11
+      ],
+      [
+       10,
+       -30,
+       "linear"
+      ]
+     ]
+    },
+    "captions": [
+     {
+      "text": "Настоящая Земля и Луна на орбите вокруг дыры",
+      "from": 0.4,
+      "to": 5.4,
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     }
+    ]
+   }
+  },
+  {
+   "name": "Пульсар",
+   "film": {
+    "duration": 8,
+    "warmup": 0,
+    "settings": {
+     "fieldEnabled": false,
+     "bloom": 1.2,
+     "bloomThreshold": 0.2,
+     "vignette": 0.3,
+     "starsBrightness": 1.5,
+     "blackHoleSize": 5,
+     "cameraYaw": 11,
+     "cameraPitch": -20,
+     "cameraZoom": 1,
+     "cameraMoveIn": 5.34,
+     "cameraFloat": 0,
+     "starSystem": [
+      {
+       "name": "Звезда",
+       "face": "neutron",
+       "stead": "main",
+       "radius": 1.35
+      }
+     ],
+     "neutronCaps": 3,
+     "neutronTilt": 45,
+     "neutronTurn": 0.2,
+     "neutronPeriod": 0.5,
+     "neutronBeam": 0.8
+    },
+    "tracks": {},
+    "captions": [
+     {
+      "text": "Нейтронная звезда на месте дыры и её лучи",
+      "from": 0.4,
+      "to": 5.4,
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     }
+    ]
+   }
+  },
+  {
+   "name": "Магнетар",
+   "film": {
+    "duration": 8,
+    "warmup": 0,
+    "preset": "Magnetar",
+    "settings": {
+     "cameraFloat": 0
+    },
+    "tracks": {
+     "cameraYaw": [
+      [
+       0,
+       0
+      ],
+      [
+       8,
+       40,
+       "linear"
+      ]
+     ]
+    },
+    "captions": [
+     {
+      "text": "Магнитные петли над звездой",
+      "from": 0.4,
+      "to": 5.4,
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     }
+    ]
+   }
+  },
+  {
+   "name": "Две дыры гнут небо",
+   "film": {
+    "duration": 10,
+    "warmup": 0,
+    "settings": {
+     "fieldEnabled": false,
+     "bloom": 1.2,
+     "bloomThreshold": 0.2,
+     "vignette": 0.3,
+     "starsBrightness": 2.5,
+     "blackHoleSize": 5,
+     "cameraYaw": 11,
+     "cameraPitch": -10,
+     "cameraZoom": 1,
+     "cameraMoveIn": 7.12,
+     "cameraFloat": 0,
+     "companionSize": 0.8,
+     "companionDistance": 4,
+     "companionTilt": 55,
+     "companionPhase": 20,
+     "gridSky": 0.7,
+     "gridSkySphere": 1,
+     "gridSkyPull": 20
+    },
+    "tracks": {
+     "companionDistance": [
+      [
+       0,
+       6
+      ],
+      [
+       10,
+       2.6
+      ]
+     ]
+    },
+    "captions": [
+     {
+      "text": "Свет идёт через поле сразу обеих: сетка и тени изгибаются",
+      "from": 0.4,
+      "to": 5.4,
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     }
+    ]
+   }
+  },
+  {
+   "name": "Слияние",
+   "film": {
+    "duration": 11,
+    "warmup": 0,
+    "settings": {
+     "fieldEnabled": false,
+     "bloom": 1.2,
+     "bloomThreshold": 0.2,
+     "vignette": 0.3,
+     "starsBrightness": 2.5,
+     "blackHoleSize": 5,
+     "cameraYaw": 11,
+     "cameraPitch": -55,
+     "cameraZoom": 1,
+     "cameraMoveIn": 5.34,
+     "cameraFloat": 0,
+     "companionSize": 0.8,
+     "companionDistance": 3.4,
+     "companionInspiral": 2.5,
+     "companionWaves": 13,
+     "ringdownAmplitude": 0.1,
+     "gridSheet": 0.6,
+     "gridCell": 3
+    },
+    "tracks": {},
+    "captions": [
+     {
+      "text": "Пара сближается своими волнами",
+      "from": 0.4,
+      "to": {
+       "event": "merger",
+       "after": -0.3
+      },
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     },
+     {
+      "text": "Слились",
+      "from": {
+       "event": "merger",
+       "after": 0.2
+      },
+      "to": {
+       "event": "merger",
+       "after": 3
+      },
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     }
+    ]
+   }
+  },
+  {
+   "name": "Эхо вспышки у пары",
+   "film": {
+    "duration": 10,
+    "warmup": 0,
+    "settings": {
+     "fieldEnabled": false,
+     "bloom": 1.2,
+     "bloomThreshold": 0.2,
+     "vignette": 0.3,
+     "starsBrightness": 2,
+     "blackHoleSize": 4,
+     "cameraYaw": 11,
+     "cameraPitch": -20,
+     "cameraZoom": 1,
+     "cameraMoveIn": 11.57,
+     "cameraFloat": 0,
+     "companionSize": 0.8,
+     "companionDistance": 3,
+     "companionTilt": 55,
+     "glarePeak": 0,
+     "lightPower": 0,
+     "dustShock": 0,
+     "waveRefraction": 0,
+     "burstPeak": 0,
+     "cameraKick": 0,
+     "shakeAmount": 0,
+     "echoPower": 10.3,
+     "echoPowerDecay": 60,
+     "echoDecay": 0.104,
+     "echoSwellMin": 0.005,
+     "echoFloor": 0,
+     "echoReach": 0.5,
+     "echoTintEase": 0.55,
+     "colorLight": "#dfe8cc",
+     "colorDust": "#d8642c",
+     "dustVolume": 1,
+     "dustSeed": 63,
+     "dustShell": 0.33,
+     "dustShellDepth": 0.78,
+     "lightCrossTime": 18,
+     "matterSpeed": 0.02
+    },
+    "tracks": {
+     "blast": [
+      [
+       0,
+       1.5
+      ],
+      [
+       10,
+       6,
+       "linear"
+      ]
+     ]
+    },
+    "captions": [
+     {
+      "text": "Свет вспышки ложится на пыль дугами вокруг обеих теней",
+      "from": 0.4,
+      "to": 5.4,
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     }
+    ]
+   }
+  },
+  {
+   "name": "Сверхновая в галактике",
+   "film": {
+    "duration": 10,
+    "warmup": 0,
+    "settings": {
+     "fieldEnabled": false,
+     "bloom": 1.2,
+     "bloomThreshold": 0.2,
+     "vignette": 0.3,
+     "starsBrightness": 2.5,
+     "blackHoleSize": 1.5,
+     "cameraYaw": 11,
+     "cameraPitch": -35,
+     "cameraZoom": 1,
+     "cameraMoveIn": 20.173,
+     "cameraFloat": 0,
+     "glarePeak": 0,
+     "lightPower": 0,
+     "dustShock": 0,
+     "waveRefraction": 0,
+     "burstPeak": 0,
+     "cameraKick": 0,
+     "shakeAmount": 0,
+     "echoPower": 0,
+     "star": 1,
+     "supernova": 1,
+     "starRadiusStart": 0.12,
+     "starRadiusGrowth": 0,
+     "supernovaSize": 0.45,
+     "galaxy": 0.9,
+     "galaxySize": 40,
+     "lensingFormed": 0.3
+    },
+    "tracks": {
+     "blast": [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0,
+       "linear"
+      ],
+      [
+       10,
+       3.4,
+       "linear"
+      ]
+     ]
+    },
+    "captions": [
+     {
+      "text": "Галактика, дыра и взрыв стоят в одном кадре",
+      "from": 0.4,
+      "to": 5.4,
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     }
+    ]
+   }
+  },
+  {
+   "name": "Осколки через века",
+   "film": {
+    "duration": 9,
+    "warmup": 0,
+    "settings": {
+     "fieldEnabled": false,
+     "bloom": 1.2,
+     "bloomThreshold": 0.2,
+     "vignette": 0.3,
+     "starsBrightness": 2.5,
+     "blackHoleSize": 2,
+     "cameraYaw": 11,
+     "cameraPitch": -12,
+     "cameraZoom": 1,
+     "cameraMoveIn": 19.58,
+     "cameraFloat": 0,
+     "glarePeak": 0,
+     "lightPower": 0,
+     "dustShock": 0,
+     "waveRefraction": 0,
+     "burstPeak": 0,
+     "cameraKick": 0,
+     "shakeAmount": 0,
+     "echoPower": 0,
+     "star": 1,
+     "supernova": 1,
+     "starRadiusStart": 0.12,
+     "starRadiusGrowth": 0,
+     "supernovaSize": 0.45,
+     "galaxy": 0.5,
+     "galaxySize": 40,
+     "lensingFormed": 0.3
+    },
+    "tracks": {
+     "blast": [
+      [
+       0,
+       9.5
+      ],
+      [
+       9,
+       11.3,
+       "linear"
+      ]
+     ]
+    },
+    "captions": [
+     {
+      "text": "Кружево осколков поверх галактики",
+      "from": 0.4,
+      "to": 5.4,
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     }
+    ]
+   }
+  },
+  {
+   "name": "Вторая камера",
+   "film": {
+    "duration": 10,
+    "warmup": 0,
+    "preset": "Merger",
+    "settings": {
+     "cameraFloat": 0,
+     "companionInspiral": 0
+    },
+    "tracks": {
+     "cameraYaw": [
+      [
+       0,
+       -8
+      ],
+      [
+       10,
+       10
+      ]
+     ],
+     "cameraPitch": [
+      [
+       0,
+       72
+      ],
+      [
+       10,
+       62
+      ]
+     ]
+    },
+    "captions": [
+     {
+      "text": "Та же пара сбоку и сверху",
+      "from": 0.4,
+      "to": 5.4,
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     }
+    ],
+    "inset": {
+     "at": [
+      0.8,
+      0.26
+     ],
+     "size": [
+      0.34,
+      0.42
+     ],
+     "settings": {
+      "cameraPitch": 0,
+      "cameraYaw": 0,
+      "cameraZoom": 1.3
+     }
+    }
+   }
+  },
+  {
+   "name": "Масса дыры",
+   "film": {
+    "duration": 10,
+    "warmup": 0,
+    "settings": {
+     "fieldEnabled": true,
+     "bloom": 1.2,
+     "bloomThreshold": 0.2,
+     "vignette": 0.3,
+     "starsBrightness": 2.5,
+     "blackHoleSize": 8,
+     "cameraYaw": 11,
+     "cameraPitch": -60,
+     "cameraZoom": 1,
+     "cameraMoveIn": 2.225,
+     "cameraFloat": 0,
+     "numParticles": 40000
+    },
+    "tracks": {
+     "blackHoleMass": [
+      [
+       0,
+       10
+      ],
+      [
+       9,
+       6500000000
+      ]
+     ]
+    },
+    "captions": [
+     {
+      "text": "Масса: *{#{blackHoleMass:0,} солнц}\nРадиус тени: *{#{shadowKm:0,} км}",
+      "from": 0.2,
+      "to": 10,
+      "at": [
+       0.05,
+       0.12
+      ],
+      "anchor": "left",
+      "align": "left",
+      "font": "noto",
+      "size": 0.04,
+      "plate": "auto"
+     },
+     {
+      "text": "Картинка от массы не меняется, меняются только километры",
+      "from": 0.4,
+      "to": 5.4,
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     }
+    ]
+   }
+  },
+  {
+   "name": "Звезда на листе",
+   "film": {
+    "duration": 8,
+    "warmup": 0,
+    "preset": "Bent Light",
+    "settings": {
+     "cameraFloat": 0
+    },
+    "tracks": {
+     "cameraYaw": [
+      [
+       0,
+       -8
+      ],
+      [
+       8,
+       12,
+       "linear"
+      ]
+     ]
+    },
+    "captions": [
+     {
+      "text": "Луч света огибает звезду в широкой воронке",
+      "from": 0.4,
+      "to": 5.4,
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     }
+    ]
+   }
+  },
+  {
+   "name": "Почти скорость света",
+   "film": {
+    "duration": 10,
+    "warmup": 0,
+    "settings": {
+     "fieldEnabled": true,
+     "bloom": 1.2,
+     "bloomThreshold": 0.2,
+     "vignette": 0.3,
+     "starsBrightness": 3,
+     "cameraYaw": 0,
+     "cameraPitch": -4,
+     "cameraFloat": 0,
+     "blackHoleSize": 3,
+     "fieldOrbit": 0,
+     "numParticles": 24000,
+     "lightEnergy": 0.35
+    },
+    "tracks": {
+     "baseSpeed": [
+      [
+       0,
+       0.05
+      ],
+      [
+       9,
+       0.9
+      ]
+     ]
+    },
+    "captions": [
+     {
+      "text": "Полёт сквозь поток: небо стягивается вперёд",
+      "from": 0.4,
+      "to": 5.4,
+      "at": "bottom",
+      "font": "noto",
+      "size": 0.034,
+      "plate": "auto",
+      "width": 0.8
+     }
+    ]
+   }
+  }
+ ]
+}
