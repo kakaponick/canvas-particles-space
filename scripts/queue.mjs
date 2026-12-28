@@ -1,6 +1,6 @@
 // Who of the threads computes now, and on what: the rented pods (queue_pods.mjs), and this machine's own graphics card
-// (turn.mjs), as a page. It tells what each does, who waits and when each starts, what the pods cost, and day by day what
-// landed on master, whose it was and when it was computed (queue_days.mjs).
+// (turn.mjs), as a page. It tells what each does, who waits and when each starts, what the pods cost, and day by day
+// whose commands ran, when and for how much (queue_days.mjs).
 //
 //   node scripts/queue.mjs [--port 4790]     serves the page at http://127.0.0.1:<port>, which follows the queue
 //   node scripts/queue.mjs up               serves the page in the background, if it is not served yet, from the main
@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { inTurn, tickets as podTickets } from './pod_queue.mjs'
 import { page, pageStamp } from './queue_build.mjs'
-import { dayWhole, daysNow, landedAll } from './queue_days.mjs'
+import { dayWhole, daysNow } from './queue_days.mjs'
 import { DAY_MS, askPods, boot, pastSince, podsNow } from './queue_pods.mjs'
 import { threadsNow } from './queue_threads.mjs'
 import { LOGS, WHO, alive, readLog } from './turn.mjs'
@@ -98,12 +98,6 @@ function chainOf (pid) {
 
 const slashes = text => text.replaceAll('\\\\', '/').replaceAll('\\', '/').replace(/(^|[\s"'=(])\/([a-z])\//gi, (_, before, disk) => `${before}${disk.toUpperCase()}:/`).toLowerCase()
 let checkouts = []
-// Where a commit can be read by a press on it
-let commits = null
-execFile('git', ['remote', 'get-url', 'origin'], { cwd: here, windowsHide: true, timeout: 20000 }, (error, told) => {
-  const [, name] = /github\.com[/:](.+?)(?:\.git)?\s*$/.exec(error ? '' : told) ?? []
-  if (name) commits = `https://github.com/${name}/commit/`
-})
 let checkoutsAt = 0
 let main = null
 let readingCheckouts = null
@@ -226,27 +220,38 @@ function threadOf (session, folder) {
 }
 
 // What a job is done for, in its reader's words: a script's name is no answer
+const LAWS = 'Проверка законов физики'
+// The subjects of scripts/laws/ in the operator's words; one that is not here is told by its file
+const SUBJECTS = {
+  stars: 'звёзды', system: 'звёздная система', planet: 'планета', pair: 'пара чёрных дыр', pair_sight: 'вид пары чёрных дыр', pair_direct: 'свет у пары чёрных дыр', ringing: 'звон чёрной дыры', merger: 'слияние',
+  rays: 'лучи у чёрной дыры', kerr: 'свет у вращающейся дыры', kerr_matter: 'вещество у вращающейся дыры', light_front: 'свет на сетке', sheet_measure: 'сетка пространства', sheet_matter: 'вещество на сетке', sheet_light: 'свет на сетке у вращающейся дыры',
+  measure: 'числа сцены', mirrors: 'двойные записи формул', bodies: 'тела вместо чёрной дыры', heat: 'тепловой свет', field: 'магнитное поле', gates: 'варианты расчёта', birth: 'рождение частиц', flight: 'полёт', blast: 'взрыв', supernova: 'сверхновая',
+  donor: 'звезда-сосед', sun: 'Солнце', earth: 'Земля', centre: 'центр сцены', light: 'свет частиц', motion: 'камера в движении', ends: 'пределы настроек', world: 'единицы сцены', waves: 'гравитационные волны', flows: 'потоки вещества',
+  echo: 'световое эхо взрыва', echo_first: 'первый свет взрыва', finish: 'обработка кадра', sky: 'небо', nebula: 'туманность', galaxy: 'галактика', star_cluster: 'звёздное скопление', galaxies_meet: 'встреча галактик', fall: 'падающая камера', picture: 'числа кадра',
+  air: 'воздух Земли', sea: 'море', clouds: 'облака', photo: 'фотография на глобусе', film: 'фильм', film_events: 'события фильма', film_edit: 'правка фильма', film_programs: 'шейдеры фильма', film_parts: 'фильм по частям', resume: 'рендер после обрыва',
+  second_view: 'вторая камера', setup: 'сохранённые настройки', deck: 'панели'
+}
 const NAMES = [
   [/^the presets' stills|preset_stills/, 'Картинки для пресетов'], [/film_stills/, 'Обложки роликов'],
-  [/^pnpm test|\blaws\.mjs/, 'Проверка законов'], [/_cases\.mjs/, 'Проверка самих проверок'],
+  [/^pnpm test|\blaws\.mjs/, LAWS], [/_cases\.mjs/, 'Тесты самих проверок'],
   [/^pnpm lint|\btsc\b|\blint\b|audit\.mjs/, 'Проверка кода'], [/^pnpm build|vite build/, 'Сборка страницы'],
-  [/shots\.mjs/, 'Кадры для сравнения'], [/photo_match\.mjs/, 'Подгонка под фотографию'],
-  [/pod_film\.mjs|parts_check\.mjs/, 'Ролик по частям'], [/resume_check\.mjs/, 'Проверка прерванного рендера'],
+  [/shots\.mjs/, 'Кадры для сравнения'], [/photo_match\.mjs/, 'Подгонка сцены под фотографию'],
+  [/pod_film\.mjs|parts_check\.mjs/, 'Ролик по частям'], [/resume_check\.mjs/, 'Проверка рендера после обрыва'],
   [/(^|\s)render($|\s)/, 'Рендер ролика'], [/preview($|\s)|stills?\b/, 'Пробные кадры'],
   [/gates\.mjs/, 'Проверка действия настроек'], [/lab\.mjs shaders/, 'Проверка шейдеров'],
   [/lab\.mjs mirrors/, 'Сверка формул на видеокарте'], [/lab\.mjs disc/, 'Проверка аккреционного диска'],
   [/lab\.mjs system/, 'Проверка звёздных систем'],
   [/step_pair\.mjs/, 'Сравнение движения частиц до и после правки'], [/bench\.\w+|globe_cost\.mjs|passes$/, 'Замер скорости кадра'],
-  [/lab\.mjs/, 'Проверка движения частиц'], [/measure\.mjs/, 'Замер картинки'],
+  [/lab\.mjs/, 'Проверка движения частиц'], [/measure\.mjs/, 'Замер чисел сцены'],
   [/fuzz\.mjs/, 'Проверка на случайных настройках'], [/light\.mjs/, 'Замер яркости'],
   [/warm_up\.mjs/, 'Подготовка пода'], [/^nvidia-smi\b/, 'Проверка видеокарты'], [/^(sed|patch)\b/, 'Изменение файла'], [/^(e?grep|rg)\b/, 'Поиск по файлам'], [/^(nproc|uname|hostname|node -v)\b/, 'Проверка пода'],
   [/^(true|sleep|echo)\b/, 'Проверка связи с подом'], [/^(ls|cat|mkdir|rm|df|free|ps|find|head|tail|du)\b/, 'Файлы на поде']
 ]
-const OWN = 'Свой скрипт агента'
+const OWN = 'Скрипт агента'
 // An agent's own script is told by its file, or a day's third would read alike
 const named = key => {
   const subject = /\blaws\.mjs\b.*\s--subject\s+([\w,-]+)/.exec(key)?.[1]
-  return subject ? `Проверка законов: ${subject.replaceAll(',', ', ')}` : NAMES.find(([pattern]) => pattern.test(key))?.[1] ?? (file => file ? `${/^python/.test(key) ? 'Расчёт' : 'Скрипт'} ${file}` : OWN)(/([\w.-]+\.(?:[cm]?js|sh|py))\b/.exec(key)?.[1])
+  return subject ? `${LAWS}: ${subject.split(',').map(one => SUBJECTS[one] ?? one).join(', ')}` : NAMES.find(([pattern]) => pattern.test(key))?.[1] ?? (file => file ? `${/^python/.test(key) ? 'Расчёт' : OWN} ${file}` : OWN)(/([\w.-]+\.(?:[cm]?js|sh|py))\b/.exec(key)?.[1])
 }
 
 const titleOf = (film, checkout) => {
@@ -306,7 +311,7 @@ const onTurn = one => ({ thread: threadOf(one.session, one.checkout), job: named
 // A day that is over, whole, as the page asks for it on opening
 export async function wholeDay (day) {
   await readCheckouts()
-  return dayWhole(day, Date.now(), threadOf, one => onPod(one.session, one.checkout, one.what.split(' ')), onTurn, here)
+  return dayWhole(day, Date.now(), one => onPod(one.session, one.checkout, one.what.split(' ')), onTurn)
 }
 
 const files = [fileURLToPath(import.meta.url), path.join(here, 'queue_build.mjs'), path.join(here, 'turn.mjs'), path.join(here, 'pod_queue.mjs'), path.join(here, 'queue_pods.mjs'), path.join(here, 'queue_days.mjs'), path.join(here, 'queue_threads.mjs'), path.join(here, 'pod_yes.mjs')]
@@ -425,8 +430,9 @@ async function lookNow (whole) {
     const thread = threadOf(id) ?? name
     if (agents[thread]?.status !== 'busy') agents[thread] = { ours, status, since, wrote }
   }
-  const { version, days } = daysNow(now, threadOf, here)
-  return { now, page: pageStamp(), boot, agents, landed: landedAll(threadOf, here).filter(one => one.at > now - DAY_MS), days: { version, all: days }, parents: Object.fromEntries(threadsNow(main?.path ?? '').parents), created: Object.fromEntries(threadsNow(main?.path ?? '').created), commits, machines, running: [...running ? [running] : [], ...onPods], unfetched, queue: [...queue, ...line] }
+  const { parents, created } = threadsNow(main?.path ?? '')
+  const { version, days } = daysNow(now, threadOf, [...created].length)
+  return { now, page: pageStamp(), boot, agents, days: { version, all: days }, parents: Object.fromEntries(parents), created: Object.fromEntries(created), machines, running: [...running ? [running] : [], ...onPods], unfetched, queue: [...queue, ...line] }
 }
 
 const minutes = seconds => seconds < 60 ? 'меньше минуты' : `${Math.round(seconds / 60)} мин`

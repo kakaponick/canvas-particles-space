@@ -69,21 +69,30 @@ hundred and keeps an eye on what is changed; done, the scene or the setting stan
 - Decided: «текущая оценка - 5/10» (28.12.2026), of the bar as it stood before. «фикси все находки» (28.12.2026), the counts
   from the preset among them.
 
-## The queue's page: who computes, on which pods (`src/queue`, built by `scripts/queue_build.mjs`)
+## The queue's page: a monitor of the pods, of this machine's card and of the work on them (`src/queue`, built by `scripts/queue_build.mjs`)
 
 The operator looks at it from beside a chat, a panel some 700 px wide, many times a day and once after a night's work, to
 see whether the tasks move, what the pods cost and whether one stands for nothing; done, it is read and left.
 
-- 28.12.2026, the fourth pass: a heading that is a fact with its sign, three cards of one row (a name, a dot with what it does,
-  its figures): the tasks at work with the threads they sent, the pods that are on, the history. What a night brought: 16
-  rows to open → 1, the operator's own task, its helpers under it. An earlier day, not told at all → 1 press; an edit by a
-  word → typed. Whatever is opened has one form: figures, edits, strips, commands, helpers.
+- 28.12.2026: which pod stands idle and until when, 1 press → none; this machine's card, not there → a row beside the pods; the
+  message for an agent, seen under a pointer alone → read under its task. A day in figures: edits → hours computed and dollars.
+- Its system: a state is said in the same words of a task, a pod and a command. Red needs the operator and stands over amber, amber
+  computes, white is a pod that stands and costs, a ring waits and costs nothing. Of now, what needs the operator comes
+  first, then an order that holds. An arrow stands right under its own task; elsewhere the row names the task. A task's name is
+  white, a helper's over commands grey; in the history the days alone are of medium weight. A figure of a period names it, a
+  time of another day its day. A count is of the lines it opens, or the line says how many times. A button changes its own
+  card, a choice of order its own list. An opened row sticks while none within it is open. What is cut short is whole in the
+  opened row.
+- Its words: a pod is named by what it is for (`placeOf`, `podIs`, `podAt` in `facts.ts`), the agents' own `landing` and
+  `shared` told in a message to an agent alone; a command by what it checks or draws (`NAMES`, `SUBJECTS` in
+  `scripts/queue.mjs`: a new subject of `scripts/laws/` gets its words there). What is asked of the operator begins with
+  where to send it, and the message stands in quotes.
 - Next: the chat of a task by a press on it, once T3 gives a thread an address a page can open.
-- Decided (28.12.2026): «сделай с нуля новый UI/UX»; «СИСТЕМАТИЗИРУЙ UI, ЭТО НЕЧИТАБЕЛЬНО, DISTILL»: what is added goes
-  into a row or under it; of the opened row, «вот это ты прям хорошо сделал»; of a heading "Работа идёт", «микрокопия
-  выглядит как ИИ слоп»: a heading tells a fact; «стили выглядят как plain html, используй shadcn»: its components and its
-  neutral theme, then «я хочу чтобы ты взял mira стили» and «примени все стили пресета» (preset b1D0dv72): its components as its command
-  writes them, with no colour, type or padding of the page's own over them (`src/queue/ui`, `queue.css`), not the shell's of
-  DESIGN.md; «я хочу по ховеру понимать, что делал отрезок на timeline»: a stretch tells whose it was, what ran and what came
-  of it; «использование badge статуса это антипаттерн,
-  используй для индикации цветную точку»: one dot (`dot.tsx`) beside plain words, the heading's too.
+- Decided (28.12.2026): «это монитор подов и локальной видеокарты и работ вокруг них», of the edits in master, «зачем они мне»: nothing
+  of commits stands here, and a task with no work on a pod or on the card has no row; «я не понимаю что такое landing»; «сделай с
+  нуля новый UI/UX»; «СИСТЕМАТИЗИРУЙ UI, ЭТО НЕЧИТАБЕЛЬНО, DISTILL»: what is added goes into a row or under it; of the opened row,
+  «вот это ты прям хорошо сделал»; «микрокопия заголовка выглядит как ии слоп»: a heading tells a fact; «я хочу чтобы ты взял mira
+  стили», «примени все стили пресета» (preset b1D0dv72): its components as its command writes them, with no colour, type or padding of
+  the page's own over them (`src/queue/ui`, `queue.css`), not the shell's of DESIGN.md; «я хочу по ховеру понимать что делал
+  отрезок на timeline»; «использование badge статуса это антипаттерн, используй для индикации цветную точку»: one dot
+  (`dot.tsx`) beside plain words, the heading's too.

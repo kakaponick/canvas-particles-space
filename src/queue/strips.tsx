@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react'
-import { type Job, type Landed, type Life, MOSCOW, type Span, brokenOf, dayOf, hhmm, lastOf, lengthOf, long } from './facts'
+import { type Job, type Life, MOSCOW, type Span, brokenOf, dayOf, hhmm, lastOf, lengthOf, long } from './facts'
 import { usePage } from './live'
 import { type Segment, Track } from './track'
 import { ChartLegendContent, ChartLegendItem } from './ui/chart'
@@ -13,9 +13,9 @@ const WIDTHS = ['w-20', 'w-14', 'w-14']
 export interface Line { name: string, lives: Life[], jobs: Job[], others?: Job[], words: string, idle?: string, cost?: string, head?: string, whole?: boolean, bare?: boolean, note?: string }
 
 // When each computed, on one axis of time: a block is a command at work, a thin line a pod that waited. `wide` gives a line's
-// name a row of its own, for names that are titles. `all`: every command of the period, to tell what passed later, and `landed` every edit.
+// name a row of its own, for names that are titles. `all`: every command of the period, to tell what passed later.
 // `id`: the panel whose commands a press on a stretch shows
-export function Strips ({ id, lines, all, landed, from, to, wide = false }: Span & { id?: string, lines: Line[], all: Job[], landed: Landed[], wide?: boolean }) {
+export function Strips ({ id, lines, all, from, to, wide = false }: Span & { id?: string, lines: Line[], all: Job[], wide?: boolean }) {
   const { world, lost, kept } = usePage()
   const cut = id ? kept.stretch(id) : null
   const axis = useRef<HTMLDivElement>(null)
@@ -37,7 +37,7 @@ export function Strips ({ id, lines, all, landed, from, to, wide = false }: Span
   const at = (ms: number) => (Math.min(Math.max(ms, from), end) - from) / (end - from) * 100
   const step = (TICKS.find(minutes => minutes * MIN / (end - from) * room > 66) ?? 480) * MIN
   const ticks: number[] = []
-  for (let ms = Math.ceil((from + MOSCOW) / step) * step - MOSCOW; ms < end; ms += step) if (at(ms) / 100 * room > 64 && at(ms) / 100 * room < room - 64) ticks.push(ms)
+  for (let ms = Math.ceil((from + MOSCOW) / step) * step - MOSCOW; ms < end; ms += step) if (at(ms) / 100 * room > (dayOf(from) === dayOf(end - 1) ? 64 : 100) && at(ms) / 100 * room < room - 64) ticks.push(ms)
   const grid = wide ? 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-4' : 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 sm:grid-cols-[5.5rem_minmax(0,1fr)_auto]'
   // A day's pods tell their money too, each figure on its column
   const money = lines.some(one => one.cost)
@@ -52,7 +52,7 @@ export function Strips ({ id, lines, all, landed, from, to, wide = false }: Span
         {money ? <span className="col-span-2 flex justify-end gap-3 text-muted-foreground sm:col-span-1 sm:col-start-3 sm:row-start-1">{['Считал', 'Простой', 'Стоил'].map((one, at) => <span key={one} className={`text-right ${WIDTHS[at]}`}>{one}</span>)}</span>
           : !wide && <span className="hidden w-20 sm:col-start-3 sm:row-start-1 sm:block" />}
         <div ref={axis} className={`relative h-5 tabular-nums text-muted-foreground ${bars}`}>
-          <span className="absolute left-0">{hhmm(from)}</span>
+          <span className="absolute left-0">{dayOf(from) === dayOf(end - 1) ? '' : 'вчера '}{hhmm(from)}</span>
           {ticks.map(ms => <span key={ms} className="absolute -translate-x-1/2" style={{ left: `${at(ms)}%` }}>{hhmm(ms)}</span>)}
           <span className="absolute right-0">{live ? hhmm(world.now) : dayOf(end) !== dayOf(from) && hhmm(end) === '00:00' ? '24:00' : hhmm(end)}</span>
         </div>
@@ -79,7 +79,7 @@ export function Strips ({ id, lines, all, landed, from, to, wide = false }: Span
             <div className={grid}>
               <span className={`min-w-0 break-words ${money ? '' : 'text-muted-foreground'}`}>{name}{note && `, ${note}`}</span>
               <span className={`flex justify-end gap-3 tabular-nums ${wide ? '' : 'sm:col-start-3'}`}><span className={money ? `text-right text-muted-foreground ${WIDTHS[0]}` : wide ? '' : 'text-right sm:w-20'}>{words}</span>{money && <><span className={`text-right font-medium ${WIDTHS[1]}`}>{idle}</span><span className={`text-right text-muted-foreground ${WIDTHS[2]}`}>{cost}</span></>}</span>
-              <Track failures={jobs.filter(one => broken.has(one)).map(one => one.to!).sort((a, b) => a - b)} picked={cut && cut.machine === (jobs[0]?.machine ?? null) && cut.thread === (wide && !whole ? name : null) ? cut.from : null} onPick={id ? one => kept.cut(id, { machine: jobs[0].machine, thread: wide && !whole ? name : null, from: one.from, to: one.kind === 'now' ? null : one.to }) : undefined} all={all} landed={landed} segments={segments} lives={lives} jobs={jobs} others={others} name={name} told={told} from={from} to={end} className={bars} />
+              <Track failures={jobs.filter(one => broken.has(one)).map(one => one.to!).sort((a, b) => a - b)} picked={cut && cut.machine === (jobs[0]?.machine ?? null) && cut.thread === (wide && !whole ? name : null) ? cut.from : null} onPick={id ? one => kept.cut(id, { machine: jobs[0].machine, thread: wide && !whole ? name : null, from: one.from, to: one.kind === 'now' ? null : one.to }) : undefined} all={all} segments={segments} lives={lives} jobs={jobs} others={others} name={name} told={told} from={from} to={end} className={bars} />
             </div>
           </Fragment>
         )
@@ -89,7 +89,7 @@ export function Strips ({ id, lines, all, landed, from, to, wide = false }: Span
         {joined && <ChartLegendItem mark="mt-1 h-1 rounded-full bg-chart-1">считал с паузами</ChartLegendItem>}
         {lines.some(one => one.lives.length) && <ChartLegendItem mark="h-0.5 rounded-full bg-chart-2">{money ? 'простой: под включён, команд нет' : 'под включён'}</ChartLegendItem>}
         {!lost && lines.some(one => one.jobs.some(world.isGoing)) && <ChartLegendItem mark="bg-now">считает сейчас</ChartLegendItem>}
-        {lines.some(one => one.jobs.some(its => broken.has(its))) && <ChartLegendItem mark="size-1 rounded-full bg-destructive">не прошла команда</ChartLegendItem>}
+        {lines.some(one => one.jobs.some(its => broken.has(its))) && <ChartLegendItem mark="size-1 rounded-full bg-destructive">команда с ошибкой</ChartLegendItem>}
       </ChartLegendContent>
     </div>
   )
