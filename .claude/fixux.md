@@ -27,8 +27,8 @@ the picture stands there as it stood here, with as much interface as was meant.
 The operator, at a desktop monitor with a mouse, makes a setting go round by itself and watches the scene while setting how; done, the
 scene moves as meant, at the pace meant.
 
-- 28.12.2026: the other end of a swing set, blind behind a scene that moved on (69° set, 9° to 52° drawn) → the scene stands at the end while the
-  hand sets it. The start changed with the editor open, 3 actions (it closed) → 1. A circle the other way, a word to work out → Up or Down.
+- 28.12.2026: the other end of a swing set, blind behind a scene that moved on (67° set, 9° to 52° drawn) → the scene stands at the end while the
+  hand sets it. The start changed with the editor open, 2 actions (it closed) → 1. A circle the other way, a word to work out → Up or Down.
   The editor 128 px tall over five rows → 92 px over three and a half.
 - Next: a loop drawn by one gesture on the axis, from its start to its other end, the hand's own time its round.
 - Decided: «тут референсы не нужны» (28.12.2026), of this editor: it is built by the page's own rows.
