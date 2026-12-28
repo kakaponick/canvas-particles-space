@@ -101,7 +101,8 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   reads is a chunk too (the magnetosphere's, the remnant's, the merger's phases: `*_load.ts`; a
   planet's map, a picture, is read so), fetched when the effect is first shown and handed to the scene, which never stalls on one and
   says what the effect does before it comes; a film's render reads it before its first frame.
-- **Opening Settings builds nothing.** `SettingsBody` is built once with the page, before the first frame,
+- **Opening Settings builds nothing.** `SettingsBody` is built once with the page, after its first paint and in slices
+  (`startTransition` in `workspace.tsx`), so the bar stands while its nine hundred rows come; at once where a card stands;
   each category into a detached element of its own that its card takes in (`deck/hosts.ts`; a long task while
   the scene runs makes the next frame jump). The browser builds what it draws a kind of thing with the first
   time it draws one, and the scene's frames wait for it: a row is drawn with nothing a card's first draw
@@ -236,7 +237,11 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   - Programs are handed to the driver together and asked about only after (`startProgram`, then
     `finishProgram`, in `gl_program.ts`). The page makes the renderer once the driver is done (`scene.ready()`,
     `rendererProgramsDone`), live meanwhile, its line counting them (`programsCount`); so does a context restored
-    (`restoreContext`, then the page's `awaitPrograms` again).
+    (`restoreContext`, then the page's `awaitPrograms` again). No program is asked about before the driver has taken
+    them all (`markSent`, `programsTaken`): an earlier question waits in the driver's queue, and the page with it.
+  - **What a scene needs worked out before its first frame is made off the page's thread**: the tables of the hole's
+    light by a worker started before React (`tables_aside.ts`), which `scene.ready()` waits for. `ready(true)`, and
+    Node, make them in place.
   - **What the driver has made outlives the browser**: a context asks for `KHR_parallel_shader_compile` in one place,
     `askCompiled`, once its first programs are linked, since Chrome keeps a program linked after that ask in its
     memory alone, not on the disk. A program started later is linked in a context beside first (`program_aside.ts`)

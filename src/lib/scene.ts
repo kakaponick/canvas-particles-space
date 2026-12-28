@@ -16,14 +16,14 @@ import {
 } from './camera_pose'
 import { LEAST_MARGIN } from './step_bounds'
 import { rayImageTable } from './ray_image'
-import { lightTimeTable } from './light_time'
+import { lightTimeComing, lightTimeTable } from './light_time'
 import { massCamera, massEinstein, layStead } from './hole_stead'
 import { starFrame, turnNeutron } from './star_surface'
 import { heatScale, layFlightTint } from './shift_light'
 import { PAIR_ROW, layCameraClimb } from './pair_metric'
 import {
   copyFrameSettings, createParticleRenderer, dropRendererPrograms, filmProgramsTotal, rendererProgramsCount, rendererProgramsDone, rendererProgramsTotal, startRendererPrograms,
-  noVariants, startVariantsAhead, trailRate, variantsDone, variantsTotal, type CompositeCopy,
+  markSent, noVariants, programsTaken, startVariantsAhead, trailRate, variantsDone, variantsTotal, type CompositeCopy,
   type CompositeSettings, type FrameCopy, type FrameInput, type TitleCopy, type TitleSettings, type FilmPrograms, type ParticleRenderer, type RendererCopy,
   type RendererPrograms, type SecondDrawn, type VariantBuilds
 } from './particle_renderer'
@@ -1337,6 +1337,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     programs = startRendererPrograms(gl, firstGates)
     ownPrograms = rendererProgramsTotal(programs)
     startVariantsAhead(gl, ahead, settingsPrograms(from.settings, from.unsettled), firstGates)
+    markSent(gl, programs)
   }
   if (!later) handOver(input)
   let renderer: ParticleRenderer | null = null
@@ -1447,14 +1448,15 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // A lost context reports every program done and none linked: the restored context builds its own
     if (!programs || gl.isContextLost()) return false
     if (!wait && !rendererProgramsDone(gl, programs)) {
-      // While the driver compiles, nothing is drawn: Ray Image's table, some 28 ms of sums, and the light time's,
-      // some 85, are worked out in that wait (once a page, one a wait), not in the task that makes the renderer and
-      // draws the first frame
+      // While the driver compiles, nothing is drawn: the tables of the hole's light are worked out in that wait (once a
+      // page, one a wait), not in the task that makes the renderer, where no worker makes them (tables_aside.ts)
+      if (lightTimeComing()) return false
       if (!rayImageMade) rayImageTable()
       else lightTimeTable()
       rayImageMade = true
       return false
     }
+    if (!wait && lightTimeComing()) return false
     renderer = createParticleRenderer(gl, programs, ahead)
     programs = null
     clearAhead()
@@ -1477,6 +1479,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // (expect); 0 with none started or no context
   function unbuilt () {
     if (!programs || gl.isContextLost()) return 0
+    if (!programsTaken(gl, programs)) return ownPrograms + variantsTotal(ahead)
     const count = rendererProgramsCount(gl, programs)
     return count.total - count.done + variantsTotal(ahead) - variantsDone(gl, ahead)
   }
@@ -1735,7 +1738,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     programs: () => {
       const total = ownPrograms + (expected ? filmProgramsTotal(expected, firstGates) : 0)
       if (renderer) return { done: total - renderer.waiting(), total }
-      return { done: programs && !gl.isContextLost() ? rendererProgramsCount(gl, programs).done + variantsDone(gl, ahead) : 0, total }
+      return { done: programs && !gl.isContextLost() && programsTaken(gl, programs) ? rendererProgramsCount(gl, programs).done + variantsDone(gl, ahead) : 0, total }
     },
     pastSpan: () => renderer ? renderer.fieldPastSpan() : 0,
     settle,

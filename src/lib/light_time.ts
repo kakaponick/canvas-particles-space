@@ -624,14 +624,21 @@ const TABLE_FRONT = 1e-4
 export const MCVITTIE_LOST = 1e4
 
 let made: Float32Array | null = null
+let coming = false
+/** Says that another thread makes the table, or that it no longer does (tables_aside.ts) */
+export const expectLightTime = (from: boolean) => { coming = from }
+/** Whether the table is still on its way: a scene that can wait waits, and one that cannot makes its own */
+export const lightTimeComing = () => coming && made === null
+/** Takes the table as another thread made it, where none is made here yet */
+export const layLightTime = (table: Float32Array) => { made ??= table }
 
 /**
  * The card's table: LIGHT_TIME_COLUMNS points a row, of the far camera's sweep 0 to LIGHT_TIME_SWEEP,
  * LIGHT_TIME_CHANNELS numbers a point. First LIGHT_TIME_ROWS rows of sqrt(r_s / r) from 0 to 1 round a hole that does
- * not spin: the far camera's time less lightTimeForm (r_s / c), leavingCosine, and tiltSums (83 ms in Node without
- * these last two). Then as many rows for each spin of kerrTimeSpin: Kerr's far time from the point along its own ray in
+ * not spin: the far camera's time less lightTimeForm (r_s / c), leavingCosine, and tiltSums. Then as many rows for each spin of kerrTimeSpin: Kerr's far time from the point along its own ray in
  * the equator of that spin (kerrThrough) less kerrTimeForm, kerrCosine, and lambda times u; the middle block, spin 0,
- * is the still hole's with b times u. Worked out once, on first ask
+ * is the still hole's with b times u. Worked out once, on first ask: 1.15 s in Node, nearly all of it Kerr's blocks, so
+ * the page has a worker make it
  */
 export function lightTimeTable () {
   if (made) return made

@@ -1,5 +1,6 @@
-import { useEffect } from 'react'
+import { useEffect, startTransition, useState } from 'react'
 import { Eye } from 'lucide-react'
+import { NO_SCENE } from '../lib/no_scene'
 import SettingsBody from './settings_body'
 import { cn, isTextEntry } from '@/lib/utils'
 import { useNarrow } from '../hooks/use_narrow'
@@ -88,6 +89,12 @@ function ShowDeck () {
   )
 }
 
+// Whether the deck shows a card, whose rows it then needs
+function cardStands () {
+  const { open, peek, list } = useWorkspace.getState()
+  return open.length > 0 || peek !== null || list !== null
+}
+
 function Workspace () {
   const open = useWorkspace(state => state.open)
   const places = useWorkspace(state => state.places)
@@ -162,6 +169,14 @@ function Workspace () {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
+  // Every category's rows, some nine hundred, are built once and after the page's first paint, in slices the page goes on
+  // between: the bar stands while they come. A card that stands or is asked for meanwhile has them at once
+  const [built, setBuilt] = useState(() => NO_SCENE || cardStands())
+  useEffect(() => {
+    startTransition(() => setBuilt(true))
+    return useWorkspace.subscribe(() => { if (cardStands()) setBuilt(true) })
+  }, [])
+
   // What the browser builds the first time a part of the deck changes, paid as the page loads
   // (deck/hosts.ts), when it has nothing else to do
   useEffect(() => {
@@ -187,7 +202,7 @@ function Workspace () {
 
   return (
     <>
-      <SettingsBody />
+      {built && <SettingsBody />}
       <Tips />
       {away ? <ShowDeck /> : <Bar />}
       {/* The stage of a film is narrower than the window: what it leaves beside a stack is the film's black, not the

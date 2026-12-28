@@ -284,6 +284,8 @@ const SLOPE_DEEP = 1 - 1e-4
 const SLOPE_FRONT = 0.01
 
 let made: Float32Array | null = null
+/** Takes the table as another thread made it (tables_aside.ts), where none is made here yet */
+export const layRayImage = (table: Float32Array) => { made ??= table }
 
 /**
  * The table the card reads: the primary image's block, then the second's (RAY_IMAGE_ROWS rows in all), each

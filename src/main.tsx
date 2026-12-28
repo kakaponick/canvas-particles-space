@@ -1,4 +1,3 @@
-import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './app'
 import { startSettingsPersistence } from './store/settings_persistence'
@@ -8,8 +7,11 @@ import { startBenches } from './store/workspace_store'
 import { startPanelScroll } from './lib/panel_scroll'
 import { linkAsideBy } from './lib/gl_program'
 import { programAside } from './lib/program_aside'
+import { startTables } from './lib/tables_aside'
+import { NO_SCENE } from './lib/no_scene'
 import './index.css'
 
+if (!NO_SCENE) startTables()
 startSettingsPersistence()
 startBenches()
 startSettingHistory()
@@ -24,8 +26,4 @@ if (import.meta.env.DEV || new URLSearchParams(window.location.search).has('agen
   void import('./lib/scene_api').then(({ installSceneApi }) => installSceneApi())
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-)
+ReactDOM.createRoot(document.getElementById('root')!).render(<App />)

@@ -126,7 +126,7 @@ async function show (address, label, by) {
 // its port: Vite's watcher can miss files git rewrites in one go (a rebase, a checkout, a stash and its pop) and then
 // serves a module older than the rest, such as a store without the settings its newer specs ask for, which throws and
 // leaves the page black. Without `fresh` (the screen playing an old show from master) a server that answers is reused
-async function devServer (checkout = root, fresh = false) {
+export async function devServer (checkout = root, fresh = false) {
   const state = readState()
   const known = state.servers[checkout]
   if (known && alive(known.pid) && await answers(known.port)) {
@@ -450,25 +450,30 @@ function serve () {
   server.listen(SCREEN_PORT, '127.0.0.1')
 }
 
-const [command, ...words] = process.argv.slice(2)
-// --by "<who>" may stand anywhere after the command; the rest are the command's own words in order
-const byAt = words.indexOf('--by')
-const by = byAt >= 0 ? words[byAt + 1] : undefined
-const rest = byAt >= 0 ? words.filter((_, index) => index !== byAt && index !== byAt + 1) : words
-try {
-  if (command === 'serve') serve()
-  else if (command === 'live') await live(rest[0], rest[1], by)
-  else if (command === 'show') await show(rest[0], rest[1], by)
-  else if (command === 'dev') console.log(`The dev server of ${root} serves http://127.0.0.1:${await devServer(root, true)}/`)
-  else if (command === 'stop') stop()
-  else if (command === 'status') {
-    await ensureScreen()
-    console.log(JSON.stringify({ screen: `${SCREEN}/`, ...readState() }, null, 2))
-  } else {
-    console.log('node scripts/screen.mjs live <film> "<what>" --by "<who>" | show <address> "<what>" --by "<who>" | dev | stop | status')
+// Run as a program, not imported for its dev server (ui_page.mjs)
+async function obey () {
+  const [command, ...words] = process.argv.slice(2)
+  // --by "<who>" may stand anywhere after the command; the rest are the command's own words in order
+  const byAt = words.indexOf('--by')
+  const by = byAt >= 0 ? words[byAt + 1] : undefined
+  const rest = byAt >= 0 ? words.filter((_, index) => index !== byAt && index !== byAt + 1) : words
+  try {
+    if (command === 'serve') serve()
+    else if (command === 'live') await live(rest[0], rest[1], by)
+    else if (command === 'show') await show(rest[0], rest[1], by)
+    else if (command === 'dev') console.log(`The dev server of ${root} serves http://127.0.0.1:${await devServer(root, true)}/`)
+    else if (command === 'stop') stop()
+    else if (command === 'status') {
+      await ensureScreen()
+      console.log(JSON.stringify({ screen: `${SCREEN}/`, ...readState() }, null, 2))
+    } else {
+      console.log('node scripts/screen.mjs live <film> "<what>" --by "<who>" | show <address> "<what>" --by "<who>" | dev | stop | status')
+      process.exitCode = 1
+    }
+  } catch (error) {
+    console.error(error.message ?? error)
     process.exitCode = 1
   }
-} catch (error) {
-  console.error(error.message ?? error)
-  process.exitCode = 1
 }
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await obey()

@@ -112,6 +112,7 @@ Paths are under `src/components/` unless they begin with `src/`.
 
 ## Shots
 
+- the panels (the bar, a card, a menu, the palette), with nothing of the scene judged: `cd "<wt>" && node scripts/ui_page.mjs '<frames>'`, seconds a call, on this machine, no pod, no build; its head gives a frame's fields, the steps below are its own, the PNGs stand in `<wt>/scratch/shots/`. What follows is for a frame that shows the scene or a film
 - raise: — no database; a state is given inside shoot, in the slot of its kind, and every frame starts from an empty localStorage:
   - storage, in `<fixture>`: `{"deck-v1":{"open":["black-hole"],"places":{"black-hole":{"dock":"left"}}}}`, a card kept open and docked left; other localStorage keys go in the same object
   - address, in `<url>`: `?film=<folder of films/>&t=<s>`, a film; it plays on, so the frame lands about 7 s after `t`

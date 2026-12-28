@@ -1099,6 +1099,33 @@ export function startRendererPrograms (gl: WebGL2RenderingContext, stepGates = S
   }
 }
 
+// The mark behind each set of programs the driver has not taken yet: beside the set, whose every field is a program
+const marks = new WeakMap<RendererPrograms, WebGLSync>()
+
+/**
+ * Marks the end of what a scene hands the driver as it opens. Till the driver has taken it all, a question about one
+ * program waits in the same queue, and the page with it: the first ask held the page's opening for a second. The mark
+ * itself answers at once
+ */
+export function markSent (gl: WebGL2RenderingContext, programs: RendererPrograms) {
+  const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  if (mark) marks.set(programs, mark)
+  gl.flush()
+}
+
+/** Whether the driver has taken what it was handed (markSent), so that asking of a program does not wait */
+export function programsTaken (gl: WebGL2RenderingContext, programs: RendererPrograms) {
+  const mark = marks.get(programs)
+  if (!mark) return true
+  if (gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED) return false
+  dropMark(gl, programs)
+  return true
+}
+function dropMark (gl: WebGL2RenderingContext, programs: RendererPrograms) {
+  gl.deleteSync(marks.get(programs) ?? null)
+  marks.delete(programs)
+}
+
 // Every build of the renderer's programs, the composite first: it is by far the longest to compile, and the
 // others are done before it. Every one of them, so createParticleRenderer waits for none (the flows' scan,
 // lookup and cut were left out of the ask before 15.12.2026)
@@ -1111,6 +1138,7 @@ function rendererBuilds (programs: RendererPrograms) {
 // Whether the driver has finished every program, so createParticleRenderer will not wait. Without
 // KHR_parallel_shader_compile there is no asking, and it says yes: the renderer is then made at once
 export function rendererProgramsDone (gl: WebGL2RenderingContext, programs: RendererPrograms) {
+  if (!programsTaken(gl, programs)) return false
   const parallel = askCompiled(gl)
   if (!parallel) return true
   for (const build of rendererBuilds(programs)) {
@@ -1133,8 +1161,9 @@ export function filmProgramsTotal (programs: FilmPrograms, first: number) {
 // How many of the renderer's programs the driver has finished, and of how many, for the line the page shows
 // while it waits (scene_loading.tsx). Without KHR_parallel_shader_compile every one reads finished
 export function rendererProgramsCount (gl: WebGL2RenderingContext, programs: RendererPrograms) {
-  const parallel = askCompiled(gl)
   const builds = rendererBuilds(programs).filter((build): build is ProgramBuild => build !== null)
+  if (!programsTaken(gl, programs)) return { done: 0, total: builds.length }
+  const parallel = askCompiled(gl)
   const done = parallel ? builds.filter(build => programDone(gl, build, parallel)).length : builds.length
   return { done, total: builds.length }
 }
@@ -1174,6 +1203,7 @@ export function variantsDone (gl: WebGL2RenderingContext, ahead: VariantBuilds) 
 export function dropRendererPrograms (gl: WebGL2RenderingContext, programs: RendererPrograms, ahead: VariantBuilds) {
   const { field, shape, stepGates, ...own } = programs
   void stepGates
+  dropMark(gl, programs)
   for (const build of [...Object.values(own), ...Object.values(field), ...Object.values(shape), ...buildsOf(ahead)]) dropProgram(gl, build)
 }
 

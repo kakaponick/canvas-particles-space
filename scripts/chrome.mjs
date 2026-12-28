@@ -5,6 +5,8 @@
 //   const browser = await openBrowser()
 //   try { await browser.evaluate('1 + 1') } finally { await browser.close() }
 //
+// The page's panels, looked at and pressed: ui_page.mjs, which builds on this and draws no scene.
+//
 // On the operator's machine it opens for what `draws` nothing alone (lab.mjs hlsl): every program a page links there is
 // compiled by Direct3D's compiler on the processor, ten cores for minutes, in each new profile again.
 //
@@ -55,6 +57,12 @@ export function findBrowser () {
   return found
 }
 
+// What a new profile does beside the page: Windows' search for a proxy alone held the first request for a second
+const QUIET = ['--no-proxy-server', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-extensions', '--disable-default-apps', '--no-default-browser-check']
+
+// How the profiles of its browsers are named in the temporary folder
+const PROFILE = 'space-browser-'
+
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.md': 'text/markdown', '.png': 'image/png' }
 
 // Serves a build of the page on a free port of this machine; `server.address().port` is it
@@ -70,14 +78,45 @@ export function serve (folder) {
   return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)))
 }
 
+// Of a profile whose script was killed before it could close its browser (a `timeout` before it, a stopped command), some
+// 95 MB each, a few go at every close: 130 of them stood at 12 GB on this machine. One is taken for left only after
+// LEFT_AFTER_MS and once no browser holds it: Windows refuses to take the lock file of a running one away, elsewhere the
+// lock names its process
+const LEFT_AFTER_MS = 6 * 3600e3
+const SWEPT_AT_ONCE = 2
+function inUse (profile) {
+  try {
+    if (process.platform === 'win32') fs.rmSync(path.join(profile, 'lockfile'), { force: true })
+    else process.kill(Number(fs.readlinkSync(path.join(profile, 'SingletonLock')).split('-').pop()), 0)
+    return process.platform !== 'win32'
+  } catch {
+    return process.platform === 'win32'
+  }
+}
+function sweepProfiles () {
+  let swept = 0
+  for (const name of fs.readdirSync(os.tmpdir())) {
+    if (swept === SWEPT_AT_ONCE) return
+    if (!name.startsWith(PROFILE)) continue
+    const profile = path.join(os.tmpdir(), name)
+    try {
+      if (Date.now() - fs.statSync(profile).birthtimeMs < LEFT_AFTER_MS || inUse(profile)) continue
+      fs.rmSync(profile, { recursive: true, force: true })
+      swept++
+    } catch {
+      // Another script takes it away at this moment, or a file of it is held: the next close comes back to it
+    }
+  }
+}
+
 // Opens the browser on a blank page. `send` is a DevTools command; `evaluate` runs an expression in the
 // page, waits for a promise it gives and returns its value, and throws what the page threw; `close` ends
 // the browser and takes its profile away once it has let go of its files
 export async function openBrowser ({ flags = [], width = 1280, height = 720, draws = true } = {}) {
   if (draws) mayDraw()
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'space-browser-'))
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), PROFILE))
   const browser = spawn(findBrowser(), [
-    '--headless=new', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--ignore-gpu-blocklist', ...flags,
+    '--headless=new', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--ignore-gpu-blocklist', ...QUIET, ...flags,
     `--window-size=${width},${height}`, '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'
   ], { stdio: 'ignore' })
   const exited = new Promise(resolve => browser.once('exit', resolve))
@@ -93,6 +132,7 @@ export async function openBrowser ({ flags = [], width = 1280, height = 720, dra
     } catch {
       // Held by a process of the browser that has not gone yet
     }
+    sweepProfiles()
   }
   try {
     let port

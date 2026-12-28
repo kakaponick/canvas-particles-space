@@ -84,7 +84,9 @@ Cutting, briefing, proving and landing pieces is `pod-swarm`'s.
   4. ends its thread's needless jobs: on a pod by `pod.mjs stop <job>`, in line by killing them.
 - **An interface task is this machine's** (the operator, 27.12.2026): one that changes the panels, their words, an
   address or how the page is worked, and no law, shader or per-frame path. It rents nothing: `SPACE_HERE=operator`
-  before a command, `node scripts/land.mjs` too, runs it here.
+  before a command, `land.mjs` too, runs it here.
+- **In any task the panels are seen and pressed by `node scripts/ui_page.mjs`** (its head says how): here, in
+  seconds, with no scene behind them.
 - **Wait by the tool** (the operator, 26.12.2026; a hook holds it): a pod's command runs in the foreground, `pod.mjs
   wait` hears out one still at work, a notice tells a delegate's end. A delegate's jobs end before its turn does.
 - **What pods taught is `.claude/skills/pod-swarm/experience.md`** (the operator, 27.12.2026): read it before your
@@ -137,10 +139,9 @@ held back or reshaped by the films it redraws or counts them as its cost in a pl
 ## UX
 
 Every panel reads well at its defaults and still lets the user change layout and look; a UI change is judged
-by readability, compactness and clarity first. Before a change to a panel (the bar, a card, a menu, a slider,
-a hint, the palette, the presets, Changed, the Bench, the steps' history, the films panel), read `docs/ux.md`
-and the file its table names for the part; before one to how the scene is worked by hand or to what is drawn
-over it, `docs/ux_scene.md`.
+by readability, compactness and clarity first. Before a change to a panel (the bar, a card, a row, a hint,
+the palette, the Bench, undo, the films panel), read `docs/ux.md` and the file its table names for the part;
+before one to how the scene is worked by hand or to what is drawn over it, `docs/ux_scene.md`.
 
 ## Render performance
 
@@ -175,8 +176,6 @@ uniform, texture, program or per-particle value, `docs/render_adding.md` too. Ev
   every texture on its unit of `TEXTURE_UNITS`.
 - **Every GL resource is created inside `createParticleRenderer`**, so a restored context rebuilds it all.
 - **The page never waits for a shader.**
-- **The loop runs only while it is visible.**
-- **The renderer calls WebGL2 directly.**
 
 **The parts of the scene**: before a change to one, read the one file of `docs/scene/` that its row of
 `docs/scene.md`'s table names. A law a change settles is written there.
