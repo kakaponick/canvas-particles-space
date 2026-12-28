@@ -28,7 +28,7 @@ import { placeOf, soughtSetting } from '../controls/found_settings'
 import { MeasuredFps } from '../controls/frame_rate_control'
 import { PopMenu, type MenuItem } from '../controls/pop_menu'
 import { usePresetInUse } from '../../hooks/use_preset_in_use'
-import { CONTROLS_TITLE } from './cards'
+import { CONTROLS_TITLE, INTRO_TITLE } from './cards'
 import { COMMANDS, applyPresetSaid, presetChoices, stepBack, stepOn, toggleFullscreen, type Command } from './commands'
 import { bringFilms, openFound, soughtFilms, type FoundFilm } from './found_films'
 import { revealSetting, settingIndex, waitsFor, type Found } from './hosts'
@@ -877,6 +877,7 @@ function DeckMenu () {
       item('Bring your settings back'),
       // From here the card takes the focus, and gives it back to this menu's button, which has it as an item is taken
       item(CONTROLS_TITLE, { onSelect: () => toggleControls(document.activeElement as HTMLElement | null) }),
+      item(INTRO_TITLE),
       item('Hide the interface'),
       item('Show the Bench alone')
     ],

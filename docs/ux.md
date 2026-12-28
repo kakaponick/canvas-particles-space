@@ -129,6 +129,11 @@ A narrow screen is one under 48rem, 768 px at the usual text size: large text ma
   the value now, a press on which opens the editor, and on the axis a ring goes over a dashed stretch, both written to the elements
   as a frame is drawn. A hand that moves the camera takes what it moves from its loops (`takeFromLoops`), said, and Backspace brings
   them back. Playback's Loops row names them all, goes to each and stops them. A reset of a category or of all ends its rows' loops.
+- **What plays as the page opens is the viewer's** (`opening_store.ts`, the Intro card `deck/intro_card.tsx`, opened from the deck's menu,
+  the scene's menu and the palette): whether it plays at a load, its star, hole, ringing and words each by a switch, the words' text and
+  its pace, and Play or Skip now. `opening.ts` reads the choice every frame, so a switch acts on an opening that plays; a part left out
+  stands as the page's settings have it. Kept with the browser (`opening-v1`), in no preset, link or film; the opening every visitor
+  first gets is `films/opening` with `OPENING_FIRST`, its words off.
 - **The title is played by one press** (`title_run_store.ts`, `title_player.tsx`): Play in its card, or Play the title in the palette,
   runs the words in, lets them stand and takes them out in the ways In and Out set, over and over with Repeat on. As a loop does, a
   run lays its values over the settings and writes none; Play alone turns a title that is off on, a step of its own. With In at Lit

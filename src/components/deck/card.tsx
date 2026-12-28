@@ -7,7 +7,7 @@ import { useBenchName } from '../../hooks/use_bench_name'
 import { useChanges, useChangesFrom } from '../../hooks/use_changes'
 import { useViewport } from '../../hooks/use_viewport'
 import {
-  BENCH_CARD, CHANGED_CARD, CLEAR_SHARE, COLUMN_REM, CONTROLS_CARD, FILMS_CARD, FILMS_ROOM_REM, MOST_COLUMNS, MOTION_CARD, barPx, showDeck, useWorkspace, type CardId, type Carried, type SheetSize
+  BENCH_CARD, CHANGED_CARD, CLEAR_SHARE, COLUMN_REM, CONTROLS_CARD, FILMS_CARD, FILMS_ROOM_REM, INTRO_CARD, MOST_COLUMNS, MOTION_CARD, barPx, showDeck, useWorkspace, type CardId, type Carried, type SheetSize
 } from '../../store/workspace_store'
 import { PopMenu, type MenuItem } from '../controls/pop_menu'
 import Bench from './bench'
@@ -31,6 +31,7 @@ import { loadFilmsCard } from '../../lib/mode_chunks'
 // The list of the mouse, the keys and the hand's settings: a chunk of its own, fetched when first opened
 const loadControls = () => import('./controls_list')
 const loadMotion = () => import('./motion_card')
+const loadIntro = () => import('./intro_card')
 
 // How near an edge a carried card joins its stack, a header's press is a drag once it moves this far, and a
 // card's margin from the window's edges, CSS pixels
@@ -81,7 +82,7 @@ function CardCount ({ id, rolled }: { id: CardId, rolled: boolean }) {
   const count = useChanges(changes => changes.byCategory[id] ?? 0)
   const fromPreset = useChangesFrom(changes => id === CHANGED_CARD ? changes.total : 0)
   const pinned = useWorkspace(state => state.pinned.length)
-  if (id === CONTROLS_CARD || id === FILMS_CARD || id === MOTION_CARD) return null
+  if (id === CONTROLS_CARD || id === FILMS_CARD || id === MOTION_CARD || id === INTRO_CARD) return null
   // Open, a category's first line says the count beside its reset, the Changed card's does, and the bar
   // says the Bench's: said once
   const shown = rolled ? (id === BENCH_CARD ? pinned : id === CHANGED_CARD ? fromPreset : count) : 0
@@ -428,6 +429,7 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
   else if (id === BENCH_CARD) body = <Bench />
   else if (id === CONTROLS_CARD) body = <LatePart load={loadControls} loading="Loading the list of controls" what="The list of controls" />
   else if (id === MOTION_CARD) body = <LatePart load={loadMotion} loading="Loading the camera's motion" what="The camera's motion" />
+  else if (id === INTRO_CARD) body = <LatePart load={loadIntro} loading="Loading the intro" what="The intro" />
   else if (id === FILMS_CARD) body = <LatePart load={loadFilmsCard} loading="Loading the films" what="The library of films" />
   else body = <CategoryRows id={id} />
 

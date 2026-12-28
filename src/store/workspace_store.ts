@@ -26,8 +26,10 @@ export const CONTROLS_CARD = 'controls'
 export const FILMS_CARD = 'films'
 // What leads the camera round (deck/motion_card.tsx)
 export const MOTION_CARD = 'motion'
+// What plays as the page opens (deck/intro_card.tsx)
+export const INTRO_CARD = 'intro'
 /** Whether a card is one of the lists, which have a peek of their own */
-export const isListCard = (id: CardId) => id === CHANGED_CARD || id === BENCH_CARD || id === CONTROLS_CARD || id === FILMS_CARD || id === MOTION_CARD
+export const isListCard = (id: CardId) => id === CHANGED_CARD || id === BENCH_CARD || id === CONTROLS_CARD || id === FILMS_CARD || id === MOTION_CARD || id === INTRO_CARD
 
 // A kept card stands in the stack along the left or the right edge, or floats where it was put
 export type Dock = 'left' | 'right' | 'float'

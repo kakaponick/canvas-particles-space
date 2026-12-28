@@ -56,7 +56,8 @@ the on-screen speed of light, visible only where it strikes dust, which keeps gl
 (a light echo). The ejected matter follows more slowly and becomes the particle field. The core's light
 reddens away as it collapses, a black hole forms and rings down, its shadow wobbling as its horizon does, and
 then drifts to your cursor. The scene is yours after
-about 6 seconds; the afterglow fades for 25 more. With the system "reduce motion" setting the explosion, fronts and wobble are skipped and
+about 6 seconds; the afterglow fades for 25 more. Intro in the ⋯ menu turns it off, plays or skips it,
+and sets its parts, words and speed. With the system "reduce motion" setting the explosion, fronts and wobble are skipped and
 the scene fades in.
 
 ## Controls

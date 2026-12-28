@@ -59,6 +59,7 @@ import SceneLoading, { type ProgramsCount } from './controls/scene_loading'
 import { holdPreparing, startSceneLoad } from '../store/scene_loads_store'
 import { withSystemHeld } from '../store/system_hold'
 import { createLoopRunner, loopSeen, readLoops, withoutLoops } from '../lib/knob_loops'
+import { useOpeningChoice } from '../store/opening_store'
 import { createTitleRunner } from '../store/title_run_store'
 import { settingName } from '../lib/setting_names'
 
@@ -280,7 +281,7 @@ function ParticleCanvas () {
     }
     // The opening (opening.ts): the film films/opening over the page's own settings. With reduced motion
     // there is none, and the scene is there as it stands
-    const opening = createOpening()
+    const opening = createOpening(useOpeningChoice.getState)
     // The sliders a loop leads round (knob_loops.ts), laid over the page's own settings; the store holds where each starts
     const loopShares: Record<string, number> = {}
     const leadLoops = createLoopRunner<typeof initialState>(loopShares)
@@ -288,9 +289,10 @@ function ParticleCanvas () {
     const leadTitle = createTitleRunner<typeof initialState>()
     // Nor in development or on a page that plays a film inside its scene (?live=): the operator's screen
     // (scripts/screen.mjs) reloads the page on every save, and the opening would play each time. ?opening in
-    // the address brings it back, and so does window.space.opening.replay()
+    // the address brings it back, and so do window.space.opening.replay() and Play in the Intro card, whose switch says
+    // whether it plays at a load at all
     const address = new URLSearchParams(window.location.search)
-    if (motionQuery.matches || ((import.meta.env.DEV || address.has('live')) && !address.has('opening'))) opening.skip()
+    if (motionQuery.matches || !useOpeningChoice.getState().plays || ((import.meta.env.DEV || address.has('live')) && !address.has('opening'))) opening.skip()
     // Whether the field settles as it is shown (Settle Field First off), and whether it is to be made anew for that switch
     // moved, which the next frame of the loop does
     input.unsettled = !useParticleStore.getState().settleField

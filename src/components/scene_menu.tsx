@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { Anchor, ArrowDownToDot, ClipboardPaste, Copy, Crosshair, Eye, Focus, Keyboard, Link2, MapPin, MousePointer2, PanelTop, LogOut, Pause, Play, Repeat, RotateCcw, SlidersHorizontal } from 'lucide-react'
+import { Anchor, ArrowDownToDot, ClipboardPaste, Copy, Crosshair, Eye, Focus, Keyboard, Link2, MapPin, MousePointer2, PanelTop, LogOut, Pause, Play, Repeat, RotateCcw, SlidersHorizontal, Sparkle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { MENU, MENU_ITEM, MENU_KEYS } from '@/components/ui/looks'
 import { markUsed, sceneHand, useScenePointerStore, type ViewSide } from '../store/scene_pointer_store'
@@ -7,14 +7,14 @@ import { useParticleStore } from '../store/particle_store'
 import { activePresetOf, usePresetStore } from '../store/preset_store'
 import { askBody } from '../store/system_open'
 import { copySetupLink } from '../store/setup_share'
-import { MOTION_CARD, toggleControls, useWorkspace, type CardId } from '../store/workspace_store'
+import { INTRO_CARD, MOTION_CARD, toggleControls, useWorkspace, type CardId } from '../store/workspace_store'
 import { cameraAtHome } from '../lib/camera_keys'
 import { isDescending } from '../lib/descent_camera'
 import { bodyInStead } from '../lib/star_system'
 import { placeMoves, placedOf, steadOf, type Stead } from '../lib/stead_words'
 import { copyView, pasteView } from '../store/camera_motion_store'
 import { enterDescent, hasHole, leaveDescent, lookInDescent, playDescent, setFreeFall } from '../store/descent_hand'
-import { CONTROLS_TITLE, MOTION_TITLE } from './deck/cards'
+import { CONTROLS_TITLE, INTRO_TITLE, MOTION_TITLE } from './deck/cards'
 
 // Gap between the menu and the point it opens at, and the menu's margin from the window's edges
 const OFFSET = 4
@@ -226,7 +226,8 @@ function SceneMenu () {
       look,
       ...(away && !descending ? [{ label: 'Reset view', icon: <RotateCcw />, keys: 'Home', run: done(() => sceneHand.resetView?.()) }] : []),
       ...(descending ? [] : [{ label: paused ? 'Resume the motion' : 'Pause the motion', icon: paused ? <Play /> : <Pause />, run: done(() => useParticleStore.getState().togglePause()) },
-        { label: MOTION_TITLE, icon: <Repeat />, run: open(MOTION_CARD) }])
+        { label: MOTION_TITLE, icon: <Repeat />, run: open(MOTION_CARD) },
+        { label: INTRO_TITLE, icon: <Sparkle />, run: open(INTRO_CARD) }])
     ],
     [
       { label: 'Copy the view', icon: <Copy />, run: done(() => copyView()) },

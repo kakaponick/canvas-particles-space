@@ -3,6 +3,7 @@
 // the scene is handed a copy of the settings with the film's values written over them; the store, the panel and what
 // the browser has saved are never touched. Where a track comes back to its setting's default, the page lands it on its
 // own value instead, so a viewer who changed that setting gets theirs; at its end the film hands the scene back whole.
+// The viewer chooses what of it plays (OpeningChoice): a part left out stands as the page's own settings have it.
 import plan from 'virtual:opening'
 import { easeShare, trackValue, trackText, type FilmTrack } from './film_track'
 import { colorToCss } from './scene_color'
@@ -18,6 +19,34 @@ export interface OpeningPlan {
   // For each track, whether it comes back to its setting's default, where the page lands it on its own value
   lands: boolean[]
 }
+
+/** What of the opening plays, and how (opening_store.ts) */
+export interface OpeningChoice {
+  // At a load of the page; played by hand it plays whatever this says
+  plays: boolean
+  // The star that brightens and explodes, the hole that forms, its ringing, the words
+  star: boolean
+  hole: boolean
+  rings: boolean
+  words: boolean
+  text: string
+  // Times its own pace
+  pace: number
+}
+
+// The film's settings and tracks each part is
+const PARTS = {
+  star: ['star', 'blast', 'blastBirth'],
+  hole: ['blackHoleFormed', 'lensingFormed', 'ringFormed'],
+  rings: ['ringing']
+} as const
+
+// The seconds of the words: from the blast's start its light finds them (with no star they fade in), and they leave the way the title's
+// Out says, gone before the scene is the viewer's
+const WORDS = { from: 0.6, whole: 1.8, leave: 2.9, gone: 5.3 } as const
+const LIT_BY_THE_BLAST = 0
+const FADES_IN = 1
+const through = (time: number, from: number, to: number) => Math.min(Math.max((time - from) / (to - from), 0), 1)
 
 // What the agent API, and a film played on the page, do to the opening; the page's loop sets these while its scene is
 // up
@@ -39,12 +68,15 @@ export interface Opening {
   skip: () => void
 }
 
-export function createOpening (): Opening {
+/** `choice`: what the viewer has it do, read every frame */
+export function createOpening (choice: () => OpeningChoice): Opening {
   const film = plan as OpeningPlan
   // The settings the scene is handed while the opening plays: the page's, copied when they change, with the film's
   // start values over them
   const shown: Record<string, unknown> = {}
   let source: ParticleState | null = null
+  let chosen: OpeningChoice | null = null
+  let left: readonly string[] = []
   let time = 0
   let over = false
   // A colour track's last value and the text made of it, by track: a colour that stands still makes no new text each
@@ -54,19 +86,26 @@ export function createOpening (): Opening {
 
   function step (state: ParticleState, dt: number) {
     if (over) return state
-    time += dt
+    const now = choice()
+    if (now !== chosen) {
+      chosen = now
+      source = null
+      left = (['star', 'hole', 'rings'] as const).flatMap(part => now[part] ? [] : PARTS[part])
+    }
+    time += dt * now.pace
     if (time >= film.duration) {
       over = true
       return state
     }
     if (state !== source) {
       Object.assign(shown, state)
-      for (const key in film.settings) shown[key] = film.settings[key]
+      for (const key in film.settings) if (!left.includes(key)) shown[key] = film.settings[key]
       source = state
     }
     const own = state as unknown as Record<string, unknown>
     for (let index = 0; index < film.tracks.length; index++) {
       const track = film.tracks[index]
+      if (left.includes(track.key)) continue
       const last = track.times.length - 1
       let value: unknown = trackValue(track, time)
       if (track.words) value = trackText(track, time)
@@ -90,6 +129,11 @@ export function createOpening (): Opening {
       }
       shown[track.key] = value
     }
+    const worded = now.words && time < WORDS.gone
+    shown.title = !worded ? own.title : now.star ? 1 : through(time, WORDS.from, WORDS.whole)
+    shown.titleLeave = worded ? through(time, WORDS.leave, WORDS.gone) : own.titleLeave
+    shown.titleText = worded ? now.text : own.titleText
+    shown.titleEntrance = !worded ? own.titleEntrance : now.star ? LIT_BY_THE_BLAST : FADES_IN
     // The black hole waits where it rests until the scene is the viewer's
     shown.blackHoleFollowing = time >= film.ready && state.blackHoleFollowing
     return shown as unknown as ParticleState
