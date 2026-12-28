@@ -125,6 +125,16 @@ export default function bodies ({ law }, m) {
   // (run on stand_in.mjs)
   const STRAIGHT = { ...AT_REST, gridSky: 0.6, gridSkyPull: 1, gridSheet: 1 }
 
+  law('Under a star the sheet is a bowl as shallow at any Well Width as at 1, the star on its bottom, and under a world it is cut at the world\'s own rim', t => {
+    const wide = { ...STRAIGHT, gridWellWidth: 2.5 }
+    const under = settings => frameOf(m, settings).grid.star
+    const narrow = under({ ...STRAIGHT, gridWellWidth: 1, ...steadStar(m, 1.4) })
+    t.within('a star\'s rim, in throats, at Well Width 1', narrow, 1.4, 1e-6)
+    t.within('and at 2.5', under({ ...wide, ...steadStar(m, 1.4) }), narrow, 1e-12)
+    const world = { starSystem: m.star_system.starSystemText([{ name: 'Earth', face: 'planet', stead: 'main', radius: 5 }]) }
+    t.within('a world\'s, at 2.5, in that of 1', under({ ...wide, ...world }) / under({ ...STRAIGHT, gridWellWidth: 1, ...world }), 1 / 2.5, 1e-9)
+  })
+
   law('A planet of the list in the hole\'s stead has the hole\'s mass and a surface of its own: the lens, the grid\'s pull and the step\'s mass are the hole\'s, matter is taken at its Radius, and the sheet\'s lines are kept off its rim', t => {
     const planet = frameOf(m, { ...STRAIGHT, starSystem: m.star_system.starSystemText([{ name: 'Earth', face: 'planet', stead: 'main', radius: 1.5 }]) })
     const hole = frameOf(m, STRAIGHT)

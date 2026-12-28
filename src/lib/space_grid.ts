@@ -772,6 +772,7 @@ export interface SheetClocks {
 export interface SheetFlown {
   horizon: number
   planetAt: number
+  worldAt: number
   starSeen: number
   massShare: number
   kickedX: number
@@ -796,7 +797,7 @@ export function laySheetBeforeStep (
   record: SheetLaid
 ) {
   const { viewportWidth, viewportHeight, shortSide, state } = clocks
-  const { horizon, planetAt, starSeen, massShare, kickedX, kickedY, kickedZ, companionRadius } = flown
+  const { horizon, planetAt, worldAt, starSeen, massShare, kickedX, kickedY, kickedZ, companionRadius } = flown
   const { pivot } = camera
   const { holeScale } = sights
   // Before the step, since Particles on Sheet draws the particles on the sheet
@@ -806,9 +807,10 @@ export function laySheetBeforeStep (
   // Well Width times its mass share, the well's depth at its own throat kept. Floored above 0, where the sheet lies
   // flat
   const wellWidth = massWell(state.gridWellWidth, massShare)
-  // The main well's bottom, in throat radii: the surface of what stands there, which has no throat under it
-  const stands = planetAt > 0 ? planetAt : starSeen
-  const wellStar = stands > 0 ? Math.max(stands / wellWidth, 1) : 0
+  // The main well's bottom, in throat radii: a world's rim, which has no throat under it, or a star's, as many throats out at any
+  // Well Width as at 1, so a wide well is the textbook's bowl with the star on its bottom
+  const world = Math.max(planetAt, worldAt)
+  const wellStar = world > 0 ? Math.max(world / wellWidth, 1) : starSeen
   // The flash's photons and Sheet Marks ride the sheet too, drawn or not
   const marked = state.lightPath > 0 || state.lightPathStraight > 0 || state.spinAxisLine > 0 || state.dragRings > 0 || marksFieldShown(state)
   if (state.gridSheet > 0 || onSheet || state.gridFrontPhotons > 0 || state.gridBeams > 0 || marked) {
