@@ -492,6 +492,8 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
 
   // Whose a pod is, by the same reckoning as the rows of the tasks, else of the one at work that sent its last command
   function whoseOf (machine: string | null, jobs: Job[]) {
+    // A pod that waits is paid for and waits for somebody; this computer is simply free
+    if (machine === null && !state.running.some(one => one.machine === null)) return ''
     const its = [...atWork.values()].filter(one => placesNow(one).has(machine)).map(one => one.name)
     if (its.length) return its.length > 1 ? its.map(shortly).join(', ') : its[0]
     const last = jobs.filter(one => one.to !== null).reduce<Job | null>((a, b) => a && a.to! > b.to! ? a : b, null)
