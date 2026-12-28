@@ -14,8 +14,8 @@ import { VIEW_KEYS, resetRows } from '../../store/setting_changes'
 import { compare, lent, putAgain, recordAs, recordPreset, takeBack, useHistory } from '../../store/setting_history'
 import { backUnderLink, copySetupLink, exportSetup, pickSetupFile, useUnderLink } from '../../store/setup_share'
 import { REDO_KEYS, UNDO_KEYS, bringsBack, takesBack } from '../../store/undo_words'
-import { BENCH_CARD, CHANGED_CARD, FILMS_CARD, toggleControls, useWorkspace } from '../../store/workspace_store'
-import { CONTROLS_TITLE } from './cards'
+import { BENCH_CARD, CHANGED_CARD, FILMS_CARD, MOTION_CARD, toggleBenchAlone, toggleControls, useWorkspace } from '../../store/workspace_store'
+import { CONTROLS_TITLE, MOTION_TITLE } from './cards'
 
 // What the deck does that is no setting: each thing once, by its name, for the palette to find and the deck's
 // menu to list, with the key that does the same where it has one
@@ -172,6 +172,8 @@ export const COMMANDS: readonly Command[] = [
   },
   { label: 'Bring your settings back', keys: '\\', also: 'compare preset own mine before after', idle: () => !comparing(), run: compare },
   { label: 'Hide the interface', keys: 'H', also: 'clean picture deck', idle: overFilm, run: () => useWorkspace.getState().setHidden(true) },
+  { label: 'Show the Bench alone', keys: 'Shift+H', also: 'hide interface clean pinned only', idle: () => overFilm() || useWorkspace.getState().pinned.length === 0, run: toggleBenchAlone },
+  { label: MOTION_TITLE, also: 'loop animate animation turntable fly flight between two views rotate orbit swing share', idle: overFilm, run: () => useWorkspace.getState().show(MOTION_CARD) },
   { label: CONTROLS_TITLE, keys: '?', also: 'help shortcuts mouse touch keyboard controls hand turn pace zoom pace descent look pace sensitivity invert trackpad glide single-key', idle: overFilm, run: () => toggleControls() },
   {
     label: 'Mouse Look on or off',

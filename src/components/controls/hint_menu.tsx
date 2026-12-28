@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDown, ArrowUp, BookmarkMinus, BookmarkPlus, BookOpen, ClipboardPaste, Copy, LocateFixed, RotateCcw } from 'lucide-react'
+import { ArrowDown, ArrowUp, BookmarkMinus, BookmarkPlus, BookOpen, ClipboardPaste, Copy, LocateFixed, Repeat, RotateCcw, Square } from 'lucide-react'
 import { MENU, MENU_ITEM, MENU_KEYS } from '@/components/ui/looks'
 import { cn, isTextEntry } from '../../lib/utils'
 import { sayOverScene } from '../../store/scene_pointer_store'
@@ -8,6 +8,8 @@ import { BACKGROUND_ROW, categoryOf, rowKindOf } from '../../store/setting_chang
 import { recordAs } from '../../store/setting_history'
 import { useParticleStore } from '../../store/particle_store'
 import { useWorkspace } from '../../store/workspace_store'
+import { canLoop, openLoop, stopLoop } from '../../store/loop_store'
+import { loopOf } from '../../lib/knob_loops'
 import { settingsCategory } from '../../lib/settings_categories'
 import { lifeOf, settingLife } from '../../lib/life_size'
 import { SIMULATION_SETTING_SPECS, readGate, realAt, type SimulationSettingSpec } from '../../lib/simulation_specs'
@@ -37,7 +39,7 @@ import { nameOfSetting, revealSetting } from '../deck/hosts'
 // screen readers read the same text from the control's aria-describedby. More about it stands under the hint it
 // goes on from and brings the setting's full explanation (setting_descriptions.ts), which is fetched when asked
 // for and never before. The items come in runs, a rule between them: for a row that changes nothing as the scene
-// stands, the way to each setting it waits for; the value put back, copied, pasted; the Bench, with what the
+// stands, the way to each setting it waits for; the value put back, copied, pasted, led round by a loop; the Bench, with what the
 // keyboard does to a row there in place of a drag (Move up, Move down, Take off). A value is said once: the
 // default by Reset, the row's own by Copy
 
@@ -373,6 +375,12 @@ function HintMenu () {
         }, () => sayOverScene('Not pasted: the browser blocks the clipboard'))
       })
     })
+  }
+  // A slider led round by itself: the editor starts the loop and stands under the row
+  if (canLoop(key)) {
+    const looped = loopOf(useParticleStore.getState().loops, key) !== null
+    values.push({ label: looped ? 'Change the loop' : 'Loop', icon: <Repeat />, run: done(() => openLoop(key, menu.source), false) })
+    if (looped) values.push({ label: 'Stop the loop', icon: <Square />, run: done(() => stopLoop(key)) })
   }
   // The way to what a row held back waits for: its row, shown in its card
   if (menu.inert !== undefined) {

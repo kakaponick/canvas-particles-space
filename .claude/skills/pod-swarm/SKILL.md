@@ -64,10 +64,12 @@ One `up` raises one kind of machine with one `--idle`, so a mixed plan is an `up
 --dry` prints the balance and the cards in stock and rents nothing. Every `withsecret` command goes through the Bash
 tool: PowerShell finds no `withsecret`. Show the operator one table (piece, pod, what it computes there) and below it the hours, the dearest $/h, the dollars all pods together may cost at most, and what they
 will likely cost at the cheapest cards in stock, their idle minutes (`--idle`) among them. A pod is sure of its hours only when the dollars are pods × hours × the
-dearest $/h; with less, say how long one lasts at that rate. Ask with `AskUserQuestion`: that plan, a smaller one, none.
+dearest $/h; with less, say how long one lasts at that rate. Ask with `AskUserQuestion`: this machine (CLAUDE.md, "Nothing else is computed on this
+machine"), that plan, a smaller one, none.
 
-The yes covers those numbers; more pods, hours or dollars are asked for anew. Done when the operator has picked a plan;
-on none, the computing waits.
+The yes covers those numbers; more pods, hours or dollars are asked for anew. Done when the operator has picked;
+on this machine, raise nothing and go to step 4, each brief taking its words for a piece proved here; on none, the
+computing waits.
 
 ## 3. Raise the pods
 
@@ -119,8 +121,9 @@ What stands ready there: a browser for `space.mjs still` and `preview`, so a sti
 of them, before and after; `kept.mjs` for a chain. Read their headers before you write a harness of your own.
 Prove the piece on a pod as you write it: laws, builds, shaders, mirrors, tracers, references. Nothing of it is
 computed on this machine but `pnpm lint`, `lab.mjs hlsl` and the scores of `photo_match.mjs`. <For an interface piece,
-in place of these two sentences and of all said of pods above: Prove it here, `SPACE_HERE=operator` before each command,
-on no pod (CLAUDE.md, "An interface task is this machine's").> Secrets stay on this machine.
+or any piece of a task the operator sent to this machine, in place of these two sentences and of all said of pods above:
+Prove it here, `SPACE_HERE=operator` before each command, on no pod (<CLAUDE.md, "An interface task is this machine's" |
+the operator's pick of this machine, quoted with its time>).> Secrets stay on this machine.
 Commit on your branch; I land it. Report the numbers that prove the piece, the stills to look at by path, what of the
 tool failed, as it printed it, and what the pod taught, by the head of .claude/skills/pod-swarm/experience.md: read that
 file before your first command; the lessons I write there.

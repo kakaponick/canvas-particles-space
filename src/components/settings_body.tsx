@@ -8,6 +8,7 @@ import { PLAIN_SETTING_NAMES } from '../lib/simulation_specs'
 import { FacedBodies } from './controls/faced_bodies'
 import BackgroundControl from './controls/background_control'
 import ColorPalette from './controls/color_palette'
+import LoopsRow from './controls/loops_row'
 import SettingSlider from './controls/setting_slider'
 import SettingColor from './controls/setting_color'
 import SettingShape, { SettingText } from './controls/setting_shape'
@@ -84,6 +85,7 @@ function SettingsBody () {
 
         <SettingsSection id="playback" action={<MeasuredFps />}>
           <MotionRow />
+          <LoopsRow />
           <FrameRateControl />
           <SettingSwitch field="settleField" />
           {/* How the picture is drawn for this screen: the device's, in no preset and no film */}

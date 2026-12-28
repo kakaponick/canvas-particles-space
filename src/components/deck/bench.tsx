@@ -6,6 +6,7 @@ import { SETTING_DRAG_TYPE, lastBench, useWorkspace } from '../../store/workspac
 import type { SimulationColorKey, SimulationShapeKey, SimulationSliderKey, SimulationSwitchKey, SimulationSystemKey, SimulationTextKey } from '../../lib/simulation_specs'
 import type { Away } from '../controls/row_name'
 import BackgroundControl from '../controls/background_control'
+import LoopsRow from '../controls/loops_row'
 import { FrameRateSlider } from '../controls/frame_rate_control'
 import RenderScaleControl from '../controls/render_scale_control'
 import SettingSlider from '../controls/setting_slider'
@@ -34,6 +35,7 @@ export const BenchRow = memo(function BenchRow ({ settingKey, away = 'bench' }: 
       {kind === 'text' && <SettingText field={settingKey as SimulationTextKey} />}
       {kind === 'switch' && <SettingSwitch field={settingKey as SimulationSwitchKey} />}
       {kind === 'background' && <BackgroundControl />}
+      {kind === 'loops' && <LoopsRow />}
       {kind === 'frameRate' && <FrameRateSlider away={away} />}
       {kind === 'renderScale' && <RenderScaleControl away={away} />}
     </div>
@@ -82,6 +84,8 @@ function TakeBench () {
 function Bench () {
   const pinned = useWorkspace(state => state.pinned)
   const carrying = useWorkspace(state => state.carrying !== null)
+  // The deck a setting is dragged from is put away
+  const alone = useWorkspace(state => state.benchAlone)
   const listRef = useRef<HTMLDivElement>(null)
   // Where the carried row would land, as the line's place down the list; null while none is over it
   const [line, setLine] = useState<number | null>(null)
@@ -115,7 +119,8 @@ function Bench () {
           <div className={`mx-4 flex flex-col items-center gap-2 border border-dashed px-4 py-6 text-center transition-colors duration-100 ${carrying ? 'border-ring bg-muted' : 'border-input'}`}>
             <Bookmark aria-hidden="true" className="h-4 w-4 text-subtle-foreground" strokeWidth={1.75} />
             <p className="text-label text-foreground">No settings here yet</p>
-            <p className="text-micro leading-4 text-subtle-foreground">
+            {alone && <Button variant="outline" onClick={() => useWorkspace.getState().setHidden(false)} className="text-micro max-md:h-11">Show the interface</Button>}
+            <p hidden={alone} className="text-micro leading-4 text-subtle-foreground">
               <span className="[@media(pointer:coarse)]:hidden">Drag a setting here by the grip at the start of its row, or right-click it and choose Add to the Bench.</span>
               <span className="hidden [@media(pointer:coarse)]:inline">Press and hold a setting and choose Add to the Bench.</span>
             </p>

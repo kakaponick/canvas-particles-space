@@ -4,7 +4,7 @@ import { cancelVideo, mirrorFilmSettings, startFilmSettings, stopFilmSettings } 
 import { pictureOnShow } from '../lib/film_page'
 import { useFilmStore } from '../store/film_store'
 import { useParticleStore } from '../store/particle_store'
-import { CONTROLS_CARD, FILMS_CARD, useWorkspace } from '../store/workspace_store'
+import { CONTROLS_CARD, FILMS_CARD, MOTION_CARD, useWorkspace } from '../store/workspace_store'
 import { Stage } from './film_player'
 
 // A film on show where the scene stands, under the same bar and between the same cards: the stage and its transport are
@@ -16,7 +16,7 @@ import { Stage } from './film_player'
 // palette read them. Only then are the film's own written there (mirrorFilmSettings)
 function useSettingsInSight () {
   const carded = useWorkspace(state => {
-    const shows = (id: string) => id !== FILMS_CARD && id !== CONTROLS_CARD
+    const shows = (id: string) => id !== FILMS_CARD && id !== CONTROLS_CARD && id !== MOTION_CARD
     return (state.peek !== null && shows(state.peek.id)) || (state.list !== null && shows(state.list.id)) || state.open.some(id => shows(id) && !state.places[id]?.rolled)
   })
   const [barred, setBarred] = useState(false)

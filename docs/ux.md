@@ -123,6 +123,12 @@ A narrow screen is one under 48rem, 768 px at the usual text size: large text ma
   A value stands there once. A row offers it through `data-hint`, the `data-hint-*` that file's head lists,
   `data-hint-unit`, `data-inert` and `data-setting-key`, and keeps the hint as a `hidden` line tied to its
   control by `aria-describedby`.
+- **A slider is led round by a loop** (`knob_loops.ts`, `loop_store.ts`; not a choice, a switch or a row over a film): Loop in its
+  menu starts one from where the row stands and opens its editor (`loop_editor.tsx`): the way, the other end, a round's length. The
+  row's number and needle stay where the loop starts and go on setting it; before the number, in the default's place, stands
+  the value now, a press on which opens the editor, and on the axis a ring goes over a dashed stretch, both written to the elements
+  as a frame is drawn. A hand that moves the camera takes what it moves from its loops (`takeFromLoops`), said, and Backspace brings
+  them back. Playback's Loops row names them all, goes to each and stops them. A reset of a category or of all ends its rows' loops.
 - **A slider is an axis** (`slider_control.tsx`; `DESIGN.md` draws it), never a strong fill, a blend mode or
   a knob. Every value carries its unit, the spec's `unit` (one of `SETTING_UNITS`, written one way on every
   slider by `UNIT_FORMATS`: thousands set apart from 10,000 on, in scene units from 1,000; a power of ten

@@ -88,3 +88,5 @@ What the deck's bar, a card as a whole and the palette keep, read before a chang
   the first Tab offers the way past the scene to the palette. A card's name is an h2, a group's an h3.
 - **H puts the deck away**, the picture judged with nothing over it: the way back shows for a moment, then
   under the pointer or the focus alone, and H or Escape brings the deck back. Over a film it does nothing.
+  Shift+H leaves the Bench alone (`benchAlone`), where it stood, the focus on the scene; its own close puts it away too, and an
+  empty one is refused, said. A card asked for from the scene's menu brings the deck back.

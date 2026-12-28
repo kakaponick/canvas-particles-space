@@ -96,6 +96,56 @@ export default function resume ({ law }, m) {
     t.is(`${what}: numbers that part`, wrong.length > 3 ? `${wrong.slice(0, 3).join('; ')} and ${wrong.length - 3} more` : wrong.join('; ') || 'none', 'none')
   })
 
+  // A copied view's moment (scene_moment.ts): the text goes to a scene of another seed that has run on its own, in a window twice as
+  // large, started again as the page starts it. Red where a clock of the main thread is missing from `clocksOf`
+  const settled = settings => {
+    const { scene, input } = sceneOf(m, { numParticles: 200, blackHoleFollowing: false, ...settings }, { width: 640, height: 360, unsettled: true })
+    return { scene, input }
+  }
+  const go = ({ scene, input }, steps) => { for (let step = 0; step < steps; step++) scene.advance(1 / 60, input) }
+  const presetOf = name => m.preset_scenes.SCENE_PRESETS.find(({ name: own }) => own === name)?.sets ?? {}
+  const MOMENTS = [
+    ['the camera, a planet, a neutron star and the sheet on their clocks', { cameraSpin: 20, neutronTurn: 1, planetSpin: 30, blackHoleSpin: 0.9, dragRings: 1, shakeRate: 2 }],
+    ['a nebula that drifts, in a window as large', { nebula: 1, nebulaDrift: 5, cameraYaw: 30 }, 45, 1],
+    ['two holes that close in', { companionSize: 0.7, companionDistance: 6, companionInspiral: 1, blackHoleSpin: 0.6 }],
+    ['two holes that have become one', { companionSize: 0.8, companionDistance: 3, companionInspiral: 1 }, 90],
+    ['stars round a hole that spins', { orbitCount: 12, blackHoleSpin: 0.7 }],
+    ['a star system and stars', { starSystem: m.star_system.starSystemText([{ name: 'Star', closest: 12, mass: 0.05, radius: 1 }]), orbitCount: 3 }],
+    ...['Spiral Galaxy', 'Globular Cluster', 'Sun', 'Planetary System'].map(name => [`the preset ${name}`, presetOf(name)])
+  ]
+  law('A scene started again at the moment a copied view tells goes on as the one it was copied from, in a window twice as large: every clock, body and star of the main thread, after another second', MOMENTS, (t, [what, asked, before = 45, times = 2]) => {
+    // The nebula drifts in pixels a second, the page's own by default: a wider window turns it slower
+    const settings = times === 1 ? asked : { ...asked, nebulaDrift: 0 }
+    const first = settled(settings)
+    go(first, before)
+    const words = JSON.stringify(first.scene.tellMoment())
+    const moment = m.scene_moment.readMoment(JSON.parse(words))
+    const other = settled(settings)
+    other.scene.reseed(99)
+    other.scene.resize(640 * times, 360 * times, 1, true)
+    go(other, 7)
+    other.scene.reseed(moment.seed)
+    other.scene.restart(other.input)
+    t.is(`${what}: laid`, other.scene.layMoment(moment, other.input), true)
+    t.is(`${what}: told again, the same words`, JSON.stringify(other.scene.tellMoment()) === words, true)
+    go(first, 60)
+    go(other, 60)
+    let most = 0
+    let where = ''
+    const part = (one, two, path) => {
+      if ((one ?? 0) !== null && typeof (one ?? 0) === 'number' && typeof (two ?? 0) === 'number') {
+        const apart = Math.abs((one ?? 0) - (two ?? 0)) / Math.max(Math.abs(one ?? 0), 1)
+        if (apart > most) [most, where] = [apart, path]
+      } else if (one && two && typeof one === 'object') for (const key of new Set([...Object.keys(one), ...Object.keys(two)])) part(one[key], two[key], `${path}.${key}`)
+      else if ((one ?? null) !== (two ?? null)) [most, where] = [Infinity, path]
+    }
+    part(first.scene.tellMoment(), other.scene.tellMoment(), '')
+    // Nine digits of the text, grown by a second of orbits
+    t.below(`${what}: the most a number is apart${where && `, ${where}`}`, most, 1e-5)
+    const broken = { ...moment, own: { ...moment.own, time: 'soon' } }
+    t.is(`${what}: a moment of another shape is refused`, other.scene.layMoment(broken, other.input), false)
+  })
+
   law('A copy told as a file comes back in place: an object reached twice is one, two that were one at the start part, a number JSON has no word for keeps itself, and what nothing names is refused by its place', t => {
     const shared = { x: 1 }
     const first = { a: shared, b: shared, list: [NaN, -0, Infinity, undefined, null, 'word'], typed: Float32Array.of(1.5, -2), grown: new Float64Array(5).fill(7) }

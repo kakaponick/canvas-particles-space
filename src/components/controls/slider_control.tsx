@@ -8,7 +8,11 @@ import { usePending } from '../../store/setting_pending'
 import { sayOverScene } from '../../store/scene_pointer_store'
 import { bringsBack } from '../../store/undo_words'
 import { wheelTurn } from '../../lib/scroll_motion'
+import { shareOf, valueAtShare } from '../../lib/slider_track'
 import { landValue, turnValue } from '../../lib/value_scroll'
+import { loopWords } from '../../lib/loop_words'
+import { useLoop } from '../../store/loop_store'
+import { LoopNow, LoopTrack } from './loop_parts'
 import { resetMarks, useRowBack } from './row_back'
 import { RowGrip, RowReset, RowWas, WaitsFor, type RowPart } from './row_parts'
 
@@ -92,30 +96,6 @@ function isDark (hex: string) {
 }
 
 const decimalsOf = (step: number) => Math.max(0, Math.min(6, Math.ceil(-Math.log10(step) - 1e-9)))
-
-// Where a value sits along the track, as a share of it, and the value at a share; both even at curve 1. A
-// curved range that crosses zero keeps zero where an even track has it and spreads each side from there, so
-// either way keeps room for the values near zero
-function shareOf (value: number, min: number, max: number, curve: number | 'log') {
-  if (curve === 'log') return Math.min(Math.max(Math.log(value / min) / Math.log(max / min), 0), 1)
-  const even = Math.min(Math.max((value - min) / (max - min), 0), 1)
-  if (curve === 1) return even
-  if (min >= 0 || max <= 0) return even ** (1 / curve)
-  const zero = -min / (max - min)
-  return value >= 0
-    ? zero + (1 - zero) * Math.min(value / max, 1) ** (1 / curve)
-    : zero - zero * Math.min(value / min, 1) ** (1 / curve)
-}
-function valueAtShare (share: number, min: number, max: number, curve: number | 'log') {
-  const along = Math.min(Math.max(share, 0), 1)
-  // Three figures, as such a value is written
-  if (curve === 'log') return Number((min * (max / min) ** along).toPrecision(3))
-  if (curve === 1 || min >= 0 || max <= 0) return min + (max - min) * along ** curve
-  const zero = -min / (max - min)
-  return along >= zero
-    ? max * ((along - zero) / (1 - zero)) ** curve
-    : min * ((zero - along) / zero) ** curve
-}
 
 // A value moved onto the slider's step, counted from its minimum, and into its range
 function onStep (raw: number, min: number, max: number, step: number) {
@@ -228,6 +208,8 @@ function SliderControl ({
   const rowRef = useRef<HTMLDivElement>(null)
   const inert = useInert(settingKey)
   const pending = usePending(settingKey)
+  // What leads the value round, where a loop does: the row's own value is where it starts
+  const loop = useLoop(settingKey)
   const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const crossesZero = min < 0 && max > 0
@@ -395,8 +377,8 @@ function SliderControl ({
   // press landed
   const pointerHandlers = {
     onPointerDownCapture: (event: ReactPointerEvent<HTMLDivElement>) => {
-      // The number's field is its own
-      if ((event.target as Element).closest('input')) return
+      // The number's field is its own, and so is the way to the loop's editor
+      if ((event.target as Element).closest('input, [data-loop]')) return
       event.stopPropagation()
       const touch = event.pointerType === 'touch'
       // A right-click opens the hint menu and moves nothing
@@ -561,7 +543,7 @@ function SliderControl ({
         // A double click on the row puts it back, as the faders of most tools do; on the number it is the field's own,
         // which a click has opened
         onDoubleClick={(event) => {
-          if (resetValue !== undefined && !(event.target as Element).closest('[data-row-value], input')) putBack()
+          if (resetValue !== undefined && !(event.target as Element).closest('[data-row-value], [data-loop], input')) putBack()
         }}
         {...pointerHandlers}
       >
@@ -594,13 +576,16 @@ function SliderControl ({
             style={{ left: `${Math.min(position, markPosition)}%`, width: `${Math.abs(position - markPosition)}%` }}
           />
         )}
+        {loop && <LoopTrack loop={loop} position={position} min={min} max={max} curve={curve} />}
         <span aria-hidden="true" className="axis-needle" style={{ left: along(position, 2), background: tinted?.needle }} />
         {/* The slider itself carries the name and the value for screen readers */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-between gap-3 px-0.5 pb-[0.4375rem]">
           <span data-row-name="" className="min-w-0 truncate text-label text-foreground">{label}</span>
           <span className={`flex shrink-0 items-baseline gap-1.5 whitespace-nowrap font-mono text-data tabular-nums ${editing !== null ? 'invisible' : ''}`}>
-            {/* Off its default the row writes where it came from, before where it stands */}
-            <RowWas shown={shift !== null} value={defaultText ?? ''} now={formatValue(value)} back={back} />
+            {/* Off its default the row writes where it came from, before where it stands; led by a loop, where it is now */}
+            {loop
+              ? <LoopNow loop={loop} value={value} min={min} max={max} format={formatValue} />
+              : <RowWas shown={shift !== null} value={defaultText ?? ''} now={formatValue(value)} back={back} />}
             {/* A click on the number opens its field */}
             <span data-row-value="" className="row-value pointer-events-auto cursor-text font-medium decoration-subtle-foreground underline-offset-2 hover:underline">{formatValue(value)}</span>
           </span>
@@ -647,6 +632,7 @@ function SliderControl ({
           {inert !== undefined && <WaitsFor entry={inert} />}
           {idle !== undefined && `. It changes nothing now: ${idle}`}
           {shift !== null && `. Default ${defaultText}`}
+          {loop && `. It loops: ${loopWords(loop)}`}
         </p>
       )}
     </div>

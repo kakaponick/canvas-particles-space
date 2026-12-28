@@ -69,24 +69,25 @@ Cutting, briefing, proving and landing pieces is `pod-swarm`'s.
 - **Delegate a piece** that can run beside your work, as many as "Agents at once" (`docs/checks.md`) says.
 - **The operator's interrupt stops your delegates** and their commands in line, not a pod's jobs. Tell each
   delegate to go on: it hears out its pod jobs by `pod.mjs wait` and resends the rest.
-- **Lint is this machine's, always** (the operator, 27.12.2026): `pnpm lint`, types and audit in it, runs here for any
-  task, before each commit but one of work in progress; it needs no pod and no `SPACE_HERE`.
-- **Nothing else is computed on this machine** (the operator, 26.12.2026), an interface task (below) aside: `space.mjs`,
+- **Lint is this machine's** (the operator, 27.12.2026): `pnpm lint`, types and audit in it, runs here for any
+  task, before each commit but one of work in progress.
+- **Nothing else is computed on this machine** (the operator, 26.12.2026), an interface task (below) and one
+  sent here (2) aside: `space.mjs`,
   `pnpm test` and the scripts that draw send themselves to the rented pods' queue; `bench.mjs`, every other check, a
   build and your own scripts go by `pod.mjs run` (`docs/checks.md`, "The shared pods", which names what else runs
   here). The dispatcher
   1. before its thread's first job, a delegate's too, runs `node scripts/queue.mjs up` and gives `preview_open`
      the address, `reuseExistingTab: false`;
-  2. raises a shared pod a job needs (`withsecret RUN_POD -- node scripts/pod.mjs up shared --again`; a delegate does so
-     for its own job); no yes left, asks the operator for one, and for the next (`shared-2`) when `pod.mjs status` shows
-     a job that would outlast the pod, two waiting for a place, or two at every shared card (`pod-swarm`, step 2);
+  2. raises a shared pod a job needs (`withsecret RUN_POD -- node scripts/pod.mjs up shared --again`; a delegate
+     for its own job); no yes left, asks for one, and for the next (`shared-2`) when `pod.mjs status` shows
+     a job that outlasts the pod, two waiting, or two at every shared card (`pod-swarm`, step 2). Any ask
+     offers this machine first (the operator, 28.12.2026): picked, the task's commands, `land.mjs` too, run here
+     under `SPACE_HERE=operator`;
   3. asks for a pod of its own for hundreds of stills or a long film;
   4. ends its thread's needless jobs: on a pod by `pod.mjs stop <job>`, in line by killing them.
 - **An interface task is this machine's** (the operator, 27.12.2026): one that changes the panels, their words, an
-  address or how the page is worked, and no law, shader or per-frame path. It rents nothing: `SPACE_HERE=operator`
-  before a command, `land.mjs` too, runs it here.
-- **In any task the panels are seen and pressed by `node scripts/ui_page.mjs`** (its head says how): here, in
-  seconds, with no scene behind them.
+  address or how the page is worked, and no law, shader or per-frame path. It runs here as in (2).
+- **In any task the panels are seen and pressed by `node scripts/ui_page.mjs`** (its head says how), with no scene.
 - **Wait by the tool** (the operator, 26.12.2026; a hook holds it): a pod's command runs in the foreground, `pod.mjs
   wait` hears out one still at work, a notice tells a delegate's end. A delegate's jobs end before its turn does.
 - **What pods taught is `.claude/skills/pod-swarm/experience.md`** (the operator, 27.12.2026): read it before your

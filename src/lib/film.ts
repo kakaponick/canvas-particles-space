@@ -33,6 +33,7 @@ import { hasFace, readStarSystem } from './star_system'
 import { HOLE_SPRING, gateKeysOf, inertThroughout, needsOf, type Inert } from './setting_gates'
 import { noteDescent } from './film_descent'
 import { SUN_KELVIN } from './units'
+import { loopTracks } from './knob_loops'
 import { NEAR_MOST } from './globe_near'
 import type { GlobePhotoPlace } from './globe_photo'
 import { ORBIT_LEAST } from './globe_view'
@@ -750,6 +751,7 @@ export function readTracks (source: unknown, length: FilmLength, notes: PlanNote
       return { key, target: 'settings' as const, color: false, toggle: true, words, ...keys }
     }
     if (key === 'colorPalette') fail('tracks.colorPalette: the palette cannot move along keyframes; set it in settings')
+    if (key === 'loops') fail('tracks.loops: the loops of the sliders hold for the whole film; set them in settings, or give the setting a track that repeats ("every")')
     refuseCursor(key, `${where}.${key}`)
     return unknownKey(key, known)
   }
@@ -1874,6 +1876,10 @@ function readPlan (source: Patch, events: FilmEvent[]): FilmPlan {
     }, undefined)
   }
   noteJumps(tracks, notes)
+  // The loops of the sliders are tracks that repeat, but for what the film moves itself; the settings then hold none, so a
+  // page that plays the film leads nothing twice. After the notes of jumps: a circle's seam is none
+  tracks.push(...loopTracks(settings.loops, settings as unknown as Record<string, unknown>, key => tracks.some(track => track.key === key)))
+  settings.loops = ''
   const inset = attempt(() => readInset(source.inset, { width, height }, length, notes, clamped, attempt), null)
   if (inset) noteJumps(inset.tracks, notes)
   const captions = attempt(() => readCaptions(source.captions, length, notes, attempt), [])

@@ -11,6 +11,8 @@ import {
   DEVICE_SETTING_KEYS, PLAIN_SETTING_NAMES, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SYSTEM_SPECS, SIMULATION_TEXT_SPECS,
   type SimulationSettingSpec
 } from '../lib/simulation_specs'
+import { loopsWords } from '../lib/loop_words'
+import { sceneHooks, type SceneStood } from '../lib/scene_hooks'
 import { placedOf } from '../lib/stead_words'
 import { systemCount, systemStep } from '../lib/system_words'
 import { useFilmStore } from './film_store'
@@ -18,9 +20,9 @@ import { endsComparisonWith } from './own_settings'
 import { useParticleStore, type ParticleState } from './particle_store'
 import { activePresetOf, keptPreset, usePresetStore, type KeptPreset } from './preset_store'
 import { markUsed, sayOverScene } from './scene_pointer_store'
-import { VIEW_KEYS, categoryOf, rowOf } from './setting_changes'
+import { LOOPS_ROW, VIEW_KEYS, categoryOf, rowOf } from './setting_changes'
 import { holdForComparison, settingsHeld } from './settings_persistence'
-import { putBench, useWorkspace } from './workspace_store'
+import { deckShown, putBench, showDeck, useWorkspace, type DeckShown } from './workspace_store'
 
 // Writes of one kind that follow each other this closely are one step: a drag writes at the pointer's rate,
 // a key held down at the keyboard's, the wheel's zoom frame by frame
@@ -55,6 +57,10 @@ export interface Step {
   // The Bench of the preset in use after it, where a named step laid another there: a file's, or the one that stood
   // as its preset was deleted
   bench?: { id: string, before: readonly string[] | undefined, after: readonly string[] | undefined }
+  // What of the deck stood before it and stands after it, for a step that changed it (a view pasted)
+  deck?: { before: DeckShown, after: DeckShown }
+  // The moments the scene stood at before it and stands at after it, for a step that laid one (a view pasted)
+  stood?: { before: SceneStood | null, after: SceneStood }
   // What it is called, where its maker named it (a preset, a reset); a step read off the store is named by
   // what it moved (stepName)
   label?: string
@@ -125,7 +131,7 @@ const tell = () => {
 
 const same = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b) && JSON.stringify(a) === JSON.stringify(b))
 const unmoved = (step: Step) =>
-  !step.wrote && !step.bench && Object.keys(step.before).every(key => same(step.before[key], step.after[key])) && step.presetBefore === step.presetAfter
+  !step.wrote && !step.bench && !step.stood && !step.deck && Object.keys(step.before).every(key => same(step.before[key], step.after[key])) && step.presetBefore === step.presetAfter
 
 function push (step: Step, done: Step[] = past, ahead: Step[] = future) {
   done.push(step)
@@ -141,8 +147,8 @@ function note (changed: readonly string[], previous: Values, state: Values, now:
     }
     return
   }
-  // The hand on the scene moving the camera alone: a step of the view's, not of the settings'
-  const looking = hand > 0 && changed.every(key => VIEW_KEYS.has(key))
+  // The hand on the scene moving the camera alone, and stopping what led it round: a step of the view's, not of the settings'
+  const looking = hand > 0 && changed.every(key => VIEW_KEYS.has(key) || key === LOOPS_ROW)
   const done = looking ? views : past
   const ahead = looking ? viewsAhead : future
   const kind = looking ? 'view' : kindOf(changed)
@@ -257,24 +263,29 @@ export function sealStep () {
 
 /**
  * Runs what changes the settings as one named step, whatever it writes and in how many writes: a preset
- * applied, a category put back on its defaults, a value pasted
+ * applied, a category put back on its defaults, a value pasted. `moment`: one the scene starts again at with it, and the one it
+ * stood at comes back with the step taken back
  */
-export function recordAs<Result> (label: string, run: () => Result): Result {
+export function recordAs<Result> (label: string, run: () => Result, moment: SceneStood | null = null): Result {
   if (lent()) return run()
   // A preset applied, a reset, a paste: done to the viewer's own setup, never to the preset on show
   if (!group && !applying) endComparison()
-  return recordStep(label, run)
+  return recordStep(label, run, moment)
 }
 
-function recordStep<Result> (label: string, run: () => Result): Result {
+function recordStep<Result> (label: string, run: () => Result, moment: SceneStood | null = null): Result {
   if (group || applying) return run()
   sealStep()
   const presetBefore = usePresetStore.getState().activeId
   const benchesBefore = useWorkspace.getState().benches
+  const deckBefore = deckShown(useWorkspace.getState())
   const step: Step = { before: {}, after: {}, label, kind: 'named', at: performance.now(), sealed: true }
+  if (moment) step.stood = { before: sceneHooks.moment?.() ?? null, after: moment }
   group = step
   try {
-    return run()
+    const result = run()
+    if (moment) sceneHooks.layMoment?.(moment)
+    return result
   } finally {
     group = null
     const presetAfter = usePresetStore.getState().activeId
@@ -284,6 +295,8 @@ function recordStep<Result> (label: string, run: () => Result): Result {
     }
     const [before, after] = [benchesBefore[presetAfter], useWorkspace.getState().benches[presetAfter]]
     if (step.wrote?.id !== presetAfter && !same(before, after)) step.bench = { id: presetAfter, before, after }
+    const deckAfter = deckShown(useWorkspace.getState())
+    if (deckAfter !== deckBefore) step.deck = { before: deckBefore, after: deckAfter }
     if (!unmoved(step)) {
       push(step)
       tell()
@@ -339,6 +352,13 @@ function go (step: Step, back: boolean) {
   if (bench) bench[back ? 'after' : 'before'] = useWorkspace.getState().benches[bench.id]
   apply(back ? step.before : step.after, back ? step.presetBefore : step.presetAfter, wrote && { id: wrote.id, to: back ? wrote.before : wrote.after, benched: wrote.benched })
   if (bench) putBench(bench.id, back ? bench.before : bench.after)
+  // One the hand has changed since is the hand's
+  if (step.deck) {
+    const [from, to] = back ? [step.deck.after, step.deck.before] : [step.deck.before, step.deck.after]
+    if (deckShown(useWorkspace.getState()) === from) showDeck(to)
+  }
+  const stood = step.stood && (back ? step.stood.before : step.stood.after)
+  if (stood) sceneHooks.layMoment?.(stood)
 }
 
 /** Takes the last step back; the step, or null when there is none */
@@ -425,6 +445,7 @@ export function written (key: string, value: unknown) {
   if (typeof value === 'boolean') return value ? 'on' : 'off'
   if (typeof value !== 'string') return ''
   if (key in SIMULATION_SYSTEM_SPECS) return systemCount(value)
+  if (key === LOOPS_ROW) return loopsWords(value)
   // A colour as its row writes it; a shape or words cut to what a list has room for
   return /^#[0-9a-f]{6}$/i.test(value) ? value.toUpperCase() : value.replace(/\s+/g, ' ').slice(0, 18)
 }

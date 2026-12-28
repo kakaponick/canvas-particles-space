@@ -29,6 +29,7 @@ import {
 } from './particle_renderer'
 import { matchState, secondScale } from './second_view'
 import { PLACE_WORK } from './field_feedback'
+import { layMoment, tellMoment, type SceneMoment } from './scene_moment'
 import { copyState, putState, type StateCopy } from './state_copy'
 import type { StateNames } from './state_file'
 import { blastCrossing, blastReach, createBlastFrame, sampleBlast, layBlastSweep, layBlastSeen, layBlastWaves } from './blast'
@@ -278,6 +279,11 @@ export interface Scene {
   hasShape: (written: string) => boolean
   // Starts again with a fresh particle field
   restart: (input: SceneInput) => void
+  // The moment the scene stands at as plain JSON (scene_moment.ts), and such a moment laid into the scene just started again
+  // (`restart`) under the settings it was told with, before its next step: false, with nothing laid, where it is none of
+  // this scene's. The page's alone: a film's copies are save's
+  tellMoment: () => SceneMoment
+  layMoment: (moment: SceneMoment, input: SceneInput) => boolean
   // Makes the field alone anew: its newborn come with the next frame, or by settle
   renewField: () => void
   // Puts the black hole at its resting place
@@ -389,7 +395,8 @@ function createSceneParts (seed: number, input: SceneInput) {
   }
   // The numbers the scene carries from one step to the next on the main thread, each a field of this one
   // object, which a copy of the scene takes whole (carried, save): a number one step leaves for a later one is a
-  // field here, or a film's seek brings it back as it was last, not as it was at the copy's frame
+  // field here, or a film's seek brings it back as it was last, not as it was at the copy's frame; one that runs up with time
+  // is entered in scene_moment.ts too, or a copied view starts it from nought
   const own = {
     // Seconds the scene has run; the flight's speed and the ringdown's wobble its last frame read (the Scene's
     // time, speed and ringdown are these). The flight is the one the first field was made at, 0, until the
@@ -1724,6 +1731,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     setShape,
     hasShape: (written) => hasShape(shapes, written),
     restart,
+    tellMoment: () => tellMoment(parts, scene.width, scene.height),
+    layMoment: (moment, { settings: { starSystem, blackHoleFollowing } }) => layMoment(parts, moment, starSystem, blackHoleFollowing, scene.width, scene.height),
     renewField,
     placeHole,
     reseed: (next) => {

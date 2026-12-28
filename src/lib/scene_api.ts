@@ -19,6 +19,8 @@ import { walkFilm, walkReel, type WalkOptions } from './film_walk'
 import { cancelFilm, filmProgress, previewFilm, renderFilm, type PreviewOptions, type RenderOptions } from './film_render'
 import { cardName } from './render_copy'
 import { isReel } from './reel'
+import { isViewObject, readView } from './view_clip'
+import { layView } from '../store/camera_motion_store'
 import { previewReel, renderReel, type ReelOptions } from './reel_render'
 
 const HELP = `window.space: the scene for agents. Every call returns plain JSON-safe data; errors are thrown with a reason.
@@ -33,7 +35,9 @@ const HELP = `window.space: the scene for agents. Every call returns plain JSON-
   get(keys?) / set(patch) / reset(keys?)    read, change in one batch, back to defaults. set answers { applied,
                            clamped: [{ key, asked, set, why }] for a value moved onto its slider (why 'range' or
                            'step'), inert: [{ key, because }] for a setting that changes nothing as the scene
-                           stands, its gate shut ('needs ringing') }
+                           stands, its gate shut ('needs ringing') }; a view copied from the scene's menu
+                           ("Copy the view") is taken whole: its preset, changes, camera, loops, seed and moment,
+                           and the interface it opens with ("interface": "none" or "bench", with its "bench" keys)
   pause() / play()         freeze or run the whole scene
   preset.list() / preset.apply(name)        simulation presets, each with the settings it sets apart from Default
   opening.replay() / opening.skip() / opening.time()
@@ -112,6 +116,12 @@ function getSettings (keys?: string | string[]) {
 // `inert`: the patch's settings that change nothing in the scene as it stands, each with what it waits for
 // (setting_gates.ts)
 function setSettings (patch: Patch) {
+  // A view copied from the scene's menu: its scene, camera, motion and moment, laid as a paste there lays them
+  if (isViewObject(patch)) {
+    const read = readView(JSON.stringify(patch))
+    if (!read) fail('This copied view has a camera setting that is no number')
+    return { applied: Object.keys(patch), clamped: [], inert: [], view: layView(read).said }
+  }
   const { next, clamped } = parseSettings(patch, ALL_SETTING_KEYS)
   useParticleStore.setState(next)
   const state = useParticleStore.getState() as unknown as Record<string, unknown>

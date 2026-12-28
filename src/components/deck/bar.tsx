@@ -877,7 +877,8 @@ function DeckMenu () {
       item('Bring your settings back'),
       // From here the card takes the focus, and gives it back to this menu's button, which has it as an item is taken
       item(CONTROLS_TITLE, { onSelect: () => toggleControls(document.activeElement as HTMLElement | null) }),
-      item('Hide the interface')
+      item('Hide the interface'),
+      item('Show the Bench alone')
     ],
     [item('Close every card'), item('Put the cards back'), useWorkspace.getState().benchBefore.length > 0 ? item('Put the Bench back') : item('Empty the Bench')]
   ]

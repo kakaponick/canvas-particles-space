@@ -195,7 +195,7 @@ for (const key of settingColorKeys) {
   if (!HEX.test(String(state[key]))) problem(`colour "${key}": its default ${JSON.stringify(state[key])} is not '#rrggbb' in lower case`)
 }
 for (const [key, value] of Object.entries(state)) {
-  if (typeof value === 'string' && !(key in COLORS) && !(key in SHAPES) && !(key in SYSTEMS) && !(key in TEXTS)) problem(`store value "${key}" is a string with no spec in SIMULATION_COLOR_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SYSTEM_SPECS or SIMULATION_TEXT_SPECS`)
+  if (typeof value === 'string' && !(key in COLORS) && !(key in SHAPES) && !(key in SYSTEMS) && !(key in TEXTS) && key !== 'loops') problem(`store value "${key}" is a string with no spec in SIMULATION_COLOR_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SYSTEM_SPECS or SIMULATION_TEXT_SPECS`)
 }
 // Words (the title's) are text in the store with a spec and a description, kept as written up to their length
 for (const key of textKeys) {

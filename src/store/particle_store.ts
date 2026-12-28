@@ -23,6 +23,8 @@ export interface ParticleState extends SpecValues {
   backgroundR: number
   backgroundG: number
   backgroundB: number
+  // The loops that lead the sliders, their JSON text, '' for none (knob_loops.ts)
+  loops: string
   isPaused: boolean
   frameRateCap: number
   // How many times finer than the screen the picture is drawn each way
@@ -71,6 +73,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   backgroundR: 0,
   backgroundG: 0,
   backgroundB: 0,
+  loops: '',
   isPaused: false,
   frameRateCap: 0,
   renderScale: 1,

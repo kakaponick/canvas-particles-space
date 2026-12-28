@@ -36,6 +36,7 @@ const OTHER_WORDS: Partial<Record<RowKey, readonly string[]>> = {
   flightDirection: ['reverse', 'backward', 'backwards', 'rewind'],
   particleSize: ['dot size', 'point size'],
   trailIntensity: ['trail length', 'length', 'tails', 'streaks', 'motion blur', 'blur'],
+  loops: ['loop', 'animate', 'animation', 'oscillate', 'automate', 'lfo', 'repeat'],
   colorPalette: ['color scheme', 'theme', 'hue', 'particle color'],
   baseBrightness: ['particle brightness', 'luminosity'],
   depthFade: ['fog'],

@@ -1,12 +1,13 @@
 import { useLayoutEffect, useRef, useState, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
-import { Anchor, ArrowDownToDot, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsDown, ChevronsUp, Focus, History, House, Minus, MousePointer2, Plus } from 'lucide-react'
+import { Anchor, ArrowDownToDot, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsDown, ChevronsUp, Focus, History, House, Minus, MousePointer2, Plus, Repeat } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { markUsed, sceneHand, type ViewSide } from '../store/scene_pointer_store'
 import { useParticleStore } from '../store/particle_store'
 import { useFilmStore } from '../store/film_store'
 import { activePresetOf, usePresetStore } from '../store/preset_store'
 import { useHistory, viewBack } from '../store/setting_history'
-import { useWorkspace } from '../store/workspace_store'
+import { MOTION_CARD, cardShown, useWorkspace } from '../store/workspace_store'
+import { cameraLoops } from '../lib/camera_loops'
 import { hasHole, enterDescent } from '../store/descent_hand'
 import { useBesideCards } from '../hooks/use_beside_cards'
 import { isDescending } from '../lib/descent_camera'
@@ -16,6 +17,7 @@ import { cameraPose, POSE_SLOTS } from '../lib/camera_pose'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
 import { NOTHING_PLACED, capital, circledOf, placeMoves, placedOf, steadOf, whyNoHole } from '../lib/stead_words'
 import { DEGREE } from '../lib/units'
+import { loopSeen, watchLoops } from '../lib/knob_loops'
 
 // The view's controls over the scene: what a drag, the wheel and the keys do to the camera, for a single pointer, a
 // finger and the keyboard alike.
@@ -121,6 +123,8 @@ function lookFrom (side: ViewSide) {
   sceneHand.lookFrom?.(side)
 }
 
+type LedAngle = 'cameraYaw' | 'cameraPitch' | 'cameraRoll' | 'cameraLookYaw' | 'cameraLookPitch'
+
 // The scene's axes as the camera's turn shows them (cameraPose with no move: the gizmo turns, never slides), written
 // straight to the elements when a turn changes, never through React
 function Gizmo () {
@@ -139,7 +143,8 @@ function Gizmo () {
     const draw = (state: Settings) => {
       const half = tile.clientWidth / 2
       const reach = half - END_HALF - 3
-      cameraPose(state.cameraYaw * DEGREE, state.cameraPitch * DEGREE, state.cameraRoll * DEGREE, state.cameraLookYaw * DEGREE, state.cameraLookPitch * DEGREE, 0, 0, 0, 0, pose)
+      const led = (key: LedAngle) => (loopSeen[key] ?? state[key]) * DEGREE
+      cameraPose(led('cameraYaw'), led('cameraPitch'), led('cameraRoll'), led('cameraLookYaw'), led('cameraLookPitch'), 0, 0, 0, 0, pose)
       for (let index = 0; index < ENDS.length; index++) {
         const { x, y, z } = ENDS[index]
         const across = (pose[0] * x + pose[1] * y + pose[2] * z) * reach
@@ -183,9 +188,12 @@ function Gizmo () {
       if (state.cameraYaw !== previous.cameraYaw || state.cameraPitch !== previous.cameraPitch || state.cameraRoll !== previous.cameraRoll ||
         state.cameraLookYaw !== previous.cameraLookYaw || state.cameraLookPitch !== previous.cameraLookPitch) draw(state)
     })
+    // A loop leads the camera with no write to the store
+    const unwatch = watchLoops(() => draw(useParticleStore.getState()))
     return () => {
       resized.disconnect()
       unsubscribe()
+      unwatch()
     }
   }, [])
 
@@ -262,7 +270,7 @@ function Gizmo () {
 
 const BUTTON = cn(
   'relative flex size-8 items-center justify-center text-muted-foreground transition-colors duration-100 hover:bg-muted hover:text-foreground',
-  'focus-visible:-outline-offset-2 aria-pressed:bg-muted aria-pressed:text-foreground aria-disabled:cursor-default aria-disabled:text-subtle-foreground aria-disabled:hover:bg-transparent',
+  'focus-visible:-outline-offset-2 aria-pressed:bg-muted aria-pressed:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground aria-disabled:cursor-default aria-disabled:text-subtle-foreground aria-disabled:hover:bg-transparent',
   // Forced colours would keep the system's ink on a painted pressed ground: pressed takes the selection's pair, so its
   // face reads
   'forced-colors:aria-pressed:[forced-color-adjust:none] forced-colors:aria-pressed:bg-[Highlight] forced-colors:aria-pressed:text-[HighlightText] forced-colors:aria-disabled:text-[GrayText]',
@@ -275,12 +283,14 @@ interface NavButtonProps {
   title: string
   keys?: string
   pressed?: boolean
+  // It opens a card, and whether that stands
+  expanded?: boolean
   disabled?: boolean
-  onPress: () => void
+  onPress: (button: HTMLButtonElement) => void
   children: ReactNode
 }
 
-function NavButton ({ label, title, keys, pressed, disabled, onPress, children }: NavButtonProps) {
+function NavButton ({ label, title, keys, pressed, expanded, disabled, onPress, children }: NavButtonProps) {
   return (
     <button
       type="button"
@@ -288,9 +298,10 @@ function NavButton ({ label, title, keys, pressed, disabled, onPress, children }
       aria-label={label}
       aria-keyshortcuts={keys}
       aria-pressed={pressed}
+      aria-expanded={expanded}
       aria-disabled={disabled || undefined}
       title={title}
-      onClick={() => { if (!disabled) onPress() }}
+      onClick={(event) => { if (!disabled) onPress(event.currentTarget) }}
       className={BUTTON}
     >
       {children}
@@ -346,6 +357,8 @@ function SceneNav () {
   const home = usePresetStore(state => activePresetOf(state).settings)
   const atHome = useParticleStore(state => cameraAtHome(state, home))
   const views = useHistory(state => state.views)
+  const moves = useParticleStore(state => cameraLoops(state.loops).length)
+  const motion = useWorkspace(state => cardShown(state, MOTION_CARD))
   const ref = useRef<HTMLDivElement>(null)
   const roving = useRoving(ref)
   // On a narrow screen only the gizmo and the hole's following until more is asked (index.css): the picture is small,
@@ -451,6 +464,15 @@ function SceneNav () {
           </NavButton>
         </div>
         <div className="nav-group">
+          <NavButton
+            label={moves > 0 ? 'Camera motion, moving' : 'Camera motion'}
+            title={moves > 0 ? 'The camera moves by itself: its pace, its ways, and Stop' : 'Make the camera move by itself: between two views, or round and round'}
+            expanded={motion}
+            onPress={button => useWorkspace.getState().toggle(MOTION_CARD, button.getBoundingClientRect().left, button)}
+          >
+            <Repeat aria-hidden="true" className={ICON} strokeWidth={1.75} />
+            {moves > 0 && <span aria-hidden="true" className="absolute right-[calc(50%-0.875rem)] top-1.5 size-1.5 bg-primary forced-colors:bg-[CanvasText]" />}
+          </NavButton>
           <NavButton
             label="Go down into the hole"
             title={enterable ? 'Go down into the hole and see the sky from there (G)' : `No black hole to go down to: ${why}`}

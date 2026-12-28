@@ -1,21 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { Anchor, ArrowDownToDot, ClipboardPaste, Copy, Crosshair, Eye, Focus, Keyboard, Link2, MapPin, MousePointer2, LogOut, Pause, Play, RotateCcw, SlidersHorizontal } from 'lucide-react'
+import { Anchor, ArrowDownToDot, ClipboardPaste, Copy, Crosshair, Eye, Focus, Keyboard, Link2, MapPin, MousePointer2, PanelTop, LogOut, Pause, Play, Repeat, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { MENU, MENU_ITEM, MENU_KEYS } from '@/components/ui/looks'
-import { markUsed, sayOverScene, sceneHand, useScenePointerStore, type ViewSide } from '../store/scene_pointer_store'
+import { markUsed, sceneHand, useScenePointerStore, type ViewSide } from '../store/scene_pointer_store'
 import { useParticleStore } from '../store/particle_store'
 import { activePresetOf, usePresetStore } from '../store/preset_store'
-import { recordAs } from '../store/setting_history'
 import { askBody } from '../store/system_open'
 import { copySetupLink } from '../store/setup_share'
-import { toggleControls, useWorkspace, type CardId } from '../store/workspace_store'
+import { MOTION_CARD, toggleControls, useWorkspace, type CardId } from '../store/workspace_store'
 import { cameraAtHome } from '../lib/camera_keys'
 import { isDescending } from '../lib/descent_camera'
 import { bodyInStead } from '../lib/star_system'
 import { placeMoves, placedOf, steadOf, type Stead } from '../lib/stead_words'
-import { readView, viewText } from '../lib/view_clip'
+import { copyView, pasteView } from '../store/camera_motion_store'
 import { enterDescent, hasHole, leaveDescent, lookInDescent, playDescent, setFreeFall } from '../store/descent_hand'
-import { CONTROLS_TITLE } from './deck/cards'
+import { CONTROLS_TITLE, MOTION_TITLE } from './deck/cards'
 
 // Gap between the menu and the point it opens at, and the menu's margin from the window's edges
 const OFFSET = 4
@@ -32,11 +31,12 @@ interface Item {
   keys?: string
   run: () => void
 }
-// One act with a few aims, side by side in one line: the side the view is looked from
+// One act with a few aims, side by side in one line: the side the view is looked from, what of a copied view is laid;
+// `idle` says why one cannot be had now
 interface Choice {
   label: string
   icon: ReactNode
-  choices: readonly { word: string, name: string, keys: string, run: () => void }[]
+  choices: readonly { word: string, name: string, keys?: string, idle?: string, run: () => void }[]
 }
 // Items that belong together, a rule between one run and the next
 type Run = readonly (Item | Choice)[]
@@ -45,26 +45,6 @@ const sceneCanvas = () => document.querySelector<HTMLCanvasElement>('canvas[role
 // How long after a finger lifts a mouse's press outside the menu moves no focus: the press a browser makes
 // of the lift comes at once, ms
 const KEEPS_FOCUS_MS = 700
-
-const NOT_COPIED = 'Not copied: the browser blocks the clipboard'
-const NOT_PASTED = 'Not pasted: the browser blocks the clipboard'
-
-// The camera's settings put on the clipboard as text (view_clip.ts), and a view read back from it as one step
-// of the history, so Ctrl+Z takes the whole of it back; a text that holds no view changes nothing and says so
-function copyView () {
-  navigator.clipboard.writeText(viewText(useParticleStore.getState())).then(() => sayOverScene('View copied'), () => sayOverScene(NOT_COPIED))
-}
-function pasteView () {
-  navigator.clipboard.readText().then((text) => {
-    const view = readView(text)
-    if (!view) {
-      sayOverScene('The clipboard holds no view', text.trim().slice(0, 24))
-      return
-    }
-    recordAs('Paste a view', () => useParticleStore.setState(view))
-    sayOverScene('View pasted')
-  }, () => sayOverScene(NOT_PASTED))
-}
 
 const lookFrom = (side: ViewSide) => {
   markUsed('views')
@@ -89,6 +69,7 @@ function SceneMenu () {
   const menu = useScenePointerStore(state => state.menu)
   const following = useParticleStore(state => state.blackHoleFollowing)
   const paused = useParticleStore(state => state.isPaused)
+  const benchEmpty = useWorkspace(state => state.pinned.length === 0)
   const home = usePresetStore(state => activePresetOf(state).settings)
   const away = useParticleStore(state => !cameraAtHome(state, home))
   const descending = useParticleStore(isDescending)
@@ -192,6 +173,8 @@ function SceneMenu () {
   }
   const open = (card: CardId) => done(() => {
     // The Star System card opens on the row of the body that stands there
+    // A card asked for over a deck put away brings the deck
+    if (useWorkspace.getState().hidden) useWorkspace.getState().setHidden(false)
     if (card === 'star-system') askBody(bodyInStead(useParticleStore.getState().starSystem, 'main')?.name ?? '')
     useWorkspace.getState().show(card, Math.max(menu.x, EDGE))
   }, false)
@@ -242,11 +225,27 @@ function SceneMenu () {
     [
       look,
       ...(away && !descending ? [{ label: 'Reset view', icon: <RotateCcw />, keys: 'Home', run: done(() => sceneHand.resetView?.()) }] : []),
-      ...(descending ? [] : [{ label: paused ? 'Resume the motion' : 'Pause the motion', icon: paused ? <Play /> : <Pause />, run: done(() => useParticleStore.getState().togglePause()) }])
+      ...(descending ? [] : [{ label: paused ? 'Resume the motion' : 'Pause the motion', icon: paused ? <Play /> : <Pause />, run: done(() => useParticleStore.getState().togglePause()) },
+        { label: MOTION_TITLE, icon: <Repeat />, run: open(MOTION_CARD) }])
     ],
     [
-      { label: 'Copy the view', icon: <Copy />, run: done(copyView) },
-      { label: 'Paste a view', icon: <ClipboardPaste />, run: done(pasteView) },
+      { label: 'Copy the view', icon: <Copy />, run: done(() => copyView()) },
+      {
+        label: 'Copy with',
+        icon: <PanelTop />,
+        choices: [
+          { word: 'Bench only', name: 'Copy the view to open with your Bench as the only panel', idle: benchEmpty ? 'The Bench is empty: put a setting on it first' : undefined, run: done(() => copyView('bench')) },
+          { word: 'no interface', name: 'Copy the view to open as a clean picture, with no interface', run: done(() => copyView('none')) }
+        ]
+      },
+      {
+        label: 'Paste',
+        icon: <ClipboardPaste />,
+        choices: [
+          { word: 'view', name: 'Paste the view copied, whole: its scene, camera, motion and moment', run: done(() => pasteView()) },
+          { word: 'camera only', name: 'Paste the copied view\'s camera and its motion over this scene', run: done(() => pasteView(true)) }
+        ]
+      },
       { label: 'Copy link', icon: <Link2 />, run: done(copySetupLink) }
     ],
     [
@@ -305,9 +304,9 @@ function SceneMenu () {
                 <span aria-hidden="true" className="flex shrink-0 text-muted-foreground [&>svg]:h-3.5 [&>svg]:w-3.5">{item.icon}</span>
                 <span aria-hidden="true" className="flex-1">{item.label}</span>
                 {item.choices.map(choice => (
-                  <button key={choice.word} type="button" role="menuitem" tabIndex={-1} aria-label={choice.name} aria-keyshortcuts={choice.keys} onClick={choice.run} className={CHOICE}>
-                    <span className="underline decoration-subtle-foreground decoration-1 underline-offset-[3px]">{choice.word}</span>
-                    <kbd aria-hidden="true" className="font-sans text-micro text-muted-foreground [@media(pointer:coarse)]:hidden">{choice.keys}</kbd>
+                  <button key={choice.word} type="button" role="menuitem" tabIndex={-1} aria-label={choice.name} title={choice.idle ?? (choice.keys ? undefined : choice.name)} aria-disabled={choice.idle ? true : undefined} aria-keyshortcuts={choice.keys} onClick={choice.run} className={CHOICE}>
+                    <span className={choice.idle ? 'text-subtle-foreground' : 'underline decoration-subtle-foreground decoration-1 underline-offset-[3px]'}>{choice.word}</span>
+                    {choice.keys && <kbd aria-hidden="true" className="font-sans text-micro text-muted-foreground [@media(pointer:coarse)]:hidden">{choice.keys}</kbd>}
                   </button>
                 ))}
               </div>

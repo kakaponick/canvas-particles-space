@@ -18,7 +18,7 @@ its default, nature's value or its end where the words say so.
 | The pane | Its file | What it holds |
 |---|---|---|
 | Presets | [presets.md](knobs/presets.md) | the presets; fonts, film sizes, caption places |
-| Playback | (below) | the page's own settings |
+| Playback | (below) | the page's own settings; sliders led round by themselves, on the page and in a film |
 | Camera | [three-d.md](knobs/three-d.md), [camera.md](knobs/camera.md) | its circle, head, moves and hand, the sheet as it sees it; zoom, pan, cuts, the pair it holds |
 | Particles | [particles.md](knobs/particles.md) | the flight; expansion; matter in orbit and its gas |
 | Shape | [shape.md](knobs/shape.md) | the field as words, a path, a picture or a star map |
@@ -47,7 +47,11 @@ its default, nature's value or its end where the words say so.
 | Bloom, Grade, Film Look | [bloom.md](knobs/bloom.md), [grade.md](knobs/grade.md), [film.md](knobs/film.md) | the finish, a telescope's noise |
 
 **Playback.** `frameRateCap`, `fpsCounter`, `renderScale`, `antialiasing`, `cameraTrails`, `settleField` (a device's, in
-no preset) and `scrollSpeedStep` act on the live page alone.
+no preset) and `scrollSpeedStep` act on the live page alone. `loops`, sliders that move by themselves, holds in a film
+too. A whole circle of `cameraPitch` or `cameraYaw` round a body in the middle takes a round of about 20 s, and where the zoomed
+body is larger than the frame, as many times longer as it is larger: a hundredth of `cameraZoom` × `blackHoleSize` (a star
+cluster's `clusterSize`), where that is above 1. Where the sky is the subject, and for `cameraLookYaw`, about 20 s times
+`cameraZoom`: a zoomed camera sees as many times fewer degrees, and on a quicker round the view flies by.
 
 ## The unit everything is measured in
 

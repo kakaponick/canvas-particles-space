@@ -145,11 +145,13 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
 - **Agents at once are counted by the bottleneck**, the pods (the operator, 14.12.2026): 2 to 3 running laws on each; a
   task that makes a check cheaper lands before those that wait for it. `queue.mjs print` says who draws now and who
   waits (`queue.mjs up`: the live page the operator is shown); `turn.mjs waits` and `land.mjs log` sum the waits. A
-  piece comes to this machine only for `lab.mjs hlsl` or as an interface task (CLAUDE.md).
+  piece comes to this machine only for `lab.mjs hlsl`, as an interface task, or where the operator, asked for a pod,
+  picked this machine (CLAUDE.md).
 - **The shared pods**: the rented pods named `shared`, `shared-2`, ... draw for every thread of this project through one
   queue (`scripts/pod_queue.mjs`), and count for it: this machine computes nothing but lint (`scripts/lint.mjs`: the types,
   ESLint, the audit and each guard, side by side), `lab.mjs hlsl`, whose compiler is Windows' own, the scores of
-  `photo_match.mjs`, whose budget is kept here, and an interface task's checks (CLAUDE.md).
+  `photo_match.mjs`, whose budget is kept here, an interface task's checks, and a task the operator sent here when asked
+  for a pod (CLAUDE.md).
   - A script that draws, and `pnpm test`, sends itself there, called plainly from the checkout's root. The header of
     `scripts/pod_first.mjs` says what its line may name, how a file it reads goes along, and which exit codes are no
     check's answer. A piece with a pod of its own (`pod-swarm`) names it: `SPACE_POD=<pod>` before the command.

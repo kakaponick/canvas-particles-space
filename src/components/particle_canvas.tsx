@@ -6,7 +6,7 @@ import { getRenderingContext } from '../lib/particle_renderer'
 import { NEEDS_WEBGL2 } from '../lib/gl_program'
 import { createScene, type Scene, type SceneInput, type ZoomSeen } from '../lib/scene'
 import { watchDeviceTilt } from '../lib/device_tilt'
-import { sceneHooks } from '../lib/scene_hooks'
+import { sceneHooks, type SceneStood } from '../lib/scene_hooks'
 import { readStill, type SceneStill } from '../lib/scene_still'
 import { createOpening, openingControl } from '../lib/opening'
 import { TITLE_DRAWN_KEYS, titleStyleOf } from '../lib/title_life'
@@ -58,6 +58,15 @@ import { usePastStore } from '../store/past_store'
 import SceneLoading, { type ProgramsCount } from './controls/scene_loading'
 import { holdPreparing, startSceneLoad } from '../store/scene_loads_store'
 import { withSystemHeld } from '../store/system_hold'
+import { createLoopRunner, loopSeen, readLoops, withoutLoops } from '../lib/knob_loops'
+import { settingName } from '../lib/setting_names'
+
+// The camera's settings each move of the hand writes, which it takes from the loops that lead them (takeFromLoops), and the
+// grain they are left on, degrees or radii, too fine to be seen as a step
+const TURNED_KEYS = ['cameraYaw', 'cameraPitch', 'cameraMoveRight', 'cameraMoveUp', 'cameraMoveIn', 'cameraSpin'] as const
+const SLID_KEYS = ['cameraMoveRight', 'cameraMoveUp'] as const
+const ZOOMED_KEYS = ['cameraZoom', 'cameraX', 'cameraY', 'cameraMoveIn', 'cameraRoll'] as const
+const LOOP_GRAIN = 1e4
 
 // What the hand on the scene writes into the store: where it puts the camera is a step of the view's own
 // history, apart from the settings' (setting_history.ts, byHand)
@@ -271,6 +280,9 @@ function ParticleCanvas () {
     // The opening (opening.ts): the film films/opening over the page's own settings. With reduced motion
     // there is none, and the scene is there as it stands
     const opening = createOpening()
+    // The sliders a loop leads round (knob_loops.ts), laid over the page's own settings; the store holds where each starts
+    const loopShares: Record<string, number> = {}
+    const leadLoops = createLoopRunner<typeof initialState>(loopShares)
     // Nor in development or on a page that plays a film inside its scene (?live=): the operator's screen
     // (scripts/screen.mjs) reloads the page on every save, and the opening would play each time. ?opening in
     // the address brings it back, and so does window.space.opening.replay()
@@ -466,6 +478,8 @@ function ParticleCanvas () {
     let handSize = NaN
     // Where the wheel's slide has the camera across its own axes, finer than the settings' grain
     const slid = { right: NaN, up: NaN }
+    // The loops as a turn of the camera or a slide began, which Escape brings back with the view
+    let loopsFrom = ''
     let canvasCursor = ''
     // The view's ease (startEase): what it eases (the camera's settings to `easeTo`, a turn round the hole), the
     // frame it runs in, when it began, and the step it holds open
@@ -554,12 +568,17 @@ function ParticleCanvas () {
     let stillAsked: ((still: SceneStill) => void) | null = null
     let stillComing: Promise<SceneStill> | null = null
 
+    // A moment asked for and not yet laid (takeMoment), and whether the scene stands still in one laid, to be paused once its
+    // picture is drawn whole
+    let momentAsked: SceneStood | null = null
+    let momentHeld = false
+
     // The frame's input, the opening moved on by `dt` seconds; the star system's time stands while a hand sets one
     // of its orbits (system_hold.ts), once the settings are the viewer's own
     function readInput (dt = 0) {
       const state = useParticleStore.getState()
       const settings = opening.step(state, dt)
-      input.settings = settings === state ? withSystemHeld(state) : settings
+      input.settings = settings === state ? leadLoops(withSystemHeld(state) as typeof state, dt) : settings
       // A film played in the page's own scene (film_in_scene.ts) moves the hole by its keys
       input.filmed = useFilmStore.getState().inScene
       input.cameraPace = input.filmed ? sceneHooks.cameraPace ?? undefined : undefined
@@ -679,6 +698,27 @@ function ParticleCanvas () {
       useParticleStore.getState().setOpeningOver(false)
     }
 
+    // Starts the scene again at a moment (scene_moment.ts), under the settings the store holds: a view pasted, a paste taken back
+    function takeMoment ({ moment, paused }: SceneStood) {
+      momentAsked = null
+      const film = useFilmStore.getState()
+      if (film.open || film.inScene) return
+      if (!opening.over) skipOpening()
+      // Read once first, so the loops the settings brought are the runner's, each at its start
+      readInput()
+      for (const key of Object.keys(loopShares)) {
+        const share = moment.loops?.[key]
+        if (typeof share === 'number' && share >= 0 && share < 1) loopShares[key] = share
+      }
+      const from = readInput()
+      scene.reseed(moment.seed)
+      scene.time = 0
+      scene.restart(from)
+      if (!scene.layMoment(moment, from)) sayOverScene('The scene starts anew', 'the moment in the text is not one of its own')
+      momentHeld = paused
+      settleField()
+    }
+
     // Hands the scene back to the page's own settings at once; asked while the scene is still being built,
     // once it is up
     function skipOpening () {
@@ -749,6 +789,8 @@ function ParticleCanvas () {
       } else if (!animate && frameId) {
         cancelAnimationFrame(frameId)
         frameId = 0
+        // Paused by the hand before its picture came: played on, it runs
+        if (useParticleStore.getState().isPaused) momentHeld = false
         useParticleStore.getState().setMeasuredFps(0)
         // A past the loop no longer carries is not told: the line comes back with the loop
         tellPast(0, performance.now())
@@ -786,6 +828,7 @@ function ParticleCanvas () {
     function renderFrame (now: number) {
       frameId = requestAnimationFrame(renderFrame)
       if (!scene.ready()) return
+      if (momentAsked) takeMoment(momentAsked)
       if (fieldRenewed) {
         fieldRenewed = false
         scene.renewField()
@@ -848,7 +891,7 @@ function ParticleCanvas () {
       reportFps(now)
 
       const motionMs = pacedFrameMs(framePacer, elapsedMs)
-      const dt = frameSeconds(motionMs)
+      const dt = momentHeld ? 0 : frameSeconds(motionMs)
 
       sceneHooks.before?.()
       // Under Mouse Look there is no cursor to follow: the hole goes to the middle of the view, and keeps to it as the camera turns
@@ -866,6 +909,10 @@ function ParticleCanvas () {
       scene.advance(dt, from)
       sceneHooks.after?.(scene)
       if (stillAsked && scene.compiling() === 0) giveStill()
+      if (momentHeld && scene.compiling() === 0) {
+        momentHeld = false
+        useParticleStore.setState({ isPaused: true })
+      }
       // What the frame drew of the main hole, for whoever draws over the scene: numbers alone
       const tellHole = sceneSeen.hole
       if (tellHole) {
@@ -1218,6 +1265,7 @@ function ParticleCanvas () {
         lookBy(x, y)
         return
       }
+      takeFromLoops(TURNED_KEYS)
       const state = useParticleStore.getState()
       if (state.cameraSpin !== 0) sayLimit('Auto Orbit off', 'Backspace brings it back')
       if (movedElsewhere(lookWrote)) {
@@ -1251,12 +1299,28 @@ function ParticleCanvas () {
       stopDescent()
     }
 
+    // The hand takes these settings of the camera from the loops that lead them: they stand where the last frame drew them,
+    // and go round no more, as Auto Orbit stops under a hand (said once; Backspace brings them back). Asked ahead of
+    // whatever reads the camera to move it, and never by a press that moves nothing
+    const takeFromLoops = (keys: readonly string[]) => {
+      const { loops } = useParticleStore.getState()
+      if (loops === '') return
+      const taken = readLoops(loops).filter(loop => keys.includes(loop.key))
+      if (taken.length === 0) return
+      const patch: Record<string, number | string> = { loops: withoutLoops(loops, keys) }
+      for (const { key } of taken) if (key in loopSeen) patch[key] = Math.round(loopSeen[key] * LOOP_GRAIN) / LOOP_GRAIN
+      writeByHand(patch)
+      sayLimit(taken.length === 1 ? `${settingName(taken[0].key)} loop off` : `${taken.length} loops off`, 'Backspace brings it back')
+    }
+
     // A turn of the camera begins: where it stands, and the hole's place from the point it circles, in
     // radii, so the camera circles the hole wherever the hole stands (orbitShift of camera_pose.ts). That
     // point is the hole's depth on the line of flight, which the hole leaves when it follows the pointer, is
     // anchored aside or the view was slid: a turn about it alone would swing the hole across the screen.
     // What Auto Orbit has turned on top of Orbit Angle no setting holds, and the scene says (scene.spun)
-    const beginTurn = () => {
+    const beginTurn = (moves = true) => {
+      loopsFrom = useParticleStore.getState().loops
+      if (moves) takeFromLoops(TURNED_KEYS)
       const state = useParticleStore.getState()
       orbitFromYaw = state.cameraYaw
       orbitFromPitch = state.cameraPitch
@@ -1459,6 +1523,7 @@ function ParticleCanvas () {
     const aimZoom = (factor: number, x: number, y: number, at = performance.now()) => {
       // As it is asked, not as it goes: a double click has a mark of its own (zoomInAt)
       markUsed('zoom')
+      takeFromLoops(ZOOMED_KEYS)
       const tweening = zoomTweenId !== 0
       // The point held stays the same while the wheel turns in one place
       if (!tweening || x !== anchorAt.x || y !== anchorAt.y) holdPoint(x, y)
@@ -1624,6 +1689,7 @@ function ParticleCanvas () {
     const resetView = () => {
       // Out of a descent first, with the sky lit for it, unless the preset itself is one
       if (descending() && !((cameraHome().cameraFall ?? 0) > 0)) leaveDescent()
+      takeFromLoops(CAMERA_KEYS)
       const state = useParticleStore.getState()
       const change = homeChange(state, cameraHome())
       say('View reset')
@@ -1642,6 +1708,7 @@ function ParticleCanvas () {
     // The camera turned by so many degrees round the hole and above it: eased for a step of the arrows over
     // the scene; at once for a move of a drag on the gizmo, which follows the pointer as a drag on the scene does
     const turnBy = (yawDegrees: number, pitchDegrees: number, ease = true) => {
+      takeFromLoops(TURNED_KEYS)
       const state = useParticleStore.getState()
       if (!ease) {
         stopMotion(true)
@@ -1667,6 +1734,7 @@ function ParticleCanvas () {
     // The camera looks from one side of the hole, eased round it the short way: 1 3 7, the gizmo over the scene
     const lookFromSide = (side: ViewSide) => {
       viewAngles(side, sideAngles)
+      takeFromLoops(TURNED_KEYS)
       const state = useParticleStore.getState()
       markUsed(side === 'back' || side === 'left' || side === 'bottom' ? 'opposite' : 'views')
       beginTurn()
@@ -1692,6 +1760,7 @@ function ParticleCanvas () {
         say('No hole to frame', whyNoHole(useParticleStore.getState()))
         return
       }
+      takeFromLoops(CAMERA_KEYS)
       scene.seeZoom(zoomSeen)
       const state = useParticleStore.getState()
       const middleX = scene.width / 2
@@ -1934,7 +2003,9 @@ function ParticleCanvas () {
     }
 
     // A slide of the view begins: where the camera stands, for the drag and for Escape
-    const startSlide = () => {
+    const startSlide = (moves = true) => {
+      loopsFrom = useParticleStore.getState().loops
+      if (moves) takeFromLoops(SLID_KEYS)
       const state = useParticleStore.getState()
       slideFromRight = state.cameraMoveRight
       slideFromUp = state.cameraMoveUp
@@ -1962,6 +2033,7 @@ function ParticleCanvas () {
     // of the picture, from where the camera stands now, as far as either way goes on
     const slideScroll = createScroller((dx, dy) => {
       if (!sceneIsLive() || descending()) return false
+      takeFromLoops(SLID_KEYS)
       const state = useParticleStore.getState()
       const unit = readSlideUnit()
       slid.right = (fitMove(slid.right) === state.cameraMoveRight ? slid.right : state.cameraMoveRight) - dx / unit
@@ -1991,10 +2063,10 @@ function ParticleCanvas () {
         writeByHand({ blackHoleSize: sizeFrom })
       } else if (gesture === 'orbit' && dragged && !keep) {
         writeByHand({
-          cameraYaw: orbitFromYaw, cameraPitch: orbitFromPitch, cameraMoveRight: slideFromRight, cameraMoveUp: slideFromUp, cameraMoveIn: slideFromIn, cameraSpin: spinFrom
+          cameraYaw: orbitFromYaw, cameraPitch: orbitFromPitch, cameraMoveRight: slideFromRight, cameraMoveUp: slideFromUp, cameraMoveIn: slideFromIn, cameraSpin: spinFrom, loops: loopsFrom
         })
       } else if (gesture === 'slide' && dragged && !keep) {
-        writeByHand({ cameraMoveRight: slideFromRight, cameraMoveUp: slideFromUp })
+        writeByHand({ cameraMoveRight: slideFromRight, cameraMoveUp: slideFromUp, loops: loopsFrom })
       } else if (gesture === 'gaze' && dragged && !keep) {
         cancelLook()
       } else if (gesture === 'pinch' && pinchFall > 0 && !keep) {
@@ -2059,6 +2131,7 @@ function ParticleCanvas () {
       secondX = event.clientX
       secondY = event.clientY
       canvas.setPointerCapture(event.pointerId)
+      takeFromLoops(ZOOMED_KEYS)
       pinchFrom = Math.max(Math.hypot(secondX - firstX, secondY - firstY), 1)
       const state = useParticleStore.getState()
       pinchFall = descending() ? state.cameraFall : 0
@@ -2132,7 +2205,7 @@ function ParticleCanvas () {
         pressLook()
       } else if (gestureButton !== 0) {
         gesture = 'slide'
-        startSlide()
+        startSlide(false)
       } else if (handle !== '') {
         // The handle goes on from where it stands, as far from the pointer as it was taken
         gesture = handle
@@ -2165,10 +2238,10 @@ function ParticleCanvas () {
         holeFromHeld = pointer.holding
       } else if (!touch && event.shiftKey) {
         gesture = 'slide'
-        startSlide()
+        startSlide(false)
       } else {
         gesture = 'orbit'
-        beginTurn()
+        beginTurn(false)
       }
       if (touch) longPressId = window.setTimeout(longPress, LONG_PRESS_MS)
     }
@@ -2182,6 +2255,11 @@ function ParticleCanvas () {
       if (gesture !== 'axis' && gesture !== 'depth') {
         hideTouchHandles()
         tellHandles(false, '')
+      }
+      // What a loop leads is the hand's from here, and the gesture goes on from where it stands now
+      if (useParticleStore.getState().loops !== '') {
+        if (gesture === 'orbit') beginTurn()
+        else if (gesture === 'slide') startSlide()
       }
       if (gesture === 'hole') {
         pointer.holding = true
@@ -2604,10 +2682,13 @@ function ParticleCanvas () {
         if (status) status.textContent = said
         return
       }
+      if (!cameraKeyChange(event.key, event.shiftKey, useParticleStore.getState(), cameraHome())) return
+      event.preventDefault()
+      takeFromLoops(event.key.startsWith('Arrow') ? TURNED_KEYS : ZOOMED_KEYS)
+      // Read again: the camera stands where a loop had it
       const before = useParticleStore.getState()
       const change = cameraKeyChange(event.key, event.shiftKey, before, cameraHome())
       if (!change) return
-      event.preventDefault()
       // An arrow's turn of the camera goes the hand's own way (turnBy), so it circles the hole where the hole
       // stands, as a drag does
       if (event.key.startsWith('Arrow')) {
@@ -2745,6 +2826,21 @@ function ParticleCanvas () {
       return count
     }
     sceneHooks.step = stepHook
+    const momentHook = (): SceneStood | null => {
+      const { isPaused } = useParticleStore.getState()
+      if (!sceneIsLive()) return null
+      // One asked for and not yet laid is where the scene stands
+      if (momentAsked) return momentAsked
+      const loops = Object.fromEntries(Object.entries(loopShares).map(([key, share]) => [key, Number(share.toFixed(6))]))
+      return { moment: { ...scene.tellMoment(), ...(Object.keys(loops).length > 0 ? { loops } : {}) }, paused: isPaused || momentHeld }
+    }
+    sceneHooks.moment = momentHook
+    // Laid by a frame of the loop, which a pause would keep from coming
+    const layMomentHook = (stood: SceneStood) => {
+      momentAsked = stood
+      useParticleStore.setState({ isPaused: false })
+    }
+    sceneHooks.layMoment = layMomentHook
 
     // A face that missed the timeout is swapped in once every pending font has loaded
     document.fonts?.ready.then(() => {
@@ -2851,6 +2947,8 @@ function ParticleCanvas () {
       if (sceneHooks.past === pastHook) sceneHooks.past = null
       if (sceneHooks.compiling === scene.compiling) sceneHooks.compiling = null
       if (sceneHooks.step === stepHook) sceneHooks.step = null
+      if (sceneHooks.moment === momentHook) sceneHooks.moment = null
+      if (sceneHooks.layMoment === layMomentHook) sceneHooks.layMoment = null
       tellPast(0, performance.now())
       stopTilt()
       unsubscribeStore()

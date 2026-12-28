@@ -11,6 +11,17 @@ under the pointer or learn which gesture does a thing; done, it has happened on 
 - Next: a gesture (a drag, a wheel) shown on the scene by its row, for the acts no press can do.
 - Decided: nothing yet.
 
+## Sharing a view (Copy the view, Paste, the Camera Motion card)
+
+The operator, at a desktop monitor, hands a scene to a chat or another person, who pastes it and sees what was meant; done,
+the picture stands there as it stood here, with as much interface as was meant.
+
+- 28.12.2026: a scene handed on with the Bench alone, 5 actions and a word to the other person (copy, paste, open the Bench, close the
+  rest, pin its settings) → 2, the copy and the paste. With no interface, 3 → 2.
+- Next: the same choice for Copy link, which opens by a press with nothing to paste.
+- Decided: «я хочу фичу copy the view расширить до полной копии окружения симуляции», «добавь в эту фичу опции отключения
+  интерфейса + возможность оставить только bench» (28.12.2026).
+
 ## Films: the card, the player, the timeline
 
 The operator directs films of the scene and takes them away as video, a visitor plays them; done, the film moves as

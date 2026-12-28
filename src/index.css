@@ -381,6 +381,29 @@ textarea {
     z-index: 1;
   }
 
+  /* A loop leads the value (loop_parts.tsx): the stretch it goes over, as a dashed line on the baseline, and where it is now,
+     a ring that stands clear of the needle and the notch by its form */
+  .axis-loop {
+    position: absolute;
+    bottom: 0;
+    height: 1px;
+    background: repeating-linear-gradient(90deg, theme('colors.foreground') 0 3px, transparent 3px 6px);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .axis-runner {
+    position: absolute;
+    bottom: -2px;
+    width: 5px;
+    height: 5px;
+    margin-left: -1.5px;
+    background: theme('colors.foreground');
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 2;
+  }
+
   .axis-needle {
     position: absolute;
     bottom: 0;
@@ -417,6 +440,8 @@ textarea {
   .axis-notch,
   .axis-needle,
   .axis-residual,
+  .axis-loop,
+  .axis-runner,
   .row-pip {
     forced-color-adjust: none;
     background: CanvasText;

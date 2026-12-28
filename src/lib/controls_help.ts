@@ -6,7 +6,7 @@ import { capital, type Stead } from './stead_words'
 
 // What one press does whole, with no hand on the scene: the card calls what the key calls (controls_list.tsx)
 export type Press = 'front' | 'side' | 'top' | 'back' | 'left' | 'below' | 'reset' | 'previous' | 'next' | 'descent' | 'switch' | 'frame' | 'centre' |
-  'play' | 'hole' | 'edge' | 'sky' | 'undo' | 'redo' | 'compare' | 'hide'
+  'play' | 'hole' | 'edge' | 'sky' | 'undo' | 'redo' | 'compare' | 'hide' | 'bench'
 
 // One of the few presses a row holds: the word of the row that is pressed, its whole name, and its key
 export interface Aim {
@@ -180,6 +180,7 @@ const PAGE = ({ keys, narrow }: ControlState): ControlGroup => {
       { does: 'The scene\'s menu', mouse: ['(right-click)'], keys: ['Shift', 'F10'], touch: ['(press and hold)'], act: 'menu' },
       { does: 'Compare with the preset', keys: alone('\\'), act: 'compare', press: 'compare' },
       { does: 'Hide the interface', keys: alone('H'), act: 'hide', press: 'hide' },
+      { does: 'Show the Bench alone', keys: keys ? ['Shift', 'H'] : undefined, press: 'bench' },
       { does: 'Close a card not kept open', keys: ['Esc'] },
       { does: 'Cancel a drag', keys: ['Esc'] },
       { does: 'This card', keys: alone('?') }

@@ -2,6 +2,7 @@
 // category's tab counts and what the Changed view lists. The default is the Default preset's value, the one a
 // row's notch marks and its reset returns to
 import { CAMERA_KEYS } from '../lib/camera_keys'
+import { withoutLoops } from '../lib/knob_loops'
 import { FILM_SETTING_KEYS, type SimulationSettings } from '../lib/simulation_presets'
 import type { useFilmStore } from './film_store'
 import { useParticleStore, type ParticleColor, type ParticleState } from './particle_store'
@@ -16,7 +17,7 @@ import {
 export type Shift = 'up' | 'down' | 'moved'
 
 // What a row of a panel sets, by the control that sets it
-export type RowKind = 'slider' | 'color' | 'shape' | 'system' | 'text' | 'switch' | 'background' | 'frameRate' | 'renderScale'
+export type RowKind = 'slider' | 'color' | 'shape' | 'system' | 'text' | 'switch' | 'background' | 'frameRate' | 'renderScale' | 'loops'
 
 // The settings kept per device have their defaults in the store alone; read before anything can change them
 const device = useParticleStore.getState()
@@ -30,6 +31,7 @@ const DEFAULTS = {
 export const BACKGROUND_ROW = 'background'
 const BACKGROUND_KEYS = ['backgroundR', 'backgroundG', 'backgroundB'] as const
 export const PALETTE_ROW = 'colorPalette'
+export const LOOPS_ROW = 'loops'
 
 interface Row {
   key: string
@@ -50,6 +52,7 @@ const ROWS: readonly Row[] = [
   ...SIMULATION_SWITCH_KEYS.map((key): Row => ({ key, category: PLAIN_SETTING_CATEGORIES[key], kind: 'switch' })),
   { key: PALETTE_ROW, category: PLAIN_SETTING_CATEGORIES.colorPalette, kind: 'palette' },
   { key: BACKGROUND_ROW, category: PLAIN_SETTING_CATEGORIES.backgroundR, kind: 'background' },
+  { key: LOOPS_ROW, category: PLAIN_SETTING_CATEGORIES.loops, kind: 'loops' },
   { key: 'frameRateCap', category: PLAIN_SETTING_CATEGORIES.frameRateCap, kind: 'frameRate' },
   { key: 'renderScale', category: PLAIN_SETTING_CATEGORIES.renderScale, kind: 'renderScale' }
 ]
@@ -231,6 +234,11 @@ export function resetRows (which: { key: string } | { keys: readonly string[] } 
   const next: Record<string, unknown> = {}
   for (const row of rows) {
     if (shiftOfRow(row, state, base) !== null) Object.assign(next, valuesOfRow(row, base))
+  }
+  // A row put back with others stands still there, or goes round as the preset has it: its loop is a part of how it stands
+  if ((typeof which === 'string' || !('key' in which)) && !(LOOPS_ROW in next)) {
+    const loops = withoutLoops(state.loops, rows.map(row => row.key), base.loops as string)
+    if (loops !== state.loops) next.loops = loops
   }
   if (Object.keys(next).length > 0) useParticleStore.setState(next as Partial<ParticleState>)
 }

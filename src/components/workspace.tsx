@@ -4,11 +4,12 @@ import { NO_SCENE } from '../lib/no_scene'
 import SettingsBody from './settings_body'
 import { cn, isTextEntry } from '@/lib/utils'
 import { useNarrow } from '../hooks/use_narrow'
-import { COLUMN_REM, toggleControls, useWorkspace, type CardId, type Carried, sheetCard } from '../store/workspace_store'
+import { BENCH_CARD, COLUMN_REM, toggleBenchAlone, toggleControls, useWorkspace, type CardId, type Carried, sheetCard } from '../store/workspace_store'
 import { useSheetYields } from '../hooks/use_timeline_shown'
 import { useFilmStore } from '../store/film_store'
 import { compare, putAgain, takeBack } from '../store/setting_history'
 import HintMenu from './controls/hint_menu'
+import LoopEditor from './controls/loop_editor'
 import Bar from './deck/bar'
 import Card from './deck/card'
 import { isCard } from './deck/cards'
@@ -108,8 +109,10 @@ function Workspace () {
   const sheetSize = useWorkspace(state => state.sheet)
   // The deck is put away only over the scene itself: a film has its own full screen
   const away = hidden && !filming
+  // With the Bench alone left it stands where it stood in the whole deck
+  const alone = useWorkspace(state => state.benchAlone) && away
 
-  const kept = open.filter(isCard)
+  const kept = open.filter(id => isCard(id) && (!alone || id === BENCH_CARD))
   const left = kept.filter(id => places[id]?.dock === 'left')
   const right = kept.filter(id => places[id]?.dock === 'right')
   const floating = kept.filter(id => places[id]?.dock === 'float')
@@ -117,8 +120,9 @@ function Workspace () {
 
   // How far the stacks reach in from each side, for what centres on the scene they leave free (index.css,
   // --dock-left and --dock-right), and where the film's stage stands (film_player.tsx)
-  const reachLeft = !narrow && !away && left.some(id => id !== held) ? COLUMN_REM : 0
-  const reachRight = !narrow && !away && right.some(id => id !== held) ? COLUMN_REM : 0
+  const bare = away && !alone
+  const reachLeft = !narrow && !bare && left.some(id => id !== held) ? COLUMN_REM : 0
+  const reachRight = !narrow && !bare && right.some(id => id !== held) ? COLUMN_REM : 0
   useEffect(() => {
     const root = document.documentElement.style
     root.setProperty('--dock-left', `${reachLeft}rem`)
@@ -130,7 +134,7 @@ function Workspace () {
   // undo, and a film on show its timeline's. Escape with the focus on no text puts the peek away, or brings
   // back a deck put away. A key alone does the rest, and can be turned off (the hand's Single-key Shortcuts):
   // the slash goes to the palette, the question mark opens the card of the controls and puts it away, H puts the deck away
-  // and brings it back, the backslash shows the preset in use beside what was made of it. Over a film the slash alone is
+  // and brings it back, with Shift all but the Bench, the backslash shows the preset in use beside what was made of it. Over a film the slash alone is
   // the page's, and the rest are the player's
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -157,9 +161,10 @@ function Workspace () {
       } else if (event.key === '?') {
         event.preventDefault()
         toggleControls()
-      } else if (event.code === 'KeyH' && !event.shiftKey) {
+      } else if (event.code === 'KeyH') {
         event.preventDefault()
-        workspace.setHidden(!workspace.hidden)
+        if (event.shiftKey) toggleBenchAlone()
+        else workspace.setHidden(!workspace.hidden)
       } else if (event.code === 'Backslash' && !event.shiftKey) {
         event.preventDefault()
         compare()
@@ -193,7 +198,7 @@ function Workspace () {
   // On a narrow screen there is room for one card: the peek opened last, or the card kept last
   const sheet = useWorkspace(state => sheetCard({ ...state, open: state.open.filter(isCard) }))
   // The timeline of a film, opened after it, has its place there
-  const sheeted = narrow && !away && !yields ? sheet : null
+  const sheeted = !narrow || bare || yields ? null : alone ? BENCH_CARD : sheet
   // How far that card reaches up from the screen's foot, where a film's stage ends (film_player.tsx): its header alone, or
   // as far as it stands under the hole; a taller one lies over the stage
   useEffect(() => {
@@ -208,7 +213,7 @@ function Workspace () {
       {/* The stage of a film is narrower than the window: what it leaves beside a stack is the film's black, not the
           scene */}
       {filming && <div aria-hidden="true" className="fixed inset-0 z-[39] bg-black" />}
-      {!narrow && !away && (
+      {!narrow && !bare && (
         <>
           <Stack side="left" ids={left} held={held} />
           <Stack side="right" ids={right} held={held} />
@@ -216,14 +221,16 @@ function Workspace () {
           <div className={cn('pointer-events-none fixed inset-0 [&>*]:pointer-events-auto', held && floating.includes(held) ? 'z-[65]' : 'z-50')}>
             {floating.map(id => <Card key={id} id={id} mode="float" />)}
           </div>
-          {peek && !kept.includes(peek) && <Card key={peek} id={peek} mode="peek" />}
-          {list && !kept.includes(list) && <Card key={list} id={list} mode="peek" />}
+          {peek && !alone && !kept.includes(peek) && <Card key={peek} id={peek} mode="peek" />}
+          {list && (!alone || list === BENCH_CARD) && !kept.includes(list) && <Card key={list} id={list} mode="peek" />}
+          {alone && list !== BENCH_CARD && !kept.includes(BENCH_CARD) && <Card key={BENCH_CARD} id={BENCH_CARD} mode="peek" />}
           {carried && <Landing carried={carried} />}
         </>
       )}
       {sheeted && <Card key={sheeted} id={sheeted} mode="sheet" />}
       {/* The hint behind a right-click, Shift+F10 or a long press, for every card */}
       <HintMenu />
+      <LoopEditor />
     </>
   )
 }

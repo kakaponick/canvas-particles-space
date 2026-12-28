@@ -50,6 +50,34 @@ export default function setup ({ law }, m) {
     t.is('the preset the file names', read({ app: 'canvas-particles-space', setup: 1, name: 'Mine', settings: {} }).name, 'Mine')
   })
 
+  // Red where a key of the camera is left out of the text or read as a change of the scene, or a loop of another text is kept
+  law('A copied view brings back its scene, its camera, its loops, how the page drew it and its moment, or its camera and the camera\'s loops alone over another scene; a text of the camera alone, as older pages wrote it, opens, and loops that cannot be read leave the view', t => {
+    const { cameraOfView, readView, sceneOfView, viewText } = m.view_clip
+    const defaults = m.particle_store.useParticleStore.getState()
+    const preset = { id: 'one', settings: { ...defaults, blackHoleSpin: 0.5, cameraZoom: 3 } }
+    const loops = text([{ key: 'cameraPitch', way: 'round', seconds: 20 }, { key: 'bloom', way: 'swing', to: 2, seconds: 9 }])
+    const stood = { ...preset.settings, blackHoleSpin: 0.7, cameraZoom: 18.71, cameraPitch: 94, cameraSpin: 3, loops }
+    const device = { renderScale: 1.5, antialiasing: false, cameraTrails: true, settleField: true }
+    const moment = { version: m.scene_moment.MOMENT_VERSION, seed: 7, hole: [0.5, 0.5, 0, 0, 0.5, 0.5], own: { time: 12.5 }, loops: { cameraPitch: 0.25 } }
+    const written = viewText({ ...stood, ...device }, preset, 'Mine', { moment, paused: true })
+    t.is('what stands apart from the camera', text(JSON.parse(written).scene), text({ blackHoleSpin: 0.7 }))
+    const read = readView(written)
+    t.is('the moment, the pause, the picture and the name', text([read.stood, read.scene.picture, read.scene.name, read.anew]), text([{ moment, paused: true }, device, 'Mine', false]))
+    t.is('the interface it opens with, and none said', text([readView(viewText({ ...stood, ...device }, preset, '', null, { shown: 'bench', bench: ['bloom'] })).deck, readView(written).deck]), text([{ shown: 'bench', bench: ['bloom'] }, null]))
+    const other = readView(text({ ...JSON.parse(written), moment: { ...moment, version: 0 } }))
+    t.is('a moment of another version is left, the rest opens', text([other.stood, other.anew, other.view.cameraPitch]), text([null, true, 94]))
+    const back = sceneOfView(read, preset.settings)
+    t.is('every setting comes back', m.simulation_presets.SIMULATION_SETTING_KEYS.filter(key => text(back[key]) !== text(stood[key])).join(), '')
+    const over = cameraOfView(read, text([{ key: 'cameraYaw', way: 'back', seconds: 5 }, { key: 'nebulaSize', way: 'swing', to: 50, seconds: 5 }]))
+    t.is('over another scene, its own loops but the camera\'s', over.loops, text([{ key: 'nebulaSize', way: 'swing', to: 50, seconds: 5 }, { key: 'cameraPitch', way: 'round', seconds: 20 }]))
+    t.is('and nothing of the scene', 'blackHoleSpin' in over, false)
+    const old = readView('{"cameraZoom":18.71,"cameraPitch":94}')
+    t.is('an older text', text([old.scene, old.view.cameraZoom, old.loops]), text([null, 18.71, '']))
+    const broken = readView('{"cameraZoom":2,"loops":[{"key":"nope"}]}')
+    t.is('loops that cannot be read', text([broken.view.cameraZoom, broken.loops, broken.broken !== '']), text([2, '', true]))
+    t.is('no view', text([readView('hello'), readView('{"bloom":1}'), readView('{"cameraZoom":"2"}')]), text([null, null, null]))
+  })
+
   law('Every preset of a file joins the saved or is named among those left out: one whose name is taken, by a saved one, a built-in one or one before it in the file, and one that cannot be read', t => {
     const { joinPresets, readSetup } = m.setup_file
     const defaults = m.particle_store.useParticleStore.getState()

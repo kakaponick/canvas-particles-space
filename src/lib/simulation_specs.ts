@@ -2762,7 +2762,7 @@ export const CURSOR_SETTING_KEYS = ['blackHoleFollowing'] as const
 
 // The settings that are neither a spec's nor a switch, as describe tells them (the background's red tells its
 // green and blue as well). What each is is told under its key in SIMULATION_PLAIN_DESCRIPTIONS
-export const SIMULATION_PLAIN_KEYS = ['colorPalette', 'backgroundR', 'frameRateCap', 'renderScale'] as const
+export const SIMULATION_PLAIN_KEYS = ['colorPalette', 'backgroundR', 'loops', 'frameRateCap', 'renderScale'] as const
 export type SimulationPlainKey = typeof SIMULATION_PLAIN_KEYS[number]
 
 // The name of each setting that has no spec above, as its row, the Changed list and a step taken back write it
@@ -2778,12 +2778,13 @@ export const PLAIN_SETTING_NAMES: Record<SimulationSwitchKey, string> & Record<s
   settleField: 'Settle Field First',
   colorPalette: 'Color Palette',
   background: 'Background Color',
+  loops: 'Loops',
   frameRateCap: 'FPS Limit',
   renderScale: 'Render Scale'
 }
 
 // The category of each setting that has no spec above: the switches, the particles' palette, the background,
-// the frame rate's cap and the picture's scale
+// the loops of the sliders, the frame rate's cap and the picture's scale
 export const PLAIN_SETTING_CATEGORIES: Record<string, SettingsCategoryId> = {
   fieldEnabled: 'particles',
   colorPalette: 'particles',
@@ -2794,6 +2795,7 @@ export const PLAIN_SETTING_CATEGORIES: Record<string, SettingsCategoryId> = {
   backgroundR: 'stars',
   backgroundG: 'stars',
   backgroundB: 'stars',
+  loops: 'playback',
   frameRateCap: 'playback',
   fpsCounter: 'playback',
   renderScale: 'playback',

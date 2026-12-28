@@ -43,7 +43,7 @@ export function RowGrip ({ settingKey, name }: RowGripProps) {
       aria-hidden="true"
       draggable
       data-row-grip=""
-      title="Drag to the Bench; click for the row's menu"
+      title="Drag to the Bench; click for the row's menu: loop, copy, reset"
       // The row's menu (hint_menu.tsx), which a right click and Shift+F10 open too, here in plain sight
       onClick={(event) => {
         const at = event.currentTarget.getBoundingClientRect()

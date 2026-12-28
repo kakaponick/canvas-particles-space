@@ -349,15 +349,28 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   centre (C), the way down into it (G), the Black Hole's card; elsewhere the hole put there, framed, the way down.
 - **The runs under it are the same everywhere**, a rule between them, so a hole that follows the pointer, under
   every press that rests, hides none of them: a look from the front, the side and the top in one line (1, 3, 7),
-  Reset view (Home) while the camera is away, the motion paused or resumed; the view copied and pasted, a link to it
+  Reset view (Home) while the camera is away, the motion paused or resumed; the Camera Motion card; the view copied and pasted, a link to it
   with the settings (`copySetupLink`); the Camera card, the card of controls (`?`).
 - **An item names the key that does the same**, and a letter, a digit or a sign does it in the open menu too. A menu
   taller than the window scrolls. The lift of the finger that opened it presses nothing (`dropLift`).
-- **A view is copied as text** (`view_clip.ts`): every setting that places or turns the camera,
-  one JSON object of the settings' own keys, which pastes back, into another tab or into `window.space.set`.
-  A view pasted is one named step of the setup's, each number held inside its slider's range, and a key that is
-  no view's passed over, as a stored setup's is; a text that holds no view changes nothing and says so. Auto Orbit, Hand Float and Bank are the scene's motion, and no
-  part of a view.
+- **A view is copied as text that brings back the whole scene as it stands** (`view_clip.ts`, `camera_motion_store.ts`): one JSON
+  object of the built-in preset it stands on, the name of the viewer's own preset in use, what was changed, the camera's
+  settings by their own keys, every loop, the device's settings that change the picture (Render Scale, smoothing, Camera Trails,
+  Settle Field First; never the frame rate's cap and counter), whether it is paused, and its moment (`scene_moment.ts`): the
+  seed, each loop's share of its round, and all that runs up on the main thread and no setting holds, from Auto Orbit's turn to where two
+  holes, a system's bodies and each star stand. The field's particles are born anew from that seed.
+  `Copy with` makes the same copy open with less over the scene, a press each: the Bench alone, its settings with it, or no
+  interface; a plain copy leaves the interface as it stands where it is laid.
+  Pasted here, in another tab or into `window.space.set` it lays the whole of it as one named step, and the step taken back
+  starts the scene again at the moment it left; `camera only` lays its camera and the camera's loops over the scene that
+  stands. A text of the camera alone, as older pages wrote it, and one whose preset the page has not, lay the camera, said. Each number is held
+  inside its slider's range, an unknown key passed over; a text that holds no view changes nothing and says so, loops that
+  cannot be read leave the view standing still, with the reason, and a moment of another version leaves the scene to start anew, said.
+- **The camera is made to move in the Camera Motion card** (`deck/motion_card.tsx`; its button stands over the scene, with a
+  square on it while the camera moves, and in the scene's menu and the palette). Its pace comes first: one length for all
+  that moves, loops of several kept in proportion. Then a flight there and back between two views the hand sets on the scene,
+  begun from the second, which is on the screen, by the short way round; then each of the camera's settings with a switch, a press
+  on its words opening its loop. Stop leaves the camera where it is drawn. Over a film the card says the timeline moves it.
 - **A press on the scene with the menu open closes it and does nothing else**; the right button's opens it
   again where it now is. Escape, a press on the deck, a turn of the wheel, a resize and the focus leaving
   close it too. The lift of the finger whose long press opened it closes nothing (`KEEPS_FOCUS_MS`).

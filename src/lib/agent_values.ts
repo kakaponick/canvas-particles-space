@@ -10,6 +10,7 @@ import {
 } from './simulation_specs'
 import { readShapeSpec, shapeOrField } from './shape_spec'
 import { starSystemText } from './star_system'
+import { loopsText } from './knob_loops'
 import { FRAME_RATE_CAP_MAX, FRAME_RATE_CAP_MIN } from './particle_simulation'
 
 export type Patch = Record<string, unknown>
@@ -122,6 +123,15 @@ export function asSystem (key: string, value: unknown) {
   }
 }
 
+// The loops of the sliders as the store keeps them, their one text, from the list or that text
+export function asLoops (key: string, value: unknown) {
+  try {
+    return loopsText(value)
+  } catch (error) {
+    return fail(`${key}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
 // Plain words as written, up to the most the setting holds; `where` names the place for a mistake's message
 export function asText (key: string, value: unknown, where = key) {
   if (typeof value !== 'string') fail(`${where} takes text, got ${JSON.stringify(value)}`)
@@ -202,6 +212,8 @@ export function parseSettings (patch: unknown, known: readonly string[]) {
       next[key] = asSystem(key, value)
     } else if (key in TEXTS) {
       next[key] = asText(key, value)
+    } else if (key === 'loops') {
+      next.loops = asLoops(key, value)
     } else if (key === 'colorPalette') {
       next.colorPalette = asPalette(value)
     } else if (key === 'backgroundR' || key === 'backgroundG' || key === 'backgroundB') {

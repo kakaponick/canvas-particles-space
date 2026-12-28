@@ -15,7 +15,7 @@ import { sayOverScene, sceneHand, useScenePointerStore } from '../../store/scene
 import { compare, useHistory, viewAgain, viewBack } from '../../store/setting_history'
 import { useActs } from '../../store/setting_inert'
 import { useTimelineStore } from '../../store/timeline_store'
-import { COARSE, HAND, HAND_PACE, useWorkspace, type Hand } from '../../store/workspace_store'
+import { COARSE, HAND, HAND_PACE, showDeck, toggleBenchAlone, useWorkspace, type Hand } from '../../store/workspace_store'
 import { ResetAll, SettingsRow, SettingsSwitch } from '../controls/settings_section'
 import { Keys } from '../controls/shortcut_list'
 import SliderControl from '../controls/slider_control'
@@ -76,10 +76,8 @@ const PRESSES: Record<Press, () => void> = {
   redo: stepOn,
   compare,
   // The card goes with the interface, and the focus it held to the scene
-  hide: () => {
-    useWorkspace.getState().setHidden(true)
-    sceneCanvas()?.focus({ preventScroll: true })
-  }
+  hide: () => showDeck('none'),
+  bench: toggleBenchAlone
 }
 
 const FILMED = 'A film has the scene: close Films to work it by hand'
@@ -94,6 +92,7 @@ function useIdle (): (press: Press) => string | undefined {
   const filmRedos = useTimelineStore(state => state.ahead.length > 0)
   const { name, changed } = usePresetInUse()
   const comparing = useHistory(state => state.comparing !== null)
+  const benchEmpty = useWorkspace(state => state.pinned.length === 0)
   const pageUndos = useHistory(state => state.undos > 0)
   const pageRedos = useHistory(state => state.redos > 0)
   const undos = filmed ? filmUndos : pageUndos
@@ -116,6 +115,7 @@ function useIdle (): (press: Press) => string | undefined {
     frame: !drawn && `No hole to frame: ${why}`,
     switch: !placed && NOTHING_PLACED,
     centre: !placed ? NOTHING_PLACED : centred && `The ${standing} is in the middle already`,
+    bench: benchEmpty && 'The Bench is empty: put a setting on it first',
     undo: !undos && 'Nothing to undo',
     redo: !redos && 'Nothing to redo',
     compare: !comparing && !changed && `Nothing to compare: these are ${name}'s settings`

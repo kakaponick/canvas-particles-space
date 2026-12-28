@@ -4,6 +4,7 @@
 // loaded with ?agent) imports it, so the page's first script does not carry some 180 KB of text. A new setting
 // gets its description here: each table is typed by the specs' keys, so tsc refuses one that has none
 import { FLOW_KEYS, type FlowColorKey, type FlowSharedKey, type FlowSliderKey } from './flows'
+import { LOOP_SECONDS } from './knob_loops'
 import { FRAME_RATE_CAP_MAX, FRAME_RATE_CAP_MIN } from './particle_simulation'
 import { RENDER_SCALE_LEAST, RENDER_SCALE_MOST } from './simulation_specs'
 import type {
@@ -981,6 +982,7 @@ export const SIMULATION_SWITCH_DESCRIPTIONS: Record<SimulationSwitchKey, string>
 export const SIMULATION_PLAIN_DESCRIPTIONS: Record<SimulationPlainKey, string> = {
   colorPalette: 'Star colors: array of { r, g, b (0-255), enabled, percent }.',
   backgroundR: 'Background red, 0-255 (also backgroundG, backgroundB).',
+  loops: `Sliders that move by themselves, round and round: a list, handed as an array of objects or as its JSON text, '' for none. Each is { "key": a slider, "way", "seconds": one round, ${LOOP_SECONDS.min} to ${LOOP_SECONDS.max} }. The way "swing" goes from the setting's own value to "to" and back, resting at both; "again" goes evenly to "to" and starts anew. An angle that runs from -180 to 180 takes "round" or "back" in place of "again": the whole circle, up or down the slider, with no "to" and no seam. [{"key":"cameraPitch","way":"round","seconds":600}] turns the camera over and over. The setting itself stays where its row has it, which is where the loop starts; a choice, a switch, a color and words take none. The hand on the scene stops the loops of the camera it moves. In a film they are tracks that repeat from its first second, but for a setting the film moves itself.`,
   frameRateCap: `Frame rate limit in FPS, ${FRAME_RATE_CAP_MIN}-${FRAME_RATE_CAP_MAX}; 0 is no limit (per device, not in presets).`,
   renderScale: `The picture's resolution (supersampling): how many times finer than the screen it is drawn each way, ${RENDER_SCALE_LEAST} to ${RENDER_SCALE_MOST}: 1 is the screen's own pixels, 2 four times as many, each pixel of the screen the mean of the light of four. It smooths everything at once, edges, thin arcs, grids and stars, and costs the card as many times more as there are pixels (per device, not in presets or films, whose size is their own).`
 }

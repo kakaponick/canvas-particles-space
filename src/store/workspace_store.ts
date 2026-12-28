@@ -5,7 +5,7 @@ import { pictureOnShow } from '../lib/film_page'
 import { mergedBenches, mergedDeck, type Benches } from '../lib/deck_merge'
 import type { SimulationPreset } from '../lib/simulation_presets'
 import { BUILT_IN_PRESETS, DEFAULT_PRESET_ID, usePresetStore } from './preset_store'
-import { markUsed } from './scene_pointer_store'
+import { markUsed, sayOverScene } from './scene_pointer_store'
 import { rowKindOf } from './setting_changes'
 
 // The deck as its user arranged it: the cards kept open and where each stands, the settings pinned to the
@@ -24,8 +24,10 @@ export const BENCH_CARD = 'bench'
 export const CONTROLS_CARD = 'controls'
 // The library of films with the film on show (films_card.tsx)
 export const FILMS_CARD = 'films'
+// What leads the camera round (deck/motion_card.tsx)
+export const MOTION_CARD = 'motion'
 /** Whether a card is one of the lists, which have a peek of their own */
-export const isListCard = (id: CardId) => id === CHANGED_CARD || id === BENCH_CARD || id === CONTROLS_CARD || id === FILMS_CARD
+export const isListCard = (id: CardId) => id === CHANGED_CARD || id === BENCH_CARD || id === CONTROLS_CARD || id === FILMS_CARD || id === MOTION_CARD
 
 // A kept card stands in the stack along the left or the right edge, or floats where it was put
 export type Dock = 'left' | 'right' | 'float'
@@ -115,6 +117,8 @@ interface WorkspaceState {
   hand: Hand
   // The deck put away, so the picture is judged with nothing over it (H)
   hidden: boolean
+  // Of the deck put away the Bench alone stays, where it stood (Shift+H, a view copied with it)
+  benchAlone: boolean
   sheet: SheetSize
   // The settings on the Bench, by their keys, in the order their rows stand: those of the preset in use
   pinned: readonly string[]
@@ -406,6 +410,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     carrying: null,
     front: [],
     hidden: false,
+    benchAlone: false,
     sheet: 'half',
     benchOf: DEFAULT_PRESET_ID,
     benchBefore: [],
@@ -572,7 +577,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     },
     setHand: (hand) => save({ hand: { ...get().hand, ...hand } }),
     setHidden: (hidden) => {
-      set({ hidden })
+      set({ hidden, benchAlone: false })
       if (hidden) markUsed('hide')
     },
     setSheet: (sheet) => set({ sheet }),
@@ -685,6 +690,30 @@ export function startBenches () {
     write(useWorkspace.getState())
   })
 }
+
+/** What of the deck stands: all of it, the Bench alone, or none */
+export type DeckShown = 'all' | 'bench' | 'none'
+export const deckShown = ({ hidden, benchAlone }: Pick<WorkspaceState, 'hidden' | 'benchAlone'>): DeckShown => !hidden ? 'all' : benchAlone ? 'bench' : 'none'
+
+/** Leaves so much of the deck; the focus a card held as it went goes to the picture. The Bench comes unrolled */
+export function showDeck (shown: DeckShown) {
+  const { places, setHidden } = useWorkspace.getState()
+  setHidden(shown !== 'all')
+  if (shown === 'bench') {
+    const place = places[BENCH_CARD]
+    useWorkspace.setState({ benchAlone: true, ...(place?.rolled ? { places: { ...places, [BENCH_CARD]: { ...place, rolled: false } } } : {}) })
+  }
+  if (shown !== 'all') pictureOnShow()?.focus({ preventScroll: true })
+}
+
+/** Leaves the Bench alone, or brings the whole deck back; an empty Bench would leave nothing to work with, and says so */
+export function toggleBenchAlone () {
+  const state = useWorkspace.getState()
+  if (deckShown(state) === 'bench') showDeck('all')
+  else if (state.pinned.length === 0) sayOverScene(...BENCH_EMPTY)
+  else showDeck('bench')
+}
+export const BENCH_EMPTY = ['The Bench is empty', 'Put a setting on it first'] as const
 
 /** The one card a narrow screen has room for: the peek opened last, else the card kept last */
 export const sheetCard = ({ peek, list, latest, open }: Pick<WorkspaceState, 'peek' | 'list' | 'latest' | 'open'>): CardId | null =>
