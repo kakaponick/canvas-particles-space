@@ -93,12 +93,12 @@ function Asked ({ need, name }: { need: Need, name: string | null }) {
   const chat = world.chatOf(name, need.send)
   const Sign = need.bad ? OctagonAlert : need.send ? TriangleAlert : MessageCircleQuestion
   const press = chat
-    ? <Button asChild variant="outline"><a href={chat}>{need.send ? 'Написать агенту' : 'Ответить'}</a></Button>
+    ? <Button asChild variant="outline"><a href={chat}>{need.ask}</a></Button>
     : <CopyButton words={need.send ?? name!} label={need.send ? 'Скопировать сообщение' : 'Скопировать название чата'} />
   return (
-    <li className="flex items-center gap-3 px-3.5 py-2.5">
+    <li className="flex items-center gap-3 px-3.5 py-2.5 max-sm:flex-wrap max-sm:*:last:ml-7">
       <Sign aria-hidden className={cn('size-4 shrink-0 self-start mt-0.5', need.bad ? 'text-destructive' : 'text-foreground')} />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-1.75rem)]">
         <p className="font-medium text-balance">{tied(need.head)}</p>
         <p className="flex gap-x-3 text-muted-foreground max-sm:flex-col"><span className="truncate" title={name ?? undefined}>{name ?? 'Ни одна задача на нём не считала'}</span>{need.note && <span className="shrink-0">{tied(need.note)}</span>}</p>
       </div>
@@ -133,11 +133,11 @@ function Place ({ id, place, task, job, told: { tone: now, text, more }, load, f
   const tone = lost ? 'off' : now
   return (
     <Row id={id}
-      name={<span className="grid items-center gap-x-3 sm:grid-cols-[6.75rem_minmax(0,1fr)]"><span className="break-words">{place}</span><span className="min-w-0 font-normal" title={[task, job].filter(Boolean).join('\n')}><span className={job ? 'block truncate' : 'line-clamp-2'}>{task}</span>{job && <span className="block truncate text-muted-foreground">{job}</span>}</span></span>}
+      name={<span className="grid items-center gap-x-3 sm:grid-cols-[6.75rem_minmax(0,1fr)]"><span className="break-words">{place}</span><span className="min-w-0 font-normal" title={[task, job].filter(Boolean).join('\n')}><span className={job ? 'block truncate' : 'line-clamp-2'}>{task || <span className="text-muted-foreground max-sm:hidden">—</span>}</span>{job && <span className="block truncate text-muted-foreground">{job}</span>}</span></span>}
       cells={<>
-        <span className={cn('flex gap-2 whitespace-nowrap', STATE, tone === 'off' || tone === 'quiet' ? '' : 'text-foreground')}><span className="mt-1.5 flex"><Dot tone={tone} /></span><span>{text}{more && !lost && <span className="text-muted-foreground sm:block"><span className="sm:hidden">, </span>{more}</span>}</span></span>
-        <Figure className={cn(LOAD, 'text-foreground')} width="sm:w-10" share={load} fill={fill}>{load !== undefined && <span className="max-sm:hidden">{Math.round(load * 100)}&nbsp;%</span>}</Figure>
-        <Figure className={cn(RATE, 'text-foreground max-sm:ml-auto')}>{rate}</Figure>
+        <span className={cn('flex min-w-0 gap-2 sm:whitespace-nowrap', STATE, tone === 'off' || tone === 'quiet' ? '' : 'text-foreground')}><span className="mt-1.5 flex"><Dot tone={tone} /></span><span>{text}{more && !lost && <span className="text-muted-foreground sm:block"><span className="sm:hidden">, </span>{more}</span>}</span></span>
+        <Figure head="был занят за час" className={cn(LOAD, 'text-foreground')} width="sm:w-10" share={load} fill={fill}>{load !== undefined && <span className="max-sm:hidden">{Math.round(load * 100)}&nbsp;%</span>}</Figure>
+        <Figure head="в час" className={cn(RATE, 'text-foreground max-sm:ml-auto')}>{rate}</Figure>
       </>}>
       {children}
     </Row>

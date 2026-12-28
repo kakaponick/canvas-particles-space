@@ -70,7 +70,7 @@ export function App () {
   const page = useMemo(() => world && { world, lost, kept, days }, [world, lost, kept, days])
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-3 p-4 pb-12" onKeyDown={onKey}>
-      {page ? <PageContext.Provider value={page}><TooltipProvider><Page world={page.world} lost={lost} /></TooltipProvider></PageContext.Provider>
+      {page ? <PageContext.Provider value={page}><TooltipProvider delayDuration={150}><Page world={page.world} lost={lost} /></TooltipProvider></PageContext.Provider>
         : lost ? <Alert><AlertTitle>Страница не получает данных</AlertTitle><AlertDescription>Отправьте любому агенту: «Запусти node scripts/queue.mjs up».</AlertDescription></Alert>
           : <><Skeleton className="h-32 w-full" /><Skeleton className="h-40 w-full" /><Skeleton className="h-96 w-full" /></>}
     </main>

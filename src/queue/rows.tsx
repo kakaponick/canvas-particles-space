@@ -53,7 +53,7 @@ export function CopyButton ({ words, label, quiet = false }: { words: string, la
 // How long and for how much, on the columns of a day's table; a phone has no heads over them, so the time says what it is
 export const TIME = 'sm:w-40'
 export const PRICE = 'sm:w-30'
-export const Figures = ({ ms, price, share, cost, fill }: { ms: number | null, price: ReactNode, share?: number, cost?: number, fill?: string }) => <><Figure className={cn(TIME, 'text-foreground')} width="sm:w-22" share={share} fill={fill}>{ms !== null && <><span className="text-muted-foreground sm:hidden">считали </span>{long(ms)}</>}</Figure><Figure className={cn(PRICE, 'text-foreground')} width="sm:w-14" share={cost} fill={fill}>{price}</Figure></>
+export const Figures = ({ ms, price, share, cost, fill }: { ms: number | null, price: ReactNode, share?: number, cost?: number, fill?: string }) => <><Figure head="считала" className={cn(TIME, 'text-foreground')} width="sm:w-22" share={share} fill={fill}>{ms !== null && <><span aria-hidden className="text-muted-foreground sm:hidden">считали </span>{long(ms)}</>}</Figure><Figure head="стоила" className={cn(PRICE, 'text-foreground')} width="sm:w-14" share={cost} fill={fill}>{price}</Figure></>
 // A task of a period. `share` and `cost`: its time and its price beside the greatest of the list; `fill` the colour of both,
 // and of the mark by its name, as on the timeline over it
 export function TaskRow ({ id, group, period, inner, share, cost, fill }: { id: string, group: Group, period: Period, inner?: boolean, share?: number, cost?: number, fill?: string }) {

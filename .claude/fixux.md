@@ -91,11 +91,15 @@ see whether the tasks move, what the pods cost and whether one stands for nothin
   second line says when it ends. Of now, what needs the operator comes first, then an order that holds. A figure of a period
   names it, a time of another day its day. A count is of the lines it opens, or the line says how many times. An opened row
   sticks while none within it is open. What is cut short is whole in the opened row or under the pointer.
+- Its address holds the day chosen (`day`, Back returns to the one before), the order of its tasks (`order`) and what is looked for
+  (`find`), by `useAddress` in `live.ts`; what is opened stays with the tab. A figure that is not known is «—». A row of a table is one
+  button, so each figure carries its column's name for who hears the page (`Figure`, `head`).
 - Its words: a pod is named by what it is for (`placeOf`, `podIs`, `podAt` in `facts.ts`), the agents' own `landing` and
   `shared` told in a message to an agent alone; a command by what it checks or draws (`NAMES`, `SUBJECTS` in
   `scripts/queue.mjs`: a new subject of `scripts/laws/` gets its words there).
 - What is asked of the operator (`Needs` in `now.tsx`): what is wrong in one line, whose chat and one fact more under it, and one
-  button, which opens that chat in T3 with the message written in its field and not sent (`chatOf`: `t3code://threads/…?prompt=`).
+  button that says what the agent will be asked («Попросить перенести»), which opens that chat in T3 with the message written in its
+  field and not sent (`chatOf`: `t3code://threads/…?prompt=`).
   The message itself stands under the pointer. A red sign is for money or work being lost alone; a question and a warning have signs
   of their own in white. A chat T3 does not know has the one button that copies.
 - Decided (28.12.2026): «это монитор подов и локальной видеокарты и работ вокруг них», of the edits in master, «зачем они

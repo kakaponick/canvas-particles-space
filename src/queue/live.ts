@@ -1,5 +1,5 @@
 // The page's own news: what the server says each second, the days opened, and what the reader has open.
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { DAY, NIGHT, type Job, type PastDay, type State, type WholeDay, type World, dayOf, worldOf } from './facts'
 
 declare global { interface Window { SNAPSHOT: State | null } }
@@ -63,34 +63,66 @@ export function useWorld () {
 
 // ---- What the reader opened ----
 //
-// The day chosen, rows by their names, how much of a list stands, unfolded lines. Kept with the tab, since
+// Rows by their names, how much of a list stands, unfolded lines. Kept with the tab, since
 // the page loads itself anew after a landing
 
 // `stretches`: the stretch of a timeline a panel's commands are cut to; no `to` is up to now, a `thread` is the line's
 export interface Stretch { machine: string | null, thread: string | null, from: number, to: number | null }
-type Kept = { sets: Record<'opened' | 'unfolded', string[]>, shown: Record<string, number>, stretches?: Record<string, Stretch | null>, day?: string | null, today: string | null }
+type Kept = { sets: Record<'opened' | 'unfolded', string[]>, shown: Record<string, number>, stretches?: Record<string, Stretch | null>, today: string | null }
 const KEY = 'queue-open'
 const empty: Kept = { sets: { opened: [], unfolded: [] }, shown: {}, today: null }
 const stored = (): Kept => { try { const kept = JSON.parse(sessionStorage.getItem(KEY) ?? ''); return kept?.sets ? kept : empty } catch { return empty } }
 
+// The day chosen, the order of its tasks and what is looked for stand in the page's address, so a link shows them again and
+// Back returns to the day before. A saved copy has no address of its own
+const isDay = (text: string, today: string) => /^\d{4}-\d\d-\d\d$/.test(text) && !Number.isNaN(Date.parse(text)) && text <= today
+export function useAddress (name: string) {
+  const read = () => SNAPSHOT ? null : new URLSearchParams(location.search).get(name)
+  const [value, setValue] = useState(read)
+  useEffect(() => {
+    const back = () => setValue(read())
+    addEventListener('popstate', back)
+    return () => removeEventListener('popstate', back)
+  })
+  // `step`: Back undoes it
+  const write = useCallback((next: string | null, step = false) => {
+    setValue(next)
+    if (SNAPSHOT) return
+    const url = new URL(location.href)
+    if (next) url.searchParams.set(name, next)
+    else url.searchParams.delete(name)
+    if (url.href !== location.href) history[step ? 'pushState' : 'replaceState'](null, '', url)
+  }, [name])
+  return [value, write] as const
+}
+
 export function useKept (day: string | null, night: boolean) {
   const [kept, setKept] = useState(stored)
-  // Today is chosen as the page comes, and in the morning the night; another day begins as the page does at first
+  const [named, setNamed] = useAddress('day')
+  const [order, setOrder] = useAddress('order')
+  // Today is chosen where the address names none, and in the morning the night; another day begins as the page does at first
   const today = day && (night ? `${day} ${NIGHT}` : day)
-  if (today && kept.today !== today) setKept(kept.today?.startsWith(day!) ? { ...kept, today, day: kept.day === NIGHT ? null : kept.day } : { ...empty, today })
+  if (today && kept.today !== today) setKept(kept.today?.startsWith(day!) ? { ...kept, today } : { ...empty, today })
+  const first = night ? NIGHT : day
+  const chosen = named && day && (isDay(named, day) || (named === NIGHT && night)) ? named : first
+  // A page left open overnight shows the new day, not the one looked at before
+  const began = useRef(day)
+  useEffect(() => { if (began.current && day && began.current !== day) setNamed(null); began.current = day }, [day, setNamed])
   useEffect(() => { try { sessionStorage.setItem(KEY, JSON.stringify(kept)) } catch { /* forgotten with the page */ } }, [kept])
   return useMemo(() => ({
     has: (set: keyof Kept['sets'], id: string) => kept.sets[set].includes(id),
     // Whether any of the rows whose names begin so is open
     within: (start: string) => kept.sets.opened.some(one => one.startsWith(start)),
     toggle: (set: keyof Kept['sets'], id: string) => setKept(was => ({ ...was, sets: { ...was.sets, [set]: was.sets[set].includes(id) ? was.sets[set].filter(one => one !== id) : [...was.sets[set], id] } })),
-    day: kept.day ?? (night ? NIGHT : day),
-    pick: (day: string) => setKept(was => ({ ...was, day })),
+    day: chosen,
+    pick: (day: string) => { if (day !== chosen) setNamed(day === first ? null : day, true) },
+    order,
+    sort: (order: string) => setOrder(order),
     stretch: (id: string) => kept.stretches?.[id] ?? null,
     cut: (id: string, stretch: Stretch | null) => setKept(was => ({ ...was, stretches: { ...was.stretches, [id]: stretch } })),
     shown: (id: string) => kept.shown[id] ?? 0,
     show: (id: string, n: number) => setKept(was => ({ ...was, shown: { ...was.shown, [id]: n } }))
-  }), [kept, day, night])
+  }), [kept, chosen, first, order, setNamed, setOrder])
 }
 
 // A day that is over is asked for once, when it is first opened

@@ -487,7 +487,7 @@ async function serve (port) {
       } else if (pathname === '/state') {
         const body = JSON.stringify(await state({ after: searchParams.get('after') ?? '' }))
         response.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(body)
-      } else if (request.url === '/') {
+      } else if (pathname === '/') {
         response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(await page())
       } else if (font && fs.existsSync(path.join(here, '..', 'public', 'fonts', font))) {
         response.writeHead(200, { 'content-type': 'font/woff2', 'cache-control': 'max-age=86400' }).end(fs.readFileSync(path.join(here, '..', 'public', 'fonts', font)))

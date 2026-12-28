@@ -119,8 +119,8 @@ export const atToAgent = (machine: string | null) => machine === null ? 'на э
 // ---- Tasks ----
 
 // `head` is all of it in a line, `note` the one thing more worth knowing; `send` is the message to its agent, none where the
-// agent waits for words of the reader's own. `bad`: money or work is being lost; `pod` it is about, `soon` when it is too late
-export interface Need { bad?: boolean, head: string, note?: string, send?: string, pod?: string, soon?: number }
+// agent waits for words of the reader's own, and `ask` names it on the button. `bad`: money or work is being lost; `pod` it is about, `soon` when it is too late
+export interface Need { bad?: boolean, ask: string, head: string, note?: string, send?: string, pod?: string, soon?: number }
 // What a thread does now: `works` computes, `queued` waits for a place or a card, `thinks` its agent is in its turn, `asks`
 // it waits for a word of the reader, `cut` its process is gone in the middle of a turn, `trouble` its pod does not answer
 export interface AtWork {
@@ -363,28 +363,28 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
   // Whether its pod goes out before the command is through
   const isCut = (one: Running, pod: Machine) => { const left = leftOf(one); return left === null ? pod.until - now <= ENDING_MS : left >= pod.until - now }
   const silence = (pod: Machine): Need => ({
-    bad: true, pod: pod.name, head: `${upper(podIs(pod.name))} не отвечает ${long(now - pod.since)}`, note: `сам выключится в ${coming(pod.until)}`,
+    bad: true, ask: 'Попросить проверить', pod: pod.name, head: `${upper(podIs(pod.name))} не отвечает ${long(now - pod.since)}`, note: `сам выключится в ${coming(pod.until)}`,
     send: `${upper(podToAgent(pod.name))} не отвечает ${since(pod.since)}. Проверь его и выключи, если он завис.`
   })
   // What a task asks of the reader
   function needOf (task: AtWork): Need | null {
     if (task.state === 'trouble') return silence(silentPod(task.running[0].machine)!)
-    if (task.state === 'asks') return { head: 'Агент ждёт вашего ответа', note: long(now - task.agent!.since) }
-    if (task.state === 'cut') return { head: 'Агент остановился посреди работы', note: `${sameDay(task.agent!.since) ? '' : 'вчера '}в\u00a0${hhmm(task.agent!.since)}`, send: 'Продолжай с того же места.' }
+    if (task.state === 'asks') return { ask: 'Ответить', head: 'Агент ждёт вашего ответа', note: long(now - task.agent!.since) }
+    if (task.state === 'cut') return { ask: 'Попросить продолжить', head: 'Агент остановился посреди работы', note: `${sameDay(task.agent!.since) ? '' : 'вчера '}в\u00a0${hhmm(task.agent!.since)}`, send: 'Продолжай с того же места.' }
     // A command its pod will not wait for
     for (const one of [...task.heard].sort(byLeft)) {
       const pod = state.machines.find(its => its.name === one.machine && its.state === 'works')
       const left = leftOf(one)
       if (!pod || !isCut(one, pod)) continue
       return {
-        bad: true, pod: pod.name, soon: pod.until, head: `${upper(podIs(pod.name))} выключится через ${long(pod.until - now)}, работа ${left === null ? 'может не успеть' : 'не успеет'}`, note: left === null ? undefined : `нужно ещё ${long(left)}`,
+        bad: true, ask: 'Попросить перенести', pod: pod.name, soon: pod.until, head: `${upper(podIs(pod.name))} выключится через ${long(pod.until - now)}, работа ${left === null ? 'может не успеть' : 'не успеет'}`, note: left === null ? undefined : `нужно ещё ${long(left)}`,
         send: `${upper(podToAgent(pod.name))} выключится в ${coming(pod.until)}, а ${lower(briefly(one.job))} ${left === null ? 'может не успеть' : `не успеет, нужно ещё около ${long(left)}`}. Перенеси работу на другой под.`
       }
     }
     const stuck = task.heard.find(isStuck)
-    if (stuck) return { pod: stuck.machine ?? undefined, head: `${briefly(stuck.job)}: ${long(now - stuck.since)} вместо ${long(stuck.most! * 1000)}`, note: stuck.machine ? podIs(stuck.machine) : 'ваш компьютер', send: `${briefly(stuck.job)}: ${stuckOf(stuck)}. Проверь, не зависло ли.` }
+    if (stuck) return { ask: 'Попросить проверить', pod: stuck.machine ?? undefined, head: `${briefly(stuck.job)}: ${long(now - stuck.since)} вместо ${long(stuck.most! * 1000)}`, note: stuck.machine ? podIs(stuck.machine) : 'ваш компьютер', send: `${briefly(stuck.job)}: ${stuckOf(stuck)}. Проверь, не зависло ли.` }
     const wrote = Math.max(quietFrom(task), task.agent?.wrote ?? now)
-    if (task.state === 'thinks' && now - wrote > LONG_MS) return { head: `Агент молчит ${long(now - wrote)}`, send: 'Что делаешь и что мешает?' }
+    if (task.state === 'thinks' && now - wrote > LONG_MS) return { ask: 'Спросить, что мешает', head: `Агент молчит ${long(now - wrote)}`, send: 'Что делаешь и что мешает?' }
     return null
   }
 

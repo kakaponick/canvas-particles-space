@@ -11,12 +11,14 @@ export function Meter ({ parts, className }: { parts: { share: number, fill: str
   )
 }
 // A figure of a table with its meter, on the column of its kind; without `share` the figure alone. `width` is the figure's own,
-// so the meters of a column are of one length and are read against each other
-export function Figure ({ share, fill = 'bg-busy', width, children, className }: { share?: number, fill?: string, width?: string, children?: ReactNode, className?: string }) {
+// so the meters of a column are of one length and are read against each other. `head` is the column's name for who hears the
+// page: a row is one button, which a cell of a table cannot stand in. With nothing to tell it is a dash
+export function Figure ({ head, share, fill = 'bg-busy', width, children, className }: { head: string, share?: number, fill?: string, width?: string, children?: ReactNode, className?: string }) {
   return (
-    <span className={cn('flex items-center gap-2.5 whitespace-nowrap tabular-nums max-sm:empty:hidden', className)}>
+    <span className={cn('flex items-center gap-2.5 whitespace-nowrap tabular-nums', !children && 'max-sm:hidden', className)}>
+      <span className="sr-only">, {head}: </span>
       {share !== undefined && <Meter className="hidden flex-1 sm:flex" parts={[{ share, fill }]} />}
-      {children && <span className={cn('sm:ml-auto sm:text-right', width)}>{children}</span>}
+      <span className={cn('sm:ml-auto sm:text-right', width, !children && 'text-muted-foreground')}>{children || '—'}</span>
     </span>
   )
 }

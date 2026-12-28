@@ -1,9 +1,9 @@
-import { type KeyboardEvent, type ReactNode, useState } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import { ArrowDown, ChevronLeft, ChevronRight, SearchIcon, SearchX, XIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { type Period, DAY, NIGHT, SEVERAL, brokenOf, by, cents, count, dayOf, dollars, findIn, hhmm, idleShare, long, longDay, placeOf, quoted, startOf } from './facts'
 import { Dot } from './dot'
-import { usePage, usePeriod } from './live'
+import { useAddress, usePage, usePeriod } from './live'
 import { Broken, Commands, Panel, Stats } from './panel'
 import { Figures, FoundDay, PRICE, Row, TIME, TaskRow, Wait } from './rows'
 import { useSome } from './some'
@@ -128,13 +128,12 @@ function Whole ({ day, period }: { day: string, period: Period }) {
   const told = world.tellDay(period)
   const all = world.groupsOf(world.tasksOf(period)).map(group => ({ group, last: group.last, ms: world.tellTask(group, period).ms, cost: world.exactOf(group, period) }))
   const byCost = [...all].sort((a, b) => b.cost - a.cost || b.ms - a.ms)
-  const orderAt = kept.shown('order')
-  const order = ORDERS[orderAt - 1] ?? (told.cost > 0 ? 'cost' : 'ms')
+  const order = ORDERS.find(one => one === kept.order) ?? (told.cost > 0 ? 'cost' : 'ms')
   const colours = new Map(byCost.slice(0, TASKS.length).map((one, at) => [one.group.name, TASKS[at]]))
   const { some, more } = useSome(`day ${day}`, order === 'cost' ? byCost : [...all].sort((a, b) => b[order] - a[order]), 6, ['задача', 'задачи', 'задач'])
   const places = [...world.podsOf(period).map(one => ({ name: placeOf(one.name), lives: one.lives, jobs: one.jobs, words: dollars(one.cost) })), ...world.placesOf(period.jobs, period).filter(one => one.machine === null).map(one => ({ name: placeOf(null), lives: [], jobs: one.jobs, words: dollars(0) }))]
   const lanes = useSome(`lanes ${day}`, places, 8, ['место', 'места', 'мест'])
-  if (!all.length) return <p className="px-2 py-2 text-muted-foreground">Пока ни одной команды</p>
+  if (!all.length) return <p className="px-2 py-2 text-muted-foreground">{day === world.today ? 'Пока ни одной команды' : 'В этот день никто не считал'}</p>
   const [longest, dearest] = [Math.max(...all.map(one => one.ms), 1), Math.max(told.idle, ...all.map(one => one.cost), 0.01)]
   // From when the first pod stood or command ran: an empty morning is no part of the picture
   const begins = Math.max(period.from, Math.min(...places.flatMap(one => [...one.lives, ...one.jobs]).map(one => one.from)))
@@ -147,12 +146,12 @@ function Whole ({ day, period }: { day: string, period: Period }) {
         {lanes.more}
         <Commands id={strips} all={period.jobs} whose={null} day={period.to - 1} cut />
       </div>
-      <Heads order={order} pick={next => kept.show('order', ORDERS.indexOf(next) + 1)} />
+      <Heads order={order} pick={kept.sort} />
       <ul className="flex flex-col divide-y divide-border/60 border-t border-border/60">
         {some.map(one => <TaskRow key={one.group.name} id={`${day} ${one.group.name}`} group={one.group} period={period} share={one.ms / longest} cost={told.cost > 0 ? one.cost / dearest : undefined} fill={colours.get(one.group.name)?.[1] ?? 'bg-task-rest'} />)}
         {more && <li className="px-2 py-1">{more}</li>}
         {told.cost > 0 && <Row id={idle} name={<span className="flex items-center gap-2 font-normal"><span className="flex w-2.5 justify-center"><Dot tone="note" /></span>Простой подов</span>} cells={<Figures ms={null} price={dollars(told.idle)} cost={told.idle / dearest} fill="bg-idle" />}>{() => <IdlePanel id={idle} period={period} />}</Row>}
-        {all.length > 1 && broken > 0 && <Row id={wrong} name={<span className="flex items-center gap-2 font-normal"><span className="flex w-2.5 justify-center"><Dot tone="error" /></span>Команды с ошибкой</span>} cells={<span className="tabular-nums text-foreground">{broken}</span>}>{() => <Panel><Broken id={wrong} all={period.jobs} day={period.to - 1} /></Panel>}</Row>}
+        {all.length > 1 && broken > 0 && <Row id={wrong} name={<span className="flex items-center gap-2 font-normal"><span className="flex w-2.5 justify-center"><Dot tone="error" /></span>Команды с ошибкой</span>} cells={<span className="tabular-nums text-foreground">{broken}<span className="sr-only"> всего</span></span>}>{() => <Panel><Broken id={wrong} all={period.jobs} day={period.to - 1} /></Panel>}</Row>}
       </ul>
     </>
   )
@@ -200,7 +199,8 @@ function Found ({ find, index }: { find: string, index: Map<string, Told> }) {
 
 export function Days () {
   const { kept } = usePage()
-  const [text, setText] = useState('')
+  const [found, setText] = useAddress('find')
+  const text = found ?? ''
   const index = useIndex()
   const find = text.trim()
   const chosen = kept.day!
@@ -210,7 +210,7 @@ export function Days () {
         <CardTitle><h2>По дням</h2></CardTitle>
         <CardAction className="row-span-1"><InputGroup className="w-44 sm:w-56">
           <InputGroupAddon><SearchIcon /></InputGroupAddon>
-          <InputGroupInput type="search" name="find" placeholder="Найти задачу" aria-label="Найти задачу" autoComplete="off" spellCheck={false} value={text} onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setText('') } }} />
+          <InputGroupInput type="search" name="find" placeholder="Найти задачу" aria-label="Найти задачу" autoComplete="off" spellCheck={false} value={text} className="max-sm:text-base" onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setText('') } }} />
           {text && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label="Очистить" onClick={() => setText('')}><XIcon /></InputGroupButton></InputGroupAddon>}
         </InputGroup></CardAction>
       </CardHeader>
