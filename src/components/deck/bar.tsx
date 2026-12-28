@@ -55,7 +55,7 @@ const FAMILY_HOLDS = [
 ]
 
 // The system's own pair, kept as written: left to the browser, its backplate would stand black under the label
-const FORCED = 'forced-colors:aria-expanded:bg-[Highlight] forced-colors:aria-expanded:text-[HighlightText] forced-colors:aria-expanded:[forced-color-adjust:none] forced-colors:aria-expanded:focus-visible:outline-[color:HighlightText]'
+const FORCED = 'forced-colors:aria-expanded:bg-[Highlight] forced-colors:aria-expanded:text-[HighlightText] forced-colors:[&[aria-expanded=true]_*]:!text-[HighlightText] forced-colors:aria-expanded:[forced-color-adjust:none] forced-colors:aria-expanded:focus-visible:outline-[color:HighlightText]'
 // The button of an open menu
 const OPEN = cn('aria-expanded:bg-muted aria-expanded:text-foreground', FORCED)
 // The button of a card that stands: a line under it too, as under a tab
@@ -267,7 +267,7 @@ function FamilyTitle ({ index, open, onToggle, onEnter, onDown, onLeave }: Famil
     >
       {FAMILIES[index]}
       {/* In the room every name has at its right, so the names stand evenly whatever is counted */}
-      <span aria-hidden="true" className="absolute left-[calc(100%-0.9375rem)] font-mono text-micro tabular-nums opacity-70">{changed > 0 ? changed : ''}</span>
+      <span aria-hidden="true" className="absolute left-[calc(100%-0.9375rem)] font-mono text-micro tabular-nums text-subtle-foreground forced-colors:text-current">{changed > 0 ? changed : ''}</span>
       {changed > 0 && <span className="sr-only">{`, ${changed} ${from}`}</span>}
     </button>
   )

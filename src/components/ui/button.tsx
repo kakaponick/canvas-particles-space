@@ -14,7 +14,7 @@ const buttonVariants = cva(
         outline: 'border-border bg-input-fill text-foreground hover:bg-input aria-expanded:bg-muted aria-disabled:hover:bg-input-fill',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
         ghost: 'text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground aria-disabled:hover:bg-transparent',
-        destructive: 'bg-destructive/20 text-destructive hover:bg-destructive/30 focus-visible:border-destructive/40 focus-visible:outline-destructive'
+        destructive: 'bg-destructive/30 text-foreground hover:bg-destructive/40 focus-visible:border-destructive/40 focus-visible:outline-destructive'
       },
       size: {
         default: 'h-7 gap-1.5 px-2 [@media(pointer:coarse)]:h-11 [&_svg]:size-3.5',

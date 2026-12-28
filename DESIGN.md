@@ -246,7 +246,7 @@ Files are under `src/components/`.
 ### Bar (`deck/bar.tsx`)
 A `card` line over the scene with a strong hairline under it. A family's name and a tool are `muted-foreground` at
 rest, ink on `muted` under the pointer and while its menu is open, underlined too while its card
-stands; a tool with nothing to do (undo with no step) is `subtle-foreground`. A count is Micro in JetBrains Mono: a family's in the
+stands; a tool with nothing to do (undo with no step) is `subtle-foreground`. A count is Micro in JetBrains Mono: a family's in `subtle-foreground` in the
 room every name has at its right, so the names stand evenly, a named tool's in a slot of its own, a nought in
 `subtle-foreground` while it counts nothing, a tool's without its name a small `primary` pill on the sign's corner. Hairlines
 part the tools by purpose, never one from the next. A menu is a 16rem `card` list under its name: icon, name, underlined while
@@ -320,7 +320,7 @@ in Micro `destructive` on `popover` under the row.
 ### Buttons, menus and tips (`controls/pop_menu.tsx`, `controls/hint_menu.tsx`, `deck/tips.tsx`)
 A button is Mira's (`ui/button.tsx`): an outline on a control's ground for most acts, `ghost` for a sign alone and the transport, filled for the one main act,
 1.75rem tall, 1.5rem in the dock, 2.25rem in the transport, 2.75rem under a finger. Armed, a delete, a recent film's
-removal and a save's stop turn `destructive` on a 20% `destructive` ground; a reset, which a step takes back, has no
+removal and a save's stop keep the first ink on a 30% `destructive` ground; a reset, which a step takes back, has no
 armed state. A menu is `popover` with a strong-hairline edge; a button whose menu is open holds `muted`.
 An item is 1.75rem tall, on `accent` under the pointer and in the keyboard's focus, which rings it as well, and 2.75rem tall under a
 finger. An item that is one of a set carries a check while it holds; a row's menu names the control in heading Label over its hint in `muted-foreground`, what its unit counts in `muted-foreground`, and its items lead with an `subtle-foreground` icon and

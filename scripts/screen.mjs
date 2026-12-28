@@ -77,9 +77,32 @@ function answers (port) {
   })
 }
 
-async function freePort (taken) {
-  for (let port = FIRST_PORT; port < FIRST_PORT + 100; port++) {
-    if (!taken.has(port) && !(await answers(port))) return port
+// A port is one starter's from the choice until its server answers: two worktrees that start at once found the same one
+// free, and one of them then opened the other's page. The claim of a process that is gone counts for nothing
+const claimOf = port => path.join(os.tmpdir(), `space-dev-port-${port}.claim`)
+function claim (port) {
+  for (let tries = 0; tries < 2; tries++) {
+    try {
+      fs.writeFileSync(claimOf(port), String(process.pid), { flag: 'wx' })
+      return true
+    } catch {
+      let holder = NaN
+      try { holder = Number(fs.readFileSync(claimOf(port), 'utf8')) } catch { /* let go just now */ }
+      // Made and not yet written, it is a living one's
+      if (holder === 0 || alive(holder)) return false
+      fs.rmSync(claimOf(port), { force: true })
+    }
+  }
+  return false
+}
+const letGo = port => fs.rmSync(claimOf(port), { force: true })
+
+// A port nothing answers on, claimed: its own from the last time, else the first that is free
+async function freePort (taken, own) {
+  for (const port of [...(own ? [own] : []), ...Array.from({ length: 100 }, (_, index) => FIRST_PORT + index)]) {
+    if (taken.has(port) || !claim(port)) continue
+    if (!(await answers(port))) return port
+    letGo(port)
   }
   throw new Error(`No free port from ${FIRST_PORT} to ${FIRST_PORT + 99}`)
 }
@@ -135,16 +158,20 @@ export async function devServer (checkout = root, fresh = false) {
     for (let tries = 0; tries < 40 && await answers(known.port); tries++) await sleep(250)
   }
   const taken = new Set(Object.entries(state.servers).filter(([dir]) => dir !== checkout).map(([, server]) => server.port))
-  const port = known && !taken.has(known.port) && !(await answers(known.port)) ? known.port : await freePort(taken)
   const vite = path.join(checkout, 'node_modules', 'vite', 'bin', 'vite.js')
   if (!fs.existsSync(vite)) throw new Error(`No ${vite}: run pnpm install --offline --frozen-lockfile in this worktree first (CLAUDE.md, "Working here")`)
-  const child = spawn(process.execPath, [vite, '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { cwd: checkout, detached: true, stdio: 'ignore', windowsHide: true })
-  child.unref()
-  if (!(await waitFor(port, 30))) throw new Error(`The dev server of ${checkout} did not come up on port ${port}`)
-  const next = readState()
-  next.servers[checkout] = { port, pid: child.pid }
-  writeState(next)
-  return port
+  const port = await freePort(taken, known?.port)
+  try {
+    const child = spawn(process.execPath, [vite, '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { cwd: checkout, detached: true, stdio: 'ignore', windowsHide: true })
+    child.unref()
+    if (!(await waitFor(port, 30))) throw new Error(`The dev server of ${checkout} did not come up on port ${port}`)
+    const next = readState()
+    next.servers[checkout] = { port, pid: child.pid }
+    writeState(next)
+    return port
+  } finally {
+    letGo(port)
+  }
 }
 
 async function live (film, label, by) {

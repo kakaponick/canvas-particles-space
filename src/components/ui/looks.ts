@@ -10,8 +10,9 @@ export const MENU_ITEM = 'flex min-h-7 w-full cursor-default select-none items-c
 export const MENU_RULE = '-mx-1 my-1 border-t border-border'
 export const MENU_KEYS = 'ml-auto pl-4 font-sans text-micro text-muted-foreground'
 
-/** The line under the arrows of a list walked from a field, which holds no focus: forced colours say it by the system's own */
-export const LIST_ACTIVE = 'bg-accent text-accent-foreground forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:[forced-color-adjust:none]'
+/** The line under the arrows of a list walked from a field, which holds no focus: forced colours say it by the system's own,
+ * on every word in it, for the pair is kept as written and a word with a tone of its own would keep that too */
+export const LIST_ACTIVE = 'bg-accent text-accent-foreground forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:[&_*]:!text-[HighlightText] forced-colors:[forced-color-adjust:none]'
 
 /** What is chosen of a list or a set and stays so */
 export const CHOSEN = LIST_ACTIVE

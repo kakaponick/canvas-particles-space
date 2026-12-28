@@ -153,7 +153,7 @@ function Gizmo () {
         if (end) {
           end.style.transform = `translate(${across.toFixed(1)}px, ${down.toFixed(1)}px)`
           end.style.zIndex = String(Math.round(20 + 10 * toward))
-          end.style.opacity = (0.6 + 0.4 * (toward + 1) / 2).toFixed(2)
+          end.style.opacity = (0.75 + 0.25 * (toward + 1) / 2).toFixed(2)
         }
         const line = lineRefs.current[index]
         if (line) {
@@ -248,7 +248,7 @@ function Gizmo () {
           >
             {main
               ? (
-                <span aria-hidden="true" className="nav-end-main flex size-4 items-center justify-center rounded-full bg-muted-foreground text-[0.625rem] font-bold leading-none text-primary-foreground transition-colors duration-100 group-hover/end:bg-primary">
+                <span aria-hidden="true" className="nav-end-main flex size-4 items-center justify-center rounded-full bg-muted-foreground text-[0.625rem] font-bold leading-none text-background transition-colors duration-100 group-hover/end:bg-primary">
                   {end.letter}
                 </span>
               )
