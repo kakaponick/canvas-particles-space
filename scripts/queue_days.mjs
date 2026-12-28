@@ -21,15 +21,15 @@ function covered (spans) {
   return sum
 }
 
-// Of every day that is over: whose commands ran and when the last ended, how long its pods and this machine's card computed,
-// and what the pods cost. It changes with the day, and as threads get their names (`named`)
+// Of every day that is over: whose commands ran and when the last ended, how long its pods and this machine's card computed
+// (`ms`, the card's part of it `own`), what the pods cost and how much of that they waited (`idle`). It changes with the day, and as threads get their names (`named`)
 let index = { version: null, days: [] }
 export function daysNow (now, threadOf, named) {
   const today = dayOf(now)
   const version = `${today.replaceAll('-', '')}.${named}`
   if (version === index.version) return index
   const days = new Map()
-  const of = ms => { const day = dayOf(ms); if (!days.has(day)) days.set(day, { day, tasks: new Map(), pods: new Map(), spans: new Map() }); return days.get(day) }
+  const of = ms => { const day = dayOf(ms); if (!days.has(day)) days.set(day, { day, tasks: new Map(), pods: new Map(), spans: new Map(), stood: [] }); return days.get(day) }
   for (const one of [...podsLog(0), ...readLog('turns.jsonl').filter(turn => turn.kind !== 'ready')]) {
     const at = Date.parse(one.ended ?? one.given)
     const thread = threadOf(one.session, one.checkout)
@@ -44,13 +44,19 @@ export function daysNow (now, threadOf, named) {
   }
   for (const life of livesNow(now).map(lifeTold)) {
     for (let from = life.from; from < (life.to ?? now); from = startOf(dayOf(from)) + DAY_MS) {
-      const { pods } = of(from)
-      pods.set(life.name, (pods.get(life.name) ?? 0) + (Math.min(life.to ?? now, startOf(dayOf(from)) + DAY_MS) - from) / 3600e3 * life.rate)
+      const { pods, stood } = of(from)
+      const to = Math.min(life.to ?? now, startOf(dayOf(from)) + DAY_MS)
+      pods.set(life.name, (pods.get(life.name) ?? 0) + (to - from) / 3600e3 * life.rate)
+      stood.push({ ...life, from, to })
     }
   }
   index = { version, days: [...days.values()].filter(one => one.day !== today).sort((a, b) => b.day.localeCompare(a.day))
     // Each pod in whole cents, as an opened day shows them, so the parts make the sum
-    .map(({ pods, spans, ...one }) => ({ ...one, tasks: [...one.tasks], ms: [...spans.values()].reduce((sum, those) => sum + covered(those), 0), cost: [...pods.values()].reduce((sum, cost) => sum + Math.round(cost * 100), 0) / 100 })) }
+    .map(({ pods, spans, stood, ...one }) => {
+      const cost = [...pods.values()].reduce((sum, cost) => sum + Math.round(cost * 100), 0) / 100
+      const busy = stood.reduce((sum, life) => sum + covered((spans.get(life.name) ?? []).map(([from, to]) => [Math.max(from, life.from), Math.min(to, life.to)]).filter(([from, to]) => to > from)) / 3600e3 * life.rate, 0)
+      return { ...one, tasks: [...one.tasks], ms: [...spans.values()].reduce((sum, those) => sum + covered(those), 0), own: covered(spans.get('') ?? []), cost, idle: Math.max(0, cost - busy) }
+    }) }
   return index
 }
 

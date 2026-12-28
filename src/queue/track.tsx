@@ -10,8 +10,8 @@ import { Tooltip, TooltipTrigger } from './ui/tooltip'
 const NEAR = 4
 // The height of a block, under the dot of a failure
 const HIGH = 10
-// `share`: how much of a block computed, where pauses too short to draw are in it
-export interface Segment extends Span { kind: 'busy' | 'now' | 'idle', share?: number }
+// `share`: how much of a block computed, where pauses too short to draw are in it; `fill`: the colour of its task
+export interface Segment extends Span { kind: 'busy' | 'now' | 'idle', share?: number, fill?: string }
 
 // A kind's commands in one line: what each looked at or measured, since the heading says what was done with it
 const SAID: Record<string, string> = {
@@ -100,7 +100,7 @@ function About ({ pick, segment, jobs, others, all, lives, name }: { pick: boole
 }
 
 // One line of the timeline, `failures` when those that never passed ended, in order. The pointer, a finger or the arrows choose a stretch, and it is told of
-export function Track ({ failures, onPick, picked, all, segments, lives, jobs, others, name, told, from, to, className }: Span & { failures: number[], onPick?: (segment: Segment) => void, picked: number | null, all: Job[], segments: Segment[], lives: Life[], jobs: Job[], others: Job[], name: string, told: string, className?: string }) {
+export function Track ({ failures, onPick, picked, all, segments, lives, jobs, others, name, told, from, to, high = HIGH, className }: Span & { high?: number, failures: number[], onPick?: (segment: Segment) => void, picked: number | null, all: Job[], segments: Segment[], lives: Life[], jobs: Job[], others: Job[], name: string, told: string, className?: string }) {
   const { lost } = usePage()
   const box = useRef<HTMLDivElement>(null)
   // By its beginning, which stays as the others grow
@@ -131,18 +131,18 @@ export function Track ({ failures, onPick, picked, all, segments, lives, jobs, o
     setChosen(segments[Math.min(segments.length - 1, Math.max(0, next))].from)
   }
   return (
-    <div ref={box} role="group" tabIndex={0} aria-label={`${told}. Стрелки влево и вправо ведут по отрезкам`} className={cn('relative h-4 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50', onPick && segment && segment.kind !== 'idle' && 'cursor-pointer', className)}
+    <div ref={box} role="group" tabIndex={0} aria-label={`${told}. Стрелки влево и вправо ведут по отрезкам`} className={cn('relative rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50', onPick && segment && segment.kind !== 'idle' && 'cursor-pointer', className)} style={{ height: high + 6 }}
       onPointerMove={event => point(event.clientX)} onPointerDown={event => { touched.current = event.pointerType === 'mouse' ? null : chosen; point(event.clientX) }} onClick={() => { if (touched.current === null ? matchMedia('(pointer: fine)').matches : touched.current === chosen) pick() }} onPointerLeave={event => { if (event.pointerType === 'mouse') setChosen(null) }} onBlur={() => setChosen(null)} onKeyDown={onKey}>
       {segment && <span aria-hidden className="absolute -inset-y-0.5 -translate-x-1 rounded-sm bg-muted" style={{ left: `${at(segment.from)}%`, width: `calc(${widthOf(segment)}% + 0.5rem)` }} />}
       <svg aria-hidden className="absolute inset-0 size-full overflow-visible">
         {segments.map(one => {
           const lit = one.kind === 'now' && !lost
           const place = { x: `${at(one.from)}%`, width: `${widthOf(one)}%` }
-          const height = one.kind === 'idle' ? 2 : lit ? HIGH : Math.max(3, HIGH * (one.share ?? 1))
+          const height = one.kind === 'idle' ? (high > HIGH ? 3 : 2) : lit ? high : Math.max(3, high * (one.share ?? 1))
           const told = one === segment || (one.kind !== 'idle' && one.from === picked)
           return (
             <Fragment key={`${one.kind} ${one.from}`}>
-              <rect {...place} y={14 - height} height={height} rx={one.kind === 'idle' ? 1 : 2} className={lit ? 'fill-now' : told ? 'fill-foreground' : one.kind === 'idle' ? 'fill-chart-2' : 'fill-chart-1'} />
+              <rect {...place} y={high + 4 - height} height={height} rx={one.kind === 'idle' ? 1 : 2} className={told ? 'fill-foreground' : lit ? 'fill-now' : one.kind === 'idle' ? 'fill-idle' : one.fill ?? 'fill-busy'} />
             </Fragment>
           )
         })}

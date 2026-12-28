@@ -1,5 +1,5 @@
-/* shadcn's mira, preset b1D0dv72 as its own command writes it: neutral, Inter, its variants of a state, its motion. The page
-   is dark alone and has no sidebar, so the tokens of those two are left out. Tailwind 4 is this page's alone
+/* shadcn's mira, preset b1D0dv72 as its own command writes it: neutral, Inter, its variants of a state, its motion; its two
+   text sizes stand a step bigger here, read from beside a chat. The page is dark alone and has no sidebar, so the tokens of those two are left out. Tailwind 4 is this page's alone
    (scripts/queue_build.mjs); the site keeps its own */
 @import 'tailwindcss4' source(none);
 @import 'tw-animate-css';
@@ -38,7 +38,17 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
+  --color-busy: var(--busy);
   --color-now: var(--now);
+  --color-idle: var(--idle);
+  --color-own: var(--own);
+  --color-task-1: var(--task-1);
+  --color-task-2: var(--task-2);
+  --color-task-3: var(--task-3);
+  --color-task-rest: var(--task-rest);
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -74,15 +84,26 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
-  /* The one colour of the page's own: what computes at this moment, amber as in the shell (DESIGN.md) */
-  --now: #f1c15b;
+  /* The page's own colours, each with one meaning wherever it stands: a pod's work, the same at this moment, a pod's waiting
+     that is paid for, the work of this computer. Red, `destructive`, asks for the reader */
+  --busy: #338ced;
+  --now: #84b9f3;
+  --idle: #e0ac10;
+  --own: #00a888;
+  /* The three greatest tasks of a day, on its timeline and in its list, and the rest. The seven hues over and under this line
+     are told from one another with any red or green blindness and in full colour (the dataviz skill's validator, all pairs
+     on --card: 8.1 and 16.3 at the least); no task is near red, which would read as a failure */
+  --task-1: #338ced;
+  --task-2: #b79cf7;
+  --task-3: #c44fc0;
+  --task-rest: #737373;
 }
 
 @layer base {
   * { @apply border-border outline-ring/50; }
   body { @apply bg-background text-foreground; }
   button:not(:disabled), [role='button']:not(:disabled) { cursor: pointer; }
-  html { @apply font-sans; }
+  html { @apply font-sans; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; scrollbar-gutter: stable; }
   /* A finger's target is bigger than what is drawn */
   @media (pointer: coarse) {
     [data-slot='button'], [data-slot='tabs-trigger'] { position: relative; }

@@ -62,47 +62,34 @@ export function useWorld () {
 
 // ---- What the reader opened ----
 //
-// Rows by their names, how much of a list stands, unfolded lines. Kept with the tab, since
+// The day chosen, rows by their names, how much of a list stands, unfolded lines. Kept with the tab, since
 // the page loads itself anew after a landing
 
 // `stretches`: the stretch of a timeline a panel's commands are cut to; no `to` is up to now, a `thread` is the line's
 export interface Stretch { machine: string | null, thread: string | null, from: number, to: number | null }
-type Kept = { sets: Record<'opened' | 'unfolded', string[]>, shown: Record<string, number>, stretches?: Record<string, Stretch | null>, today: string | null }
+type Kept = { sets: Record<'opened' | 'unfolded', string[]>, shown: Record<string, number>, stretches?: Record<string, Stretch | null>, day?: string | null, today: string | null }
 const KEY = 'queue-open'
 const empty: Kept = { sets: { opened: [], unfolded: [] }, shown: {}, today: null }
 const stored = (): Kept => { try { const kept = JSON.parse(sessionStorage.getItem(KEY) ?? ''); return kept?.sets ? kept : empty } catch { return empty } }
 
-// What is open in the cards of now, which the history's button leaves alone
-const NOW = /^(now |pod)/
-const ofNow = <T, >(all: Record<string, T>) => Object.fromEntries(Object.entries(all).filter(([id]) => NOW.test(id)))
-
 export function useKept (day: string | null, night: boolean) {
   const [kept, setKept] = useState(stored)
-  // The day stands open as it comes, and in the morning the night in its place
+  // Today is chosen as the page comes, and in the morning the night; another day begins as the page does at first
   const today = day && (night ? `${day} ${NIGHT}` : day)
-  const base = useMemo(() => night ? [`day ${NIGHT}`] : [`day ${day}`], [day, night])
-  if (today && kept.today !== today) {
-    // Another day begins as the page does at first
-    const opened = kept.today?.startsWith(day!) ? kept.sets.opened.filter(one => one !== `day ${NIGHT}` && one !== `day ${day}` && !base.includes(one)) : []
-    setKept({ today, shown: opened.length ? kept.shown : {}, sets: { ...kept.sets, unfolded: opened.length ? kept.sets.unfolded : [], opened: [...opened, ...base] } })
-  }
+  if (today && kept.today !== today) setKept(kept.today?.startsWith(day!) ? { ...kept, today, day: kept.day === NIGHT ? null : kept.day } : { ...empty, today })
   useEffect(() => { try { sessionStorage.setItem(KEY, JSON.stringify(kept)) } catch { /* forgotten with the page */ } }, [kept])
   return useMemo(() => ({
     has: (set: keyof Kept['sets'], id: string) => kept.sets[set].includes(id),
     // Whether any of the rows whose names begin so is open
     within: (start: string) => kept.sets.opened.some(one => one.startsWith(start)),
     toggle: (set: keyof Kept['sets'], id: string) => setKept(was => ({ ...was, sets: { ...was.sets, [set]: was.sets[set].includes(id) ? was.sets[set].filter(one => one !== id) : [...was.sets[set], id] } })),
-    // Whether more of the history stands open than the page begins with, and how to shut it
-    wide: kept.sets.opened.some(one => !NOW.test(one) && !base.includes(one)),
-    shut: () => setKept(was => ({
-      ...was, shown: ofNow(was.shown), stretches: ofNow(was.stretches ?? {}),
-      sets: { ...was.sets, unfolded: was.sets.unfolded.filter(one => NOW.test(one)), opened: was.sets.opened.filter(one => NOW.test(one)) }
-    })),
+    day: kept.day ?? (night ? NIGHT : day),
+    pick: (day: string) => setKept(was => ({ ...was, day })),
     stretch: (id: string) => kept.stretches?.[id] ?? null,
     cut: (id: string, stretch: Stretch | null) => setKept(was => ({ ...was, stretches: { ...was.stretches, [id]: stretch } })),
     shown: (id: string) => kept.shown[id] ?? 0,
     show: (id: string, n: number) => setKept(was => ({ ...was, shown: { ...was.shown, [id]: n } }))
-  }), [kept, base])
+  }), [kept, day, night])
 }
 
 // A day that is over is asked for once, when it is first opened
@@ -130,3 +117,13 @@ interface Page { world: World, lost: boolean, kept: ReturnType<typeof useKept>, 
 export const PageContext = createContext<Page | null>(null)
 export const usePage = () => useContext(PageContext)!
 export const todayOf = (world: World | null) => world && dayOf(world.now)
+
+// The period of a day, whole; asks for it when it is not here yet
+export function usePeriod (day: string) {
+  const { world, days } = usePage()
+  const whole = days.whole.get(day)
+  const period = world.dayPeriod(day, typeof whole === 'object' ? whole : undefined)
+  const missing = !period
+  useEffect(() => { if (missing) days.load(day) }, [missing, day, days])
+  return { period, failed: whole === 'failed' }
+}

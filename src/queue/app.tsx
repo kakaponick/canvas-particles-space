@@ -1,85 +1,17 @@
-import { Component, Fragment, type ReactNode, useEffect, useMemo, useState } from 'react'
-import { ChevronRight, SearchIcon, SearchX, XIcon } from 'lucide-react'
-import { Dot } from './dot'
-import { DAY, NIGHT, type Period, type World, cents, count, dayOf, dollars, findIn, hhmm, longDay, plural, startOf, tied } from './facts'
-import { PageContext, SNAPSHOT, todayOf, useDays, useKept, usePage, useWorld } from './live'
-import { DayRow, FoundDay, Heads, PodRow, WorkRow } from './rows'
-import { useSome } from './some'
+import { Component, type ReactNode, useEffect, useMemo } from 'react'
+import { Days } from './days'
+import { NIGHT, type World, hhmm, longDay } from './facts'
+import { PageContext, SNAPSHOT, todayOf, useDays, useKept, useWorld } from './live'
+import { Figures, Needs, Places } from './now'
 import { Alert, AlertDescription, AlertTitle } from './ui/alert'
-import { Button } from './ui/button'
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible'
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from './ui/empty'
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from './ui/input-group'
 import { Skeleton } from './ui/skeleton'
 import { TooltipProvider } from './ui/tooltip'
 
-// The dot the heading stands by, and its colour on the browser's tab
-const SIGNS = { works: ['now', '#f1c15b'], thinks: ['quiet', '#8a8a8a'], needs: ['warn', '#ff7a7a'], bad: ['bad', '#ff7a7a'], off: ['off', '#525252'] } as const
-function Sign ({ sign }: { sign: keyof typeof SIGNS }) {
-  const [tone, tab] = SIGNS[sign]
-  useEffect(() => { document.getElementById('icon')?.setAttribute('href', `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="${tab}"/></svg>`)}`) }, [tab])
-  return <Dot tone={tone} large />
-}
-
-// A list fills its card: a row's own padding brings its words under the card's title
-const LIST = 'px-1'
-
-function Work ({ lost }: { lost: boolean }) {
-  const { world } = usePage()
-  const verdict = world.verdict()
-  const { sign, head, sum } = lost ? { sign: 'off' as const, head: `Нет новых данных с ${hhmm(world.now)}`, sum: 'ниже то, что было тогда' } : verdict
+// The state on the browser's tab, in the colours of the page's dots (queue.css)
+const SIGNS = { works: '#338ced', thinks: '#8a8a8a', needs: '#ff6467', bad: '#ff6467', off: '#525252' }
+function useTab (head: string, sign: keyof typeof SIGNS) {
   useEffect(() => { document.title = head }, [head])
-  return (
-    <Card size="sm" className="overflow-clip">
-      <CardHeader role="status">
-        <CardTitle><h1 className="flex items-center gap-2"><Sign sign={sign} />{tied(head)}</h1></CardTitle>
-        {sum && <CardDescription>{sum}</CardDescription>}
-      </CardHeader>
-      {world.workGroups.length > 0 && (
-        <CardContent className={LIST}>
-          <ul className="flex flex-col">
-            {world.needy.map(one => <WorkRow key={one.name} name={one.name} task={one} lifted />)}
-            {world.workGroups.flatMap(one => [!one.own?.need && <WorkRow key={one.name} name={one.name} task={one.own} />, ...one.helpers.filter(its => !its.need).map(its => <WorkRow key={its.name} name={its.name} task={its} helper={!one.own?.need} lifted={Boolean(one.own?.need)} />)])}
-          </ul>
-        </CardContent>
-      )}
-    </Card>
-  )
-}
-
-function Pods () {
-  const { world, kept } = usePage()
-  const rate = cents(world.paid.reduce((sum, one) => sum + cents(one.rate), 0))
-  const idle = cents(world.paid.filter(one => one.state === 'idle').reduce((sum, one) => sum + cents(one.rate), 0))
-  const silent = world.up.filter(one => one.state === 'silent').length
-  const coming = world.up.filter(one => one.state === 'raising').length
-  const heard = world.up.length - silent - coming
-  const title = !world.up.length ? 'Поды выключены' : coming + silent === 0 ? count(heard, 'под включён', 'пода включены', 'подов включено')
-    : `${count(world.up.length, 'под', 'пода', 'подов')}: ${[heard && `${heard} ${plural(heard, 'включён', 'включены', 'включено')}`, coming && `${coming} ${plural(coming, 'включается', 'включаются', 'включаются')}`, silent && `${silent} не ${plural(silent, 'отвечает', 'отвечают', 'отвечают')}`].filter(Boolean).join(', ')}`
-  return (
-    <Collapsible asChild open={!kept.has('unfolded', 'pods shut')} onOpenChange={() => kept.toggle('unfolded', 'pods shut')}><Card size="sm" className="overflow-clip">
-      <CollapsibleTrigger data-row className="group rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/30">
-        <CardHeader>
-          <CardTitle><h2>{title}</h2></CardTitle>
-          {!rate && coming > 0 && <CardDescription>цена пока неизвестна</CardDescription>}
-          {rate > 0 && <CardDescription className="tabular-nums">{silent > 0 && 'до '}<span className="font-medium text-foreground">{dollars(rate)}</span> в час{idle > 0 && (idle === rate ? `, ${plural(world.paid.length, 'простаивает', 'все простаивают', 'все простаивают')}` : `, из них простой ${dollars(idle)}`)}</CardDescription>}
-          <CardAction className="self-center"><ChevronRight aria-hidden className="size-3.5 text-muted-foreground transition-transform group-hover:text-foreground group-data-[state=open]:rotate-90" /></CardAction>
-        </CardHeader>
-      </CollapsibleTrigger>
-      <CollapsibleContent><CardContent className={LIST}><ul className="flex flex-col">{world.up.map(one => <PodRow key={one.name} pod={one} />)}<PodRow pod={null} /></ul></CardContent></CollapsibleContent>
-    </Card></Collapsible>
-  )
-}
-
-// What is said between the days, on the line of their names
-const Note = ({ children }: { children: ReactNode }) => <li className="px-2 py-2 text-muted-foreground">{children}</li>
-// Days of nothing between two are said, or they would read as lost
-function Gap ({ from, to }: { from: string, to: string }) {
-  const [first, last] = [startOf(from) + DAY, startOf(to) - DAY]
-  if (first > last) return null
-  const words = first === last ? longDay(first) : dayOf(first).slice(0, 7) === dayOf(last).slice(0, 7) ? `${Number(dayOf(first).slice(8))}–${longDay(last)}` : `${longDay(first)} – ${longDay(last)}`
-  return <Note>{words}: никто не считал</Note>
+  useEffect(() => { document.getElementById('icon')?.setAttribute('href', `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="${SIGNS[sign]}"/></svg>`)}`) }, [sign])
 }
 
 // A fault in one card leaves the others at work
@@ -87,45 +19,8 @@ class Safe extends Component<{ children: ReactNode, name: string }, { failed: bo
   state = { failed: false }
   static getDerivedStateFromError () { return { failed: true } }
   render () {
-    return this.state.failed ? <Alert><AlertTitle>{this.props.name} не открылась</AlertTitle><AlertDescription>Обновите страницу. Если не поможет, напишите об этом любому агенту.</AlertDescription></Alert> : this.props.children
+    return this.state.failed ? <Alert><AlertTitle>Не открылось: {this.props.name.toLowerCase()}</AlertTitle><AlertDescription>Обновите страницу. Если не поможет, напишите об этом любому агенту.</AlertDescription></Alert> : this.props.children
   }
-}
-
-function History () {
-  const { world, kept } = usePage()
-  const [text, setText] = useState('')
-  const find = text.trim()
-  const period = world.dayPeriod(world.today)!
-  const costOf = (of: Period) => cents(world.podsOf(of).reduce((sum, one) => sum + one.cost, 0))
-  const lastsOf = (of: Period) => world.placesOf(of.jobs, of).reduce((sum, one) => sum + one.ms, 0)
-  const all = [{ day: world.today, cost: costOf(period), ms: lastsOf(period) }, ...world.days]
-  const night = world.dayPeriod(NIGHT)
-  // Since when the pods' money is known
-  const first = all.filter(one => one.cost > 0).map(one => one.day).sort()[0] ?? world.today
-  const begins = all[all.length - 1].day
-  const { some, more } = useSome('days', all, 7, ['день', 'дня', 'дней'])
-  const matches = find ? findIn([{ day: world.today, tasks: [...world.tasksOf(period).values()].map((one): [string, number] => [one.name, one.last]) }, ...world.days], find) : []
-  const names = [...new Set(matches.flatMap(one => one.tasks.map(its => its.name)))]
-  const helpers = names.filter(one => world.rootOf(one) !== one).length
-  const tasks = names.length - helpers
-  const found = useSome('found', matches, 5, ['день', 'дня', 'дней'])
-  return (
-    <Card size="sm" className="overflow-clip">
-      <CardHeader className="items-center">
-        <CardTitle><h2>История</h2></CardTitle>
-        <CardAction className="row-span-1 flex items-center gap-2">{kept.wide && !find && <Button variant="ghost" onClick={kept.shut}>Свернуть всё</Button>}<InputGroup className="w-44 sm:w-64">
-          <InputGroupAddon><SearchIcon /></InputGroupAddon>
-          <InputGroupInput type="search" name="find" placeholder="Найти задачу" aria-label="Найти задачу" autoComplete="off" spellCheck={false} value={text} onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setText('') } }} />
-          {text && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label="Очистить" onClick={() => setText('')}><XIcon /></InputGroupButton></InputGroupAddon>}
-        </InputGroup></CardAction>
-      </CardHeader>
-      <CardContent className={LIST}>
-        {!find ? <ul className="flex flex-col"><Heads />{night && <DayRow day={NIGHT} title={<>Ночь, 22:00–{hhmm(night.to)}<span className="ml-3 inline-block font-normal text-muted-foreground">уже в суммах {Number(dayOf(night.from).slice(8))} и {longDay(night.to)}</span></>} ms={lastsOf(night)} cost={costOf(night)} />}{some.map((one, at) => <Fragment key={one.day}><DayRow day={one.day} ms={one.ms} cost={one.cost} />{at < some.length - 1 && <><Gap from={some[at + 1].day} to={one.day} />{one.day === first && <Note>Расходы на поды записываются с {longDay(startOf(first))}, всего {dollars(cents(all.reduce((sum, its) => sum + its.cost, 0)))}</Note>}</>}</Fragment>)}{more && <li className="px-2 py-1">{more}</li>}{some.length === all.length && <Note>История ведётся с {longDay(startOf(begins))}</Note>}</ul>
-          : found.some.length ? <><p className="px-2 pb-2 text-muted-foreground">{[tasks && count(tasks, 'задача', 'задачи', 'задач'), helpers && count(helpers, 'помощник', 'помощника', 'помощников')].filter(Boolean).join(', ')} за {count(matches.length, 'день', 'дня', 'дней')}</p>{found.some.map(one => <FoundDay key={one.day} {...one} find={find} />)}{found.more && <div className="px-2 py-1">{found.more}</div>}</>
-            : <Empty><EmptyHeader><EmptyMedia variant="icon"><SearchX /></EmptyMedia><EmptyTitle>Ничего не нашлось</EmptyTitle><EmptyDescription>{/[а-яё]/i.test(find) && 'Многие задачи названы по-английски: попробуйте английское слово. '}Поиск идёт по названиям задач с {longDay(startOf(begins))}.</EmptyDescription></EmptyHeader></Empty>}
-      </CardContent>
-    </Card>
-  )
 }
 
 // Escape lets go the stretch chosen on a timeline, then closes the innermost opened row about the focus; the arrows walk the rows
@@ -148,9 +43,24 @@ function onKey (event: React.KeyboardEvent) {
 
 function Told ({ world, lost }: { world: World, lost: boolean }) {
   const { words } = world.verdict()
-  const [title, text] = lost ? ['Страница не получает новых данных', 'Задачи и поды работают и без неё. Если через минуту данные не появились, отправьте любому агенту: «Запусти node scripts/queue.mjs up».']
+  const [title, text] = lost ? [`Нет новых данных с ${hhmm(world.now)}`, 'Ниже то, что было тогда. Задачи и поды работают и без этой страницы. Если через минуту данные не появились, отправьте любому агенту: «Запусти node scripts/queue.mjs up».']
     : SNAPSHOT ? [`Сохранённая копия страницы за ${longDay(world.now)}, ${hhmm(world.now)}`, 'Она не обновляется.'] : [words, '']
   return title ? <Alert><AlertTitle>{title}</AlertTitle>{text && <AlertDescription>{text}</AlertDescription>}</Alert> : null
+}
+
+function Page ({ world, lost }: { world: World, lost: boolean }) {
+  const { sign, head } = world.verdict()
+  const said = lost ? `Нет новых данных с ${hhmm(world.now)}` : head
+  useTab(said, lost ? 'off' : sign)
+  return (
+    <>
+      <Told world={world} lost={lost} />
+      <Safe name="Сводка"><Figures head={said} /></Safe>
+      <Safe name="Просьбы к вам"><Needs /></Safe>
+      <Safe name="Таблица подов"><Places /></Safe>
+      <Safe name="История"><Days /></Safe>
+    </>
+  )
 }
 
 export function App () {
@@ -160,9 +70,9 @@ export function App () {
   const page = useMemo(() => world && { world, lost, kept, days }, [world, lost, kept, days])
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-3 p-4 pb-12" onKeyDown={onKey}>
-      {page ? <PageContext.Provider value={page}><TooltipProvider><Told world={page.world} lost={lost} /><Safe name="Карточка задач"><Work lost={lost} /></Safe><Safe name="Карточка подов"><Pods /></Safe><Safe name="История"><History /></Safe></TooltipProvider></PageContext.Provider>
+      {page ? <PageContext.Provider value={page}><TooltipProvider><Page world={page.world} lost={lost} /></TooltipProvider></PageContext.Provider>
         : lost ? <Alert><AlertTitle>Страница не получает данных</AlertTitle><AlertDescription>Отправьте любому агенту: «Запусти node scripts/queue.mjs up».</AlertDescription></Alert>
-          : <><Skeleton className="h-64 w-full" /><Skeleton className="h-40 w-full" /><Skeleton className="h-96 w-full" /></>}
+          : <><Skeleton className="h-32 w-full" /><Skeleton className="h-40 w-full" /><Skeleton className="h-96 w-full" /></>}
     </main>
   )
 }

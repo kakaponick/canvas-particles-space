@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 import { type Group, type Job, type Machine, type Period, NOBODY, amount, atToAgent, briefly, brokenOf, by, count, dayOf, dollars, failed, failedOf, hhmm, lastOf, lengthOf, long, longDay, lower, mendedOf, nameOf, partsOf, placeOf, quoted } from './facts'
 import { Dot } from './dot'
 import { usePage } from './live'
-import { Ask, CopyButton, Row, TaskRow } from './rows'
+import { CopyButton, Row, TaskRow } from './rows'
 import { useSome } from './some'
 import { Strips } from './strips'
 import { Works } from './track'
@@ -23,9 +23,10 @@ export function Block ({ title, side, children }: { title: string | null, side?:
     </section>
   )
 }
-export function Stats ({ of }: { of: [string, string][] }) {
+// `even`: under other columns than an opened row's
+export function Stats ({ of, even = false }: { of: [string, string][], even?: boolean }) {
   return (
-    <dl className="grid grid-cols-2 gap-4 sm:grid-cols-[minmax(12.5rem,1.4fr)_1.4fr_1fr_1fr]">
+    <dl className={cn('grid grid-cols-2 gap-4', even ? 'sm:grid-cols-4' : 'sm:grid-cols-[minmax(12.5rem,1.4fr)_1.4fr_1fr_1fr]')}>
       {of.map(([name, value]) => <div key={name} className="flex flex-col justify-between gap-0.5"><dt className="text-muted-foreground">{name}</dt><dd className="text-sm font-medium tabular-nums">{value}</dd></div>)}
     </dl>
   )
@@ -188,7 +189,7 @@ export function TaskPanel ({ id, group, period }: { id: string, group: Group, pe
   return (
     <Panel>
       {places.length > 0
-        ? <Stats of={[[[`${its('Считала')} ${period.during}`, !helpers.length && (places.length > 1 || places[0].machine === null) ? `на ${[(n => n ? `${n}\u00a0${n === 1 ? 'поде' : 'подах'}` : '')(places.filter(one => one.machine !== null).length), places.some(one => one.machine === null) ? 'вашем компьютере' : ''].filter(Boolean).join(' и ')}` : ''].filter(Boolean).join(' '), long(places.reduce((sum, one) => sum + one.ms, 0))], places.some(one => one.machine !== null) ? ['Расчёты стоили', world.priceOfTask(group, period) || 'цены нет'] : ['Расчёты стоили', '0\u00a0$'], ['Команд', amount(jobs.length)]] as [string, string][]} />
+        ? <Stats of={[[[`${its('Считала')} ${period.during}`, !helpers.length && (places.length > 1 || places[0].machine === null) ? `на ${[(n => n ? `${n}\u00a0${n === 1 ? 'поде' : 'подах'}` : '')(places.filter(one => one.machine !== null).length), places.some(one => one.machine === null) ? 'вашем компьютере' : ''].filter(Boolean).join(' и ')}` : ''].filter(Boolean).join(' '), long(places.reduce((sum, one) => sum + one.ms, 0))], places.some(one => one.machine !== null) ? ['Расчёты стоили', world.priceOfTask(group, period) || 'цены нет'] : ['Расчёты стоили', '0\u00a0$'], ['Команд', amount(jobs.length)], ...world.atWork.has(group.name) || period.to < world.now ? [] : [[its('Закончила'), `в\u00a0${hhmm(group.last)}`]]] as [string, string][]} />
         : <p className="text-muted-foreground">{period.words} ничего не {its('считала')}.</p>}
       {waits && <p>{waits}</p>}
       {error && <p className="flex items-baseline gap-2"><span className="-translate-y-px"><Dot tone="error" /></span><span>Ошибка: <span className="font-medium">{briefly(error.job)}</span>, {placeOf(error.machine)}, {hhmm(error.from)}–{hhmm(error.to!)}</span></p>}
@@ -225,7 +226,6 @@ export function PodPanel ({ id, pod, jobs, period }: { id: string, pod: Machine 
   const whose = [...by(jobs, nameOf)].map(([name, its]) => ({ name, jobs: its, lives, ms: lengthOf(world.spansOf(its, period)) })).filter(one => one.ms > 0).sort((a, b) => b.ms - a.ms)
   return (
     <Panel>
-      {pod && world.askedAt(pod).map(({ need, name }) => <Ask key={name} need={need} name={name} where={name ? `${world.rootOf(name) === name ? 'в чат задачи' : 'в чат помощника'} ${quoted(name)}` : 'любому агенту'} />)}
       <Stats of={[[`Считал ${period.during}`, long(lengthOf(busy))], ...pod ? [['Стоил', dollars(cost)], ['Из них простой', dollars(Math.max(0, cost - world.priceOf(busy, lives)))]] : [], ['Команд', amount(jobs.length)]] as [string, string][]} />
       {pod && <p className="text-muted-foreground">{[pod.card?.replace(/-(?:SXM\d+|PCIE)?-?(\d+)GB$/i, ', $1\u00a0ГБ'), ends, pod.spent === null || !pod.budget ? '' : `Вы разрешили на эту аренду ${dollars(pod.budget)}, потрачено ${dollars(pod.spent)}`].filter(Boolean).join('. ')}.</p>}
       {queue.length > 0 && <p>В очереди: {queue.map(one => `${lower(one.job)} задачи ${quoted(nameOf(one))}`).join('; ')}.</p>}
