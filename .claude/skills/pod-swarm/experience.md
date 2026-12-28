@@ -19,6 +19,10 @@ command is called stands in `node scripts/pod.mjs --help`.
   `pod_film.mjs` with `--at-once 1`, and go on if it is joined: it joins nothing where two cards differ by a byte at a seam,
   which a long film would tell only once all is drawn. Two runs held against each other stay on one pod (`docs/checks.md`,
   "The shared pods").
+- **A Runpod volume does not fit these pods**: a network volume attaches to Secure pods alone, and a global one, which the
+  API takes for a community pod too, silenced both community RTX 3070 it was tried on: the pod is `RUNNING` and billed, and
+  the host's log, read for one of them, repeats `failed to mount volumes: not available on this machine`. On Secure it is
+  read cold at 100 to 143 MB/s and keeps no execute bit. The disk is 2 % of the bill, the minutes with no command over a third: save there.
 
 ## When a job fails, or what it draws looks wrong
 
