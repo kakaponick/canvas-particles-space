@@ -148,7 +148,7 @@ export const ARRAY_UNITS = {
   // A pair's rays (pair_rays_pass.ts), every pixel's, which the composite reads, and every eighth one's, which their own pass
   // alone reads
   pairRays: TEXTURE_UNITS.bloom,
-  pairCoarse: TEXTURE_UNITS.discMap,
+  pairCoarse: TEXTURE_UNITS.frontLines,
   // The light of a cluster's stars (star_cluster_pass.ts), which its own join alone reads
   clusterLight: TEXTURE_UNITS.mergerTable,
   // The pictures of the Earth a frame is drawn from (earth_pass.ts), which its own pass alone reads
@@ -173,8 +173,11 @@ export const ARRAY_UNITS = {
   supernovaThreads: TEXTURE_UNITS.photons
 } as const
 
-// The units that hold a number another holds too: none, or tsc stops here and names them
-type Units = typeof TEXTURE_UNITS
-type Twice = { [A in TextureUnit]: { [B in TextureUnit]: A extends B ? never : Units[A] extends Units[B] ? A : never }[TextureUnit] }[TextureUnit]
+// The rows of a table that hold a number another of it holds too: none, or tsc stops here and names them. Two textures of one
+// kind on one unit put each other off it: the one made first is read by its programs no more
+type Twice<Table> = { [A in keyof Table]: { [B in keyof Table]: A extends B ? never : Table[A] extends Table[B] ? A : never }[keyof Table] }[keyof Table] & string
+type Once<Table> = [Twice<Table>] extends [never] ? true : `a texture unit is used twice: ${Twice<Table>}`
 type Holds<Check extends true> = Check
-export type TextureUnitsUsedOnce = Holds<[Twice] extends [never] ? true : `a texture unit is used twice: ${Twice}`>
+export type TextureUnitsUsedOnce = [
+  Holds<Once<typeof TEXTURE_UNITS>>, Holds<Once<typeof CUBE_UNITS>>, Holds<Once<typeof VOLUME_UNITS>>, Holds<Once<typeof ARRAY_UNITS>>
+]
