@@ -20,8 +20,11 @@ meant and stands as a file.
   is turned by hand at a second and Keep writes the keyframes. A film deep in the library saved as MP4, 5 actions → 3,
   the scroll gone. The first film on a cold Windows browser, 250 s → 23 s. A film changed is lost by a reload → kept in
   Recent under a name of its own, with its frame.
+- 28.12.2026: a scene of a reel seen, the menu opened and a name found in it, 2 actions and 1 decision → 1 press on its frame in
+  the list. An agent's panel laid over the page for the same was taken out.
 - Next: a video goes on being made while Films is closed, and says how long it has left.
-- Decided: «прошлый рефактор UI/UX вообще не поработал с фильмами» (26.12.2026): films come first in this work.
+- Decided: «прошлый рефактор UI/UX вообще не поработал с фильмами» (26.12.2026): films come first in this work. «удобный плеер
+  должен быть с выбором сцен из списка», no panel of an agent's own (28.12.2026).
 
 ## Presets
 

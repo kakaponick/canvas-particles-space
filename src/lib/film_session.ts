@@ -975,6 +975,18 @@ export function openFromAddress () {
   void openLibraryFilm(file)
 }
 
+/** Goes to a scene of a reel of the library, by the second it starts at: in the film in hand, else in the reel opened anew there */
+export function openLibraryScene (path: string, second: number) {
+  const { entry, status } = useFilmStore.getState()
+  if (entry?.name === path && status === 'ready' && player) {
+    seekFilm(second)
+    return
+  }
+  if (savingHolds()) return
+  startSecond = second
+  void openLibraryFilm(path)
+}
+
 // The stage the film plays on: given when the mode opens, taken back when it closes, by its own element
 // (the stage is on the page only while the mode is open). Taken back, the film rests and the address forgets
 // it; the film stays loaded for next time. Only the element says so: an effect's cleanup would run twice in

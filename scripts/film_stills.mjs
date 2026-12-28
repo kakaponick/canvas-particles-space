@@ -7,6 +7,9 @@
 //   node scripts/film_stills.mjs --all                 every film, drawn again
 //   node scripts/film_stills.mjs check                 every film has its still
 //
+// A reel whose clips stand in its own file has a still of each scene too, which the library lists under it
+// (public/films/<folder>_<number>.jpg, drawn at the scene's middle).
+//
 // The frame is taken a third of the way in, 12 s in at most, so a still costs a short run of the film (under a minute
 // of the machine's turn for most). A frame that says little (a black one, a white one, a title alone: its JPEG is under
 // THIN_BYTES) is tried again half-way and three quarters in, and the fullest is kept. A film names its own second as
@@ -35,9 +38,24 @@ const names = () => fs.readdirSync(films, { withFileTypes: true })
   .map(entry => entry.name)
 const stillOf = name => path.join(folder, `${name.toLowerCase()}.jpg`)
 
+// The middle second of each scene of a reel whose clips are no files of its folder; none for any other film
+function sceneSeconds (name) {
+  const meta = JSON.parse(fs.readFileSync(path.join(films, name, 'meta.json'), 'utf8'))
+  if (meta.kind !== 'reel' || fs.existsSync(path.join(films, name, 'clips'))) return []
+  let start = 0
+  return JSON.parse(fs.readFileSync(path.join(films, name, meta.film), 'utf8')).clips.map(({ film, from = 0, to = film.duration, transition }, index) => {
+    if (index > 0 && transition?.kind === 'dissolve') start -= transition.seconds
+    const middle = start + (to - from) / 2
+    start += to - from
+    return Number(middle.toFixed(2))
+  })
+}
+const sceneStill = (name, index) => path.join(folder, `${name.toLowerCase()}_${index + 1}.jpg`)
+const whole = name => fs.existsSync(stillOf(name)) && sceneSeconds(name).every((_, index) => fs.existsSync(sceneStill(name, index)))
+
 const args = process.argv.slice(2)
 if (args[0] === 'check') {
-  const missing = names().filter(name => !fs.existsSync(stillOf(name)))
+  const missing = names().filter(name => !whole(name))
   if (missing.length > 0) {
     console.log(`film stills: ${missing.length} ${missing.length === 1 ? 'film has' : 'films have'} no still (${missing.join(', ')}): pnpm build, then node scripts/film_stills.mjs`)
     process.exit(1)
@@ -48,7 +66,7 @@ if (args[0] === 'check') {
 
 const option = name => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
 const only = option('--only')?.split(',')
-const wanted = names().filter(name => only ? only.includes(name) : args.includes('--all') || !fs.existsSync(stillOf(name)))
+const wanted = names().filter(name => only ? only.includes(name) : args.includes('--all') || !whole(name))
 if (only) {
   const unknown = only.filter(name => !names().includes(name))
   if (unknown.length > 0) {
@@ -107,15 +125,25 @@ try {
     const began = Date.now()
     let best = null
     let why = ''
-    for (const second of seconds) {
+    const drawn = async (second) => {
       const reply = await call('tools/call', { name: 'space_preview', arguments: { ...film, at: [second], still: true, stillWidth: WIDTH } })
       const content = reply.result?.content ?? []
       const image = content.find(part => part.type === 'image')
-      if (reply.error || reply.result?.isError || !image) {
-        why = reply.error?.message ?? content.filter(part => part.type === 'text').map(part => part.text).join(' ').split('\n')[0]
-        continue
+      if (!reply.error && !reply.result?.isError && image) return Buffer.from(image.data, 'base64')
+      why = reply.error?.message ?? content.filter(part => part.type === 'text').map(part => part.text).join(' ').split('\n')[0]
+      return null
+    }
+    for (const [index, second] of sceneSeconds(name).entries()) {
+      const bytes = await drawn(second)
+      if (bytes) fs.writeFileSync(sceneStill(name, index), bytes)
+      else {
+        failed++
+        console.log(`FAILED scene ${index + 1} of ${name}: ${why}`)
       }
-      const bytes = Buffer.from(image.data, 'base64')
+    }
+    for (const second of seconds) {
+      const bytes = await drawn(second)
+      if (!bytes) continue
       if (!best || bytes.length > best.bytes.length) best = { bytes, second }
       if (bytes.length >= THIN_BYTES) break
     }

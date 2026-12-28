@@ -9,7 +9,7 @@ import { FILM_QUALITIES, LIBRARY_ORDERS, SAVING_HOLDS, sayOverFilm, sourceOf, us
 import { useParticleStore } from '../store/particle_store'
 import { LIBRARY, libraryDetails, libraryDetailsCame, libraryFilmOf, loadLibraryDetails, shelfKey, type LibraryFilm } from '../lib/film_library'
 import {
-  SCENE_FILM, cancelVideo, copyFilmLink, copyFilmText, mirrorFilmSettings, openFilm, openFromScene, openLibraryFilm,
+  SCENE_FILM, cancelVideo, copyFilmLink, copyFilmText, mirrorFilmSettings, openFilm, openFromScene, openLibraryFilm, openLibraryScene,
   openPasted, renameFilm, resetFilmSettings, saveFilmFile, saveVideo, startFilmSettings, stopFilmSettings, titleInHand
 } from '../lib/film_session'
 import { filmNameOf, filmNameProblem, type RecentFilm } from '../lib/film_recent'
@@ -585,8 +585,63 @@ const searchTexts = (film: LibraryFilm) => [film.title, film.name, libraryDetail
 // A film of the library by its title, with its parts (a reel's clips, other voices, posters, takes) under it
 // on request; a film whose part is open shows its parts from the start, and so does one whose parts a search
 // found
+// The scenes of a reel whose clips are no files of their own: each its frame (public/films/<folder>_<number>.jpg, drawn by
+// scripts/film_stills.mjs), its name and the second it starts at, the one playing marked. A press goes there
+interface Scene { name: string, start: number }
+const NO_SCENES: Scene[] = []
+function ReelScenes ({ id, film, scenes, current }: { id: string, film: LibraryFilm, scenes: Scene[], current: boolean }) {
+  const playing = useFilmStore((state) => {
+    if (!current) return -1
+    const second = state.seekTo ?? state.time
+    return scenes.reduce((at, scene, index) => second >= scene.start - 0.001 ? index : at, 0)
+  })
+  const list = useRef<HTMLUListElement>(null)
+  // The list follows the film, its reel brought to the top as the scenes first come, but never under a pointer or a focus
+  // that is on it
+  const came = useRef(false)
+  useEffect(() => {
+    const rows = list.current
+    const first = !came.current
+    came.current = true
+    if (playing < 0 || !rows || rows.closest('[data-library-rows]')?.matches(':hover, :focus-within')) return
+    if (first) rows.parentElement?.scrollIntoView({ block: 'start' })
+    rows.children[playing]?.scrollIntoView({ block: 'nearest' })
+  }, [playing])
+  return (
+    <ul ref={list} id={id} aria-label={`Scenes of ${film.title}`} className="ml-[13px] flex flex-col border-l border-rule pl-1">
+      {scenes.map((scene, index) => (
+        <li key={scene.start} data-film-row="">
+          <button
+            type="button"
+            tabIndex={-1}
+            data-film-open=""
+            aria-current={index === playing ? 'true' : undefined}
+            title={scene.name}
+            onClick={() => openLibraryScene(film.path, scene.start)}
+            className={cn(
+              'flex w-full items-center gap-2 px-2 text-left text-label text-ink transition-colors duration-150 focus-visible:-outline-offset-2',
+              index === playing ? 'bg-ink/20 font-medium' : 'hover:bg-ink/10'
+            )}
+          >
+            <span aria-hidden="true" className="flex w-2.5 shrink-0 justify-center">{index === playing && <Play className="h-2.5 w-2.5 fill-current" />}</span>
+            <Still address={`${import.meta.env.BASE_URL}films/${film.name}_${index + 1}.jpg`} width={80} height={45} className="my-1" />
+            <span lang={/[а-яё]/i.test(scene.name) ? 'ru' : undefined} className="min-w-0 flex-1 break-words py-1.5 leading-4">{scene.name}</span>
+            <span className="shrink-0 font-mono text-micro tabular-nums text-ink-2"><span className="sr-only">, </span>{clock(scene.start)}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function LibraryRow ({ film, current, parts }: { film: LibraryFilm, current: string | undefined, parts: LibraryFilm['parts'] }) {
   const partsId = useId()
+  // Known once the reel has been read, and kept as another film is picked, as a film's parts are
+  const inHand = film.kind === 'reel' && film.parts.length === 0 && film.path === current
+  const read = useFilmStore(state => inHand ? state.facts?.chapters ?? NO_SCENES : NO_SCENES)
+  const [scenes, setScenes] = useState(NO_SCENES)
+  useEffect(() => { if (read.length > 0) setScenes(read) }, [read])
+  const [scenesShown, setScenesShown] = useState(true)
   const holdsCurrent = current !== undefined && film.parts.some(part => part.path === current)
   const found = parts.length > 0 && parts.length < film.parts.length
   // Shown by itself once it holds the film playing, and while a search found its parts; the viewer's own choice,
@@ -597,6 +652,8 @@ function LibraryRow ({ film, current, parts }: { film: LibraryFilm, current: str
   useEffect(() => { if (holdsCurrent) setChoice(true) }, [holdsCurrent])
   const opening = useFilmStore(state => state.opening)
   const shown = choice ?? (holdsCurrent || found)
+  const what = scenes.length > 0 ? 'Scenes' : 'Parts'
+  const unfolded = scenes.length > 0 ? scenesShown : shown
   return (
     <li className="flex flex-col">
       <FilmRow
@@ -611,21 +668,22 @@ function LibraryRow ({ film, current, parts }: { film: LibraryFilm, current: str
         current={film.path === current}
         busy={film.path === opening}
         onOpen={() => { void openLibraryFilm(film.path) }}
-        side={parts.length > 0 && (
+        side={(parts.length > 0 || scenes.length > 0) && (
           <button
             type="button"
             tabIndex={-1}
-            aria-label={`Parts of ${film.title}`}
-            aria-expanded={shown}
-            aria-controls={shown ? partsId : undefined}
-            title={shown ? 'Hide parts' : 'Show parts'}
-            onClick={() => setChoice(!shown)}
+            aria-label={`${what} of ${film.title}`}
+            aria-expanded={unfolded}
+            aria-controls={unfolded ? partsId : undefined}
+            title={`${unfolded ? 'Hide' : 'Show'} ${what.toLowerCase()}`}
+            onClick={() => { if (scenes.length > 0) setScenesShown(!scenesShown); else setChoice(!shown) }}
             className={cn(ROW_SIDE_BUTTON, film.path === current && 'bg-ink/15')}
           >
-            <ChevronRight aria-hidden="true" className={cn('h-3.5 w-3.5 transition-transform duration-150 motion-reduce:transition-none', shown && 'rotate-90')} />
+            <ChevronRight aria-hidden="true" className={cn('h-3.5 w-3.5 transition-transform duration-150 motion-reduce:transition-none', unfolded && 'rotate-90')} />
           </button>
         )}
       />
+      {scenes.length > 0 && scenesShown && <ReelScenes id={partsId} film={film} scenes={scenes} current={inHand} />}
       {parts.length > 0 && shown && (
         // The parts hang from a line under their film, so they read as its own and not as films of the list
         <ul id={partsId} aria-label={`Parts of ${film.title}`} className="ml-[13px] flex flex-col border-l border-rule pl-1">

@@ -129,18 +129,17 @@ panel): what a viewer of any video player reaches for is there and works as it d
 - **The transport holds** the seek bar (a reel's chapters named under the pointer; a drag scrubs, held still
   until let go, `scrubFilm`; it leaves while a film's timeline is open, whose ruler seeks in its place,
   `film_seek.ts`), play, five seconds back and on, the next film, the sound and its loudness, the time (played
-  or left), a reel's chapter menu, the pace, the loop, the keys' sheet and full screen. Under 768 px the pace
+  or left), a reel's chapters (and `ReelScenes`), the pace, the loop, the keys' sheet and full screen. Under 768 px the pace
   and the loop leave it to an open timeline and to the way back from a turned view.
 - **The end offers the film again** and starts the next one after `UP_NEXT_S` unless the person touches
-  anything. A film with settings moved in it waits, and nothing lies over the picture while the timeline is
-  open.
+  anything. A film with settings moved in it waits; nothing lies over the picture while the timeline is open.
 - **A film of two minutes or more opens where it was left** (`positions` in the store, forgotten at its end),
   and says so with a way back to its start.
 - **Escape closes the panel only with the focus in it**, so a press on the stage never ends the film.
 - **Every control has its key** (`SHORTCUTS`, the one list the sheet draws), and the system's media keys drive
   it (`useMediaSession`).
-- **The pace and the loop live in the engine** (`setRate`, `setLoop`), so a film at twice its pace still
-  shows the render's frames, stepping the ones between unshown.
+- **The pace and the loop live in the engine** (`setRate`, `setLoop`), so at twice its pace a film
+  shows the render's frames, those between stepped unshown.
 - **The player is made for the larger of the stage and the screen**, never above the film's own size, so full
   screen stays sharp without a new player.
 
