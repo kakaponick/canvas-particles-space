@@ -49,6 +49,11 @@ command is called stands in `node scripts/pod.mjs --help`.
   checkout and took the part's files. The part is drawn again, a minute or two lost: beside a running `pod_film.mjs` name the jobs
   `wait` is to hear.
 
+- **Pages that never load as several jobs start browsers at once**: too many for the pod's processors. Seven at once on
+  7 processors failed, four ran; send no more than about half the processors' number, the rest after them.
+- **A sweep of reference cases that dies on one of them** loses the rest: give each case a time limit of its own inside the
+  script, and write its line as it ends.
+
 ## How to spend fewer minutes
 - **Jobs that draw take turns at a pod's one card**: a check cut in parts gains nothing on one pod. Laws and builds do go side by side.
 
