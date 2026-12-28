@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { NARROW } from '../hooks/use_narrow'
 import { mergedBenches, mergedDeck, type Benches } from '../lib/deck_merge'
 import type { SimulationPreset } from '../lib/simulation_presets'
 import { BUILT_IN_PRESETS, DEFAULT_PRESET_ID, usePresetStore } from './preset_store'
@@ -85,9 +86,9 @@ export const COLUMN_REM = 19
 // window's shorter side, a little over the default hole's radius (8% of it) with its ring
 export const CLEAR_SHARE = 0.11
 export const BAR_REM = 2.5
-// The bar's height as index.css sets --bar, CSS pixels: a finger's target under 768 px and under a finger
+// The bar's height as index.css sets --bar, CSS pixels: a finger's target on a narrow screen and under a finger
 export const COARSE = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
-export const barPx = (rem: number, width: number) => (COARSE || width < 768 ? 2.75 * rem + 1 : BAR_REM * rem)
+export const barPx = (rem: number) => (COARSE || window.matchMedia(NARROW).matches ? 2.75 * rem + 1 : BAR_REM * rem)
 export const MOST_COLUMNS = 4
 
 const PLACE: CardPlace = { dock: 'float', x: 8, y: 48, columns: 0, rolled: false, height: 0 }
@@ -118,14 +119,19 @@ interface WorkspaceState {
   folded: readonly string[]
   // The setting a pointer carries by its grip, for what can take it; null while none is carried
   carrying: string | null
-  // Opens a card as the peek; one already kept is left where it stands. `from` is what opened it, which
-  // gets the focus back when Escape puts the peek away
+  // Opens a card as the peek; one already kept comes into sight where it stands and takes the focus as a peek does.
+  // `from` is what opened it, which gets the focus back from Escape or the card's close
   show: (id: CardId, x?: number, from?: HTMLElement | null) => void
+  // Shows a card or puts it away, for a button that does both by turns: a kept one put away so is kept again where it
+  // stood by the next press, for as long as the page lives, and unrolled
+  toggle: (id: CardId, x?: number, from?: HTMLElement | null) => void
   // Keeps a card open: the peek becomes one of the kept, or a kept one takes a new place. It goes before the
   // card named, to the end for null, and stays where it is among the kept when none is given
   keep: (id: CardId, place?: Partial<CardPlace>, before?: CardId | null) => void
+  // The card's own close: a kept one forgets where it stood
   close: (id: CardId) => void
-  // Puts a peek away, the one that holds the focus or else the one opened last; true where there was one
+  // Puts a peek away, the one that holds the focus or else the one opened last; a kept card that was asked for and holds
+  // the focus stays, and gives the focus back to what asked. True where there was anything to do
   closePeek: () => boolean
   raise: (id: CardId) => void
   // A floating card the stacks pushed onto another takes a free place, or joins the stack it is nearer
@@ -280,18 +286,71 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     const active = document.activeElement
     return active instanceof HTMLElement && active !== document.body ? active : null
   }
+  // Whether the focus has nowhere better to be than where the card goes: it stands in the card, or nowhere
+  const loose = (id: CardId) => {
+    const active = document.activeElement
+    return !active || active === document.body || !active.isConnected || active.closest(`[data-card="${id}"]`) !== null
+  }
   const back = (opener: HTMLElement | null) => (opener?.isConnected ? opener : document.querySelector<HTMLElement>('canvas[role="application"]'))?.focus({ preventScroll: true })
   // Puts one of the two peeks away, the focus back to what opened it where the focus has nowhere better: it
   // stood in the card that goes, or nowhere
   const shut = (slot: 'peek' | 'list') => {
     const entry = get()[slot]
     if (!entry) return false
-    const active = document.activeElement
-    const free = !active || active === document.body || !active.isConnected || active.closest(`[data-card="${entry.id}"]`) !== null
+    const free = loose(entry.id)
     set({ [slot]: null, latest: slot === 'peek' ? 'list' : 'peek' } as Partial<WorkspaceState>)
     if (free) back(openers[slot])
     openers[slot] = null
     return true
+  }
+  // The kept card that was asked for and took the focus, with what asked for it, until the focus goes elsewhere: Escape
+  // in it much later is no way back to that
+  let asked: { id: CardId, opener: HTMLElement | null } | null = null
+  const forgetAsked = () => {
+    asked = null
+    document.removeEventListener('focusin', watchFocus)
+  }
+  const watchFocus = ({ target }: FocusEvent) => {
+    if (asked && target instanceof Element && !target.closest(`[data-card="${asked.id}"], [role="menu"]`)) forgetAsked()
+  }
+  // Brings a kept card before its viewer: over the other floating ones, or into sight in its stack, whole where the
+  // stack has the height for it, else from its header; and gives it the focus. A narrow screen shows one card, the one
+  // opened last, so it stands in that place there too
+  const bringForth = (id: CardId, x: number, from: HTMLElement | null) => {
+    const opener = from ?? focused()
+    if (window.matchMedia(NARROW).matches) {
+      const slot = isListCard(id) ? 'list' : 'peek'
+      set({ [slot]: { id, x }, latest: slot } as Partial<WorkspaceState>)
+    }
+    get().raise(id)
+    requestAnimationFrame(() => {
+      const card = document.querySelector<HTMLElement>(`[data-card="${id}"]`)
+      if (!card) return
+      const stack = card.closest<HTMLElement>('[data-stack]')
+      if (stack && card.offsetHeight <= stack.clientHeight) card.scrollIntoView({ block: 'nearest' })
+      else if (stack) card.querySelector(':scope > header')?.scrollIntoView({ block: 'start' })
+      // The card of controls leaves the focus on the scene, as its peek does (deck/card.tsx)
+      if (id === CONTROLS_CARD && document.activeElement instanceof HTMLCanvasElement) return
+      card.focus({ preventScroll: true })
+      asked = { id, opener }
+      document.addEventListener('focusin', watchFocus)
+    })
+  }
+  // Where each card put away by the button that shows it stood (toggle); and the order of each stack with those away in
+  // their places, so several come back as they stood in whatever turn
+  const putAwayAt = new Map<CardId, CardPlace>()
+  const stackOrder = new Map<Dock, CardId[]>()
+  const dockedWith = (dock: Dock) => get().open.filter(entry => get().places[entry]?.dock === dock)
+  // The order as it stands now, the cards away kept after the one they stood after
+  const noteOrder = (dock: Dock) => {
+    const docked = dockedWith(dock)
+    const before = (stackOrder.get(dock) ?? []).filter(entry => docked.includes(entry) || putAwayAt.get(entry)?.dock === dock)
+    // The docked ones may have been moved since: they take the docked places in the order they stand
+    const standing = docked.filter(entry => before.includes(entry))
+    let at = 0
+    const order = before.map(entry => docked.includes(entry) ? standing[at++] : entry)
+    docked.forEach((entry, index) => { if (!order.includes(entry)) order.splice(index === 0 ? 0 : order.indexOf(docked[index - 1]) + 1, 0, entry) })
+    stackOrder.set(dock, order)
   }
   // A card about to float where others already do takes the free place nearest to where it stood: beside one
   // of them or under one, where what the stacks leave of the window has the room. Whether it found one
@@ -348,17 +407,46 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     // Under the bar at the left edge unless a place is given: clear of the hole at the scene's middle
     show: (id, x = 8, from = null) => {
       if (get().open.includes(id)) {
-        // Kept already: unrolled where it stands, brought forward, and the peek gives way
+        // Kept already: unrolled where it stands and brought forth
         const place = get().places[id]
-        save({ places: place?.rolled ? { ...get().places, [id]: { ...place, rolled: false } } : get().places })
-        get().raise(id)
+        if (place?.rolled) save({ places: { ...get().places, [id]: { ...place, rolled: false } } })
+        bringForth(id, x, from)
+        return
+      }
+      // Put away by its button: back at its place in its stack
+      const last = putAwayAt.get(id)
+      if (last) {
+        putAwayAt.delete(id)
+        const { open, places } = get()
+        const order = stackOrder.get(last.dock) ?? []
+        const docked = dockedWith(last.dock)
+        const next = order.slice(order.indexOf(id) + 1).find(entry => docked.includes(entry))
+        const index = next === undefined ? open.length : open.indexOf(next)
+        save({ open: [...open.slice(0, index), id, ...open.slice(index)], places: { ...places, [id]: { ...last, rolled: false } }, cardsBefore: null })
+        bringForth(id, x, from)
         return
       }
       const slot = isListCard(id) ? 'list' : 'peek'
       openers[slot] = from ?? focused()
       set({ [slot]: { id, x }, latest: slot } as Partial<WorkspaceState>)
     },
+    toggle: (id, x = 8, from = null) => {
+      const { open, places } = get()
+      if (cardShown(get(), id) && !cardInSight(get(), id)) {
+        get().show(id, x, from)
+        return
+      }
+      if (cardShown(get(), id)) {
+        const place = open.includes(id) ? places[id] : undefined
+        if (place) noteOrder(place.dock)
+        get().close(id)
+        if (place) putAwayAt.set(id, place)
+        return
+      }
+      get().show(id, x, from)
+    },
     keep: (id, place, before) => {
+      putAwayAt.delete(id)
       const { open, places, peek, list } = get()
       const rest = open.filter(entry => entry !== id)
       const held = before === undefined && open.includes(id) ? open.indexOf(id) : rest.length
@@ -393,7 +481,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         const tall = rows > 0 ? (rows * 1.625 + 5) * rem : stands?.height ?? 0
         const others = rest.filter(entry => places[entry]?.dock === next.dock && !places[entry].rolled)
         const held = others.reduce((sum, entry) => sum + (document.querySelector(`[data-card="${entry}"]`)?.getBoundingClientRect().height ?? 0), 0)
-        if (held + tall > window.innerHeight - barPx(rem, window.innerWidth)) stood = { ...places, ...Object.fromEntries(others.map(entry => [entry, { ...places[entry], rolled: true }])) }
+        if (held + tall > window.innerHeight - barPx(rem)) stood = { ...places, ...Object.fromEntries(others.map(entry => [entry, { ...places[entry], rolled: true }])) }
       }
       // The focus the card holds as it moves to another layer goes to its handle there
       const focused = document.activeElement?.closest(`[data-card="${id}"]`) !== null && document.activeElement !== null
@@ -415,6 +503,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       })
     },
     close: (id) => {
+      putAwayAt.delete(id)
       const { open, places, peek, list } = get()
       if (!open.includes(id)) {
         if (peek?.id === id) shut('peek')
@@ -423,11 +512,27 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       }
       const rest = { ...places }
       delete rest[id]
-      save({ open: open.filter(entry => entry !== id), places: rest, front: get().front.filter(entry => entry !== id) })
+      const free = loose(id)
+      const opener = asked?.id === id ? asked.opener : null
+      save({
+        open: open.filter(entry => entry !== id),
+        places: rest,
+        front: get().front.filter(entry => entry !== id),
+        peek: peek?.id === id ? null : peek,
+        list: list?.id === id ? null : list
+      })
+      if (free) back(opener)
+      if (asked?.id === id) forgetAsked()
     },
     closePeek: () => {
       const { peek, list, latest } = get()
       const within = (entry: { id: CardId } | null) => entry !== null && (document.activeElement?.closest(`[data-card="${entry.id}"]`) ?? null) !== null
+      if (asked && within(asked)) {
+        const { opener } = asked
+        forgetAsked()
+        back(opener)
+        return true
+      }
       const slot = within(peek) ? 'peek' : within(list) ? 'list' : latest === 'list' && list ? 'list' : peek ? 'peek' : 'list'
       return shut(slot)
     },
@@ -481,6 +586,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     setCarrying: (carrying) => set({ carrying }),
     // Close every card: the kept ones are put by with their places, to put back until a card is kept again
     resetLayout: () => {
+      putAwayAt.clear()
       const { open, places } = get()
       save({ open: [], places: {}, peek: null, list: null, front: [], cardsBefore: open.length > 0 ? { open, places } : get().cardsBefore })
     },
@@ -563,25 +669,33 @@ export function startBenches () {
   })
 }
 
+/** The one card a narrow screen has room for: the peek opened last, else the card kept last */
+export const sheetCard = ({ peek, list, latest, open }: Pick<WorkspaceState, 'peek' | 'list' | 'latest' | 'open'>): CardId | null =>
+  (latest === 'list' ? list ?? peek : peek ?? list)?.id ?? open[open.length - 1] ?? null
+
+/** Whether a card is before the eye: it shows, and on a narrow screen it is the one there */
+export const cardInSight = (state: WorkspaceState, id: CardId) => cardShown(state, id) && (!window.matchMedia(NARROW).matches || sheetCard(state) === id)
+
 /** Whether a card shows, as a peek or kept */
 export const cardShown = ({ peek, list, open }: WorkspaceState, id: CardId) => peek?.id === id || list?.id === id || open.includes(id)
 
 /**
- * Opens the card of controls, or puts it away: the question mark, the bar's button, the scene's menu, the line of
+ * Opens the card of controls, or puts it away: the question mark, the bar's menu, the scene's menu, the line of
  * hints. It opens at the left, whatever opened it, clear of the hole and of the view's controls it speaks of;
  * a deck put away comes back with it. The scene keeps or takes the focus, so the key just read works, and Escape
- * closes the card from there; opened by the bar's button, or while a film stands over the scene, the card takes it
+ * closes the card from there; opened by the bar's menu, or while a film stands over the scene, the card takes it
  */
 export function toggleControls (from: HTMLElement | null = null) {
   const state = useWorkspace.getState()
   if (state.hidden) state.setHidden(false)
   else if (cardShown(state, CONTROLS_CARD)) {
-    state.close(CONTROLS_CARD)
+    state.toggle(CONTROLS_CARD)
     return
   }
   const scene = from?.closest('[data-deck-bar]') ? null : document.querySelector<HTMLElement>('canvas[role="application"][tabindex="0"]')
   scene?.focus({ preventScroll: true })
-  state.show(CONTROLS_CARD, undefined, scene ?? from)
+  if (cardShown(state, CONTROLS_CARD)) state.show(CONTROLS_CARD, undefined, scene ?? from)
+  else state.toggle(CONTROLS_CARD, undefined, scene ?? from)
 }
 
 // The type a carried setting travels under, from a row's grip to the Bench

@@ -3,7 +3,7 @@ import { Eye } from 'lucide-react'
 import SettingsBody from './settings_body'
 import { cn, isTextEntry } from '@/lib/utils'
 import { useNarrow } from '../hooks/use_narrow'
-import { COLUMN_REM, toggleControls, useWorkspace, type CardId, type Carried } from '../store/workspace_store'
+import { COLUMN_REM, toggleControls, useWorkspace, type CardId, type Carried, sheetCard } from '../store/workspace_store'
 import { useFilmStore } from '../store/film_store'
 import { compare, putAgain, takeBack } from '../store/setting_history'
 import HintMenu from './controls/hint_menu'
@@ -92,7 +92,6 @@ function Workspace () {
   const places = useWorkspace(state => state.places)
   const peek = useWorkspace(state => state.peek?.id ?? null)
   const list = useWorkspace(state => state.list?.id ?? null)
-  const latest = useWorkspace(state => state.latest)
   const carried = useWorkspace(state => state.carried)
   const hidden = useWorkspace(state => state.hidden)
   const filming = useFilmStore(state => state.open)
@@ -185,7 +184,7 @@ function Workspace () {
   }, [])
 
   // On a narrow screen there is room for one card: the peek opened last, or the card kept last
-  const sheet = (latest === 'list' ? list ?? peek : peek ?? list) ?? kept[kept.length - 1] ?? null
+  const sheet = useWorkspace(state => sheetCard({ ...state, open: state.open.filter(isCard) }))
 
   return (
     <>

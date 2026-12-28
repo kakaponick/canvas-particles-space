@@ -32,7 +32,7 @@ the interface exposes each term of them as a knob in physical units, where 1 is 
 
 - The picture is dark and its light is faint and coloured by physics; the panels stand beside or over it
   while a setting is being judged by eye.
-- Desktop-class hardware and current browsers with WebGL2 (CLAUDE.md, "Devices"); below 768 px a card
+- Desktop-class hardware and current browsers with WebGL2 (CLAUDE.md, "Devices"); below 48rem a card
   is a sheet along the bottom.
 - Frame time is the hard constraint: React never renders per frame, and opening a panel builds nothing
   (CLAUDE.md, "Render performance").

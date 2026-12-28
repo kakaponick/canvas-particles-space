@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { createPortal } from 'react-dom'
 import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { isLetter } from '../../lib/key_ways'
 import { keysOrTouch } from '../../store/undo_words'
 
 export interface MenuItem {
@@ -39,8 +40,9 @@ const REACHED = '[role^="menuitem"]:not([data-off])'
 const OFFSET = 4
 const EDGE = 8
 
-// A button that opens a short menu under it: the arrows move through its items, Home and End go to its ends,
-// Enter takes one, Escape or a press outside closes it and the focus goes back to the button. The menu is
+// A button that opens a short menu under it, by a press or by the arrows down and up, which go to its first item and
+// its last: the arrows move through its items, Home and End go to its ends, Enter takes one, Escape or a press outside
+// closes it and the focus goes back to the button. The menu is
 // drawn over the page at its place, clear of whatever would cut it
 export function PopMenu ({ label, items, children, className, roving, around }: PopMenuProps) {
   const [open, setOpen] = useState(false)
@@ -83,9 +85,13 @@ export function PopMenu ({ label, items, children, className, roving, around }: 
     return () => element.removeEventListener('contextmenu', ask)
   }, [around])
 
-  // The focus goes in once the menu is drawn at its place
+  // The focus goes in once the menu is drawn at its place, to its last item where the arrow up opened it
+  const fromFoot = useRef(false)
   useLayoutEffect(() => {
-    if (position) menuRef.current?.querySelector<HTMLElement>(REACHED)?.focus({ preventScroll: true })
+    if (!position) return
+    const entries = [...(menuRef.current?.querySelectorAll<HTMLElement>(REACHED) ?? [])]
+    entries[fromFoot.current ? entries.length - 1 : 0]?.focus({ preventScroll: !fromFoot.current })
+    fromFoot.current = false
   }, [position])
 
   useEffect(() => {
@@ -116,13 +122,25 @@ export function PopMenu ({ label, items, children, className, roving, around }: 
   const checks = items.some(item => item.checked !== undefined)
 
   const handleKeys = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    // Tab goes on from the button, either way: the menu itself stands at the page's end
+    if (event.key === 'Tab') {
+      close(true)
+      return
+    }
     const moves: Record<string, number> = { ArrowDown: 1, ArrowUp: -1, Home: -Infinity, End: Infinity }
     const move = moves[event.key]
-    if (move === undefined) return
+    const letter = isLetter(event)
+    if (move === undefined && !letter) return
     event.preventDefault()
     const entries = [...event.currentTarget.querySelectorAll<HTMLElement>(REACHED)]
     if (entries.length === 0) return
     const at = entries.indexOf(document.activeElement as HTMLElement)
+    // A letter goes to the next item that starts with it, and never past the menu to the page's keys
+    if (letter) {
+      const typed = event.key.toLowerCase()
+      ;[...entries.slice(at + 1), ...entries.slice(0, at + 1)].find(entry => entry.textContent?.trim().toLowerCase().startsWith(typed))?.focus()
+      return
+    }
     const next = move === Infinity ? entries.length - 1 : move === -Infinity ? 0 : (at + move + entries.length) % entries.length
     entries[next].focus()
   }
@@ -140,6 +158,15 @@ export function PopMenu ({ label, items, children, className, roving, around }: 
         tabIndex={roving ? -1 : undefined}
         title={label}
         onClick={() => { setAt(null); setOpen(!open) }}
+        onKeyDown={(event) => {
+          // The arrows of a row that has the menu (`around`) go along its list
+          if (around || open || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return
+          event.preventDefault()
+          event.stopPropagation()
+          fromFoot.current = event.key === 'ArrowUp'
+          setAt(null)
+          setOpen(true)
+        }}
         className={cn(
           'flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-ink-2 transition-colors duration-100 hover:bg-ink/10 hover:text-ink aria-expanded:bg-ink/15 aria-expanded:text-ink max-md:h-11 max-md:w-11',
           className
@@ -154,11 +181,11 @@ export function PopMenu ({ label, items, children, className, roving, around }: 
           role="menu"
           aria-label={label}
           onKeyDown={handleKeys}
-          // Tab away closes it, as it would any menu
+          // So does the focus gone to anything else on the page
           onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget as Node | null) && event.relatedTarget !== buttonRef.current) setOpen(false)
           }}
-          className="fixed z-[70] min-w-44 rounded-sm border border-rule-strong bg-raised py-1"
+          className="scroll-quiet fixed z-[70] max-h-[calc(100dvh-1rem)] w-max min-w-44 max-w-[calc(100vw-1rem)] [scrollbar-gutter:auto] rounded-sm border border-rule-strong bg-raised py-1"
           // Drawn at its place once measured, so it never flashes at the wrong spot
           style={position ? { left: position.left, top: position.top } : { left: 0, top: 0, visibility: 'hidden' }}
         >
@@ -178,14 +205,15 @@ export function PopMenu ({ label, items, children, className, roving, around }: 
                   item.onSelect()
                 }}
                 className={cn(
-                  'flex h-7 w-full items-center gap-2 whitespace-nowrap text-left text-label transition-colors duration-100 max-md:h-11',
+                  // One line where the window has the room, two in large text on a phone
+                  'flex min-h-7 w-full items-center gap-2 text-left text-label transition-colors duration-100 max-md:min-h-11 [@media(pointer:coarse)]:min-h-11',
                   checks ? 'pl-2 pr-4' : 'px-3',
                   'hover:bg-ink/10 focus-visible:bg-ink/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink data-[off]:pointer-events-none',
                   item.disabled || item.blocked !== undefined ? 'cursor-default text-ink-3' : item.danger ? 'text-danger' : 'text-ink/90 hover:text-ink focus-visible:text-ink'
                 )}
               >
                 {checks && <span aria-hidden="true" className="flex w-4 shrink-0 justify-center">{item.checked && <Check className="h-3.5 w-3.5" strokeWidth={2.25} />}</span>}
-                {item.label}
+                <span className="min-w-0">{item.label}</span>
                 {item.keys && keysOrTouch(item.keys, '') && <kbd className="ml-auto pl-4 font-mono text-micro text-ink-2">{item.keys}</kbd>}
               </button>
             </div>

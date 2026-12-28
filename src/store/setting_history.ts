@@ -92,10 +92,13 @@ let pressed = false
 let held = 0
 
 interface HistoryState {
-  // How many steps can be taken back and put again; the steps themselves change at a pointer's rate and are
-  // read when asked for (lastStep, nextStep)
+  // How many steps can be taken back and put again
   undos: number
   redos: number
+  // The step that would be taken back, and the one that would be put again: told by which step it is, since the count
+  // stands still at MOST_STEPS. What a drag writes joins its step in place, and tells nobody
+  last: Step | null
+  next: Step | null
   // How many views can be gone back to and forward to again
   views: number
   viewsAhead: number
@@ -104,7 +107,7 @@ interface HistoryState {
   comparing: string | null
 }
 
-export const useHistory = create<HistoryState>()(() => ({ undos: 0, redos: 0, views: 0, viewsAhead: 0, comparing: null }))
+export const useHistory = create<HistoryState>()(() => ({ undos: 0, redos: 0, last: null, next: null, views: 0, viewsAhead: 0, comparing: null }))
 
 // The viewer's setup, put by while the scene shows the preset it is compared with. Where the camera stands
 // is no part of it: both are looked at from where the viewer is, and a look round goes on through both
@@ -113,8 +116,10 @@ const setupOf = (values: Values) => Object.fromEntries(Object.entries(values).fi
 
 const tell = () => {
   const told = useHistory.getState()
-  if (told.undos !== past.length || told.redos !== future.length || told.views !== views.length || told.viewsAhead !== viewsAhead.length) {
-    useHistory.setState({ undos: past.length, redos: future.length, views: views.length, viewsAhead: viewsAhead.length })
+  const last = lastStep()
+  const next = future[future.length - 1] ?? null
+  if (told.last !== last || told.next !== next || told.undos !== past.length || told.redos !== future.length || told.views !== views.length || told.viewsAhead !== viewsAhead.length) {
+    useHistory.setState({ undos: past.length, redos: future.length, last, next, views: views.length, viewsAhead: viewsAhead.length })
   }
 }
 
@@ -394,9 +399,8 @@ export function viewAgain () {
   return true
 }
 
-/** The view's last step, which viewBack would go back from */
+/** The step undo would take back */
 export const lastStep = (): Step | null => past[past.length - 1] ?? null
-export const nextStep = (): Step | null => future[future.length - 1] ?? null
 
 /** The settings the hand moved last, one by one, the latest first: a preset, a reset or a paste sets many at once and is none */
 export function movedLast (most: number): string[] {

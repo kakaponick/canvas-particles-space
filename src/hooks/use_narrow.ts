@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 
-// Below Tailwind's md a panel is a sheet along the bottom
-export const NARROW = '(max-width: 767px)'
+// Under Tailwind's md a panel is a sheet along the bottom. Written as Tailwind writes max-md, so script and style turn at
+// the same width, whatever the browser's font size makes of it
+export const NARROW = 'not all and (min-width: 48rem)'
 
 export function useNarrow () {
   const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches)

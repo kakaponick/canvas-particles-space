@@ -8,6 +8,10 @@ export default {
     '!./src/lib/*_table.ts'
   ],
   theme: {
+    // Tailwind's own five in rem, the deck's measure: a window too small for the text it is read at folds as a phone's
+    // does. A media query's rem is the browser's font size, never a root style of the page. All five or none: with px
+    // among them Tailwind writes no max-* variant. md is NARROW of use_narrow.ts and the queries of index.css
+    screens: { sm: '40rem', md: '48rem', lg: '64rem', xl: '80rem', '2xl': '96rem' },
     extend: {
       colors: {
         // The shell has no hue: the picture beside it is judged by eye, and a tinted surround would shift its white.

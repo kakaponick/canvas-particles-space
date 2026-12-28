@@ -27,13 +27,39 @@ function fit (text: string, word: string) {
   return -1
 }
 
-// A name against every word typed: the sum of how each fits, less where the whole of what was typed is the
-// name itself; null where a word fits neither the name nor the texts round it. The less, the better
-function scoreOf (words: readonly string[], whole: string, name: string, around: string, far: string) {
-  let score = name === whole ? -3 : 0
+// The words that join the others and find nothing themselves: what lacks one still answers, unless nothing else is typed
+const JOINING = new Set(['of', 'the', 'a', 'an'])
+// What lacking one costs: more than any way of holding it in the name, so Flow A stays before Flow B for "flow a"
+const JOINING_LACKED = 4
+
+// What was typed, as it is compared
+interface Typed {
+  words: readonly string[]
+  whole: string
+  // The whole of it without the joining words
+  told: string
+  // Whether a word may be lacking
+  spare: (word: string) => boolean
+}
+
+function readTyped (query: string): Typed | null {
+  const whole = query.trim().toLowerCase().replace(/\s+/g, ' ')
+  if (whole === '') return null
+  const words = whole.split(' ')
+  const telling = words.filter(word => !JOINING.has(word))
+  return telling.length === 0
+    ? { words, whole, told: whole, spare: () => false }
+    : { words, whole, told: telling.join(' '), spare: word => JOINING.has(word) }
+}
+
+// A name against every word typed: the sum of how each fits; null where a word fits neither the name nor the texts
+// round it. The less, the better
+function scoreOf ({ words, spare }: Typed, name: string, around: string, far: string) {
+  let score = 0
   for (const word of words) {
     const inName = fit(name, word)
     if (inName >= 0) score += inName
+    else if (spare(word)) score += JOINING_LACKED
     // Where it lives answers too, a slip of the hand forgiven there as in its name
     else if (around !== '' && fit(around, word) >= 0) score += fit(around, word) === 3 ? 5 : 4
     else if (far !== '' && far.includes(word)) score += 6
@@ -41,6 +67,12 @@ function scoreOf (words: readonly string[], whole: string, name: string, around:
   }
   return score
 }
+
+// What a thing gains where the whole of what was typed is its full name, and where it is a short name or another word
+// for it, or any of its names but for the joining words: many things share a short name, and there the lean says which
+// of them comes first
+const NAMED_WHOLE = 3
+const CALLED_WHOLE = 0.2
 
 // A text as it is compared: small letters, ё as the е most hands type for it, a letter and its mark as one
 const plain = (text: string) => text.normalize('NFC').toLowerCase().replace(/ё/g, 'е')
@@ -51,10 +83,13 @@ export function holdsWords (typed: string, texts: readonly string[]) {
   return plain(typed).split(/\s+/).every(word => held.includes(word))
 }
 
-/** A thing to be found: its names, the full one first (the best of them answers), where it lives, and what is said of it */
+/** A thing to be found: its names, the full one first (the best of them answers), what else it is called, where it lives, and what is said of it */
 export interface Sought<T> {
   item: T
   names: readonly string[]
+  // Other words for it, small letters: typed whole each answers as a short name does. `around` holds them too, for one
+  // typed in part
+  also?: readonly string[]
   around?: string
   far?: string
   // Added to its score: under 1, it only parts those that answer alike
@@ -63,19 +98,22 @@ export interface Sought<T> {
 
 /** The things that answer every word typed, the best first; of two alike the one of the shorter name. None for no word */
 export function rankByWords<T> (query: string, rows: Iterable<Sought<T>>): T[] {
-  const whole = query.trim().toLowerCase().replace(/\s+/g, ' ')
-  if (whole === '') return []
-  const words = whole.split(' ')
+  const typed = readTyped(query)
+  if (!typed) return []
+  const isWhole = (text: string) => text === typed.whole || text === typed.told
   const scored: { item: T, score: number }[] = []
-  for (const { item, names, around = '', far = '', lean = 0 } of rows) {
+  for (const { item, names, also, around = '', far = '', lean = 0 } of rows) {
     const near = around.toLowerCase()
     const said = far.toLowerCase()
-    let best: number | null = null
-    for (const name of new Set(names)) {
-      const score = scoreOf(words, whole, name.toLowerCase(), near, said)
-      if (score !== null && (best === null || score < best)) best = score
+    let best = also?.some(isWhole) ? -CALLED_WHOLE : Infinity
+    for (let at = 0; at < names.length; at++) {
+      // A short name that is the full one again
+      if (at > 0 && names[at] === names[0]) continue
+      const name = names[at].toLowerCase()
+      const score = scoreOf(typed, name, near, said)
+      if (score !== null) best = Math.min(best, score - (at === 0 && name === typed.whole ? NAMED_WHOLE : isWhole(name) ? CALLED_WHOLE : 0))
     }
-    if (best !== null) scored.push({ item, score: best + lean + names[0].length / 100 })
+    if (best < Infinity) scored.push({ item, score: best + lean + names[0].length / 100 })
   }
   return scored.sort((a, b) => a.score - b.score).map(entry => entry.item)
 }

@@ -4,7 +4,7 @@ import {
 import { ChevronDown, ChevronUp, Ellipsis, Pin, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useBenchName } from '../../hooks/use_bench_name'
-import { useChanges } from '../../hooks/use_changes'
+import { useChanges, useChangesFrom } from '../../hooks/use_changes'
 import { useViewport } from '../../hooks/use_viewport'
 import {
   BENCH_CARD, CHANGED_CARD, CLEAR_SHARE, COLUMN_REM, CONTROLS_CARD, MOST_COLUMNS, barPx, useWorkspace, type CardId, type Carried, type SheetSize
@@ -73,14 +73,16 @@ function CategoryRows ({ id }: { id: CardId }) {
   return <div ref={ref} />
 }
 
-// How many of a card's settings were changed (use_changes.ts), beside its name: the one thing a rolled card says
+// How many of a card's settings were changed (use_changes.ts), beside its name: the one thing a rolled card says. Changed
+// says the number its button in the bar does, from the preset in use; a category what its own Reset would
 function CardCount ({ id, rolled }: { id: CardId, rolled: boolean }) {
-  const count = useChanges(changes => id === CHANGED_CARD ? changes.total : id === BENCH_CARD || id === CONTROLS_CARD ? 0 : changes.byCategory[id] ?? 0)
+  const count = useChanges(changes => changes.byCategory[id] ?? 0)
+  const fromPreset = useChangesFrom(changes => id === CHANGED_CARD ? changes.total : 0)
   const pinned = useWorkspace(state => state.pinned.length)
   if (id === CONTROLS_CARD) return null
   // Open, a category's first line says the count beside its reset, the Changed card's does, and the bar
   // says the Bench's: said once
-  const shown = rolled ? (id === BENCH_CARD ? pinned : count) : 0
+  const shown = rolled ? (id === BENCH_CARD ? pinned : id === CHANGED_CARD ? fromPreset : count) : 0
   return <span aria-hidden="true" className="w-[3ch] shrink-0 text-right font-mono text-micro tabular-nums text-ink-2">{shown > 0 ? shown : ''}</span>
 }
 
@@ -89,7 +91,7 @@ function BenchOwner () {
   return <span className="ml-1.5 font-normal text-ink-2">{useBenchName()}</span>
 }
 
-// A finger's target under 768 px and under a finger, its width in pixels: in rem, text set large pushed the
+// A finger's target under 48rem and under a finger, its width in pixels: in rem, text set large pushed the
 // header's last buttons past the screen's edge
 const HEAD_BUTTON = cn(
   'flex h-7 w-7 shrink-0 items-center justify-center text-ink-2 transition-colors duration-100 hover:bg-ink/10 hover:text-ink focus-visible:-outline-offset-2',
@@ -132,7 +134,7 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
   const rolled = mode !== 'peek' && mode !== 'sheet' && !carried && (place?.rolled ?? false)
   const floats = mode === 'peek' || mode === 'float' || carried !== null
   const fit = Math.max(1, Math.floor((view.width - 2 * MARGIN) / (COLUMN_REM * view.rem)))
-  const bar = barPx(view.rem, view.width)
+  const bar = barPx(view.rem)
   const stack = COLUMN_REM * view.rem
   // What the stacks leave free of the window, which a card that floats stands inside
   const frameLeft = MARGIN + (stackLeft && !carried ? stack : 0)

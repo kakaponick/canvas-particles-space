@@ -2,20 +2,22 @@ import {
   memo, useEffect, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent, type RefObject
 } from 'react'
-import { BookMarked, Bookmark, ChevronDown, CircleHelp, Ellipsis, ListRestart, Maximize, Menu, Minimize, Redo2, Undo2 } from 'lucide-react'
+import { Bookmark, ChevronDown, Ellipsis, ListRestart, Maximize, Menu, Minimize, Redo2, Undo2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useChanges, useFilmTitle } from '../../hooks/use_changes'
-import { useNarrow } from '../../hooks/use_narrow'
+import { useChangesFrom, useCountedFrom } from '../../hooks/use_changes'
+import { NARROW, useNarrow } from '../../hooks/use_narrow'
 import { useViewport } from '../../hooks/use_viewport'
 import { SETTINGS_CATEGORIES, SETTINGS_CATEGORY_RUNS, type SettingsCategory } from '../../lib/settings_categories'
+import { isLetter } from '../../lib/key_ways'
 import { rankByWords, type Sought } from '../../lib/word_match'
 import { flipCategory, turnedOn } from '../../store/category_turn'
 import { useFilmStore } from '../../store/film_store'
 import { useParticleStore } from '../../store/particle_store'
-import { categoryOf, shiftOf } from '../../store/setting_changes'
+import { sayOverScene } from '../../store/scene_pointer_store'
+import { categoryOf, shiftOf, setupIn, type Changes } from '../../store/setting_changes'
 import { turnInert, useTurnInert } from '../../store/setting_inert'
-import { compare, lastStep, movedLast, nextStep, stepName, useHistory, written } from '../../store/setting_history'
-import { BENCH_CARD, CHANGED_CARD, COLUMN_REM, CONTROLS_CARD, SETTING_DRAG_TYPE, cardShown, toggleControls, useWorkspace, type CardId } from '../../store/workspace_store'
+import { compare, movedLast, stepName, useHistory, written } from '../../store/setting_history'
+import { BENCH_CARD, CHANGED_CARD, COLUMN_REM, SETTING_DRAG_TYPE, cardInSight, toggleControls, useWorkspace, type CardId } from '../../store/workspace_store'
 import { useTimelineStore } from '../../store/timeline_store'
 import { REDO_KEYS, UNDO_KEYS, keysOrTouch, withKeys } from '../../store/undo_words'
 import { FindField, FoundIn, type FindLine } from '../controls/find_list'
@@ -32,10 +34,10 @@ import { revealSetting, settingIndex, waitsFor, type Found } from './hosts'
 // its left the scene on show by its preset's name, which opens the presets; the palette, which finds any
 // setting, category, preset or command by what is typed and offers what was moved last; then the families of categories, a menu bar, each family a menu of its categories with what draws and what was
 // moved; at its right a toolbar of what is no category: the last step taken back and put again, the list of
-// what stands off its defaults, the Bench, the films, the card of the controls, full screen, the deck's own
-// menu, ruled apart by what they are for. Nothing in it moves: a count has its width whatever it shows. What does not fit is
-// folded by what the bar measures, never by a width written down: first the tools' names, then the families
-// into one list
+// what was changed, the Bench, the films, full screen, the deck's own menu, ruled apart by what they are for.
+// What it counts is what its viewer changed from the scene it names. Nothing in it moves: a count has its width
+// whatever it shows. What does not fit is folded by what the bar measures, never by a width written down: first
+// the tools' names, then the families into one list
 
 // The families the categories come in (SETTINGS_CATEGORY_RUNS), named for the bar, each with what it holds
 const FAMILIES = ['View', 'Particles', 'Bodies', 'Events', 'Space', 'Sky', 'Image']
@@ -50,15 +52,15 @@ const FAMILY_HOLDS = [
 ]
 
 // The system's own pair, kept as written: left to the browser, its backplate would stand black under the label
-const FORCED = 'forced-colors:aria-expanded:bg-[Highlight] forced-colors:aria-expanded:text-[HighlightText] forced-colors:aria-expanded:[forced-color-adjust:none]'
+const FORCED = 'forced-colors:aria-expanded:bg-[Highlight] forced-colors:aria-expanded:text-[HighlightText] forced-colors:aria-expanded:[forced-color-adjust:none] forced-colors:aria-expanded:focus-visible:outline-[color:HighlightText]'
 // The button of an open menu, and the way out of the films: inverse
 const OPEN = cn('aria-expanded:bg-ink aria-expanded:text-carbon aria-expanded:focus-visible:outline-carbon', FORCED)
 // The button of a card that stands, for hours maybe: lit and underlined, no white block beside the picture
 const STANDS = cn('aria-expanded:bg-ink/10 aria-expanded:text-ink aria-expanded:shadow-[inset_0_-2px_0_0_theme(colors.ink)]', FORCED)
 const BAR_BUTTON = 'flex h-full shrink-0 items-center gap-1.5 px-2.5 text-label text-ink-2 transition-colors duration-100 hover:bg-ink/10 hover:text-ink focus-visible:-outline-offset-2'
-// A finger's width under 768 px and under a finger, in pixels: in rem, text set large pushed the bar's last
+// Its width in pixels, a finger's under 48rem and under a finger: in rem, text set large pushed the bar's last
 // tools past the screen's edge
-const TOOL_BUTTON = cn(BAR_BUTTON, 'w-10 justify-center px-0 max-md:w-[44px] [@media(pointer:coarse)]:w-[44px]')
+const TOOL_BUTTON = cn(BAR_BUTTON, 'w-[40px] justify-center px-0 max-md:w-[44px] [@media(pointer:coarse)]:w-[44px]')
 // A tool with its name and its count beside its sign, as long as the bar has the room; else as wide as any tool
 const nameTool = (named: boolean, more = '') => cn(named
   ? cn(BAR_BUTTON, 'max-md:w-[44px] max-md:justify-center max-md:px-0 [@media(pointer:coarse)]:min-w-[44px] [@media(pointer:coarse)]:justify-center')
@@ -69,21 +71,17 @@ const QUIET = 'aria-disabled:text-ink-3 aria-disabled:hover:bg-transparent'
 
 const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
 
-// Shows a card under what opened it, or puts it away if it is the one on show
-function toggleCard (id: CardId, button: HTMLElement) {
-  const state = useWorkspace.getState()
-  if (cardShown(state, id)) state.close(id)
-  else state.show(id, button.getBoundingClientRect().right - COLUMN_REM * remPx(), button)
+// Shows a card under what opened it, hung from that edge of it, or puts it away if it is on show
+function toggleCard (id: CardId, button: HTMLElement, edge: 'left' | 'right' = 'right') {
+  const rect = button.getBoundingClientRect()
+  useWorkspace.getState().toggle(id, edge === 'left' ? rect.left : rect.right - COLUMN_REM * remPx(), button)
 }
 
-// The same under a button at the bar's left, whose card hangs from its left edge
-function toggleUnder (id: CardId, button: HTMLElement) {
-  const state = useWorkspace.getState()
-  if (cardShown(state, id)) state.close(id)
-  else state.show(id, button.getBoundingClientRect().left, button)
+function useCardShown (id: CardId) {
+  // Drawn again as the window turns narrow, where one card is in sight
+  useNarrow()
+  return useWorkspace(state => cardInSight(state, id))
 }
-
-const useCardShown = (id: CardId) => useWorkspace(state => cardShown(state, id))
 
 // One Tab stop for a run of controls, which the arrows then move along, as a menu bar and a toolbar have it:
 // the control last in focus keeps the stop, the first one until then. Each of the run carries data-roving
@@ -128,13 +126,17 @@ const offWord = (category: SettingsCategory, state: ReturnType<typeof useParticl
   return off.split(' · ')[0].toLowerCase()
 }
 
-// The preset in use, said in the Presets row of a menu: the one place it stands under 768 px. A film's settings
-// are of no preset
+// The preset in use, said in the Presets row of a menu under 48rem, where the bar has no room for its name. A film's
+// settings are of no preset
 function PresetWord () {
   const { name, changed } = usePresetInUse()
   const ofFilm = useFilmStore(state => state.open)
   if (ofFilm) return <span className="min-w-0 flex-1" />
-  return <span data-preset-word="" className="min-w-0 flex-1 truncate text-micro text-ink-2">{changed ? `${name} · changed` : name}</span>
+  return (
+    <span className="flex min-w-0 flex-1">
+      <span data-preset-word="" className="truncate text-micro text-ink-2 md:hidden">{changed ? `${name} · changed` : name}</span>
+    </span>
+  )
 }
 
 // The row of a category in a family's menu: its name opens its card; where it has a switch, the switch
@@ -142,21 +144,21 @@ function PresetWord () {
 function MenuRow ({ category, onOpen }: { category: SettingsCategory, onOpen: (id: string) => void }) {
   const { id, title, icon: Icon } = category
   const word = useParticleStore(state => offWord(category, state))
-  const changed = useChanges(changes => changes.byCategory[id] ?? 0)
+  const changed = useChangesFrom(changes => setupIn(changes, id))
   const shown = useCardShown(id)
   const turned = useParticleStore(state => turnedOn(category, state))
   // It stands on and draws nothing: what its switch waits for, by name
   const inert = useTurnInert(category)
   const waits = !turned || inert === undefined ? '' : `\nDraws nothing now: waits for ${waitsFor(inert)}`
   return (
-    <li role="none" className={cn('flex h-7 items-stretch max-md:h-11', category.apart && 'mt-1 box-content border-t border-rule pt-1')}>
+    <li role="none" className={cn('flex h-7 items-stretch max-md:h-11 [@media(pointer:coarse)]:h-11', category.apart && 'mt-1 box-content border-t border-rule pt-1')}>
       <button
         type="button"
         role="menuitem"
         data-menu-item=""
         data-category={id}
         tabIndex={-1}
-        title={turned === null ? category.help : `${category.help}${waits}${keysOrTouch(`\nPress Space to turn it ${turned ? 'off' : 'on'}`, '')}`}
+        title={turned === null ? category.help : `${category.help}${waits}`}
         aria-keyshortcuts={turned === null ? undefined : 'Space'}
         onClick={() => onOpen(id)}
         // The row is one stop of the arrows: Enter opens its card, Space is its switch's
@@ -172,10 +174,9 @@ function MenuRow ({ category, onOpen }: { category: SettingsCategory, onOpen: (i
         )}
       >
         <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-        <span className={cn('truncate', id === 'presets' ? 'shrink-0' : 'min-w-0 flex-1')}>{title}</span>
+        {/* Underlined while its card stands, as the bar's button of a standing card is */}
+        <span className={cn('truncate', id === 'presets' ? 'shrink-0' : 'min-w-0 flex-1', shown && 'leading-5 underline decoration-ink decoration-1 underline-offset-[3px]')}>{title}</span>
         {id === 'presets' && <PresetWord />}
-        {/* Open already: a mark, so the menu says which cards stand */}
-        {shown && <span aria-hidden="true" className="h-1 w-1 shrink-0 bg-ink" />}
         <span aria-hidden="true" className="w-[2ch] shrink-0 text-right font-mono text-micro tabular-nums text-ink-2">{changed > 0 ? changed : ''}</span>
         <span className="sr-only">{`${turned === null && word ? `, ${word}` : ''}${turned === null ? '' : turned && !waits ? ', drawn' : ', not drawn'}${changed > 0 ? `, ${changed} changed` : ''}${shown ? ', open' : ''}`}</span>
       </button>
@@ -214,22 +215,25 @@ function MenuRow ({ category, onOpen }: { category: SettingsCategory, onOpen: (i
   )
 }
 
-// The arrows down and up a menu's items, Home and End, and a letter to the next item that starts with it;
-// true where the key was the menu's
+// The arrows down and up a menu's items from the row the focus is in, Home and End, and a letter to the next item that
+// starts with it; true where the key was the menu's. A letter is the menu's whether a row starts with it or not: the
+// page's own keys (H puts the interface away) are not pressed from inside a menu
 function moveInMenu (event: ReactKeyboardEvent, menu: Element | null) {
   const items = [...(menu?.querySelectorAll<HTMLElement>('[data-menu-item]') ?? [])]
   if (items.length === 0) return false
-  const at = items.indexOf(event.target as HTMLElement)
+  const row = (event.target as Element).closest('li')
+  const at = items.findIndex(item => item === event.target || (row?.contains(item) ?? false))
   let next = -1
   if (event.key === 'ArrowDown') next = (at + 1) % items.length
   else if (event.key === 'ArrowUp') next = at <= 0 ? items.length - 1 : at - 1
   else if (event.key === 'Home') next = 0
   else if (event.key === 'End') next = items.length - 1
-  else if (event.key.length === 1 && /\S/.test(event.key) && !event.ctrlKey && !event.altKey && !event.metaKey) {
+  else if (isLetter(event)) {
+    event.preventDefault()
     const letter = event.key.toLowerCase()
     const order = [...items.slice(at + 1), ...items.slice(0, at + 1)]
     const named = order.find(item => item.getAttribute('role') === 'menuitem' && item.textContent?.trim().toLowerCase().startsWith(letter))
-    if (!named || named === items[at]) return false
+    if (!named) return true
     next = items.indexOf(named)
   }
   if (next < 0) return false
@@ -238,10 +242,22 @@ function moveInMenu (event: ReactKeyboardEvent, menu: Element | null) {
   return true
 }
 
-function FamilyTitle ({ index, open, onToggle, onEnter }: { index: number, open: boolean, onToggle: () => void, onEnter: () => void }) {
+interface FamilyTitleProps {
+  index: number
+  open: boolean
+  onToggle: () => void
+  // The pointer over the name: it came, it moved down, it left
+  onEnter: () => void
+  onDown: () => void
+  onLeave: () => void
+}
+
+function FamilyTitle ({ index, open, onToggle, onEnter, onDown, onLeave }: FamilyTitleProps) {
   const run = SETTINGS_CATEGORY_RUNS[index]
-  const changed = useChanges(changes => run.reduce((sum, category) => sum + (changes.byCategory[category.id] ?? 0), 0))
-  const film = useFilmTitle()
+  const ofRun = (changes: Changes) => run.reduce((sum, category) => sum + setupIn(changes, category.id), 0)
+  const changed = useChangesFrom(ofRun)
+  const { from, name, sets } = useCountedFrom()
+  const own = ofRun(sets)
   return (
     <button
       type="button"
@@ -251,18 +267,28 @@ function FamilyTitle ({ index, open, onToggle, onEnter }: { index: number, open:
       tabIndex={-1}
       aria-haspopup="menu"
       aria-expanded={open}
-      title={`${FAMILY_HOLDS[index]}${changed > 0 ? `\n${changed} ${film === null ? 'not at the default' : `changed from ${film}`}` : ''}`}
+      title={`${FAMILY_HOLDS[index]}${changed > 0 ? `\n${changed} ${from}` : ''}${own > 0 ? `\n${name} sets ${own}` : ''}`}
       onClick={onToggle}
       onPointerEnter={onEnter}
+      onPointerMove={(event) => { if (event.movementY > 0) onDown() }}
+      onPointerLeave={onLeave}
       className={cn(BAR_BUTTON, OPEN, 'relative px-[1.1875rem]')}
     >
       {FAMILIES[index]}
       {/* In the room every name has at its right, so the names stand evenly whatever is counted */}
       <span aria-hidden="true" className="absolute left-[calc(100%-0.9375rem)] font-mono text-micro tabular-nums opacity-70">{changed > 0 ? changed : ''}</span>
-      {changed > 0 && <span className="sr-only">{`, ${changed} changed`}</span>}
+      {changed > 0 && <span className="sr-only">{`, ${changed} ${from}`}</span>}
     </button>
   )
 }
+
+// With a menu open, how long the pointer is on another name before that one opens, ms. The straight way from a name to a
+// switch at its menu's right crosses the next name: a move down begins the wait anew
+const REST_MS = 120
+
+// Whether the focus went from this part of the bar to another control; to nothing (a press on bare ground, the window left)
+// is no word of that
+const wentElsewhere = (event: ReactFocusEvent) => event.relatedTarget !== null && !event.currentTarget.contains(event.relatedTarget)
 
 // The families side by side, a menu bar: one opens its menu under its name, and with one open the pointer
 // moving along the bar opens the next. One Tab stop; the arrows move along the bar and down a menu, Home and
@@ -271,6 +297,9 @@ function Families () {
   const [open, setOpen] = useState<number | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   const roving = useRoving(ref)
+  const resting = useRef(0)
+  const unrest = () => window.clearTimeout(resting.current)
+  useEffect(() => () => window.clearTimeout(resting.current), [])
 
   useEffect(() => {
     if (open === null) return
@@ -296,6 +325,7 @@ function Families () {
       // bar it stays on the names
       if (open !== null && inMenu) requestAnimationFrame(() => rows(next)[0]?.focus())
     }
+    unrest()
     if (event.key === 'ArrowRight') step(family + 1)
     else if (event.key === 'ArrowLeft') step(family - 1)
     else if (event.key === 'Tab') setOpen(null)
@@ -304,7 +334,7 @@ function Families () {
       event.stopPropagation()
       setOpen(null)
       title(family)?.focus()
-    } else if (inMenu) {
+    } else if (inMenu || (open === family && isLetter(event))) {
       moveInMenu(event, column?.querySelector('[role="menu"]') ?? null)
     } else if (event.key === 'Home' || event.key === 'End') {
       step(event.key === 'Home' ? 0 : FAMILIES.length - 1)
@@ -320,6 +350,18 @@ function Families () {
     }
   }
 
+  const rest = (index: number) => {
+    unrest()
+    if (open === null || open === index) return
+    resting.current = window.setTimeout(() => {
+      // Closed meanwhile
+      if (!ref.current?.querySelector('[role="menu"]')) return
+      // The focus, where it stood in the menu that goes, follows to the family the pointer opened
+      if (ref.current.contains(document.activeElement)) title(index)?.focus()
+      setOpen(index)
+    }, REST_MS)
+  }
+
   return (
     <div
       ref={ref}
@@ -327,6 +369,8 @@ function Families () {
       aria-label="Categories of settings"
       onKeyDown={handleKey}
       onFocusCapture={roving.onFocusCapture}
+      onBlur={(event) => { if (wentElsewhere(event)) setOpen(null) }}
+      onPointerDown={unrest}
       className="flex h-full shrink-0 items-stretch"
     >
       {SETTINGS_CATEGORY_RUNS.map((run, index) => (
@@ -341,15 +385,12 @@ function Families () {
               setOpen(opening ? index : null)
               if (opening && keyed) requestAnimationFrame(() => rows(index)[0]?.focus())
             }}
-            onEnter={() => {
-              if (open === null || open === index) return
-              // The focus, where it stood in the menu that goes, follows to the family the pointer opened
-              if (ref.current?.contains(document.activeElement)) title(index)?.focus()
-              setOpen(index)
-            }}
+            onEnter={() => rest(index)}
+            onDown={() => rest(index)}
+            onLeave={unrest}
           />
           {open === index && (
-            <ul role="menu" aria-label={FAMILIES[index]} className="absolute left-0 top-full z-[59] w-64 border border-t-0 border-rule-strong bg-surface py-1">
+            <ul role="menu" aria-label={FAMILIES[index]} onPointerEnter={unrest} className="scroll-quiet absolute left-0 top-full z-[59] max-h-[calc(100dvh-var(--bar))] [scrollbar-gutter:auto] w-64 border border-t-0 border-rule-strong bg-surface py-1">
               {run.map(category => (
                 <MenuRow
                   key={category.id}
@@ -376,17 +417,22 @@ function AllFamilies ({ named }: { named: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
-  const changed = useChanges(changes => changes.total)
+  const changed = useChangesFrom(changes => changes.total)
+  const { from } = useCountedFrom()
   useEffect(() => {
     if (!open) return
     const handlePress = (event: PointerEvent) => { if (!ref.current?.contains(event.target as Node)) setOpen(false) }
     window.addEventListener('pointerdown', handlePress, true)
     return () => window.removeEventListener('pointerdown', handlePress, true)
   }, [open])
-  // Opened, the focus goes to its first row
-  useLayoutEffect(() => {
-    if (open) menuRef.current?.querySelector<HTMLElement>('[data-menu-item]')?.focus({ preventScroll: true })
-  }, [open])
+  // Opened, the focus goes to its first row; to its last by the arrow up
+  const fromFoot = useRef(false)
+  const enter = () => {
+    const rows = [...(menuRef.current?.querySelectorAll<HTMLElement>('[data-menu-item]') ?? [])]
+    rows[fromFoot.current ? rows.length - 1 : 0]?.focus({ preventScroll: !fromFoot.current })
+    fromFoot.current = false
+  }
+  useLayoutEffect(() => { if (open) enter() }, [open])
   const handleKey = (event: ReactKeyboardEvent) => {
     if (event.key === 'Escape') {
       event.preventDefault()
@@ -397,16 +443,23 @@ function AllFamilies ({ named }: { named: boolean }) {
     else moveInMenu(event, menuRef.current)
   }
   return (
-    <div ref={ref} className="relative flex h-full items-stretch">
+    <div ref={ref} onBlur={(event) => { if (wentElsewhere(event)) setOpen(false) }} className="relative flex h-full items-stretch">
       <button
         ref={buttonRef}
         type="button"
         data-all-families=""
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Categories of settings${changed > 0 ? `, ${changed} changed` : ''}`}
+        aria-label={`Categories of settings${changed > 0 ? `, ${changed} ${from}` : ''}`}
         title="Categories of settings"
         onClick={() => setOpen(!open)}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+          event.preventDefault()
+          fromFoot.current = event.key === 'ArrowUp'
+          if (open) enter()
+          else setOpen(true)
+        }}
         className={nameTool(named, OPEN)}
       >
         <Menu aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
@@ -443,14 +496,14 @@ type Hit =
   | { kind: 'preset', id: string, name: string, description: string }
   | { kind: 'command', command: Command }
 
-// Everything the palette can find, with what tells two that answer alike apart: a category before the rest, a setting
-// of a category that draws nothing after those of what draws, one already moved before the others
+// Everything the palette can find, with what tells two that answer alike apart: a category that
+// draws before the rest, what draws nothing after what does, a setting already moved before the others
 function sought (): Sought<Hit>[] {
   const state = useParticleStore.getState()
   // The categories that draw nothing as the scene stands
   const idle = new Set(SETTINGS_CATEGORIES.filter(category => (category.on && !category.on(state)) || turnInert(category) !== undefined).map(category => category.id as string))
   return [
-    ...SETTINGS_CATEGORY_RUNS.flat().map(({ id, title, help }): Sought<Hit> => ({ item: { kind: 'category', id, title }, names: [title], far: help, lean: -1 })),
+    ...SETTINGS_CATEGORY_RUNS.flat().map(({ id, title, help }): Sought<Hit> => ({ item: { kind: 'category', id, title }, names: [title], far: help, lean: idle.has(id) ? 0.25 : -1 })),
     ...settingIndex().map(row => soughtSetting<Hit>({ kind: 'setting', ...row }, row, (idle.has(row.category) ? 0.75 : 0) - (shiftOf(row.key, state) ? 0.25 : 0))),
     ...presetChoices().map((preset): Sought<Hit> => ({ item: { kind: 'preset', ...preset }, names: [preset.name], around: 'preset', far: preset.description, lean: 0.3 })),
     ...COMMANDS.filter(command => !command.idle?.()).map((command): Sought<Hit> => ({ item: { kind: 'command', command }, names: [command.label], around: command.also, lean: 0.2 }))
@@ -521,9 +574,12 @@ const MOVED_LAST = {
 }
 const PALETTE_MARKS = { 'data-palette': '' }
 
+// The focus comes back to the field as the card closes, but on a narrow screen, where the field in focus covers the bar: there
+// it goes to what held it before the field
 function takeHit (hit: Hit, field: HTMLInputElement | null) {
-  if (hit.kind === 'category') useWorkspace.getState().show(hit.id, undefined, field)
-  else if (hit.kind === 'setting') revealSetting(hit.key, undefined, field)
+  const opener = window.matchMedia(NARROW).matches ? null : field
+  if (hit.kind === 'category') useWorkspace.getState().show(hit.id, undefined, opener)
+  else if (hit.kind === 'setting') revealSetting(hit.key, undefined, opener)
   else if (hit.kind === 'preset') applyPresetSaid(hit.id, hit.name)
   else hit.command.run()
 }
@@ -532,9 +588,9 @@ function Palette () {
   const view = useViewport()
   return (
     <FindField
-      label="Find a setting, a category, a preset or a command"
-      // A phone's field holds the short word whole
-      placeholder={view.width < 30 * view.rem ? 'Find' : 'Find anything'}
+      label="Find anything: a setting, a category, a preset or a command"
+      // A phone's field holds the short word whole, the narrowest one's the sign alone
+      placeholder={view.width < 22 * view.rem ? '' : view.width < 30 * view.rem ? 'Find' : 'Find anything'}
       find={search}
       line={paletteLine}
       offers={MOVED_LAST}
@@ -542,8 +598,9 @@ function Palette () {
       nothing="Nothing matches. Try a setting's name or what it does (glow, spin, trail), a preset, or a command (undo, reset, link)."
       shortcut="/"
       marks={PALETTE_MARKS}
-      // Short of room, it gives way before the scene's name does
-      className="h-full w-60 min-w-40 shrink-[4] border-r border-rule-strong max-md:w-auto max-md:min-w-0 max-md:flex-1"
+      // Short of room, it gives way before the scene's name does. Under 48rem the buttons beside it leave it none for
+      // what is typed: it lies over the bar while it holds the focus, and gives the bar back after
+      className="h-full w-60 min-w-40 shrink-[4] border-r border-rule-strong max-md:w-auto max-md:min-w-0 max-md:flex-1 max-md:focus-within:absolute max-md:focus-within:inset-0 max-md:focus-within:z-[1] max-md:focus-within:border-r-0 max-md:focus-within:bg-surface"
       fieldClassName="pl-3 pr-2"
       listClassName="max-h-[min(26rem,calc(100dvh-var(--bar)-1rem))] max-w-[100vw] border-t-0"
     />
@@ -555,20 +612,19 @@ function Palette () {
 // The step that would be taken back (stepBack), by its name, and the one that would be put again. While the deck stands
 // for a film they are the film's own, as Ctrl+Z is there (use_film_history.ts), and none of the page's is offered
 function useSteps () {
-  const undos = useHistory(state => state.undos)
-  const redos = useHistory(state => state.redos)
+  const page = useHistory(state => state.last)
+  const pageNext = useHistory(state => state.next)
   const ofFilm = useFilmStore(state => state.open)
   const filmStep = useTimelineStore(state => state.history[state.history.length - 1]?.label ?? '')
   const filmNext = useTimelineStore(state => state.ahead[state.ahead.length - 1]?.label ?? '')
-  const page = undos > 0 ? lastStep() : null
-  const pageNext = redos > 0 ? nextStep() : null
   return ofFilm
     ? { last: filmStep, next: filmNext }
     : { last: page ? stepName(page) : '', next: pageNext ? stepName(pageNext) : '' }
 }
 
 // The last step on the settings taken back, and put again (setting_history.ts): the pointer's twins of Ctrl+Z
-// and Ctrl+Shift+Z. Each names the step it would act on; with none it stays in its place, dim
+// and Ctrl+Shift+Z. Each names the step it would act on; with none it stays in its place, dim, and a press says so
+// where the keys say it
 function History () {
   const { last, next } = useSteps()
   return (
@@ -582,7 +638,7 @@ function History () {
         aria-label={last ? `Undo ${last}` : 'Undo'}
         aria-keyshortcuts="Control+Z"
         title={withKeys(last ? `Undo ${last}` : 'Nothing to undo', UNDO_KEYS)}
-        onClick={() => { if (last) stepBack() }}
+        onClick={stepBack}
         className={cn(TOOL_BUTTON, QUIET, 'max-md:hidden')}
       >
         <Undo2 aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
@@ -596,7 +652,7 @@ function History () {
         aria-label={next ? `Redo ${next}` : 'Redo'}
         aria-keyshortcuts="Control+Shift+Z"
         title={withKeys(next ? `Redo ${next}` : 'Nothing to redo', REDO_KEYS)}
-        onClick={() => { if (next) stepOn() }}
+        onClick={stepOn}
         className={cn(TOOL_BUTTON, QUIET, 'max-md:hidden')}
       >
         <Redo2 aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
@@ -610,7 +666,7 @@ function History () {
 function Count ({ count, named, wide = false }: { count: number, named: boolean, wide?: boolean }) {
   return (
     <>
-      {named && <span aria-hidden="true" className={cn('text-left font-mono text-micro tabular-nums max-md:hidden', wide ? 'w-[3ch]' : 'w-[2ch]', count === 0 && 'text-ink-3')}>{count}</span>}
+      {named && <span aria-hidden="true" className={cn('text-left font-mono text-micro tabular-nums max-md:hidden', wide ? 'w-[3ch]' : 'w-[2ch]', count === 0 && 'text-ink-3 forced-colors:text-current')}>{count}</span>}
       {count > 0 && (
         <span aria-hidden="true" className={cn('absolute right-0.5 top-1 min-w-4 rounded-full bg-ink px-1 text-center font-mono text-[0.625rem] font-semibold leading-4 text-carbon', named && 'md:hidden')}>{count}</span>
       )}
@@ -619,8 +675,8 @@ function Count ({ count, named, wide = false }: { count: number, named: boolean,
 }
 
 function ChangedButton ({ named }: { named: boolean }) {
-  const count = useChanges(changes => changes.total)
-  const film = useFilmTitle()
+  const count = useChangesFrom(changes => changes.total)
+  const { from, name, sets } = useCountedFrom()
   const shown = useCardShown(CHANGED_CARD)
   return (
     <button
@@ -629,8 +685,8 @@ function ChangedButton ({ named }: { named: boolean }) {
       data-changed-button=""
       tabIndex={-1}
       aria-expanded={shown}
-      aria-label={`Changed: ${count} ${count === 1 ? 'setting' : 'settings'} ${film === null ? 'not at the default' : `changed from ${film}`}`}
-      title={film === null ? 'Settings that are not at their default' : `Settings you changed from ${film}`}
+      aria-label={`Changed: ${count} ${count === 1 ? 'setting' : 'settings'} ${from}`}
+      title={name === null ? 'Settings that are not at their default' : `Settings you changed from ${name}${sets.total > 0 ? `\n${name} sets ${sets.total}` : ''}`}
       onClick={event => toggleCard(CHANGED_CARD, event.currentTarget)}
       className={nameTool(named, STANDS)}
     >
@@ -683,26 +739,6 @@ function BenchButton ({ named }: { named: boolean }) {
   )
 }
 
-function Help () {
-  const open = useCardShown(CONTROLS_CARD)
-  return (
-    <button
-      type="button"
-      data-roving=""
-      data-help=""
-      tabIndex={-1}
-      aria-expanded={open}
-      aria-label={CONTROLS_TITLE}
-      aria-keyshortcuts="?"
-      title={withKeys(CONTROLS_TITLE, '?')}
-      onClick={event => toggleControls(event.currentTarget)}
-      className={cn(TOOL_BUTTON, STANDS, 'max-md:hidden')}
-    >
-      <CircleHelp aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-    </button>
-  )
-}
-
 function Fullscreen () {
   const [isFullscreen, setIsFullscreen] = useState(false)
   // The listener follows the result, Esc and the browser's own exit included
@@ -718,8 +754,8 @@ function Fullscreen () {
   )
 }
 
-// The measured frame rate while FPS Counter is on, in the room between the families and the tools: no button
-// moves as it comes and goes, and no empty place is kept for it
+// The measured frame rate while FPS Counter is on, in the room between the families and the tools, with no empty place
+// kept for it: the tools stand still as it comes and goes, and where it leaves the bar too narrow the bar folds
 function SceneFps () {
   const shown = useParticleStore(state => state.fpsCounter)
   return shown ? <MeasuredFps /> : null
@@ -728,53 +764,57 @@ function SceneFps () {
 // The scene on show, by the name of its preset, where a document's switcher stands: first in the bar, one width
 // whatever the name, so another preset moves nothing. A mark follows the name once the setup was changed from it, as an
 // unsaved document has. A press opens the presets, where another is taken and this one saved, and the next puts them
-// away. Looking round changes no setup
-const SCENE_SLOT = 'w-52 min-w-32 shrink border-r border-rule-strong pl-3 max-md:hidden'
-function PresetInUse () {
+// away. Looking round changes no setup. While the preset is shown in place of the viewer's settings (compare of
+// setting_history.ts) the same button says that, for as long as it shows, and a press is the way back: one button for
+// both, so the focus stays on it through the press
+function PresetInUse ({ tight }: { tight: boolean }) {
   const { name, changed } = usePresetInUse()
   const shown = useCardShown('presets')
+  const comparing = useHistory(state => state.comparing)
+  const held = comparing !== null
   return (
     <button
       type="button"
-      data-preset-in-use=""
-      aria-expanded={shown}
-      aria-label={`Preset in use: ${name}${changed ? ', changed' : ''}. ${shown ? 'Close' : 'Open'} the presets`}
-      title={`${name}${changed ? ', changed since it was applied' : ''}\n${shown ? 'Close the presets' : `Presets: take another scene${changed ? ' or save this one' : ''}`}`}
-      onClick={event => toggleUnder('presets', event.currentTarget)}
-      className={cn(BAR_BUTTON, STANDS, SCENE_SLOT)}
+      data-preset-in-use={held ? undefined : ''}
+      data-comparing={held ? '' : undefined}
+      aria-expanded={held ? undefined : shown}
+      aria-label={held ? `As saved: ${comparing}. Bring your settings back` : `Preset in use: ${name}${changed ? ', changed' : ''}. ${shown ? 'Close' : 'Open'} the presets`}
+      title={held
+        ? withKeys(`Showing ${comparing} as saved. Bring your settings back`, '\\')
+        : `${name}${changed ? ', changed since it was applied' : ''}\n${shown ? 'Close the presets' : `Presets: take another scene${changed ? ' or save this one' : ''}`}`}
+      onClick={(event) => { if (held) compare(); else toggleCard('presets', event.currentTarget, 'left') }}
+      className={cn(BAR_BUTTON, STANDS, 'w-52 shrink border-r border-rule-strong pl-3 max-md:hidden', tight ? 'min-w-32' : 'min-w-40', held && 'text-ink outline outline-1 -outline-offset-1 outline-ink focus-visible:outline-2')}
     >
-      <BookMarked aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-      <span className="truncate font-medium text-ink">{name}</span>
-      {changed && <span aria-hidden="true" data-shift="moved" className="row-pip shrink-0 [--shift:currentColor]" />}
-      <ChevronDown aria-hidden="true" className={cn('ml-auto h-3.5 w-3.5 shrink-0', shown && 'rotate-180')} strokeWidth={1.75} />
-    </button>
-  )
-}
-
-// The preset on show in place of the viewer's settings (compare of setting_history.ts): said in the place of the scene's
-// name for as long as it shows, as wide, so nothing moves while the two are held against each other; a press is the way back
-function Comparing ({ preset }: { preset: string }) {
-  return (
-    <button type="button" data-comparing="" onClick={compare} title={withKeys(`Showing ${preset} as saved. Bring your settings back`, '\\')} className={cn(BAR_BUTTON, SCENE_SLOT, 'text-ink outline outline-1 -outline-offset-1 outline-ink')}>
-      <span className="truncate font-medium">{`As saved: ${preset}`}</span>
-      <kbd aria-hidden="true" className="ml-auto flex h-5 w-5 shrink-0 items-center justify-center border border-rule-strong font-mono text-micro [@media(pointer:coarse)]:hidden">\</kbd>
+      <span className={cn('truncate font-medium', !held && 'text-ink')}>{held ? `As saved: ${comparing}` : name}</span>
+      {held
+        ? <kbd aria-hidden="true" className="ml-auto flex h-5 w-5 shrink-0 items-center justify-center border border-rule-strong font-mono text-micro [@media(pointer:coarse)]:hidden">\</kbd>
+        : (
+          <>
+            {changed && <span aria-hidden="true" data-shift="moved" className="row-pip shrink-0 [--shift:currentColor]" />}
+            <ChevronDown aria-hidden="true" className={cn('ml-auto h-3.5 w-3.5 shrink-0', shown && 'rotate-180')} strokeWidth={1.75} />
+          </>
+        )}
     </button>
   )
 }
 
 // The deck's own menu: what is done to the deck as a whole and has no button of its own, each with its key.
-// Under 768 px, where undo, redo and the card of controls leave the bar, they stand here
+// Under 48rem, where undo and redo leave the bar, they stand here
 function DeckMenu () {
   const narrow = useNarrow()
   // Drawn again when what an item waits for changes
   useWorkspace(state => `${state.open.length},${state.pinned.length},${state.benchBefore.length},${state.peek !== null},${state.list !== null},${state.cardsBefore !== null}`)
+  useHistory(state => state.comparing !== null)
+  // The palette finds the comparison whatever stands, and it says why there is nothing to compare; the menu leaves it out
+  const nothingToCompare = !usePresetInUse().changed
   const { last, next } = useSteps()
   const item = (label: string, more: Partial<MenuItem> = {}): MenuItem => {
     const command = COMMANDS.find(entry => entry.label === label)
     return { label, keys: command?.keys, disabled: command?.idle?.() ?? false, onSelect: () => command?.run(), ...more }
   }
   // The menu holds what can be done as the deck stands: an item with nothing to act on (no step to take
-  // back, no card to close, an empty Bench) is left out, and a group with none left takes its rule with it
+  // back, nothing changed from the preset, no card to close, an empty Bench) is left out, and a group with none left
+  // takes its rule with it
   const groups: MenuItem[][] = [
     narrow
       ? [
@@ -782,13 +822,21 @@ function DeckMenu () {
         { label: `Redo ${next}`, keys: REDO_KEYS, disabled: !next, onSelect: stepOn }
       ]
       : [],
-    [item('Compare with the preset in use'), ...(narrow ? [item(CONTROLS_TITLE)] : []), item('Hide the interface')],
+    [
+      item('Compare with the preset in use', nothingToCompare ? { disabled: true } : {}),
+      item('Bring your settings back'),
+      // From here the card takes the focus, and gives it back to this menu's button, which has it as an item is taken
+      item(CONTROLS_TITLE, { onSelect: () => toggleControls(document.activeElement as HTMLElement | null) }),
+      item('Hide the interface')
+    ],
     [item('Close every card'), item('Put the cards back'), useWorkspace.getState().benchBefore.length > 0 ? item('Put the Bench back') : item('Empty the Bench')]
   ]
   const items = groups.map(group => group.filter(entry => !entry.disabled)).filter(group => group.length > 0)
     .flatMap((group, index) => group.map((entry, at): MenuItem => ({ ...entry, rule: index > 0 && at === 0 })))
+  // Over a film with no card open nothing is left: the menu says that much
+  const nothing: MenuItem = { label: 'Close every card', blocked: 'No card is open', onSelect: () => sayOverScene('No card is open') }
   return (
-    <PopMenu label="Interface" items={items} className={cn(TOOL_BUTTON, OPEN)} roving>
+    <PopMenu label="Interface" items={items.length > 0 ? items : [nothing]} className={cn(TOOL_BUTTON, OPEN)} roving>
       <Ellipsis aria-hidden="true" className="h-4 w-4" />
     </PopMenu>
   )
@@ -806,16 +854,17 @@ function useFold (ref: RefObject<HTMLElement | null>, holds: string) {
   const [fold, setFold] = useState<Fold>(0)
   // The width each fold was left for, written as the bar folds a step
   const needs = useRef<[number, number, number]>([0, 0, 0])
-  // The text's size the bar was last measured at
-  const measured = useRef(0)
+  // The text's size, and what it held, the bar was last measured with
+  const measured = useRef('')
   const view = useViewport()
   useLayoutEffect(() => {
     const bar = ref.current
     if (!bar) return
-    // The text's size changed: every width remembered is stale, and the bar is measured in full again, each
-    // fold it then takes writing its width anew
-    if (measured.current !== view.rem) {
-      measured.current = view.rem
+    // The text's size changed, or what the bar holds came or went: every width remembered is stale, and the bar is
+    // measured in full again, each fold it then takes writing its width anew
+    const now = `${view.rem} ${holds}`
+    if (measured.current !== now) {
+      measured.current = now
       if (fold !== 0) {
         setFold(0)
         return
@@ -833,17 +882,25 @@ function useFold (ref: RefObject<HTMLElement | null>, holds: string) {
   return fold
 }
 
+// The least room of a film's note: whole but for a long name of its film, or, with the bar folded to its marks, its two
+// buttons, Reset as its sign, and 3rem of the name; and the frame rate's beside it
+const noteRoom = (tight: boolean, fps: boolean) => tight
+  ? fps ? 'min-w-[15.6875rem]' : 'min-w-[10.9375rem]'
+  : fps ? 'min-w-[21.875rem]' : 'min-w-[17.125rem]'
+
 // With a film on show and its panel open the scene's settings are not at hand: the bar is its right end
 // alone, over the film's corner, as small as it can be
 function Bar ({ whole }: { whole: boolean }) {
   const ref = useRef<HTMLElement>(null)
   const tools = useRef<HTMLDivElement>(null)
-  const comparing = useHistory(state => state.comparing)
   // It stands in the room between the families and the tools and cannot be cut short: the bar folds for it
   const fps = useParticleStore(state => state.fpsCounter)
   // The deck stands for a film: its note is the film's name there, and the preset of the page is none of the film's
   const filmNote = useFilmStore(state => state.open && state.tweaking)
-  const fold = useFold(ref, `${fps} ${filmNote}`)
+  // Large text makes a wide window narrow: the families would fit side by side there, over the find field's room
+  const narrow = useNarrow()
+  const fold = useFold(ref, `${fps} ${filmNote} ${narrow}`)
+  const tight = fold === MOST_FOLDED
   const roving = useRoving(tools)
   const named = fold === 0 || fold === 2
   // A film on show has its own full screen, of its stage, in its transport: the page's leaves the bar then
@@ -860,17 +917,16 @@ function Bar ({ whole }: { whole: boolean }) {
     >
       {whole && (
         <>
-          {!filmNote && (comparing ? <Comparing preset={comparing} /> : <PresetInUse />)}
+          {!filmNote && <PresetInUse tight={tight} />}
           <Palette />
           <nav aria-label="Settings" className="relative flex h-full shrink-0 items-stretch">
-            {fold >= 2 ? <AllFamilies named={!filmNote || fold < MOST_FOLDED} /> : <Families />}
+            {fold >= 2 || narrow ? <AllFamilies named={!tight || !(fps || filmNote)} /> : <Families />}
           </nav>
-          {/* The film the deck stands for, and the room between
-              the families and the bar's right end. It is never narrower than what it holds, which would lie
-              over the families unseen by the bar's measure; a film's note alone is cut short to fit: the bar folds
-              for the room it reads whole in, and folded to its marks leaves it its two buttons and its count, the
-              palette's field and the families' button giving way to them */}
-          <div className={cn('flex flex-1 items-center justify-end gap-2 max-md:hidden', filmNote && fold === MOST_FOLDED ? 'min-w-[12.875rem] px-1' : 'px-2', filmNote && fold < MOST_FOLDED && 'min-w-[22rem]')}>
+          {/* The film the deck stands for, and the room between the families and the bar's right end. It is never
+              narrower than what it holds, which would lie over the families unseen by the bar's measure; a film's note
+              alone is cut short to fit: the bar folds for the room it reads whole in, and folded to its marks leaves it
+              its two buttons and the start of the name, the palette's field and the families' button giving way */}
+          <div className={cn('flex flex-1 items-center justify-end gap-2 max-md:hidden', tight ? 'px-1' : 'px-2', filmNote && noteRoom(tight, fps))}>
             <SceneFps />
             <FilmSettingsNote />
           </div>
@@ -882,7 +938,7 @@ function Bar ({ whole }: { whole: boolean }) {
         aria-label="The scene and the interface"
         onFocusCapture={roving.onFocusCapture}
         onKeyDown={roving.onKeyDown}
-        className={'flex shrink-0 items-stretch'}
+        className="flex shrink-0 items-stretch"
       >
         {/* The setup: its steps, what stands off, what is kept at hand */}
         {whole && (
@@ -893,14 +949,13 @@ function Bar ({ whole }: { whole: boolean }) {
           </div>
         )}
         {/* While the deck stands for a film its note is the way back to the films, and the transport has the film's own
-            list of keys. Under 768 px the note leaves the bar, and the way back stands here */}
+            list of keys. Under 48rem the note leaves the bar, and the way back stands here */}
         <div role="none" className={cn(TOOLS, !whole && 'border-l-0', filmNote && 'md:hidden')}>
           <FilmToggle className={nameTool((whole && named) || !whole, cn(OPEN, 'whitespace-nowrap'))} named={whole && named} />
         </div>
         {/* The page itself */}
         {(whole || !filmLoaded) && (
           <div role="none" className={TOOLS}>
-            {whole && !filmNote && <Help />}
             <Fullscreen />
             {whole && <DeckMenu />}
           </div>

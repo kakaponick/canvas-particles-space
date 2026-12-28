@@ -3,13 +3,14 @@ import { fullscreenTarget } from '../../lib/film_page'
 import { useFilmStore } from '../../store/film_store'
 import { useParticleStore } from '../../store/particle_store'
 import { BUILT_IN_PRESETS, activePresetOf, findPresetByName, usePresetStore } from '../../store/preset_store'
+import { NARROW } from '../../hooks/use_narrow'
 import { changedFrom } from '../../hooks/use_preset_in_use'
 import { isDescending } from '../../lib/descent_camera'
 import { normalizePresetName, sameSettingsBut } from '../../lib/simulation_presets'
 import { enterDescent, hasHole, leaveDescent } from '../../store/descent_hand'
 import { sayOverScene, sceneHand } from '../../store/scene_pointer_store'
 import { VIEW_KEYS, resetRows } from '../../store/setting_changes'
-import { compare, lent, putAgain, recordAs, recordPreset, takeBack } from '../../store/setting_history'
+import { compare, lent, putAgain, recordAs, recordPreset, takeBack, useHistory } from '../../store/setting_history'
 import { backUnderLink, copySetupLink, exportSetup, pickSetupFile, useUnderLink } from '../../store/setup_share'
 import { REDO_KEYS, UNDO_KEYS, bringsBack, takesBack } from '../../store/undo_words'
 import { BENCH_CARD, CHANGED_CARD, toggleControls, useWorkspace } from '../../store/workspace_store'
@@ -28,6 +29,9 @@ export interface Command {
   // There is nothing for it to do as the deck stands
   idle?: () => boolean
 }
+
+// The scene shows the preset in place of the viewer's settings
+const comparing = () => useHistory.getState().comparing !== null
 
 // The films are open: what is done is done to the film
 const overFilm = () => useFilmStore.getState().open
@@ -120,7 +124,7 @@ export function deletePresetSaid ({ id, name }: { id: string, name: string }) {
 // Opens the Presets card with the field for a name open and the focus in it, once the card stands
 function namePreset () {
   usePresetStore.setState({ naming: true })
-  useWorkspace.getState().show('presets', undefined, document.querySelector<HTMLElement>('[data-palette]'))
+  useWorkspace.getState().show('presets', undefined, window.matchMedia(NARROW).matches ? null : document.querySelector<HTMLElement>('[data-palette]'))
   requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-preset-name]')?.focus())
 }
 
@@ -137,7 +141,14 @@ export const COMMANDS: readonly Command[] = [
   { label: 'Undo', keys: UNDO_KEYS, also: 'back take', run: stepBack },
   { label: 'Redo', keys: REDO_KEYS, also: 'again', run: stepOn },
   // The scene's own, which a film stands in front of
-  { label: 'Compare with the preset in use', keys: '\\', also: 'before after', idle: overFilm, run: compare },
+  {
+    label: 'Compare with the preset in use',
+    keys: '\\',
+    also: 'before after',
+    idle: () => overFilm() || comparing(),
+    run: compare
+  },
+  { label: 'Bring your settings back', keys: '\\', also: 'compare preset own mine before after', idle: () => !comparing(), run: compare },
   { label: 'Hide the interface', keys: 'H', also: 'clean picture deck', idle: overFilm, run: () => useWorkspace.getState().setHidden(true) },
   { label: CONTROLS_TITLE, keys: '?', also: 'help shortcuts mouse touch keyboard controls hand turn pace zoom pace descent look pace sensitivity invert trackpad glide single-key', idle: overFilm, run: () => toggleControls() },
   {
@@ -175,7 +186,7 @@ export const COMMANDS: readonly Command[] = [
   { label: 'Put the Bench back', idle: () => useWorkspace.getState().benchBefore.length === 0, run: () => useWorkspace.getState().restoreBench() },
   {
     label: 'Films',
-    also: 'library player movie',
+    also: 'library player movie save video render export mp4',
     // From a film's Simulation, back to the films
     run: () => {
       useFilmStore.getState().setTweaking(false)

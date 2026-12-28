@@ -13,6 +13,9 @@ touches:
 
 ## Patterns
 
+A narrow screen is one under 48rem, 768 px at the usual text size: large text makes a wide window narrow (`NARROW`,
+`max-md`).
+
 - **What is done is said where it is done, with its way back**: `sayOverScene(done, way)`, which says it at
   the foot of the film's picture while films are open (film code calls `sayOverFilm` itself), clear of the
   cards (`use_clear_place.ts`). The way is worded by `undo_words.ts` alone: what was lost is brought back,
@@ -47,8 +50,8 @@ touches:
   down, a square. The row writes where it came from before where it stands: a slider's or a choice's default,
   a switch's side ("on →"), a colour's default swatch (`RowWas`, one element, so the default and its arrow
   come and go together); a text's default is in its menu. A reset stands in the row's last cell, its group's
-  head carries a hollow mark, its category's line Reset with the count, its family's name and its row of the
-  menu the count. Reset is one press and one step (`ResetAll`).
+  head carries a hollow mark, its category's line Reset with the count. The bar counts from the preset in use
+  (`docs/ux_deck.md`). Reset is one press and one step (`ResetAll`).
 - **A row has one way back** (`useRowBack`): its reset, Delete, a double click and its menu's Reset go to the
   default; in Changed from a preset, to the preset's value; over a film, to the film's own, there once the row
   is taken over. A setting no track moves says the film's value before its own; one the film moves says

@@ -21,7 +21,7 @@ import { Keys } from '../controls/shortcut_list'
 import SliderControl from '../controls/slider_control'
 import { stepBack, stepOn } from './commands'
 
-// The card of the scene's controls (the question mark, the bar's button, the scene's menu): what the hand can
+// The card of the scene's controls (the question mark, the bar's menu, the scene's menu): what the hand can
 // do, by what it does, with the gesture and the key beside it, and under it the hand's own settings, how fast
 // the camera answers and which way. It stands beside the scene, which stays the hand's: a gesture is tried with
 // the list in sight, and the row of the one made last is marked. What one press does whole (a view, a step taken back)

@@ -89,7 +89,7 @@ const FOOT = { region: sceneFoot, clearOf: '[data-card], [data-scene-nav]', also
 // keyboard's focus; otherwise the gestures the visitor has not tried yet (scene_pointer_store.ts, kept with
 // the browser), three at once, after the deck's own line until the deck is found, and last the way to the
 // sheet of every control, there while a hint or the keys are: once every hint has retired nothing stands over
-// the picture, and the bar's ? and the key open the sheet. A film playing in the scene has its words
+// the picture, and the bar's menu and the ? key open the sheet. A film playing in the scene has its words
 // where these stand, so they fade out while it plays; and they give way to the line that tells what the scene
 // waits for while it waits (scene_waits.tsx): they leave at once and come back once that line has faded, as
 // the two stand in one place. A card over their place sends them clear of it (useClearPlace). While Mouse Look has

@@ -49,7 +49,7 @@ export interface ControlState {
   mouseLook: boolean
   // Single-key Shortcuts: off, the page's own keys do nothing and are not listed
   keys: boolean
-  // Under 768 px, where some buttons stand behind another
+  // Under 48rem (use_narrow.ts), where some buttons stand behind another
   narrow: boolean
   // What stands at the hole's place, as the hand takes it and by its name, and what a turn of the camera does there
   // (stead_words.ts)
@@ -162,7 +162,8 @@ const SETTING: ControlGroup = {
     { does: '… by a tenth of its range', said: 'Change a setting by a tenth of its range', keys: ['PgUp', 'PgDn'] },
     { does: 'Lowest, highest', keys: ['Home', 'End'] },
     { does: 'Type a value', mouse: ['(click its number)'], keys: ['Enter'], touch: ['(tap its number)'] },
-    { does: 'Reset it', mouse: ['(double-click)'], keys: ['Delete'], touch: ['(press and hold, then Reset)'] }
+    { does: 'Reset it', mouse: ['(double-click)'], keys: ['Delete'], touch: ['(press and hold, then Reset)'] },
+    { does: 'Switch a category in its menu', keys: ['Space'] }
   ]
 }
 
@@ -199,4 +200,4 @@ export const isListed = (row: ControlRow, touch: boolean) => row.press !== undef
 
 // How many rows the card lists at its longest, its settings among them, for the columns that keep it short
 // (deck/card.tsx), which it sets before the list has come
-export const CONTROL_ROWS = 51
+export const CONTROL_ROWS = 52

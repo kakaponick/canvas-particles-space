@@ -52,3 +52,6 @@ export function sayWay (way: readonly string[], mac = MAC) {
     return text === '…' ? ' to ' : index === last ? ' or ' : ', '
   }).join('')
 }
+
+/** A letter typed alone, which an open menu takes for its items */
+export const isLetter = ({ key, ctrlKey, altKey, metaKey }: { key: string, ctrlKey: boolean, altKey: boolean, metaKey: boolean }) => /^\p{L}$/u.test(key) && !ctrlKey && !altKey && !metaKey

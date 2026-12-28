@@ -5,7 +5,8 @@ import { loadFilmSession } from '../lib/mode_chunks'
 import { rgbToHex } from '../lib/utils'
 import { useFilmStore, type FilmEntry } from '../store/film_store'
 import { useParticleStore } from '../store/particle_store'
-import { BACKGROUND_ROW, changesOf, changesTaken, isOfFilm, settingsOfRow, shiftOf, takenFromFilm, type Changes } from '../store/setting_changes'
+import { DEFAULT_PRESET_ID, activePresetOf, usePresetStore } from '../store/preset_store'
+import { BACKGROUND_ROW, changesFrom, changesIn, changesOf, changesTaken, isOfFilm, settingsOfRow, shiftOf, takenFromFilm, type Changes } from '../store/setting_changes'
 import { written } from '../store/setting_history'
 
 // What was changed, as the deck counts it and puts it back: from the defaults, or, while the deck stands for a film,
@@ -15,6 +16,13 @@ import { written } from '../store/setting_history'
 export function useChanges (count: (changes: Changes) => number) {
   const taken = useFilmStore(takenFromFilm)
   return useParticleStore(state => count(taken === null ? changesOf(state) : changesTaken(taken)))
+}
+
+/** A count of what was changed from the preset in use, whose name the bar begins with; from the film over a film */
+export function useChangesFrom (count: (changes: Changes) => number) {
+  const taken = useFilmStore(takenFromFilm)
+  const settings = usePresetStore(state => activePresetOf(state).settings)
+  return useParticleStore(state => count(taken === null ? changesFrom(state, settings) : changesTaken(taken)))
 }
 
 /** How many rows were taken over from the film in hand, whether the deck stands for it or not: the count of the deck's Changed, where a colour of three settings is one */
@@ -46,6 +54,17 @@ export function useFilmTitle () {
   const entry = useFilmStore(state => state.open && state.tweaking ? state.entry : null)
   const facts = useFilmFacts(state => state.of)
   return entry && filmTitle(entry, facts)
+}
+
+const NONE_SET: Changes = { total: 0, byCategory: {}, device: {}, view: 0 }
+
+/** What useChangesFrom counts from, in words after a count, and what that sets apart from the defaults itself: nothing to say of a film */
+export function useCountedFrom (): { from: string, name: string | null, sets: Changes } {
+  const film = useFilmTitle()
+  const preset = usePresetStore(activePresetOf)
+  if (film !== null) return { from: `changed from ${film}`, name: film, sets: NONE_SET }
+  if (preset.id === DEFAULT_PRESET_ID) return { from: 'not at the default', name: null, sets: NONE_SET }
+  return { from: `changed from ${preset.name}`, name: preset.name, sets: changesIn(preset.settings) }
 }
 
 /** A name in the possessive: Kerr's, Breath's; a film's own values are "Breath's own" */

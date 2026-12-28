@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 
 // The name of a control drawn as a mark alone, for the keyboard and for a finger: a mouse reads a control's
 // `title` by resting on it, and neither of those can. So the same words stand beside the control while it
@@ -18,6 +18,8 @@ const SHOWN_AFTER_PRESS_MS = 1800
 // How long after a long press lifts the click it makes is taken for the lift's, ms
 const SWALLOWED_FOR_MS = 400
 const GAP = 6
+// What a tip is read from: a press of the control it stands beside may change them
+const SAID = { attributeFilter: ['title', 'aria-label', 'aria-expanded'] }
 
 interface Tip {
   text: string
@@ -50,15 +52,29 @@ const tipOf = (control: Element): Tip | null => {
 function Tips () {
   const [tip, setTip] = useState<Tip | null>(null)
   const ref = useRef<HTMLDivElement>(null)
+  // The tip found a place in the window, and is seen
+  const drawn = useRef(false)
 
   useEffect(() => {
     let press: { x: number, y: number, timer: number } | null = null
-    // A long press showed a tip: the click that ends it is not a press of the control
+    // The press was a long one, till a moment after its lift
+    let long = false
+    // It showed a tip: the click that ends it is not a press of the control
     let swallow = false
     let leaving = 0
+    // Awake only while a tip shows: what its control says changes under it (Undo's step taken back), and it is read again
+    const watch = new MutationObserver(([{ target }]) => { show(target as Element) })
     const hide = () => {
       window.clearTimeout(leaving)
+      watch.disconnect()
       setTip(null)
+    }
+    // Whether the tip is seen: a control may have nothing to say, or its tip no room
+    const show = (control: Element) => {
+      flushSync(() => setTip(tipOf(control)))
+      if (drawn.current) watch.observe(control, SAID)
+      else hide()
+      return drawn.current
     }
     const endPress = () => {
       if (press) window.clearTimeout(press.timer)
@@ -66,6 +82,8 @@ function Tips () {
     }
     let asked = 0
     const handleFocus = (event: FocusEvent) => {
+      // The lift of a long press gives its control the focus before the click: the press's tip stays
+      if (swallow) return
       const target = event.target as Element | null
       const control = target?.closest?.(TIPPED)
       window.cancelAnimationFrame(asked)
@@ -73,10 +91,12 @@ function Tips () {
       // The keyboard's focus alone: a pressed control needs no name said. Read a frame on, once what the
       // key did stands (a menu opened under the control, the focus gone on into it)
       if (control && target?.matches(':focus-visible')) {
-        asked = window.requestAnimationFrame(() => { if (document.activeElement === target) setTip(tipOf(control)) })
+        asked = window.requestAnimationFrame(() => { if (document.activeElement === target) show(control) })
       }
     }
+    const handleBlur = () => { if (!swallow) hide() }
     const handlePointerDown = (event: PointerEvent) => {
+      long = false
       swallow = false
       endPress()
       hide()
@@ -88,8 +108,9 @@ function Tips () {
         y: event.clientY,
         timer: window.setTimeout(() => {
           press = null
-          swallow = true
-          setTip(tipOf(control))
+          long = true
+          // With no tip to read the press is a press, however long
+          swallow = show(control)
         }, LONG_PRESS_MS)
       }
     }
@@ -98,10 +119,13 @@ function Tips () {
     }
     const handlePointerUp = () => {
       endPress()
-      if (!swallow) return
-      leaving = window.setTimeout(() => setTip(null), SHOWN_AFTER_PRESS_MS)
+      if (!long) return
+      if (swallow) leaving = window.setTimeout(hide, SHOWN_AFTER_PRESS_MS)
       // The click a browser makes of the lift comes at once or not at all: a later one is a press of its own
-      window.setTimeout(() => { swallow = false }, SWALLOWED_FOR_MS)
+      window.setTimeout(() => {
+        long = false
+        swallow = false
+      }, SWALLOWED_FOR_MS)
     }
     const handleClick = (event: MouseEvent) => {
       if (!swallow) return
@@ -112,7 +136,7 @@ function Tips () {
     // A finger's long press on a control asks the browser for its own menu, which has nothing for a button; and a mark of
     // the timeline stands on a lane, whose menu would open over what the press asked for
     const handleContextMenu = (event: MouseEvent) => {
-      const control = press || swallow ? (event.target as Element).closest(TIPPED) : null
+      const control = press || long ? (event.target as Element).closest(TIPPED) : null
       if (!control) return
       event.preventDefault()
       if (control.matches(DOCK_MARK)) event.stopPropagation()
@@ -122,11 +146,11 @@ function Tips () {
       if (event.key === 'Escape') hide()
     }
     document.addEventListener('focusin', handleFocus)
-    document.addEventListener('focusout', hide)
+    document.addEventListener('focusout', handleBlur)
     document.addEventListener('pointerdown', handlePointerDown, { capture: true, passive: true })
     document.addEventListener('pointermove', handlePointerMove, { capture: true, passive: true })
     document.addEventListener('pointerup', handlePointerUp, { capture: true })
-    document.addEventListener('pointercancel', endPress, { capture: true })
+    document.addEventListener('pointercancel', handlePointerUp, { capture: true })
     document.addEventListener('click', handleClick, { capture: true })
     document.addEventListener('contextmenu', handleContextMenu, { capture: true })
     document.addEventListener('keydown', handleKeyDown)
@@ -138,12 +162,13 @@ function Tips () {
       window.cancelAnimationFrame(asked)
       endPress()
       window.clearTimeout(leaving)
+      watch.disconnect()
       document.removeEventListener('focusin', handleFocus)
-      document.removeEventListener('focusout', hide)
+      document.removeEventListener('focusout', handleBlur)
       document.removeEventListener('pointerdown', handlePointerDown, { capture: true })
       document.removeEventListener('pointermove', handlePointerMove, { capture: true })
       document.removeEventListener('pointerup', handlePointerUp, { capture: true })
-      document.removeEventListener('pointercancel', endPress, { capture: true })
+      document.removeEventListener('pointercancel', handlePointerUp, { capture: true })
       document.removeEventListener('click', handleClick, { capture: true })
       document.removeEventListener('contextmenu', handleContextMenu, { capture: true })
       document.removeEventListener('keydown', handleKeyDown)
@@ -154,7 +179,10 @@ function Tips () {
   // Under its control and inside the window: placed once it is measured, before it is painted
   useLayoutEffect(() => {
     const element = ref.current
+    drawn.current = false
     if (!element || !tip) return
+    // Measured from the window's edge: where the last words stood, longer ones would be folded to the room right of there
+    element.style.left = '0'
     const { width, height } = element.getBoundingClientRect()
     if (tip.menu) {
       // Beside the menu, on the side that has the room; with none on either (a menu as wide as the screen)
@@ -164,6 +192,7 @@ function Tips () {
       element.style.left = `${Math.round(right ? tip.menu.right + GAP : tip.menu.left - GAP - width)}px`
       element.style.top = `${Math.round(Math.min(Math.max(tip.top, GAP), window.innerHeight - height - GAP))}px`
       element.style.visibility = 'visible'
+      drawn.current = true
       return
     }
     const middle = (tip.left + tip.right) / 2
@@ -172,6 +201,7 @@ function Tips () {
     element.style.left = `${Math.round(left)}px`
     element.style.top = `${Math.round(under ? tip.bottom + GAP : tip.top - GAP - height)}px`
     element.style.visibility = 'visible'
+    drawn.current = true
   }, [tip])
 
   if (!tip) return null

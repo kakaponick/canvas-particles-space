@@ -102,12 +102,12 @@ On the scene:
 One bar along the top is where everything is opened from. It begins with the scene on show, by the name of its
 preset, with a small square once your setup differs from it; a press opens the presets and the next closes them.
 Beside it a field finds any setting, category, preset or command by what you type (`/` from anywhere; the arrows
-and Enter take one; a slip of the hand is forgiven), and before you type lists the settings you moved last. Then come the families of categories (View, Particles, Bodies, Events, Space, Sky, Image), each a
-menu of its categories with a switch for every one that can be turned off and a count of what you changed in
-it. After them comes the measured frame rate, while FPS Counter is on. At the right end: undo and redo,
-Changed, the Bench, the films, the sheet of what the mouse, a finger and the keys do (`?`), fullscreen and
-the deck's own menu. A bar too narrow for all of it drops the tools' names first, then gathers the families
-behind one button; under 768 px the scene's name stands in the Presets row of their menu. A control drawn as a sign
+and Enter take one; a slip of the hand is forgiven), and before you type lists the settings you moved last. Then
+come the families of categories (View, Particles, Bodies, Events, Space, Sky, Image), each a menu of its categories
+with a switch for every one that can be turned off and a count of what you changed in it from the scene on show. After them comes the measured frame rate, while FPS Counter is on. At the right end: undo and redo,
+Changed, the Bench, the films, fullscreen and the deck's own menu, which holds the sheet of what the mouse, a
+finger and the keys do (`?`). A bar too narrow for all of it drops the tools' names first, then gathers the families
+behind one button; under 48rem the scene's name stands in the Presets row of their menu. A control drawn as a sign
 alone (a tool of the bar, a card's buttons, the controls over the scene) shows its name beside it under the
 keyboard's focus, and after a long press of a finger.
 
@@ -181,7 +181,7 @@ and meaning; `window.space.describe()` reads the same text. The groups:
   the rays show it the lens's. The shadow, ring and
   lens look the same from every side, as a non-rotating hole's do; the orbiting stars, the second black hole, the
   sky and the space sheet turn with the camera (the sheet fades out as the camera comes level with it)
-- **Particles**: the field (**Count**, 500-200 000; 24 000 by default, 12 000 on screens narrower than 768 px),
+- **Particles**: the field (**Count**, 500-200 000; 24 000 by default),
   its depth and spawn disc, Base Speed and its spread, the scroll step, particle size and how fast trails fade
 - **Particle Lighting**: brightness, how brightness follows speed and depth, the opacity range, the pulse
 - **Colors**: the particle palette, each colour with its share of the mix, and the background colour

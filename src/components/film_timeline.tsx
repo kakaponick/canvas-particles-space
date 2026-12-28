@@ -761,10 +761,10 @@ function soughtLanes (timeline: Timeline): Sought<Free>[] {
   return freeLanes(timeline).map((id): Sought<Free> => {
     const row = rows.get(id)
     const waits = waitsOf(id)
-    if (row) return soughtSetting({ id, name: row.name, place: placeOf(row), hint: row.hint, waits }, row)
+    if (row) return soughtSetting({ id, name: row.name, place: placeOf(row), hint: row.hint, waits }, row, waits ? 0.75 : 0)
     const category = categoryOf(id)
     const name = laneName(id)
-    if (!category) return { item: { id, name, place: 'The film', hint: '', waits }, names: [name], around: 'film pace dark', lean: -3.5 }
+    if (!category) return { item: { id, name, place: 'The film', hint: '', waits }, names: [name], around: 'film pace dark slow motion time scale speed', lean: -3.5 }
     const place = placeOf({ category, group: '', name })
     return { item: { id, name, place, hint: '', waits }, names: [name], around: place }
   })
@@ -798,6 +798,7 @@ function AddLane ({ timeline }: { timeline: Timeline }) {
       find={find}
       line={laneLine}
       onTake={({ id, name }) => addLaneOf(id, name)}
+      takenMovesFocus
       onFocus={pauseFilm}
       nothing="No setting matches. Try a setting's name or what it does: zoom, glow, spin, speed."
       marks={LANE_MARKS}

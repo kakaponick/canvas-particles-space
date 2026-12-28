@@ -158,7 +158,7 @@ title faces, and no panel is set in them.
 
 These four are the only sizes of type (`text-title`, `text-label`, `text-data`, `text-micro`,
 `tailwind.config.js`), in the film mode as in the deck. Each is a variable of `src/index.css`, and a step
-larger under 768 px, where the screen is a phone's, held at arm's length: 1.0625rem, 0.9375rem, 0.875rem and
+larger under 48rem, where the screen is a phone's, held at arm's length: 1.0625rem, 0.9375rem, 0.875rem and
 0.75rem, Label and Data on a line of 1.25rem (`--type-line`). A figure that is part of a sign is no size of
 the type: the count on the corner of a tool's sign in a narrow bar, the seconds inside the player's skip,
 the letter on an end of the gizmo.
@@ -171,10 +171,10 @@ Emphasis is a weight or a step of ink, never a larger size, capitals or tracking
 
 The scene is full bleed, and the deck is measured in rem.
 
-- **The bar** is one line along the top, 2.5rem (`--bar`; below 768 px 2.75rem over its hairline, a tool
-  44 px tall): the scene's name, 13rem and no narrower than 8rem, the palette's field, 15rem
+- **The bar** is one line along the top, 2.5rem (`--bar`; below 48rem 2.75rem over its hairline, a tool
+  44 px tall): the scene's name, 13rem and no narrower than 10rem, 8rem at the last fold, the palette's field, 15rem
   and no narrower than 10rem, the families' names, and at the right end the toolbar of what is not a
-  category, each tool 2.5rem wide or as wide as its sign, name and count. It folds by what fits, the tools'
+  category, each tool 40 px wide or as wide as its sign, name and count. It folds by what fits, the tools'
   names first, then the families into one button, where the names have their room again, then the names.
 - **A card's width** is its columns of rows (`COLUMN_REM`, 19rem each, `src/store/workspace_store.ts`): a
   stack along an edge is one column, a floating category one to four, and left alone no more than stand to
@@ -195,8 +195,8 @@ The scene is full bleed, and the deck is measured in rem.
 - **Over the scene**, words centre on what the stacks leave free (`--dock-left`, `--dock-right`) and move
   clear of a card that stands in their place; the view's controls stand at the foot of the right side, clear
   of a stack docked there and to the left of a card that floats over their place (`--nav-shift`), and below
-  768 px under the bar at the right.
-- **Below 768 px** one card shows, as a sheet along the bottom, in one column, at one of three heights: its
+  48rem under the bar at the right.
+- **Below 48rem** one card shows, as a sheet along the bottom, in one column, at one of three heights: its
   header alone, 46dvh at most, or all but 0.5rem under the bar. Rows are 2.75rem, and so are a card's header
   and a line of the bar's menus and of the palette.
 
@@ -220,7 +220,7 @@ Corners are square: the shell's radius (`rounded-sm`, `--radius` less 4 px) come
 belong to the switch, the seek bar, a dot mark, a count on a sign's corner, the gizmo's ends, the ring on
 the hole, a star system's bodies and the ring that turns while something is waited for. Lines are 1 px, a needle and a residual
 2 px. Marks are small solids: a point or a square 7 by 6 px for a row, a hollow 5 px square for a group, a
-4 px square for a category whose card stands, a 12 px diamond for a timeline's key. A dashed line is a place
+12 px diamond for a timeline's key. A dashed line is a place
 to put something (a stack's column while a card is carried, the empty Bench, the Bench's button while a
 setting is carried, the frame's middle while the hole is) or a lesser rule (Fine Tuning). Icons are Lucide
 outlines, 1rem at a 1.75 stroke; the Bench's is a bookmark, in the bar, on its card and in a row's menu. The
@@ -236,13 +236,13 @@ rest, ink on a 10% ink ground under the pointer, inverse while its menu is open,
 stands; a tool with nothing to do (undo with no step) is `ink-3`. A count is Micro in Geist Mono: a family's in the
 room every name has at its right, so the names stand evenly, a named tool's in a slot of its own, a nought in
 `ink-3` while it counts nothing, a tool's without its name a small inverse pill on the sign's corner. Hairlines
-part the tools by purpose, never one from the next. A menu is a 16rem `surface` list under its name: icon, name, the mark of a card
-that stands, the count, and in a 3.5rem cell of its own the category's switch, the row's own pill, or the word
-of a category that has none and draws nothing; the name of a category that draws nothing is `ink-2`, and the
+part the tools by purpose, never one from the next. A menu is a 16rem `surface` list under its name: icon, name, underlined while
+its card stands, the count, and in a 3.5rem cell of its own the category's switch, the row's own pill, or the word
+of a category that has none and draws nothing; the name of a category that draws nothing is `ink-2`, and under 48rem the
 Presets row says the preset in use after its name in Micro `ink-2`. The palette's list is the same ground,
 32rem wide: the line under the arrows is inverse, what was typed is underlined in the name, a setting's value
 is Data in the colour of the way it moved, led by its sign, and where it lives is Micro. The bar begins with
-the scene: the Presets' icon, the preset's name in 500 ink Label, a row's square mark once it was changed, a
+the scene: the preset's name in 500 ink Label, a row's square mark once it was changed, a
 chevron at the slot's end; a comparison puts its words and its key there, edged in ink. The frame rate is Data in
 `ink-2` before the tools while FPS Counter is on.
 
@@ -330,7 +330,7 @@ width, parted by a strong hairline (the hole's following; plus and minus; the ho
 Previous view and Reset view). A button is `ink-2`, ink on 10% ink under the pointer, on 15% ink while it
 is on, `ink-3` while it has nothing to do. The zoom's factor stands left of plus and minus in Data on a
 plate of 75% carbon, in a place it keeps. Under a mouse the steps show while the cluster is under it or
-holds the focus. Under 768 px, and under a finger, a button and a step are 2.75rem tall. Under 768 px the
+holds the focus. Under 48rem, and under a finger, a button and a step are 2.75rem tall. Under 48rem the
 strip is two buttons wide, as the gizmo's block over it, a group's third button takes a row, and the
 cluster is folded to the gizmo and the first row until a 2.75rem button of two chevrons under them brings
 out the steps and the other rows.

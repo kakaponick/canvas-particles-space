@@ -340,11 +340,9 @@ function SimulationRow () {
 // the two do not stand side by side
 const FOLDING_RESET = 'min-w-[2.125rem] shrink-[1000] flex-wrap content-start items-start justify-center overflow-hidden py-0'
 
-// Over the Settings panel while it stands for the film: the way back to the films, which film it changes,
-// how many settings are the viewer's, and the way back to the film's own. Short of room the title is cut first,
-// to 4rem, then Reset to its sign, then the title again; where less than 3rem of it is left beside the count it goes
-// whole, with its dot (TITLE_ROOM). The count is whole at every width
-const TITLE_ROOM = '[@container(max-width:16rem)]:hidden'
+// Over the Settings panel while it stands for the film: the way back to the films, which film it changes, and the way
+// back to the film's own settings; how many are the viewer's the bar's Changed says beside it. Short of room the title
+// is cut first, to 4rem, then Reset to its sign, then the title again
 export function FilmSettingsNote () {
   const shown = useFilmStore(state => state.open && state.tweaking)
   const title = useFilmStore(titleInHand)
@@ -358,9 +356,7 @@ export function FilmSettingsNote () {
         <ArrowLeft aria-hidden="true" />
         Films
       </Button>
-      <span title={title} className={cn('w-16 min-w-0 max-w-max shrink grow truncate text-ink', changed > 0 && TITLE_ROOM)}>{title}</span>
-      {changed > 0 && <span aria-hidden="true" className={cn('shrink-0 text-ink-2', TITLE_ROOM)}>·</span>}
-      {changed > 0 && <span className="shrink-0 whitespace-nowrap text-ink-2">{changed} changed</span>}
+      <span title={title} className="w-16 min-w-0 max-w-max shrink grow truncate text-ink">{title}</span>
       {/* Said as it changes: a setting taken over, or all of them given back */}
       <span role="status" className="sr-only">
         {changed > 0 ? `${changed} ${changed === 1 ? 'setting' : 'settings'} changed from the film` : 'Every setting is the film\'s own'}

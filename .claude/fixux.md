@@ -52,9 +52,12 @@ hundred and keeps an eye on what is changed; done, the scene or the setting stan
 - 28.12.2026: another scene, 3 actions and 2 decisions by the View menu → 2 and 1 from the scene's name, first in the
   bar. Back to a setting moved a moment ago, 2 clicks and 2 decisions → `/` and Enter, 1 decision. A standing card
   no longer lights a white block in the bar.
-- Next: the bar's counts tell what the hand changed from what the preset set (Changed 27 stands on an untouched
-  Whole Earth).
-- Decided: «текущая оценка - 5/10» (28.12.2026), of the bar as it stood before.
+- 28.12.2026, five reviews and all their findings: a switch reached straight from its family's name (10 of 18 ways lost →
+  none), the bar's counts from the scene it names (27 on an untouched Whole Earth → 0), a docked card back in its place,
+  settings found by common words (fov, resolution, slow motion).
+- Next: the films panel and a card's head in large text, which still leave a narrow window.
+- Decided: «текущая оценка - 5/10» (28.12.2026), of the bar as it stood before. «фикси все находки» (28.12.2026), the counts
+  from the preset among them.
 
 ## The queue's page: who computes, on which pods (`scripts/queue_page.html`)
 

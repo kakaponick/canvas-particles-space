@@ -127,7 +127,7 @@
     --type-line: 1rem;
   }
 
-  @media (max-width: 767px) {
+  @media not all and (min-width: 48rem) {
     :root {
       --bar: calc(2.75rem + 1px);
       --type-title: 1.0625rem;
@@ -257,7 +257,7 @@ textarea {
     min-height: 1.625rem;
   }
 
-  @media (max-width: 767px) {
+  @media not all and (min-width: 48rem) {
     .row {
       min-height: 2.75rem;
     }
@@ -485,7 +485,7 @@ textarea {
   scroll-padding-top: calc(var(--settings-head) + 7rem + 1px);
 }
 
-@media (width < 768px) {
+@media not all and (min-width: 48rem) {
   [data-card-body]:has([data-preset-top]) {
     scroll-padding-top: calc(var(--settings-head) + 8rem + 1px);
   }
@@ -744,7 +744,7 @@ textarea {
   border-top: 1px solid theme('colors.rule-strong');
 }
 
-@media (max-width: 767px) {
+@media not all and (min-width: 48rem) {
   .nav-turn {
     grid-template-columns: 2.8125rem 2.8125rem;
     grid-template-rows: 5.5rem 2.75rem 2.75rem;

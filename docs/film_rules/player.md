@@ -66,7 +66,7 @@ hold). The code's comments say how each works; these are what a change keeps.
   `makePlayer` know it.
 - **The film's card keeps one height for every film**, loading or not, so switching films moves nothing in the
   panel; the transport stays, idle, while the next film loads. The card stands at the panel's foot and only
-  the library's rows scroll, between the search and it; under 768 px it stands over the library in one scroll.
+  the library's rows scroll, between the search and it; under 48rem it stands over the library in one scroll.
   What opens as a film plays stays open as another is picked, so no row pressed moves.
 - **A film left while it is made ready hands the driver nothing more** (`awaited` of `createFilmPlayer`), and
   its context goes once the driver is done with what it has: a program thrown away under the compiler holds
@@ -129,7 +129,7 @@ panel): what a viewer of any video player reaches for is there and works as it d
 - **The transport holds** the seek bar (a reel's chapters named under the pointer; a drag scrubs, held still
   until let go, `scrubFilm`; it leaves while a film's timeline is open, whose ruler seeks in its place,
   `film_seek.ts`), play, five seconds back and on, the next film, the sound and its loudness, the time (played
-  or left), a reel's chapters (and `ReelScenes`), the pace, the loop, the keys' sheet and full screen. Under 768 px the pace
+  or left), a reel's chapters (and `ReelScenes`), the pace, the loop, the keys' sheet and full screen. Under 48rem the pace
   and the loop leave it to an open timeline and to the way back from a turned view.
 - **The end offers the film again** and starts the next one after `UP_NEXT_S` unless the person touches
   anything. A film with settings moved in it waits; nothing lies over the picture while the timeline is open.
@@ -258,7 +258,7 @@ panel): what a viewer of any video player reaches for is there and works as it d
   `zoomScroll`, `playheadScroll`): one wide stretch in a native scroller with `--zoom` its only number, so no
   lane is drawn again. It stands still while a key is held.
 - **The dock is as tall as its lanes**, from two to its cap (`film_dock.ts`), and keeps its height while
-  another would carry the lane under the pointer away (`useStillHeight`). Under 768 px it takes the place of
+  another would carry the lane under the pointer away (`useStillHeight`). Under 48rem it takes the place of
   the panel's strip and yields to a picture of 12rem; a reel, and the deck standing for the film, have none,
   and T says why (`timelineUnfit`).
 - **The timeline shows the film as the planner read it and changes it through the planner**

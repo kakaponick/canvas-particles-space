@@ -284,7 +284,7 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
 ## The controls over the scene
 
 - **The view's controls are one cluster** (`scene_nav.tsx`), a toolbar named "The camera and the hole" at the
-  foot of the scene's right side, clear of a docked stack (`--dock-right`); under 768 px a column under the
+  foot of the scene's right side, clear of a docked stack (`--dock-right`); under 48rem a column under the
   bar at the right, clear of the sheet. Its buttons do through `sceneHand` (`scene_pointer_store.ts`) what
   the gestures do, for a single pointer, a finger and the keyboard alike. It is one Tab stop: the arrows go
   along it, Home and End to its ends, and the control last in focus keeps the stop. Nothing in it moves or
@@ -306,15 +306,15 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   4 px (a finger 10).
 - **A step on each side of the gizmo turns the camera 15°**, eased: left and right round the hole, up and
   down to see more from above or below, as the arrows' ways go. Under a mouse the steps show while the
-  cluster is under it or holds the focus, in places they keep; a finger sees them always. Under 768 px they
+  cluster is under it or holds the focus, in places they keep; a finger sees them always. Under 48rem they
   are two rows under the gizmo, left and right over up and down.
 - **Under the gizmo a strip of four groups**, the last the way down into the hole (G), grey where there is none: the hole's following (a pointer while it follows,
   an anchor while it is anchored; Enter); plus and minus, which zoom by half again about the view's middle,
   the zoom's factor on a plate beside them while it is not 1, its place kept; the hole framed (F), Previous
   view (Backspace), dim while there is none, and Reset view (Home), dim while the camera is at home. The
-  strip is as wide as the gizmo, a group a row whose buttons share its width; under 768 px two 44 px buttons
+  strip is as wide as the gizmo, a group a row whose buttons share its width; under 48rem two 44 px buttons
   to a row, a group's odd one a row whole.
-- **Under 768 px the cluster stands folded**, so the picture keeps the screen: the gizmo and the
+- **Under 48rem the cluster stands folded**, so the picture keeps the screen: the gizmo and the
   hole's following, and at its foot a button that brings out the steps, the zoom and the views and folds
   them again (`data-more`), which is no part of a wider screen.
 - **A button of the cluster says its name** to the keyboard's focus and a finger's long press, as the bar's
@@ -371,7 +371,7 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   of its keys; otherwise the gestures not tried yet, three at once (`HINTS_AT_ONCE`), so the line is one
   line at a desktop's widths, the deck's own first until the deck is found. Off the hole the way to the
   card of controls ends the line, a button, while a hint or the keys stand in it: once every hint has
-  retired nothing stands over the picture, and the bar's ? and the key open the sheet.
+  retired nothing stands over the picture, and the bar's … menu and the ? key open the sheet.
 - **The words over the scene stand on a plate**, the ground at 75%, so they hold over the brightest picture:
   the hints, the line of a wait, the zoom's factor; what is said for a moment has its own, edged, a value in
   the numbers' face and a note of three words or more in the text's (`isNote`). Under
@@ -394,7 +394,7 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   where the line stands. The place is measured when the deck, the window or the line's words change, never a
   frame.
 - **The hints leave while a film plays in the scene, while the scene waits, with the deck put away, and under
-  768 px while a card stands**, whose sheet leaves no room for both over the hole. What the scene waits for
+  48rem while a card stands**, whose sheet leaves no room for both over the hole. What the scene waits for
   is one line where the hints stand (`scene_waits.tsx`), in their look after the page's turning ring
   (`Spinner`), in the viewer's words and never the program's (a part, a table, a shader): "Loading the
   planet's map…", "Loading the shape “HELLO”…", and for what the card still builds the setting that asked,

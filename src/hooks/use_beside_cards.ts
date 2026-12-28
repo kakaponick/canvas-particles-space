@@ -1,5 +1,6 @@
 import { useLayoutEffect, type RefObject } from 'react'
 import { useWorkspace } from '../store/workspace_store'
+import { NARROW } from './use_narrow'
 
 // CSS pixels between a card and what moves beside it
 const NAV_GAP = 12
@@ -18,7 +19,7 @@ export function useBesideCards (ref: RefObject<HTMLElement | null>, shown: boole
       const shift = parseFloat(nav.style.getPropertyValue('--nav-shift')) || 0
       const home = { left: now.left + shift, right: now.right + shift, top: now.top, bottom: now.bottom }
       let edge = Infinity
-      if (window.innerWidth >= 768) {
+      if (!window.matchMedia(NARROW).matches) {
         for (const card of document.querySelectorAll('[data-card]')) {
           if (card.closest('[data-stack]')) continue
           const rect = card.getBoundingClientRect()

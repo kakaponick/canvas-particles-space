@@ -119,30 +119,59 @@ export interface Changes {
   // over a film, the rows taken over from it (changesTaken)
   total: number
   byCategory: Readonly<Record<string, number>>
+  // Those of them that are the device's own, in each category: in no preset, so none is a change from one (setupIn)
+  device: Readonly<Record<string, number>>
   // The rows of where the camera stands that are off their defaults
   view: number
 }
+
+/** How many rows of a category are changes of the setup, the device's own left out as the total leaves them */
+export const setupIn = ({ byCategory, device }: Changes, category: string) => (byCategory[category] ?? 0) - (device[category] ?? 0)
 
 // The last count: every tab and the header ask on each store update, the measured frame rate's included,
 // and all but the first get it for free
 let counted: { state: ParticleState, changes: Changes } | null = null
 
-// How many rows stand off their defaults, in all and in each category
-export function changesOf (state: ParticleState): Changes {
-  if (counted?.state === state) return counted.changes
+function countOff (state: ParticleState, base: Base): Changes {
   const byCategory: Record<string, number> = {}
+  const device: Record<string, number> = {}
   let total = 0
   let view = 0
   for (const row of ROWS) {
-    if (shiftOfRow(row, state) === null) continue
+    if (shiftOfRow(row, state, base) === null) continue
     if (VIEW_KEYS.has(row.key)) view++
     else {
-      if (!isOfDevice(row.key)) total++
+      if (isOfDevice(row.key)) device[row.category] = (device[row.category] ?? 0) + 1
+      else total++
       byCategory[row.category] = (byCategory[row.category] ?? 0) + 1
     }
   }
-  counted = { state, changes: { total, byCategory, view } }
+  return { total, byCategory, device, view }
+}
+
+// How many rows stand off their defaults, in all and in each category
+export function changesOf (state: ParticleState): Changes {
+  if (counted?.state !== state) counted = { state, changes: countOff(state, DEFAULTS) }
   return counted.changes
+}
+
+// The last count from a preset, kept as the one from the defaults is and for the same reason
+let countedFrom: { state: ParticleState, settings: SimulationSettings, changes: Changes } | null = null
+
+/** How many rows differ from a preset's settings, in all and in each category; from the Default preset's it is changesOf's own count */
+export function changesFrom (state: ParticleState, settings: SimulationSettings): Changes {
+  if (settings === DEFAULT_PRESET.settings) return changesOf(state)
+  if (countedFrom?.state !== state || countedFrom.settings !== settings) countedFrom = { state, settings, changes: countOff(state, baseOf(settings)) }
+  return countedFrom.changes
+}
+
+const ownCounts = new WeakMap<SimulationSettings, Changes>()
+
+/** How many rows a preset itself sets apart from the defaults, in all and in each category */
+export function changesIn (settings: SimulationSettings): Changes {
+  const known = ownCounts.get(settings) ?? countOff(baseOf(settings) as unknown as ParticleState, DEFAULTS)
+  ownCounts.set(settings, known)
+  return known
 }
 
 // ---- While the deck stands for a film, what was changed is what the viewer took over from it (film_session.ts), and
@@ -175,7 +204,7 @@ export function changesTaken (taken: string): Changes {
   const byCategory: Record<string, number> = {}
   const rows = rowsTaken(taken).split(',').flatMap(key => ROW_BY_KEY.get(key) ?? [])
   for (const { category } of rows) byCategory[category] = (byCategory[category] ?? 0) + 1
-  countedTaken = { taken, changes: { total: rows.length, byCategory, view: 0 } }
+  countedTaken = { taken, changes: { total: rows.length, byCategory, device: {}, view: 0 } }
   return countedTaken.changes
 }
 
