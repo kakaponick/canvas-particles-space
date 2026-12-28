@@ -815,7 +815,10 @@ async function land ({ drop }) {
     }
 
     if (tryGit(['diff', '--quiet', record.base, record.landed, '--', 'pnpm-lock.yaml'], main).status !== 0) {
-      execFileSync('pnpm install --offline --frozen-lockfile', { cwd: main, stdio: 'inherit', shell: true })
+      // Master has moved already: a package this machine has not checked yet is asked of the registry, and what fails here
+      // is said and keeps no landing out of the log
+      const installed = ['--offline --frozen-lockfile', '--frozen-lockfile'].some(how => spawnSync(`pnpm install ${how}`, { cwd: main, stdio: 'inherit', shell: true }).status === 0)
+      if (!installed) console.log(`the packages of ${main} are behind its lockfile: run pnpm install --frozen-lockfile there`)
     }
     // A clean landing's outputs are in its commit message and landings.jsonl: its folder goes. A refused or
     // failed one keeps its folder, whose outputs say why (some 400 of them stood in the temporary folder by

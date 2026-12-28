@@ -64,7 +64,7 @@ hundred and keeps an eye on what is changed; done, the scene or the setting stan
 The operator looks at it from beside a chat, a panel some 700 px wide, many times a day and once after a night's work, to
 see whether the tasks move, what the pods cost and whether one stands for nothing; done, it is read and left.
 
-- 28.12.2026, the fourth pass: a heading that is a fact with its sign, three cards of one row (a name, a badge of what it does,
+- 28.12.2026, the fourth pass: a heading that is a fact with its sign, three cards of one row (a name, a dot with what it does,
   its figures): the tasks at work with the threads they sent, the pods that are on, the history. What a night brought: 16
   rows to open → 1, the operator's own task, its helpers under it. An earlier day, not told at all → 1 press; an edit by a
   word → typed. Whatever is opened has one form: figures, edits, strips, commands, helpers.
@@ -72,4 +72,5 @@ see whether the tasks move, what the pods cost and whether one stands for nothin
 - Decided (28.12.2026): «сделай с нуля новый UI/UX»; «СИСТЕМАТИЗИРУЙ UI, ЭТО НЕЧИТАБЕЛЬНО, DISTILL»: what is added goes
   into a row or under it; of the opened row, «вот это ты прям хорошо сделал»; of a heading "Работа идёт", «микрокопия
   выглядит как ИИ слоп»: a heading tells a fact; «стили выглядят как plain html, используй shadcn»: its components and its
-  neutral theme (`src/queue/ui`, `queue.css`), not the shell's of DESIGN.md.
+  neutral theme (`src/queue/ui`, `queue.css`), not the shell's of DESIGN.md; «использование badge статуса это антипаттерн,
+  используй для индикации цветную точку»: one dot (`dot.tsx`) beside plain words, the heading's too.

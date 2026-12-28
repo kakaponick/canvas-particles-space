@@ -2,11 +2,11 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { Check, ChevronRight, Copy, CornerDownRight, GitMerge, Server } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { type AtWork, type Group, type Machine, type Need, type Found, type Period, alone, cents, dollars, editsOf, hhmm, long, noTask } from './facts'
+import { Dot, type Tone } from './dot'
 import { usePage } from './live'
 import { Edits, Panel, PodPanel, TaskPanel } from './panel'
 import { useSome } from './some'
 import { Strips } from './strips'
-import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible'
 import { Skeleton } from './ui/skeleton'
@@ -36,9 +36,8 @@ const Lazy = ({ children }: { children: () => ReactNode }) => <>{children()}</>
 // Figures of one kind stand on one column
 const Figure = ({ children, className }: { children?: ReactNode, className?: string }) => <span className={cn('whitespace-nowrap empty:hidden sm:text-right sm:empty:block', className)}>{children}</span>
 
-export const Beat = () => <span aria-hidden className="relative flex size-1.5"><span className="absolute inline-flex size-full rounded-full bg-now opacity-75 motion-safe:animate-ping" /><span className="relative inline-flex size-1.5 rounded-full bg-now" /></span>
-const TONES = { now: 'now', error: 'failed', bad: 'destructive', warn: 'default', quiet: 'secondary' } as const
-const Told = ({ tone, text }: { tone: keyof typeof TONES, text: string }) => <span className="sm:w-48"><Badge variant={TONES[tone]}>{tone === 'now' && <Beat />}{text}</Badge></span>
+// What it does now, by a dot and in words
+const Told = ({ tone, text }: { tone: Tone, text: string }) => <span className={cn('flex items-center gap-2 whitespace-nowrap sm:w-48', tone === 'bad' ? 'font-medium text-destructive-text' : tone === 'warn' ? 'font-medium text-foreground' : tone === 'now' && 'text-foreground')}><Dot tone={tone} />{text}</span>
 
 // What a task asks of the reader, with the message to its agent
 function Ask ({ need }: { need: Need }) {

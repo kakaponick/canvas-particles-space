@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Activity, Moon, PenLine, SearchIcon, SearchX, TriangleAlert, Unplug, XIcon } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { SearchIcon, SearchX, XIcon } from 'lucide-react'
+import { Dot } from './dot'
 import { type World, cents, count, dollars, findIn, hhmm, longDay } from './facts'
 import { PageContext, SNAPSHOT, todayOf, useDays, useKept, usePage, useWorld } from './live'
 import { DayRow, FoundDay, PodRow, WorkRow } from './rows'
@@ -11,23 +11,12 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from './
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from './ui/input-group'
 import { Skeleton } from './ui/skeleton'
 
-// The sign the heading stands by, and the same on the browser's tab
-const SIGNS = {
-  works: { icon: Activity, look: 'border-now/30 bg-now/15 text-now', tab: '#f1c15b' },
-  thinks: { icon: PenLine, look: 'bg-muted text-foreground', tab: '#a3a3a3' },
-  needs: { icon: TriangleAlert, look: 'border-transparent bg-primary text-primary-foreground', tab: '#fafafa' },
-  bad: { icon: Unplug, look: 'border-transparent bg-destructive text-destructive-foreground', tab: '#ff7a7a' },
-  off: { icon: Moon, look: 'bg-muted text-muted-foreground', tab: '#525252' }
-}
+// The dot the heading stands by, and its colour on the browser's tab
+const SIGNS = { works: ['now', '#f1c15b'], thinks: ['quiet', '#8a8a8a'], needs: ['warn', '#fafafa'], bad: ['bad', '#ff7a7a'], off: ['off', '#525252'] } as const
 function Sign ({ sign }: { sign: keyof typeof SIGNS }) {
-  const { icon: Icon, look, tab } = SIGNS[sign]
-  useEffect(() => { document.getElementById('icon')?.setAttribute('href', `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="4" fill="${tab}"/></svg>`)}`) }, [tab])
-  return (
-    <span aria-hidden className={cn('relative flex size-11 shrink-0 items-center justify-center rounded-lg border', look)}>
-      <Icon className="size-5" />
-      {sign === 'works' && <span className="absolute -right-1 -top-1 flex size-2.5"><span className="absolute size-full rounded-full bg-now opacity-75 motion-safe:animate-ping" /><span className="relative size-2.5 rounded-full border-2 border-card bg-now" /></span>}
-    </span>
-  )
+  const [tone, tab] = SIGNS[sign]
+  useEffect(() => { document.getElementById('icon')?.setAttribute('href', `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="${tab}"/></svg>`)}`) }, [tab])
+  return <Dot tone={tone} large />
 }
 
 function Work ({ lost }: { lost: boolean }) {
@@ -37,12 +26,9 @@ function Work ({ lost }: { lost: boolean }) {
   useEffect(() => { document.title = head }, [head])
   return (
     <Card>
-      <CardHeader className="flex-row items-center gap-4 space-y-0 p-5" role="status">
-        <Sign sign={sign} />
-        <div className="flex min-w-0 flex-col gap-1">
-          <CardTitle><h1 className="text-balance">{head}</h1></CardTitle>
-          {sum && <CardDescription>{sum}</CardDescription>}
-        </div>
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-x-4 gap-y-1 space-y-0 px-5 py-4" role="status">
+        <CardTitle className="min-w-0"><h1 className="flex items-center gap-3 text-balance"><Sign sign={sign} />{head}</h1></CardTitle>
+        {sum && <CardDescription>{sum}</CardDescription>}
       </CardHeader>
       {world.workGroups.length > 0 && (
         <CardContent className="border-t px-0 py-2">

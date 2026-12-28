@@ -1,11 +1,11 @@
 import { Fragment, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { type Group, type Job, type Landed, type Machine, type Period, by, cents, count, dayOf, dollars, failed, failedOf, hhmm, lastOf, lengthOf, long, nameOf, placeOf } from './facts'
+import { Dot } from './dot'
 import { usePage } from './live'
 import { TaskRow } from './rows'
 import { useSome } from './some'
 import { Strips } from './strips'
-import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import { Table, TableBody, TableCell, TableRow } from './ui/table'
 import { Tabs, TabsList, TabsTrigger } from './ui/tabs'
@@ -73,7 +73,7 @@ function Commands ({ id, own, all, whose }: { id: string, own: Job[], all: Job[]
       </TableCell>
       <TableCell className="hidden py-1.5 pl-0 pr-3 align-top text-muted-foreground sm:table-cell">{placeOf(one.machine)}</TableCell>
       <TableCell className="whitespace-nowrap px-0 py-1.5 text-right align-top">
-        {endOf(one) === 'failed' ? <Badge variant="failed">ошибка</Badge> : endOf(one) === 'killed' ? <Badge variant="quiet">прервана</Badge> : null}
+        {endOf(one) === 'failed' ? <span className="inline-flex items-center gap-2"><Dot tone="error" />ошибка</span> : endOf(one) === 'killed' ? <span className="inline-flex items-center gap-2 text-muted-foreground"><Dot tone="off" />прервана</span> : null}
         <span className="ml-3 inline-block min-w-12">{one.to === null && world.silentPod(one.machine) ? 'неизвестно' : long(ms)}</span>
       </TableCell>
     </TableRow>
@@ -99,7 +99,7 @@ function Commands ({ id, own, all, whose }: { id: string, own: Job[], all: Job[]
               return (
                 <Fragment key={key}>
                   {parted && <TableRow><TableCell colSpan={4} className="px-0 py-1.5 text-xs text-muted-foreground">{its}</TableCell></TableRow>}
-                  {line(key, one, those.reduce((sum, its) => sum + lengthFor(its), 0), those.length > 1 && <Button variant="secondary" className="ml-2 h-5 rounded-full px-2 text-xs" aria-expanded={all} onClick={() => kept.toggle('unfolded', key)}>{count(those.length, 'раз', 'раза', 'раз')}</Button>)}
+                  {line(key, one, those.reduce((sum, its) => sum + lengthFor(its), 0), those.length > 1 && <Button variant="ghost" className="ml-1 h-5 px-1.5 text-xs text-muted-foreground" aria-expanded={all} onClick={() => kept.toggle('unfolded', key)}>{count(those.length, 'раз', 'раза', 'раз')}</Button>)}
                   {all && those.map(its => line(`${key} ${its.id}`, its, lengthFor(its), undefined, true))}
                 </Fragment>
               )
