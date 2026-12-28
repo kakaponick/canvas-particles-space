@@ -52,3 +52,14 @@ hundred and keeps an eye on what is changed; done, the scene or the setting stan
 - Next: the bar's counts tell what the hand changed from what the preset set (Changed 27 stands on an untouched
   Whole Earth).
 - Decided: «текущая оценка - 5/10» (28.12.2026), of the bar as it stood before.
+
+## The queue's page: who computes, on which pods (`scripts/queue_page.html`)
+
+The operator looks at it from beside a chat, a panel some 700 px wide, many times a day and once after a night's work, to
+see whether the tasks move, what the pods cost and whether one stands for nothing; done, it is read and left.
+
+- 28.12.2026: "is my task at work" on a page led by this computer's card, which computes nothing now, and a pod that had
+  ended shown as "не отвечает" for hours, 3 decisions → 1, read in the first line. What a night cost and how much of it the
+  pods stood idle, not told at all → one line. A task's commands over all its pods, not told → 1 press.
+- Next: a delegate's row under the task that sent it: a night has fifteen of them, and the operator knows one.
+- Decided: «сделай с нуля новый UI/UX» (28.12.2026).

@@ -1,6 +1,6 @@
-// The machine's queue for the graphics card (scripts/turn.mjs) as a page: whose job draws now and its time left, who
-// waits and when each starts, who held the card over the last hours; beside it each pod that is up, what runs there,
-// who waits for a place on the shared ones (pod_queue.mjs).
+// Who of the threads computes now, and on what: the rented pods (queue_pods.mjs), and this machine's own graphics card
+// (turn.mjs), as a page. It tells what each does, who waits and when each starts, the day's commands on an axis of time,
+// and what the pods cost.
 //
 //   node scripts/queue.mjs [--port 4790]     serves the page at http://127.0.0.1:<port>, which follows the queue
 //   node scripts/queue.mjs up               serves the page in the background, if it is not served yet, from the main
@@ -8,7 +8,7 @@
 //   node scripts/queue.mjs print             the queue, once, as text
 //   node scripts/queue.mjs snapshot <file>   the page as a file that shows this moment
 //
-// - It only reads the turn's files, their processes and the log of turns given back: a file a killed process left is
+// - It only reads the pods' files and answers, the turn's files, their processes and the log of turns given back: a file a killed process left is
 //   left to the waiters.
 // - A served page restarts itself when its own script changes, so a landing shows at once.
 // - The page names a job by its thread, as the operator knows it: never a process, branch or path.
@@ -23,22 +23,19 @@ import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { isShared, look, standing, tickets as podTickets } from './pod_queue.mjs'
-import { hourly } from './pod_yes.mjs'
+import { inTurn, tickets as podTickets } from './pod_queue.mjs'
+import { askPods, boot, pastSince, podsNow } from './queue_pods.mjs'
 import { LOGS, WHO, readLog } from './turn.mjs'
 
 const run = promisify(execFile)
 const here = path.dirname(fileURLToPath(import.meta.url))
 const DIR = process.env.SPACE_TURN_DIR ?? os.tmpdir()
-const HOURS = 2
 // A job's usual length is the median of this many latest turns: few, since a change of the shaders or of the machine's
 // load moves them all
 const LATEST = 7
 // Latest turns that say how long a job past its usual length is still likely to run
 const LONGER = 60
 const PROCESSES_MS = 5000
-// How often the pods are asked while somebody looks: a question is a connection of its own over the network
-const PODS_MS = 10000
 const NAMES_FILE = path.join(LOGS, 'names.json')
 const NAMES_KEPT_MS = 7 * 24 * 3600 * 1000
 
@@ -171,15 +168,22 @@ const threadOf = (session, folder) => (session ? kept.sessions[session] : kept.c
 
 // What a job is done for, in its reader's words: a script's name is no answer
 const NAMES = [
-  [/^the presets' stills|^preset_stills/, 'Картинки для пресетов'], [/^film_stills/, 'Обложки роликов'],
-  [/render$/, 'Рендер ролика'], [/preview$|stills?\b/, 'Пробные кадры'],
-  [/^gates\.mjs/, 'Проверка действия настроек'], [/^lab\.mjs shaders/, 'Проверка шейдеров'],
-  [/^lab\.mjs mirrors/, 'Сверка формул на видеокарте'], [/^lab\.mjs disc/, 'Проверка аккреционного диска'],
-  [/^step_pair\.mjs/, 'Сравнение движения частиц до и после правки'], [/^bench\.mjs|passes$/, 'Замер скорости кадра'],
-  [/^lab\.mjs (step|seek|units)/, 'Проверка движения частиц'], [/^measure\.mjs/, 'Замер картинки'],
-  [/^fuzz\.mjs/, 'Проверка на случайных настройках'], [/^light\.mjs/, 'Замер яркости частиц']
+  [/^the presets' stills|preset_stills/, 'Картинки для пресетов'], [/film_stills/, 'Обложки роликов'],
+  [/^pnpm test|\blaws\.mjs/, 'Проверка законов'], [/_cases\.mjs/, 'Проверка самих проверок'],
+  [/^pnpm lint|\btsc\b|\blint\b|audit\.mjs/, 'Проверка кода'], [/^pnpm build|vite build/, 'Сборка страницы'],
+  [/shots\.mjs/, 'Кадры для сравнения'], [/photo_match\.mjs/, 'Подгонка под фотографию'],
+  [/pod_film\.mjs|parts_check\.mjs/, 'Ролик по частям'], [/resume_check\.mjs/, 'Проверка прерванного рендера'],
+  [/(^|\s)render($|\s)/, 'Рендер ролика'], [/preview($|\s)|stills?\b/, 'Пробные кадры'],
+  [/gates\.mjs/, 'Проверка действия настроек'], [/lab\.mjs shaders/, 'Проверка шейдеров'],
+  [/lab\.mjs mirrors/, 'Сверка формул на видеокарте'], [/lab\.mjs disc/, 'Проверка аккреционного диска'],
+  [/lab\.mjs system/, 'Проверка звёздных систем'],
+  [/step_pair\.mjs/, 'Сравнение движения частиц до и после правки'], [/bench\.\w+|globe_cost\.mjs|passes$/, 'Замер скорости кадра'],
+  [/lab\.mjs/, 'Проверка движения частиц'], [/measure\.mjs/, 'Замер картинки'],
+  [/fuzz\.mjs/, 'Проверка на случайных настройках'], [/light\.mjs/, 'Замер яркости'],
+  [/warm_up\.mjs/, 'Подготовка пода'], [/^python/, 'Расчёт'],
+  [/^(nvidia-smi|true|sleep|echo|ls|cat|mkdir|rm|df|free|ps|find|head|tail|du)\b/, 'Служебная команда']
 ]
-const named = key => NAMES.find(([pattern]) => pattern.test(key))?.[1] ?? 'Собственная проверка агента'
+const named = key => NAMES.find(([pattern]) => pattern.test(key))?.[1] ?? 'Свой скрипт агента'
 
 const titleOf = (film, checkout) => {
   for (const folder of [checkout?.path, main?.path]) {
@@ -221,41 +225,20 @@ function readTurns () {
 let looked = 0
 let held = { pid: null, after: 0 }
 
-// Pod jobs that draw nothing, which the card's queue here therefore never names
-const COUNTS = [[/^node \S*laws\.mjs/, 'Проверка законов'], [/^pnpm test/, 'Проверка законов'], [/^pnpm lint/, 'Проверка кода'], [/^pnpm build/, 'Сборка страницы'], [/^python/, 'Расчёт']]
-// What each pod said of itself last, and when they were asked
-let pods = { at: 0, told: new Map() }
-let askingPods = null
-function askPods () {
-  if (!askingPods && Date.now() - pods.at > PODS_MS) {
-    askingPods = Promise.all(standing().map(async pod => [pod.id, await look(pod)]))
-      .then(told => { pods = { at: Date.now(), told: new Map(told) } }).finally(() => { askingPods = null })
-  }
-  return askingPods
-}
-// `answers`: null before a pod was heard, false when it did not answer
-function podsNow (now) {
-  const whose = (session, folder, words) => {
-    const line = (words ?? []).join(' ')
-    const other = COUNTS.find(([pattern]) => pattern.test(line))?.[1]
-    return { thread: threadOf(session, folder), job: other ?? jobOf(READYING, [line], checkoutIn(folder ?? '')).job }
-  }
-  const cards = standing().map(pod => {
-    const told = pods.told.get(pod.id)
-    return {
-      name: pod.name, shared: isShared(pod.name), card: pod.card.replace(/^NVIDIA (GeForce )?/, ''), rate: pod.rate, until: pod.until, spent: (now - pod.created) / 3600e3 * hourly(pod.rate),
-      answers: told === undefined ? null : told !== null, places: told?.places ?? null,
-      running: (told?.running ?? []).map(({ id, doing, job }) => ({ id, doing, since: job?.began ?? null, ...whose(job?.session, job?.top, job?.line) }))
-    }
-  }).sort((a, b) => b.shared - a.shared || a.name.localeCompare(b.name))
-  return { cards, waiting: podTickets().filter(one => !one.pod).map(one => ({ pid: one.pid, asked: one.asked, ...whose(one.session, one.top, one.line) })) }
+// A command of a pod: its thread, and what it does
+const onPod = (session, folder, words) => {
+  const line = (words ?? []).join(' ')
+  const { job } = jobOf(READYING, [line], checkoutIn(folder ?? ''))
+  return { thread: threadOf(session, folder), job: job === named('') ? named(line) : job }
 }
 
-const files = [fileURLToPath(import.meta.url), path.join(here, 'queue_page.html'), path.join(here, 'turn.mjs'), path.join(here, 'pod_queue.mjs')]
+const files = [fileURLToPath(import.meta.url), path.join(here, 'queue_page.html'), path.join(here, 'turn.mjs'), path.join(here, 'pod_queue.mjs'), path.join(here, 'queue_pods.mjs')]
 const changed = file => { try { return fs.statSync(file).mtimeMs } catch { return 0 } }
 
-// `whole` waits for the pods' answers; a page that asks each second gets them at a later look
-export async function state (whole = false) {
+// `whole` waits for the pods' answers; a page that asks each second gets them at a later look. `after` is what the page has
+// of the past already, as this said it: only what ended since is told
+export async function state ({ whole = false, after = '' } = {}) {
+  readCheckouts()
   const asked = askPods()
   if (whole) await asked
   const ask = () => ({
@@ -270,7 +253,6 @@ export async function state (whole = false) {
   // The list took seconds: the moment is read from here on, all at once
   const now = Date.now()
   const { holder, tickets } = ask()
-  readCheckouts()
   const claims = readSessions()
   const log = readTurns()
   const lengths = {}
@@ -317,44 +299,44 @@ export async function state (whole = false) {
     // nothing says when it ends
     const over = runs > usual(key)
     const left = over ? median((lengths[key] ?? all).slice(-LONGER).filter(length => length > runs).map(length => length - runs)) : usual(key) - runs
-    running = { pid: +pid, thread, job, since, left, usual: usual(key), over: over && runs > 1.5 * usual(key) && runs - usual(key) > 60 }
+    running = { id: `turn ${pid}`, machine: null, doing: 'draws', thread, job, since, left, usual: usual(key), over: over && runs > 1.5 * usual(key) && runs - usual(key) > 60 }
   }
   let starts = running?.left ?? 0
   const queue = tickets.filter(one => processes.has(one.pid)).map(one => {
     const { thread, job, key } = seen(one.pid, one.what)
     const takes = usual(key)
     starts += takes
-    return { pid: one.pid, thread, job, asked: one.asked, starts: starts - takes, takes }
+    return { id: `ticket ${one.pid}`, machine: null, thread, job, asked: one.asked, starts: starts - takes, takes }
   })
-  const from = now - HOURS * 3600 * 1000
-  const past = log.filter(one => Date.parse(one.given) > from).map(one => ({
-    thread: threadOf(one.session, one.checkout), pid: one.pid, job: named(one.what), since: Date.parse(one.taken), until: Date.parse(one.given)
-  })).sort((a, b) => a.since - b.since)
   for (const [key, names] of claims) if (names.size === 1) keep('checkouts', key, [...names][0])
-  const rented = podsNow(now)
+  const { machines, running: onPods } = podsNow(now, onPod)
+  // Next in the line for a shared pod is not who asked first (inTurn)
+  const line = inTurn(podTickets()).map(one => ({ id: `pod ticket ${one.pid}`, machine: 'shared', asked: one.asked, ...onPod(one.session, one.top, one.line) }))
+  const [from, seq] = after.split('-')
+  const past = pastSince(now, from === boot ? Number(seq) || 0 : 0, onPod, one => ({ thread: threadOf(one.session, one.checkout), job: named(one.what) }))
   saveKept()
   looked = now
-
-  const spent = new Map()
-  for (const { thread, since, until = now } of [...past, ...(running ? [running] : [])]) spent.set(thread, (spent.get(thread) ?? 0) + (until - Math.max(from, since)) / 1000)
-  const threads = [...spent].map(([thread, seconds]) => ({ thread, seconds })).sort((a, b) => b.seconds - a.seconds)
-  const free = Math.max(0, HOURS * 3600 - threads.reduce((sum, one) => sum + one.seconds, 0))
-  return { now, page: changed(files[1]), hours: HOURS, running, queue, past, threads, free, rented }
+  return { now, page: changed(files[1]), boot, seq: past.seq, fresh: from !== boot, machines, running: [...running ? [running] : [], ...onPods], queue: [...queue, ...line], past: past.past }
 }
 
 const page = shot => fs.readFileSync(files[1], 'utf8').replace('/*SNAPSHOT*/null', () => shot ? JSON.stringify(shot).replaceAll('<', '\\u003c') : 'null')
 
 const minutes = seconds => seconds < 60 ? 'меньше минуты' : `${Math.round(seconds / 60)} мин`
 const DOING = { draws: 'рисует', waits: 'ждёт карту пода', works: 'готовит или считает' }
-function print ({ now, running, queue, rented }) {
+const POD = { asking: 'не опрошен', works: 'работает', idle: 'без работы', silent: 'не отвечает', raising: 'поднимается' }
+function print ({ now, machines, running, queue }) {
   const line = one => [one.thread, one.job].filter(Boolean).join(': ')
-  console.log(running ? `Сейчас ${line(running)}; идёт ${minutes((now - running.since) / 1000)}, ${running.left === null ? 'когда закончится, неизвестно' : `осталось ${minutes(running.left)}`}` : 'Видеокарта свободна')
-  queue.forEach((one, index) => console.log(`${String(index + 1).padStart(2)}. ${line(one)}; ждёт ${minutes((now - one.asked) / 1000)}, ${one.starts < 60 ? 'начнётся вот-вот' : `начнётся через ${minutes(one.starts)}`}${running?.left === null ? ' или позже' : ''}`))
-  for (const pod of rented.cards) {
-    console.log(`Под ${pod.name} (${pod.card}): ${pod.answers === false ? 'не отвечает' : `${pod.shared ? `занято мест ${pod.running.length} из ${pod.places}` : `заданий ${pod.running.length}`}`}`)
-    for (const one of pod.running) console.log(`    ${line(one)}; ${DOING[one.doing]}${one.since ? `, идёт ${minutes((now - one.since) / 1000)}` : ''}`)
+  const at = machine => {
+    for (const one of running.filter(other => other.machine === machine)) console.log(`    ${line(one)}; ${DOING[one.doing]}, идёт ${minutes((now - one.since) / 1000)}${machine !== null ? '' : one.left === null ? ', когда закончится, неизвестно' : `, осталось ${minutes(one.left)}`}`)
   }
-  rented.waiting.forEach((one, index) => console.log(`${String(index + 1).padStart(2)}. Ждёт места на поде: ${line(one)}; ${minutes((now - one.asked) / 1000)}`))
+  const ours = running.some(one => one.machine === null)
+  console.log(`Видеокарта компьютера ${ours ? 'занята' : 'свободна'}`)
+  at(null)
+  for (const pod of machines.filter(one => one.state !== 'ended')) {
+    console.log(`Под ${pod.name} (${pod.card ?? 'карта ещё не выбрана'}): ${POD[pod.state]}${pod.shared && pod.places ? `, занято мест ${running.filter(one => one.machine === pod.name).length} из ${pod.places}` : ''}`)
+    at(pod.name)
+  }
+  queue.forEach(one => console.log(`Ждёт ${one.machine === null ? 'карту компьютера' : 'места на поде'}: ${line(one)}; ${minutes((now - one.asked) / 1000)}${one.starts === undefined ? '' : `, начнётся через ${minutes(one.starts)}`}`))
 }
 
 function serve (port) {
@@ -366,8 +348,9 @@ function serve (port) {
     if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(request.headers.host ?? '')) { response.writeHead(403).end(); return }
     const font = /^\/fonts\/([\w-]+\.woff2)$/.exec(request.url)?.[1]
     try {
-      if (request.url === '/state') {
-        const body = JSON.stringify(await state())
+      const { pathname, searchParams } = new URL(request.url, 'http://127.0.0.1')
+      if (pathname === '/state') {
+        const body = JSON.stringify(await state({ after: searchParams.get('after') ?? '' }))
         response.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(body)
       } else if (request.url === '/') {
         response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(page(null))
@@ -389,7 +372,7 @@ function serve (port) {
 
   // A changed script (a landing, an edit) must stand through two looks, so no half of it is still to come, and print
   // the queue before it takes this one's place
-  const stamp = () => [files[0], files[2], files[3]].map(changed).join(' ')
+  const stamp = () => [files[0], files[2], files[3], files[4]].map(changed).join(' ')
   let tried = stamp()
   let seen = tried
   setInterval(async () => {
@@ -425,10 +408,10 @@ async function up (port) {
 
 const PORT = 4790
 const [word, value] = process.argv.slice(2)
-if (word === 'print') print(await state(true))
+if (word === 'print') print(await state({ whole: true }))
 else if (word === 'up') await up(PORT)
 else if (word === 'snapshot' && value) {
-  fs.writeFileSync(value, page(await state(true)))
+  fs.writeFileSync(value, page(await state({ whole: true })))
   console.log(`Wrote ${value}`)
 } else if (word === undefined || (word === '--port' && Number(value) > 0)) serve(Number(value ?? PORT))
 else {

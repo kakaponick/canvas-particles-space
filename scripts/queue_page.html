@@ -3,315 +3,632 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Очередь на видеокарты</title>
+<title>Кто считает</title>
+<link rel="icon" href="data:,">
 <style>
   @font-face { font-family: 'Noto Sans'; font-weight: 100 900; font-display: swap; src: url('fonts/noto-sans-cyrillic-variable.woff2') format('woff2'); unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
   @font-face { font-family: 'Noto Sans'; font-weight: 100 900; font-display: swap; src: url('fonts/noto-sans-latin-variable.woff2') format('woff2'); unicode-range: U+0020-007E, U+00A0-00FF, U+2013-2014, U+2018-201E, U+2026; }
   @font-face { font-family: 'Geist Mono'; font-weight: 100 900; font-display: swap; src: url('fonts/geist-mono-latin-variable.woff2') format('woff2'); }
-  /* The shell's tokens (DESIGN.md): carbon, bone ink, hairlines; amber is time now and nothing else */
+  /* The shell's tokens (DESIGN.md): carbon, bone ink, hairlines; amber is now: the needle and whatever computes at it */
   :root {
     color-scheme: dark;
-    --carbon: #0b0b0b; --surface: #121212; --raised: #1b1b1b; --rule: #2c2c2c; --rule-strong: #4d4d4d;
-    --ink: #e9e7e2; --ink-2: #b4b2ad; --ink-3: #8f8e8a; --now: #f1c15b;
-    /* A turn that is over, and the part of the running one that is */
-    --over: #666563; --done: #a19f9a;
-    --mark: 2.25rem;
+    --carbon: #0b0b0b; --surface: #131313; --raised: #1e1e1d; --rule: #2c2c2c; --rule-strong: #4d4d4d;
+    --ink: #e9e7e2; --ink-2: #b4b2ad; --ink-3: #8f8e8a; --now: #f1c15b; --danger: #ff6f6f;
+    /* A command that ended, one that failed where it is too short for an outline, and any while another task is picked */
+    --over: #a3a19b; --failed: #64625e; --aside: #403f3c;
+    /* Where now stands on the axis: the rest is what is to come (AHEAD in the script) */
+    --at: 86%;
     font: 400 .9375rem/1.375rem 'Noto Sans', system-ui, sans-serif;
   }
   * { box-sizing: border-box; margin: 0; }
   ::selection { background: var(--ink); color: var(--carbon); }
   body { background: var(--carbon); color: var(--ink); }
-  main { max-width: 46rem; margin: 0 auto; padding: 1.75rem 1.25rem 3rem; }
+  main { max-width: 72rem; margin: 0 auto; padding: 1.75rem 1.25rem 3rem; }
   /* The one size over DESIGN.md's four: this page is read at a glance, from beside a chat */
-  h1 { font-size: 1.375rem; line-height: 1.75rem; font-weight: 600; letter-spacing: -.01em; text-wrap: balance; }
-  h2 { font-size: .9375rem; line-height: 1.375rem; font-weight: 600; color: var(--ink-2); margin: 2.25rem 0 .5rem; }
-  .why { color: var(--ink-3); margin-top: .25rem; }
-  #lost { border: 1px solid var(--rule-strong); padding: .625rem .75rem; margin-top: .75rem; }
-  /* Geist Mono has no Cyrillic, so it sets bare figures alone, and a figure with its words stands in the text's face */
-  .clock, .mark, #lane i, #ticks span { font-family: 'Geist Mono', ui-monospace, monospace; font-weight: 500; font-variant-numeric: tabular-nums; }
-  .clock { display: block; font-size: .875rem; color: var(--ink-2); }
-  .num { font-weight: 600; font-variant-numeric: tabular-nums; }
+  h1 { font-size: 1.75rem; line-height: 2.125rem; font-weight: 600; letter-spacing: -.02em; text-wrap: balance; }
+  h2 { font-size: 1.125rem; line-height: 1.5rem; font-weight: 600; }
+  h3 { font-size: .9375rem; line-height: 1.375rem; font-weight: 600; }
+  #why { color: var(--ink-2); margin-top: .375rem; min-height: 1.375rem; max-width: 65ch; }
+  .dim { color: var(--ink-3); }
+  /* Geist Mono has no Cyrillic, so it sets bare figures alone */
+  .fig { font: 500 .875rem/1.375rem 'Geist Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .num { font-variant-numeric: tabular-nums; }
   ol, ul { list-style: none; padding: 0; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   [hidden] { display: none !important; }
+  .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-  /* The tape: the turns on an axis of time, what was to the left of now, what comes to the right. Bright is the time still
-     to wait for the one that draws */
-  #tape { position: relative; margin-top: .75rem; padding: 1.25rem 0 1.75rem; outline: none; }
-  #lane { position: relative; height: 3rem; background: var(--surface); border-block: 1px solid var(--rule); overflow: hidden; }
-  #lane i { position: absolute; top: 0; bottom: 0; font-style: normal; font-size: .875rem; line-height: 2.875rem; text-align: center; color: var(--ink); }
-  #lane .past { background: var(--over); border-right: 2px solid var(--surface); }
-  #lane .next { background: var(--raised); border: 1px solid var(--ink-3); line-height: 2.75rem; }
-  #lane .next.open { border-style: dashed; }
-  #lane .running { background: linear-gradient(90deg, var(--done) var(--part), var(--ink) var(--part)); }
-  #lane .picked { outline: 2px solid var(--ink); outline-offset: -2px; }
-  #lane .running.picked { outline-color: var(--carbon); outline-offset: -4px; }
-  #ticks span { position: absolute; bottom: 0; transform: translateX(-50%); font-size: .75rem; line-height: 1rem; color: var(--ink-3); }
-  #ticks span::before { content: ''; position: absolute; left: 50%; bottom: 1.25rem; height: .3125rem; border-left: 1px solid var(--rule-strong); }
-  #ticks .number { bottom: auto; top: 0; color: var(--ink); }
-  #ticks .number::before { display: none; }
-  #ticks .now { font-family: inherit; font-weight: 600; color: var(--now); }
-  #ticks .now::before { display: none; }
-  #needle { position: absolute; top: .875rem; height: 3.875rem; border-left: 2px solid var(--now); margin-left: -1px; pointer-events: none; }
-  #tape:focus-visible #lane { outline: 2px solid var(--ink); outline-offset: 2px; }
-  #said { position: absolute; z-index: 1; top: 6.375rem; width: max-content; max-width: min(24rem, 100%); background: var(--raised); border: 1px solid var(--rule-strong); padding: .5rem .75rem; pointer-events: none; }
+  /* A task: whether it computes now, what it does, where and for how long. A press picks its commands out on the lanes */
+  #tasks { margin-top: 1.25rem; }
+  .task { display: grid; grid-template-columns: 1.625rem minmax(0, 1fr) auto; column-gap: 0; width: calc(100% + 1rem); margin-inline: -.5rem; padding: .5rem; }
+  .task:hover { background: var(--surface); }
+  .task[aria-pressed=true] { background: var(--ink); color: var(--carbon); }
+  .task:focus-visible { outline-offset: -2px; }
+  .task[aria-pressed=true]:focus-visible { outline-color: var(--carbon); outline-offset: -4px; }
+  .task b { font-weight: 600; overflow-wrap: anywhere; }
+  .task span span { display: block; }
+  .task:not([aria-pressed=true]) span span { color: var(--ink-2); }
+  .task .when { text-align: right; padding-left: 1.5rem; white-space: nowrap; }
+  .task .when span { font-variant-numeric: tabular-nums; }
+  .task:not([aria-pressed=true]) .when span { color: var(--ink-3); }
+  .task[aria-pressed=true] span { color: inherit; }
+  .mark { width: .75rem; height: .75rem; margin-top: .3125rem; border: 1.5px solid var(--ink-3); }
+  .mark.works { background: var(--now); border-color: var(--now); }
+  .mark.waits { border-style: dashed; border-color: var(--ink-2); }
+  .task[aria-pressed=true] .mark { border-color: var(--carbon); }
+  .task[aria-pressed=true] .mark.works { background: var(--carbon); }
 
-  /* A job: its mark, whose and what, and when */
-  .job { display: grid; grid-template-columns: var(--mark) minmax(0, 1fr) auto; column-gap: 0; padding: .75rem 0; border-top: 1px solid var(--rule); }
-  .job .mark { font-size: .875rem; color: var(--ink-2); }
-  .job b, #said b { display: block; font-weight: 600; overflow-wrap: anywhere; }
-  .job p, #said p { color: var(--ink-2); }
-  .job b.nobody, #said b.nobody { font-weight: 400; color: var(--ink-2); }
-  .job .when { text-align: right; padding-left: 1rem; white-space: nowrap; }
-  .job .when p { color: var(--ink-3); }
-  .job .when p { font-variant-numeric: tabular-nums; }
-  /* The one that draws leads the list: DESIGN.md's Title over its Label */
-  #now b, #now .num { font-size: 1.0625rem; line-height: 1.5rem; }
-  #now .mark::before { content: ''; display: block; width: .75rem; height: .75rem; margin-top: .375rem; background: var(--now); }
+  .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1.5rem; margin-top: 2.5rem; }
+  #sum { color: var(--ink-2); min-height: 1.375rem; margin-top: .125rem; }
+  fieldset { border: 1px solid var(--rule-strong); padding: 0; display: flex; }
+  fieldset label { position: relative; padding: .3125rem .75rem; color: var(--ink-2); cursor: pointer; font-size: .8125rem; line-height: 1.25rem; }
+  fieldset label:hover { color: var(--ink); }
+  fieldset label:has(:checked) { background: var(--ink); color: var(--carbon); }
+  fieldset label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+  fieldset input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
 
-  /* A rented card: its name and terms over what runs there; the mark of a job that draws is the needle's */
-  .pod { border-top: 1px solid var(--rule); padding: .75rem 0; }
-  .pod header { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; }
-  .pod header p, .pod .when p, .line > p { color: var(--ink-3); }
-  .pod header .when { text-align: right; }
-  .line { border-top: 1px solid var(--rule); padding: .75rem 0; }
-  .line .job { border-top: 0; padding: .5rem 0 0; }
-  .pod .job { border-top: 0; padding: .5rem 0 0; }
-  .pod .job .mark::before { content: ''; display: block; width: .5rem; height: .5rem; margin: .4375rem 0 0 .125rem; border: 1px solid var(--ink-3); }
-  .pod .draws .mark::before { background: var(--now); border-color: var(--now); }
+  /* The pods on one axis of time, the needle running through all of them */
+  #chart { position: relative; margin-top: .75rem; }
+  #ticks { position: relative; height: 1.5rem; }
+  #ticks span { position: absolute; transform: translateX(-50%); color: var(--ink-3); font-size: .8125rem; }
+  #ticks .now { color: var(--now); font-weight: 600; left: var(--at); }
+  #needle { position: absolute; top: 1.5rem; bottom: 0; left: var(--at); width: 2px; margin-left: -1px; background: var(--now); pointer-events: none; }
+  .pod { position: relative; padding-bottom: 1.25rem; }
+  /* Its words end before the needle, so nothing breaks the line of now */
+  .pod > header, .pod > footer { max-width: calc(var(--at) - .75rem); }
+  .pod > header { padding-bottom: .25rem; }
+  .pod h3 { display: inline; margin-right: .625rem; }
+  .pod .does { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+  .pod.works .does { color: var(--ink); }
+  .pod .does.bad { color: var(--danger); }
+  .pod .does.bad::before { content: ''; display: inline-block; margin-right: .4375rem; border: .3125rem solid transparent; border-top: 0; border-bottom: .5625rem solid var(--danger); }
+  .pod > footer { padding-top: .25rem; color: var(--ink-3); font-size: .8125rem; line-height: 1.25rem; font-variant-numeric: tabular-nums; }
+  canvas { display: block; width: 100%; height: 3rem; touch-action: pan-y; }
+  .pod.ended { padding-bottom: .625rem; }
+  .pod.ended canvas { height: 1.25rem; }
+  .pod.ended h3 { font-weight: 400; color: var(--ink-2); }
+  .pod.ended .does { color: var(--ink-3); }
+  .pod > footer:empty { display: none; }
+  #legend { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; align-items: center; min-height: 1.75rem; color: var(--ink-3); font-size: .8125rem; line-height: 1.25rem; }
+  #legend i { display: inline-block; width: .75rem; height: .625rem; margin-right: .4375rem; }
+  .more { border: 1px solid var(--rule-strong); color: var(--ink-2); padding: .3125rem .75rem; font-size: .8125rem; line-height: 1.25rem; }
+  .more:hover { color: var(--ink); border-color: var(--ink-3); }
+  #podsMore { margin-bottom: .75rem; position: relative; z-index: 1; background: var(--carbon); }
+  #said { position: absolute; z-index: 2; width: max-content; max-width: min(26rem, 100%); background: var(--raised); border: 1px solid var(--rule-strong); padding: .5rem .75rem; pointer-events: none; }
+  #said b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+  #said code { display: block; font: 400 .75rem/1.125rem 'Geist Mono', ui-monospace, monospace; color: var(--ink-3); overflow-wrap: anywhere; margin-top: .25rem; }
 
-  .share { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; padding: .5rem 0 .625rem; }
-  .share i { grid-column: 1 / -1; height: .25rem; margin-top: .375rem; background: linear-gradient(var(--ink-3), var(--ink-3)) 0 / var(--part) 100% no-repeat var(--raised); }
-  .share.rest { color: var(--ink-2); }
-  .share.rest i { background-image: linear-gradient(var(--over), var(--over)); }
+  table { width: 100%; border-collapse: collapse; margin-top: .5rem; }
+  th { font-weight: 400; font-size: .8125rem; line-height: 1.25rem; color: var(--ink-3); text-align: right; padding: .25rem 0 .25rem 1.5rem; vertical-align: bottom; }
+  td { text-align: right; padding: .375rem 0 .375rem 1.5rem; border-top: 1px solid var(--rule); white-space: nowrap; vertical-align: top; font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; padding-left: 0; white-space: normal; overflow-wrap: anywhere; }
+  td button { width: calc(100% + .75rem); margin: -.125rem -.375rem; padding: .125rem .375rem; text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: .25rem; }
+  td button:hover { text-decoration-color: var(--ink); }
+  td button[aria-pressed=true] { background: var(--ink); color: var(--carbon); text-decoration: none; }
+  #whoMore { margin-top: .75rem; }
+
   /* With no word from the queue nothing here is now */
   .stale { --now: var(--ink-3); }
-  .stale #lane { opacity: .6; }
+  .stale #tasks, .stale #chart { opacity: .6; }
 
-  @media (max-width: 26rem) {
+  @media (max-width: 34rem) {
     main { padding-inline: 1rem; }
-    :root { --mark: 1.5rem; }
-    .job { grid-template-columns: var(--mark) minmax(0, 1fr); }
-    .job .when { grid-column: 2; text-align: left; padding: .25rem 0 0; display: flex; gap: .75rem; }
+    h1 { font-size: 1.5rem; line-height: 1.875rem; }
+    .task { grid-template-columns: 1.625rem minmax(0, 1fr); }
+    .task .when { grid-column: 2; text-align: left; padding: 0; display: flex; flex-wrap: wrap; column-gap: .5rem; white-space: normal; }
+    th, td { padding-left: .75rem; }
+    fieldset label, .more { padding-block: .6875rem; }
+    td button { padding-block: .5rem; }
   }
   @media (forced-colors: active) {
-    #lane i { border: 1px solid CanvasText; }
-    #lane .running, #now .mark::before { forced-color-adjust: none; }
-    .share i { forced-color-adjust: none; }
+    .mark, #needle, #legend i { forced-color-adjust: none; }
+    .task[aria-pressed=true], td button[aria-pressed=true], fieldset label:has(:checked) { forced-color-adjust: none; }
   }
 </style>
 </head>
 <body>
 <main>
-  <h1 id="head">Смотрю, кто на видеокарте…</h1>
-  <p class="why" id="why" hidden></p>
-  <p id="lost" role="status" hidden></p>
-  <div id="tape" tabindex="0" role="listbox" aria-orientation="horizontal" aria-label="Задания по времени" hidden>
-    <div id="lane" role="presentation"></div>
-    <div id="needle"></div>
-    <div id="ticks" aria-hidden="true"></div>
-    <div id="said" aria-hidden="true" hidden></div>
-  </div>
-  <section id="now" hidden><h2>Сейчас</h2><div id="running"></div></section>
-  <section id="next" hidden><h2>Дальше</h2><ol id="queue"></ol></section>
-  <section id="rented" hidden><h2 id="rentedHead"></h2><div id="pods"></div></section>
-  <section id="who" hidden><h2 id="whoHead"></h2><ul id="shares"></ul></section>
+  <h1 id="head">Смотрю, кто считает…</h1>
+  <p id="why" role="status"></p>
+  <ul id="tasks"></ul>
+  <section id="podsPart" hidden>
+    <div class="head">
+      <h2 id="podsHead"></h2>
+      <fieldset id="range"><legend class="unseen">За сколько показать</legend></fieldset>
+    </div>
+    <p id="sum"></p>
+    <div id="chart">
+      <div id="ticks" aria-hidden="true"></div>
+      <div id="needle"></div>
+      <div id="pods"></div>
+      <button class="more" id="podsMore" hidden></button>
+      <div id="said" aria-hidden="true" hidden></div>
+    </div>
+    <div id="legend">
+      <span><i style="background:var(--now)"></i>считает сейчас</span>
+      <span><i style="background:var(--over)"></i>закончилось</span>
+      <span><i style="border:1.5px solid var(--over)"></i>с ошибкой</span>
+      <span><i style="background:var(--raised)"></i>под оплачен, команд нет</span>
+      <span>время московское</span>
+    </div>
+  </section>
+  <section id="who" hidden>
+    <div class="head"><h2 id="whoHead"></h2></div>
+    <table><thead><tr><th scope="col">Задача</th><th scope="col">Команд</th><th scope="col">Время команд</th><th scope="col">Последняя</th></tr></thead><tbody id="rows"></tbody></table>
+    <button class="more" id="whoMore" hidden></button>
+  </section>
+  <p id="live" class="unseen" aria-live="polite"></p>
 </main>
 <script>
 const SNAPSHOT = /*SNAPSHOT*/null
 const $ = id => document.getElementById(id)
-// The tape reaches back this long, and forward at least so long
-const BACK_MS = 40 * 60 * 1000
-const AHEAD_MS = 20 * 60 * 1000
-const SHARES = 6
+const MIN = 60e3
+const HOUR = 60 * MIN
+const RANGES = [2, 8, 24]
+// The share of the axis that is to come: with two hours shown, the twenty minutes a pod stands idle find room there
+const AHEAD = 0.14
+// An agent writes between its commands: a task is at work until it has sent none for so long
+const AT_WORK_MS = 15 * MIN
+const ENDED_SHOWN = 3
+const ROWS_SHOWN = 8
+// How far from a command the pointer may be and still mean it: most are a pixel or two wide
+const NEAR_PX = 6
 
 const escaped = text => String(text).replace(/[&<>"]/g, sign => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[sign]))
-const long = seconds => {
+const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many
+const count = (n, ...words) => `${n} ${plural(n, ...words)}`
+const long = ms => {
+  const seconds = Math.max(0, Math.round(ms / 1000))
+  if (seconds < 60) return `${seconds}\u00a0с`
   const minutes = Math.round(seconds / 60)
-  if (minutes < 1) return 'меньше минуты'
-  return minutes < 60 ? `${minutes} мин` : [`${Math.floor(minutes / 60)} ч`, minutes % 60 ? `${minutes % 60} мин` : ''].join(' ').trim()
+  return minutes < 60 ? `${minutes}\u00a0мин` : [`${Math.floor(minutes / 60)}\u00a0ч`, minutes % 60 ? `${minutes % 60}\u00a0мин` : ''].filter(Boolean).join('\u00a0')
 }
-const clock = ms => new Date(ms).toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' })
+const inMoscow = options => { const format = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', ...options }); return ms => format.format(ms) }
+const hhmm = inMoscow({ hour: '2-digit', minute: '2-digit' })
+const dayOf = inMoscow({ day: 'numeric', month: 'numeric' })
+const clock = ms => `${dayOf(ms) === dayOf(state.now) ? '' : 'вчера '}${hhmm(ms)}`
+const dollars = sum => `${sum.toFixed(2).replace('.', ',')}\u00a0$`
 // Written only when it differs, so a text being selected or read is left alone
 const put = (node, html) => { if (node.said !== html) node.innerHTML = node.said = html }
-// Whose and what
-const NOBODY = 'Тред не определён'
-const names = one => `<b${one.thread ? '' : ' class="nobody"'}>${escaped(one.thread ?? NOBODY)}</b><p>${escaped(one.job)}</p>`
-const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many
+const NOBODY = 'Задача без названия'
+const nameOf = one => one.thread ?? NOBODY
+const lower = text => text[0].toLowerCase() + text.slice(1)
 
 let state = null
-let picked = null
-let blocks = []
+let past = []
+let hours = RANGES.includes(Number(localStorage.getItem('queue-hours'))) ? Number(localStorage.getItem('queue-hours')) : RANGES[0]
+let pinned = null
+let hovered = null
+let allEnded = false
+let allRows = false
 
-function draw () {
-  const { now, running, queue, past, threads, free: idle, hours, rented } = state
-  const open = running !== null && running.left === null
-  const end = now + (queue.length ? queue.at(-1).starts + queue.at(-1).takes : running?.left ?? 0) * 1000
-  const free = !running && queue.length === 0
-  put($('head'), free ? 'Видеокарта компьютера свободна' : !running ? 'Начинается следующее задание'
-    : open ? 'Видеокарта компьютера занята, срок неизвестен' : `Видеокарта компьютера освободится примерно в ${clock(end)}`)
-  document.title = free ? 'Видеокарта свободна' : !running || open ? 'Видеокарта занята' : `Занята до ${clock(end)}`
-  // When the whole queue has passed, not when the one that draws ends
-  $('why').hidden = !free && !(running && queue.length)
-  put($('why'), free ? 'Новое задание начнётся сразу.' : `${open ? 'Идёт задание, за ним' : 'После текущего задания и'} ещё ${queue.length} в очереди`)
-
-  $('now').hidden = !running
-  if (running) {
-    put($('running'), `<div class="job"><span class="mark"></span><div>${names(running)}${running.over ? `<p>Обычно занимает ${long(running.usual)}, сейчас дольше</p>` : ''}</div>
-      <div class="when"><span class="num">${open ? 'срок неизвестен' : running.left < 30 ? 'заканчивается' : `осталось ${long(running.left)}`}</span><p>идёт ${long((now - running.since) / 1000)}</p></div></div>`)
-  }
-  $('next').hidden = queue.length === 0
-  put($('queue'), queue.map((one, index) => `<li class="job"><span class="mark">${index + 1}</span><div>${names(one)}</div>
-    <div class="when"><span class="num">${one.starts < 60 ? (open ? 'сразу после текущего' : 'вот-вот') : `${open ? 'не раньше чем через' : 'через'} ${long(one.starts)}`}</span><p>ждёт${now - one.asked < 60000 ? '' : ' уже'} ${long((now - one.asked) / 1000)}</p></div></li>`).join(''))
-
-  const row = (name, seconds, kind = '') => seconds < 30 ? '' : `<li class="share ${kind}" style="--part:${(seconds / (hours * 36)).toFixed(1)}%"><span>${escaped(name)}</span><span class="num">${long(seconds)}</span><i></i></li>`
-  // A lone one over the count is named, not counted
-  const cut = threads.length === SHARES + 1 ? threads.length : SHARES
-  const [shown, more] = [threads.slice(0, cut), threads.slice(cut)]
-  $('who').hidden = threads.length === 0
-  put($('whoHead'), `Кто занимал видеокарту компьютера: последние ${hours} ${plural(hours, 'час', 'часа', 'часов')}`)
-  put($('shares'), shown.map(one => row(one.thread ?? NOBODY, one.seconds, one.thread ? '' : 'rest')).join('')
-    + row(`Ещё ${more.length} ${plural(more.length, 'тред', 'треда', 'тредов')}`, more.reduce((sum, one) => sum + one.seconds, 0), 'rest') + row('Простаивала', idle, 'rest'))
-
-  drawPods(rented, now)
-  drawTape(now, past, running, queue, end, open)
-}
-
-// What a job does at a pod: one draws at its card at a time, the others prepare, count or wait for it
-const DOING = { draws: 'рисует', waits: 'ждёт карту', works: 'готовится или считает' }
-const dollars = sum => `${sum.toFixed(2).replace('.', ',')} $`
-function drawPods ({ cards, waiting }, now) {
-  $('rented').hidden = cards.length === 0 && waiting.length === 0
-  put($('rentedHead'), cards.length === 1 ? 'Арендованная карта' : 'Арендованные карты')
-  const card = pod => {
-    const taken = pod.answers === null ? 'спрашиваю' : !pod.answers ? 'не отвечает' : pod.shared ? `занято ${pod.running.length} из ${pod.places} мест` : pod.running.length ? `${pod.running.length} ${plural(pod.running.length, 'задание', 'задания', 'заданий')}` : 'свободна'
-    return `<section class="pod"><header><div><b>${escaped(pod.card)}</b><p>${pod.shared ? 'общая для всех тредов' : `только для задачи ${escaped(pod.name)}`}</p></div>
-      <div class="when"><span class="num">${taken}</span><p>до ${clock(pod.until)}, потрачено ${dollars(pod.spent)}</p></div></header>
-      ${pod.running.map(one => `<div class="job ${one.doing}"><span class="mark"></span><div>${names(one)}</div><div class="when"><span>${DOING[one.doing]}</span>${one.since ? `<p>идёт ${long((now - one.since) / 1000)}</p>` : ''}</div></div>`).join('')}</section>`
-  }
-  // The line is the shared cards' alone, so it stands between them and the ones a task has to itself
-  const line = waiting.length === 0 ? '' : `<div class="line"><p>Ждут места на общей карте</p><ol>${waiting.map((one, index) => `<li class="job"><span class="mark">${index + 1}</span><div>${names(one)}</div>
-    <div class="when"><span>ждёт</span><p>уже ${long((now - one.asked) / 1000)}</p></div></li>`).join('')}</ol></div>`
-  put($('pods'), cards.filter(pod => pod.shared).map(card).join('') + line + cards.filter(pod => !pod.shared).map(card).join(''))
-}
-
-function drawTape (now, past, running, queue, end, open) {
-  const from = now - BACK_MS
-  const to = Math.max(now + AHEAD_MS, end + 2 * 60 * 1000)
-  const at = ms => (Math.min(Math.max(ms, from), to) - from) / (to - from) * 100
-  const wide = $('lane').clientWidth || 550
-  blocks = [
-    ...past.filter(one => one.until > from).map(one => ({ ...one, kind: 'past', id: `turn${one.pid}-${one.since}` })),
-    ...(running ? [{ ...running, kind: 'running', id: `run${running.pid}`, until: now + (running.left ?? 0) * 1000 }] : []),
-    ...queue.map((one, index) => ({ ...one, kind: 'next', id: `wait${one.pid}-${one.asked}`, number: index + 1, since: now + one.starts * 1000, until: now + (one.starts + one.takes) * 1000 }))
-  ]
-  const lane = $('lane')
-  let above = ''
+// The nodes of a list by their keys, so a row keeps its focus and its place while its words change
+function list (parent, items, keyOf, make, fill) {
+  const old = parent.kids ?? new Map()
+  parent.kids = new Map()
   let last = null
-  const old = new Map([...lane.children].map(node => [node.dataset.id, node]))
-  for (const one of blocks) {
-    const node = old.get(one.id) ?? lane.appendChild(document.createElement('i'))
-    old.delete(one.id)
-    node.dataset.id = node.id = one.id
-    node.setAttribute('role', 'option')
-    node.className = one.kind + (open && one.kind === 'next' ? ' open' : '')
-    node.ariaLabel = [when(one), one.thread ?? NOBODY, one.job].join(', ')
-    const width = at(one.until) - at(one.since)
-    node.style.left = `${at(one.since)}%`
-    node.style.width = `max(${width}%, 3px)`
-    if (one.kind === 'running') node.style.setProperty('--part', `${(at(now) - at(one.since)) / (width || 1) * 100}%`)
-    // A number that finds no room in its block stands over it, and neighbours of that kind share one label
-    const pixels = width / 100 * wide
-    const fits = pixels > (one.number > 9 ? 20 : 12)
-    node.textContent = one.number && fits ? one.number : ''
-    if (one.number && !fits) {
-      const x = at(one.since) / 100 * wide + pixels / 2
-      if (last && x - last.x < 22) last.to = one.number
-      else { if (last) above += label(last, wide); last = { x, from: one.number, to: one.number } }
-    }
+  for (const item of items) {
+    const key = keyOf(item)
+    const node = old.get(key) ?? make(key)
+    old.delete(key)
+    parent.kids.set(key, node)
+    fill(node, item)
+    if ((last ? last.nextSibling : parent.firstChild) !== node) parent.insertBefore(node, last ? last.nextSibling : parent.firstChild)
+    last = node
   }
-  if (last) above += label(last, wide)
   for (const node of old.values()) node.remove()
-  $('needle').style.left = `${at(now)}%`
+}
 
-  const step = (to - from) / 60000 > 90 ? 30 : wide < 420 ? 20 : 10
-  const here = at(now)
-  let ticks = `${above}<span class="now" style="left:${here.toFixed(2)}%">сейчас</span>`
-  for (let ms = Math.ceil(from / (step * 60000)) * step * 60000; ms < to; ms += step * 60000) {
-    const x = at(ms)
-    if (x > 4 && x < 96 && Math.abs(x - here) / 100 * wide > 46) ticks += `<span style="left:${x.toFixed(2)}%">${clock(ms)}</span>`
+// ---- The tasks at work ----
+
+// When each task was first seen at work: the order of the list, which nothing that happens to a task changes
+const born = new Map()
+function tasksNow () {
+  const tasks = new Map()
+  const of = one => {
+    const name = nameOf(one)
+    if (!tasks.has(name)) tasks.set(name, { name, running: [], waiting: [], last: null, first: Infinity })
+    return tasks.get(name)
   }
-  put($('ticks'), ticks)
-  $('tape').hidden = blocks.length === 0
+  for (const one of past) {
+    if (one.to < state.now - AT_WORK_MS) continue
+    const task = of(one)
+    if (!task.last || one.to > task.last.to) task.last = one
+    task.first = Math.min(task.first, one.from)
+  }
+  for (const one of state.running) { const task = of(one); task.running.push(one); task.first = Math.min(task.first, one.since) }
+  state.queue.forEach(one => { const task = of(one); task.waiting.push(one); task.first = Math.min(task.first, one.asked) })
+  for (const name of born.keys()) if (!tasks.has(name)) born.delete(name)
+  for (const task of [...tasks.values()].sort((a, b) => a.first - b.first)) if (!born.has(task.name)) born.set(task.name, (Math.max(-1, ...born.values())) + 1)
+  return [...tasks.values()].sort((a, b) => born.get(a.name) - born.get(b.name))
+}
+
+const place = machine => machine === null ? 'этот компьютер' : machine
+// What its commands do, alike ones once
+function words (jobs) {
+  const kinds = new Map()
+  for (const one of jobs) { const word = one.job + (one.doing === 'waits' ? ' (ждёт карту)' : ''); kinds.set(word, (kinds.get(word) ?? 0) + 1) }
+  return [...kinds].map(([word, n], index) => `${index ? lower(word) : word}${n > 1 ? ` ×${n}` : ''}`).join(', ')
+}
+function fillTask (node, task) {
+  const { now } = state
+  const button = node.firstChild
+  const { running, waiting, last } = task
+  let mark = 'rests'
+  let what, where, how
+  if (running.length) {
+    mark = 'works'
+    const oldest = running.reduce((a, b) => a.since < b.since ? a : b)
+    what = escaped(words(running)) + (waiting.length ? `, ещё ${waiting.length} ${plural(waiting.length, 'ждёт', 'ждут', 'ждут')}` : '')
+    if (oldest.over) what += `. Дольше обычного: чаще ${long(oldest.usual * 1000)}`
+    where = [...new Set(running.map(one => place(one.machine)))].join(', ')
+    how = `идёт ${long(now - oldest.since)}${oldest.machine === null && oldest.left !== null ? `, осталось ${long(oldest.left * 1000)}` : !oldest.over && oldest.usual >= 60 ? `, обычно ${long(oldest.usual * 1000)}` : ''}`
+  } else if (waiting.length) {
+    mark = 'waits'
+    const first = waiting[0]
+    const at = state.queue.filter(one => one.machine === first.machine).indexOf(first) + 1
+    what = escaped(words(waiting))
+    where = first.machine === null ? 'ждёт карту компьютера' : 'ждёт места на общем поде'
+    how = `${at}-я в очереди, ${first.starts === undefined ? `уже ${long(now - first.asked)}` : first.starts < 60 ? 'начнётся вот-вот' : `начнётся через ${long(first.starts * 1000)}`}`
+  } else {
+    what = `Между командами. Последняя: ${escaped(lower(last.job))}${last.code === 'killed' ? ', остановлена' : last.code === '0' ? '' : ', с ошибкой'}`
+    where = place(last.machine)
+    how = `${long(now - last.to)} назад`
+  }
+  const states = { works: 'считает', waits: 'ждёт', rests: 'между командами' }
+  put(button, `<span class="mark ${mark}" role="img" aria-label="${states[mark]}"></span><span><b>${escaped(task.name)}</b><span>${what}</span></span><span class="when"><b>${escaped(where)}</b><span>${how}</span></span>`)
+  button.setAttribute('aria-pressed', String(pinned === task.name))
+}
+
+// ---- What it all comes to ----
+
+function drawHead (tasks) {
+  const { now, machines, running, queue } = state
+  const up = machines.filter(one => one.state !== 'ended')
+  const paid = up.filter(one => one.state !== 'raising')
+  const works = tasks.filter(one => one.running.length)
+  const on = new Set(running.map(one => one.machine))
+  const pods = [...on].filter(one => one !== null).length
+  const idle = paid.filter(one => one.state === 'idle')
+  const silent = paid.filter(one => one.state === 'silent')
+  const where = [pods ? `на ${count(pods, 'поде', 'подах', 'подах')}` : '', on.has(null) ? 'на этом компьютере' : ''].filter(Boolean).join(' и ')
+  const head = works.length ? `${plural(works.length, 'Считает', 'Считают', 'Считают')} ${count(works.length, 'задача', 'задачи', 'задач')} ${where}`
+    : idle.length ? (paid.length === 1 ? 'Под стоит без команд' : 'Поды стоят без команд')
+      : silent.length ? (silent.length === 1 ? `Под ${silent[0].name} не отвечает` : 'Поды не отвечают')
+        : paid.length ? 'Спрашиваю поды…' : up.length ? 'Под поднимается' : 'Ничего не считается'
+  put($('head'), escaped(head))
+  document.title = works.length ? `${plural(works.length, 'Считает', 'Считают', 'Считают')} ${works.length}` : head
+  const said = []
+  const rate = paid.reduce((sum, one) => sum + one.rate, 0)
+  said.push(paid.length ? `Аренда ${count(paid.length, 'пода', 'подов', 'подов')} стоит ${dollars(rate)} в час.` : up.length ? 'Ищет свободную карту, это занимает до 15 минут.' : 'Ни один под не включён, аренда не идёт.')
+  const waits = queue.filter(one => one.machine !== null).length
+  if (waits) said.push(`${count(waits, 'команда ждёт', 'команды ждут', 'команд ждут')} места на общем поде.`)
+  if (works.length || !silent.length) for (const one of silent) said.push(`${one.name} не отвечает с ${clock(one.since)}.`)
+  if (!works.length) for (const one of idle) if (one.idle) said.push(`${one.name} погаснет сам около\u00a0${clock(one.idle.ends)}, если команд не будет.`)
+  put($('why'), escaped(SNAPSHOT ? `Снимок на ${hhmm(now)}, сам он не обновляется. ${said.join(' ')}` : said.join(' ')))
+}
+
+// ---- The pods on the axis ----
+
+const shown = () => { const to = state.now + hours * HOUR * AHEAD / (1 - AHEAD); return { from: state.now - hours * HOUR, to } }
+// Each machine's commands, each on the first line free as it began
+let packed = new Map()
+let packedOf = ''
+function pack () {
+  const of = `${state.boot} ${past.length} ${past.at(-1)?.id} ${state.running.map(one => one.id + one.since)}`
+  if (of === packedOf) return
+  packedOf = of
+  packed = new Map()
+  const all = [...past, ...state.running.map(one => ({ ...one, from: one.since, to: null }))].sort((a, b) => a.from - b.from)
+  for (const one of all) {
+    if (!packed.has(one.machine)) packed.set(one.machine, { jobs: [], ends: [] })
+    const { jobs, ends } = packed.get(one.machine)
+    let line = ends.findIndex(end => end <= one.from)
+    if (line < 0) line = ends.length
+    ends[line] = one.to ?? Infinity
+    jobs.push({ ...one, line })
+  }
+}
+const jobsOf = machine => packed.get(machine)?.jobs ?? []
+const within = (one, { from }) => (one.to ?? state.now) > from
+
+// The time within `from`..now under any of the spans
+function covered (spans, from) {
+  let sum = 0
+  let end = from
+  for (const { from: start, to } of [...spans].sort((a, b) => a.from - b.from)) {
+    const stop = Math.min(to ?? state.now, state.now)
+    if (stop > end) { sum += stop - Math.max(start, end); end = stop }
+  }
+  return sum
+}
+const cost = (pod, from) => pod.lives.reduce((sum, one) => sum + Math.max(0, (one.to ?? state.now) - Math.max(from, one.from)) / HOUR * one.rate, 0)
+
+function drawPods () {
+  const axis = shown()
+  pack()
+  const pods = state.machines.filter(one => one.state !== 'ended' || one.lives.some(life => life.to > axis.from))
+  // The one raised last stands last: a new pod moves none that is read
+  const up = pods.filter(one => one.state !== 'ended').sort((a, b) => (a.lives.at(-1)?.from ?? Infinity) - (b.lives.at(-1)?.from ?? Infinity) || 0)
+  const ended = pods.filter(one => one.state === 'ended').sort((a, b) => b.since - a.since)
+  const here = jobsOf(null).some(one => within(one, axis)) || state.queue.some(one => one.machine === null)
+  // A lone one over the count is shown, not counted
+  const cut = allEnded || ended.length <= ENDED_SHOWN + 1 ? ended.length : ENDED_SHOWN
+  $('podsPart').hidden = pods.length === 0 && !here
+  put($('podsHead'), !here ? 'Поды' : pods.length ? 'Поды и компьютер' : 'Компьютер')
+  $('podsMore').hidden = ended.length <= ENDED_SHOWN + 1
+  put($('podsMore'), allEnded ? 'Свернуть погасшие' : `Показать ещё ${count(ended.length - cut, 'погасший под', 'погасших пода', 'погасших подов')}`)
+
+  const paid = pods.reduce((sum, one) => sum + covered(one.lives, axis.from), 0)
+  const busy = pods.reduce((sum, one) => sum + covered(jobsOf(one.name), axis.from), 0)
+  put($('sum'), pods.length ? `За ${count(hours, 'час', 'часа', 'часов')} аренда стоила около ${dollars(pods.reduce((sum, one) => sum + cost(one, axis.from), 0))}, поды считали ${Math.min(100, Math.round(busy / paid * 100)) || 0} % оплаченного времени.` : '')
+
+  const wide = $('chart').clientWidth
+  const step = [10, 30, 60, 120, 240, 480].find(minutes => minutes * MIN / (axis.to - axis.from) * wide > 74) * MIN
+  axis.ticks = []
+  // Whole steps of Moscow's day, three hours ahead of UTC's
+  for (let ms = Math.ceil((axis.from + 3 * HOUR) / step) * step - 3 * HOUR; ms < axis.to; ms += step) axis.ticks.push(ms)
+  const at = ms => (ms - axis.from) / (axis.to - axis.from)
+  put($('ticks'), `<span class="now">сейчас</span>${axis.ticks.filter(ms => Math.abs(at(ms) - at(state.now)) * wide > 56 && at(ms) * wide > 18 && (1 - at(ms)) * wide > 18).map(ms => `<span class="fig" style="left:${(at(ms) * 100).toFixed(2)}%">${hhmm(ms)}</span>`).join('')}`)
+
+  list($('pods'), [...up, ...(here ? [{ name: null, state: 'here', lives: [] }] : []), ...ended.slice(0, cut)], one => one.name, makePod, (node, pod) => fillPod(node, pod, axis))
   say()
 }
 
-const label = ({ x, from, to }, wide) => `<span class="number" style="left:${(x / wide * 100).toFixed(2)}%">${from === to ? from : `${from}–${to}`}</span>`
-// The hours of a job; behind one whose end is unknown only the earliest start is
-const when = one => state.running && state.running.left === null && one.kind !== 'past' ? (one.kind === 'running' ? `с ${clock(one.since)}` : `не раньше ${clock(one.since)}`) : `${clock(one.since)}–${clock(one.until)}`
-
-// The job under the pointer or the arrows, in words
-function say () {
-  const one = blocks.find(block => block.id === picked)
-  $('said').hidden = !one
-  for (const node of $('lane').children) {
-    node.classList.toggle('picked', node.dataset.id === picked)
-    node.ariaSelected = String(node.dataset.id === picked)
-  }
-  if (one) $('tape').setAttribute('aria-activedescendant', picked)
-  else $('tape').removeAttribute('aria-activedescendant')
-  if (!one) { picked = null; return }
-  put($('said'), `<span class="clock">${when(one)}</span>${names(one)}`)
-  const lane = $('lane').getBoundingClientRect()
-  const box = [...$('lane').children].find(node => node.dataset.id === picked).getBoundingClientRect()
-  const middle = (Math.max(box.left, lane.left) + Math.min(box.right, lane.right)) / 2 - lane.left
-  $('said').style.left = `${Math.min(Math.max(0, middle - $('said').offsetWidth / 2), Math.max(0, lane.width - $('said').offsetWidth))}px`
+function makePod (name) {
+  const node = document.createElement('section')
+  node.innerHTML = '<header><h3></h3><span class="does"></span></header><canvas tabindex="0" role="application" aria-roledescription="лента команд"></canvas><footer></footer>'
+  const canvas = node.querySelector('canvas')
+  canvas.addEventListener('pointermove', event => pick(name, jobAt(name, event)))
+  canvas.addEventListener('pointerdown', event => pick(name, jobAt(name, event)))
+  canvas.addEventListener('pointerleave', () => pick(null, null))
+  canvas.addEventListener('blur', () => pick(null, null))
+  canvas.addEventListener('click', event => pin(jobAt(name, event)))
+  canvas.addEventListener('keydown', event => {
+    const jobs = jobsOf(name).filter(one => within(one, shown()))
+    const at = jobs.findIndex(one => one.id === picked?.id)
+    const to = { ArrowLeft: at < 0 ? jobs.length - 1 : at - 1, ArrowRight: at < 0 ? jobs.length - 1 : at + 1, Home: 0, End: jobs.length - 1 }[event.key]
+    if (event.key === 'Enter' && at >= 0) pin(jobs[at])
+    if (to === undefined || !jobs.length) return
+    event.preventDefault()
+    pick(name, jobs[Math.min(Math.max(0, to), jobs.length - 1)], true)
+  })
+  return node
 }
-const pick = id => { picked = id; say() }
-$('lane').addEventListener('pointermove', event => pick(event.target.dataset.id ?? null))
-$('lane').addEventListener('pointerleave', () => pick(null))
-$('tape').addEventListener('blur', () => pick(null))
-$('tape').addEventListener('keydown', event => {
-  if (event.key === 'Escape') pick(null)
-  const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
-  if (!step || !blocks.length) return
-  event.preventDefault()
-  const at = blocks.findIndex(one => one.id === picked)
-  const running = blocks.findIndex(one => one.kind !== 'past')
-  pick(blocks[at < 0 ? (running < 0 ? blocks.length - 1 : running) : Math.min(Math.max(0, at + step), blocks.length - 1)].id)
-})
-addEventListener('resize', () => { if (state) draw() })
 
+function doesOf (pod) {
+  const n = state.running.filter(one => one.machine === pod.name).length
+  if (pod.state === 'here') return n ? 'занят' : 'свободен'
+  if (pod.state === 'raising') return 'поднимается'
+  if (pod.state === 'asking') return 'спрашиваю'
+  if (pod.state === 'silent') return `не отвечает с ${clock(pod.since)}`
+  if (pod.state === 'idle') return pod.idle ? `без команд ${long(state.now - pod.idle.since)}, погаснет около\u00a0${clock(pod.idle.ends)}` : 'без команд'
+  return pod.shared && pod.places ? `занято ${n} из ${count(pod.places, 'места', 'мест', 'мест')}` : `считает ${count(n, 'команду', 'команды', 'команд')}`
+}
+function fillPod (node, pod, axis) {
+  node.className = `pod ${pod.state}`
+  const [name, does] = node.firstChild.children
+  put(name, pod.name === null ? 'Этот компьютер' : escaped(pod.name))
+  put(does, escaped(pod.state === 'ended' ? `погас около\u00a0${clock(pod.since)}, стоил ${dollars(cost(pod, axis.from))}` : doesOf(pod)))
+  does.classList.toggle('bad', pod.state === 'silent')
+  const terms = pod.state === 'here' || pod.state === 'ended' ? [] : pod.state === 'raising' ? ['ищет карту или готовится'] : [pod.card, pod.shared ? 'общий для всех задач' : pod.name === 'landing' ? 'проверки перед слиянием' : '', `${dollars(pod.rate)} в час`,
+    pod.spent === null ? '' : `потрачено ${dollars(pod.spent)}${pod.budget ? ` из ${dollars(pod.budget)}` : ''}`, pod.until ? `не дольше ${clock(pod.until)}` : '']
+  put(node.lastChild, escaped(terms.filter(Boolean).join(', ')))
+  const canvas = node.children[1]
+  const jobs = jobsOf(pod.name).filter(one => within(one, axis))
+  const failed = jobs.filter(one => one.to && one.code !== '0').length
+  canvas.setAttribute('aria-label', `${pod.name ?? 'Этот компьютер'}: ${count(jobs.length, 'команда', 'команды', 'команд')} за ${count(hours, 'час', 'часа', 'часов')}${failed ? `, с ошибкой ${failed}` : ''}. Стрелки перебирают их, Enter выделяет задачу`)
+  drawLane(canvas, pod, jobs, axis)
+}
+
+const colours = {}
+const readColours = () => {
+  const style = getComputedStyle(document.body)
+  const forced = matchMedia('(forced-colors: active)').matches
+  for (const name of ['surface', 'raised', 'rule', 'rule-strong', 'ink', 'ink-3', 'now', 'over', 'failed', 'aside']) colours[name] = style.getPropertyValue(`--${name}`)
+  if (forced) Object.assign(colours, { raised: 'Canvas', surface: 'Canvas', over: 'CanvasText', failed: 'GrayText', aside: 'GrayText', now: 'Highlight', ink: 'Highlight', rule: 'GrayText' })
+}
+// Lines of a lane: a few heights, so a command more does not move the rest at every turn
+const linesOf = jobs => { const most = Math.max(0, ...jobs.map(one => one.line)) + 1; return [3, 4, 6, 8, 12].find(n => n >= most) ?? most }
+function drawLane (canvas, pod, jobs, { from, to, ticks }) {
+  const wide = canvas.clientWidth
+  const tall = canvas.clientHeight
+  const sharp = devicePixelRatio
+  if (canvas.width !== Math.round(wide * sharp) || canvas.height !== Math.round(tall * sharp)) { canvas.width = Math.round(wide * sharp); canvas.height = Math.round(tall * sharp) }
+  const pen = canvas.getContext('2d')
+  pen.setTransform(sharp, 0, 0, sharp, 0, 0)
+  pen.clearRect(0, 0, wide, tall)
+  const x = ms => (ms - from) / (to - from) * wide
+  const now = x(state.now)
+  for (const life of pod.lives) {
+    const start = Math.max(0, x(life.from))
+    const stop = Math.min(now, x(life.to ?? state.now))
+    pen.fillStyle = colours.raised
+    if (stop > start) pen.fillRect(start, 0, Math.max(1, stop - start), tall)
+    if (life.to !== null) continue
+    // What is still to come of it: to the end of its idle time, or to its last moment
+    const end = pod.idle?.ends ?? pod.until
+    pen.fillStyle = colours.surface
+    pen.fillRect(now, 0, Math.min(wide, x(end)) - now, tall)
+    if (x(end) < wide) { pen.fillStyle = colours['ink-3']; pen.fillRect(x(end) - 1, 0, 1, tall) }
+  }
+  pen.fillStyle = colours.rule
+  for (const ms of ticks) pen.fillRect(Math.round(x(ms)), 0, 1, tall)
+  const lines = linesOf(jobs)
+  const each = (tall - 2) / lines
+  const only = hovered ?? pinned
+  for (const one of jobs) {
+    const left = Math.max(0, x(one.from))
+    const width = Math.max(1.25, x(one.to ?? state.now) - left)
+    // They stand on the lane's foot, so its height tells how many went side by side
+    const top = tall - (one.line + 1) * each
+    const height = Math.max(1.5, each - (each > 4 ? 1.5 : 0.5))
+    const mine = only === null || nameOf(one) === only
+    const light = picked?.id === one.id || (only !== null && mine) ? colours.ink : mine ? colours.over : colours.aside
+    if (one.to === null) {
+      pen.fillStyle = mine ? colours.now : colours.aside
+      pen.fillRect(left, top, Math.max(3, width), height)
+    } else if (one.code !== '0' && width >= 4 && height >= 4) {
+      pen.strokeStyle = light
+      pen.lineWidth = 1.25
+      pen.strokeRect(left + 0.625, top + 0.625, width - 1.25, height - 1.25)
+    } else {
+      pen.fillStyle = one.code !== '0' && light === colours.over ? colours.failed : light
+      pen.fillRect(left, top, width > 3 ? width - 0.75 : width, height)
+    }
+  }
+  if (pod.state !== 'here') return
+  pen.strokeStyle = colours['ink-3']
+  pen.setLineDash([3, 2])
+  for (const one of state.queue) if (one.machine === null) pen.strokeRect(x(state.now + one.starts * 1000) + 0.5, tall - each + 0.5, Math.max(3, one.takes * 1000 / (to - from) * wide - 1), each - 2)
+  pen.setLineDash([])
+}
+
+// ---- One command in words ----
+
+let picked = null
+let pickedOn = null
+function jobAt (name, event) {
+  const canvas = event.currentTarget
+  const box = canvas.getBoundingClientRect()
+  const { from, to } = shown()
+  const jobs = jobsOf(name).filter(one => within(one, { from }))
+  const each = (box.height - 2) / linesOf(jobs)
+  const px = event.clientX - box.left
+  const line = Math.floor((box.bottom - event.clientY) / each)
+  let best = null
+  let least = Infinity
+  for (const one of jobs) {
+    const left = (one.from - from) / (to - from) * box.width
+    const right = Math.max(left + 1, ((one.to ?? state.now) - from) / (to - from) * box.width)
+    const aside = Math.max(0, left - px, px - right)
+    if (aside > NEAR_PX) continue
+    const far = aside + 2 * Math.abs(one.line - line)
+    if (far < least) { least = far; best = one }
+  }
+  return best
+}
+function pick (name, one, aloud = false) {
+  if (picked?.id === one?.id && pickedOn === name) return
+  picked = one
+  pickedOn = one ? name : null
+  if (state) drawPods()
+  if (aloud && one) put($('live'), $('said').textContent)
+}
+function pin (one) {
+  pinned = !one || nameOf(one) === pinned ? null : nameOf(one)
+  draw()
+}
+function say () {
+  const box = $('said')
+  const node = picked && $('pods').kids.get(pickedOn)
+  // One at work may have ended since
+  const one = node && jobsOf(pickedOn).find(job => job.id === picked.id)
+  box.hidden = !one
+  if (!one) { picked = null; return }
+  const how = one.to === null ? `с ${clock(one.from)}, идёт ${long(state.now - one.from)}` : `${clock(one.from)}–${hhmm(one.to)}, ${long(one.to - one.from)}${one.code === 'killed' ? ', остановлена' : one.code === '0' ? '' : ', с ошибкой'}`
+  put(box, `<b>${escaped(nameOf(one))}</b>${escaped(one.job)}. <span class="dim num">${how}</span>${one.what ? `<code>${escaped(one.what)}</code>` : ''}`)
+  const { from, to } = shown()
+  const canvas = node.children[1]
+  const wide = canvas.clientWidth
+  const middle = ((Math.max(from, one.from) + (one.to ?? state.now)) / 2 - from) / (to - from) * wide
+  box.style.left = `${Math.min(Math.max(0, middle - box.offsetWidth / 2), Math.max(0, wide - box.offsetWidth))}px`
+  box.style.top = `${canvas.getBoundingClientRect().bottom - $('chart').getBoundingClientRect().top + 6}px`
+}
+
+// ---- Who computed ----
+
+function drawWho () {
+  const from = state.now - hours * HOUR
+  const sums = new Map()
+  for (const one of [...past, ...state.running.map(job => ({ ...job, from: job.since, to: null }))]) {
+    if (!within(one, { from })) continue
+    const sum = sums.get(nameOf(one)) ?? { name: nameOf(one), commands: 0, ms: 0, last: 0 }
+    sum.commands++
+    sum.ms += (one.to ?? state.now) - Math.max(from, one.from)
+    sum.last = Math.max(sum.last, one.to ?? Infinity)
+    sums.set(sum.name, sum)
+  }
+  const rows = [...sums.values()].sort((a, b) => b.ms - a.ms)
+  const cut = allRows || rows.length <= ROWS_SHOWN + 1 ? rows.length : ROWS_SHOWN
+  $('who').hidden = rows.length === 0
+  $('whoMore').hidden = rows.length <= ROWS_SHOWN + 1
+  put($('whoMore'), allRows ? 'Свернуть' : `Показать все ${rows.length}`)
+  put($('whoHead'), `Кто считал за ${count(hours, 'час', 'часа', 'часов')}`)
+  list($('rows'), rows.slice(0, cut), one => one.name, name => {
+    const node = document.createElement('tr')
+    node.innerHTML = '<td><button></button></td><td></td><td></td><td></td>'
+    listen(node.querySelector('button'), name)
+    return node
+  }, (node, one) => {
+    const [name, commands, ms, last] = node.children
+    put(name.firstChild, escaped(one.name))
+    name.firstChild.setAttribute('aria-pressed', String(pinned === one.name))
+    put(commands, String(one.commands))
+    put(ms, long(one.ms))
+    put(last, one.last === Infinity ? 'идёт' : clock(one.last))
+  })
+}
+function listen (button, name) {
+  button.addEventListener('click', () => { pinned = pinned === name ? null : name; draw() })
+  button.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') { hovered = name; drawPods() } })
+  button.addEventListener('pointerleave', () => { hovered = null; if (state) drawPods() })
+}
+
+function draw () {
+  const tasks = tasksNow()
+  drawHead(tasks)
+  list($('tasks'), tasks, one => one.name, name => {
+    const node = document.createElement('li')
+    node.innerHTML = '<button class="task"></button>'
+    listen(node.firstChild, name)
+    return node
+  }, fillTask)
+  drawPods()
+  drawWho()
+}
+
+put($('range'), $('range').innerHTML + RANGES.map(n => `<label><input type="radio" name="hours" value="${n}"${n === hours ? ' checked' : ''}>${n === 24 ? 'сутки' : count(n, 'час', 'часа', 'часов')}</label>`).join(''))
+$('range').addEventListener('change', event => { hours = Number(event.target.value); localStorage.setItem('queue-hours', hours); if (state) draw() })
+$('podsMore').addEventListener('click', () => { allEnded = !allEnded; draw() })
+$('whoMore').addEventListener('click', () => { allRows = !allRows; draw() })
+addEventListener('keydown', event => { if (event.key === 'Escape') { picked = null; pinned = null; if (state) draw() } })
+addEventListener('resize', () => { if (state) { readColours(); draw() } })
+matchMedia('(forced-colors: active)').addEventListener('change', () => { readColours(); if (state) draw() })
+
+function take (next) {
+  if (next.fresh) past = []
+  past = [...past, ...next.past].filter(one => one.to > next.now - 24 * HOUR)
+  state = next
+}
 let missed = 0
 async function look () {
   try {
-    const answer = await fetch('state', { signal: AbortSignal.timeout(25000) })
+    const answer = await fetch(`state?after=${state ? `${state.boot}-${state.seq}` : ''}`, { signal: AbortSignal.timeout(25000) })
     if (!answer.ok) throw new Error(await answer.text())
     const next = await answer.json()
     // The page itself was replaced
     if (state && next.page !== state.page) { location.reload(); return }
-    state = next
+    take(next)
+    if (missed) { document.body.className = ''; readColours() }
     missed = 0
-    $('lost').hidden = true
-    document.body.className = ''
-    draw()
+    // A fault of the page's own is no lost connection
+    try { draw() } catch (error) { reportError(error) }
   } catch (error) {
     // The server starts itself again after a change of its script, a look or two
     if ((missed += error?.name === 'TimeoutError' ? 4 : 1) > 3) {
-      $('lost').hidden = false
-      put($('lost'), `${state ? `Ниже то, что было в ${clock(state.now)}. ` : ''}Страница обновится сама, когда связь вернётся. Если этого не происходит, попросите агента в любом треде запустить страницу очереди.`)
-      put($('head'), document.title = 'Нет связи с очередью')
-      $('why').hidden = true
       document.body.className = 'stale'
+      readColours()
+      if (state) draw()
+      put($('head'), document.title = 'Нет связи с этой страницей')
+      put($('why'), `${state ? `Ниже то, что было в ${hhmm(state.now)}. ` : ''}Она обновится сама, когда связь вернётся. Если этого не происходит, попросите агента в любой задаче запустить страницу подов.`)
     }
   }
   setTimeout(look, document.hidden ? 5000 : 1000)
 }
-if (SNAPSHOT) {
-  state = SNAPSHOT
-  $('lost').hidden = false
-  put($('lost'), `Снимок на ${clock(SNAPSHOT.now)}, сам он не обновляется.`)
-  draw()
-} else look()
+readColours()
+if (SNAPSHOT) { take({ ...SNAPSHOT, fresh: true }); draw() } else look()
 </script>
 </body>
 </html>
