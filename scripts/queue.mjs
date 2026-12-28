@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { inTurn, tickets as podTickets } from './pod_queue.mjs'
 import { askPods, boot, pastSince, podsNow } from './queue_pods.mjs'
-import { LOGS, WHO, readLog } from './turn.mjs'
+import { LOGS, WHO, alive, readLog } from './turn.mjs'
 
 const run = promisify(execFile)
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -35,7 +35,13 @@ const DIR = process.env.SPACE_TURN_DIR ?? os.tmpdir()
 const LATEST = 7
 // Latest turns that say how long a job past its usual length is still likely to run
 const LONGER = 60
-const PROCESSES_MS = 5000
+// The list of processes and git's of worktrees are programs started for it, beside jobs being measured: read again only
+// when a job's process is not in the list or the list is this old, and after a failure no sooner than so
+const PROCESSES_MS = 60000
+const CHECKOUTS_MS = 30000
+const AGAIN_MS = 15000
+// Pages that ask within this time get one look
+const LOOK_MS = 900
 const NAMES_FILE = path.join(LOGS, 'names.json')
 const NAMES_KEPT_MS = 7 * 24 * 3600 * 1000
 
@@ -45,16 +51,16 @@ const firstLine = text => text.split('\n')[0]
 
 let processes = new Map()
 let processesAt = 0
-// Pids looked for and not found: a ticket a killed job left would else ask for a new list at every look
 let missing = new Set()
 let reading = null
-// One list at a time, whoever asks: it takes seconds, beside jobs being measured
+// The list with the live processes `pids` in it. One read at a time, whoever asks; one that fails leaves the last list
 async function freshProcesses (pids) {
-  if (reading || Date.now() - processesAt > PROCESSES_MS || pids.some(pid => !processes.has(pid) && !missing.has(pid))) {
-    reading ??= readProcesses().finally(() => { reading = null })
-    await reading
-    missing = new Set(pids.filter(pid => !processes.has(pid)))
-  }
+  const old = Date.now() - processesAt
+  const unknown = pids.filter(pid => !processes.has(pid))
+  if (!reading && (pids.length === 0 || (unknown.length === 0 && old < PROCESSES_MS) || (unknown.length > 0 && unknown.every(pid => missing.has(pid)) && old < AGAIN_MS))) return
+  reading ??= readProcesses().catch(() => { processesAt = Date.now() }).finally(() => { reading = null })
+  await reading
+  missing = new Set(pids.filter(pid => !processes.has(pid)))
 }
 async function readProcesses () {
   if (process.platform === 'win32') {
@@ -88,15 +94,20 @@ const slashes = text => text.replaceAll('\\\\', '/').replaceAll('\\', '/').repla
 let checkouts = []
 let checkoutsAt = 0
 let main = null
+let readingCheckouts = null
+// Waited for once: from then on the last list serves while git is asked
 function readCheckouts () {
-  if (Date.now() - checkoutsAt < 30000) return
-  checkoutsAt = Date.now()
-  const told = execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: here, encoding: 'utf8', windowsHide: true, timeout: 20000 })
-  checkouts = [...told.matchAll(/^worktree (.*)$/gm)].map(([, folder]) => ({ path: folder.trim() }))
-  holding.clear()
-  // git names the main one first
-  main = checkouts[0]
-  checkouts.sort((a, b) => b.path.length - a.path.length)
+  if (Date.now() - checkoutsAt > CHECKOUTS_MS) {
+    checkoutsAt = Date.now()
+    readingCheckouts = run('git', ['worktree', 'list', '--porcelain'], { cwd: here, windowsHide: true, timeout: 20000 }).then(({ stdout }) => {
+      checkouts = [...stdout.matchAll(/^worktree (.*)$/gm)].map(([, folder]) => ({ path: folder.trim() }))
+      holding.clear()
+      // git names the main one first
+      main = checkouts[0]
+      checkouts.sort((a, b) => b.path.length - a.path.length)
+    }).catch(() => { checkoutsAt = Date.now() - CHECKOUTS_MS + AGAIN_MS })
+  }
+  return main ? null : readingCheckouts
 }
 // The main checkout's path begins every other's, so a match must end where the name in the text does
 function checkoutIn (text) {
@@ -130,7 +141,7 @@ function readSessions () {
     for (const file of files) {
       try {
         const { pid, sessionId, name, cwd } = JSON.parse(fs.readFileSync(path.join(folder, file), 'utf8'))
-        if (!name || !processes.has(pid)) continue
+        if (!name || !alive(pid)) continue
         sessions.set(pid, { id: sessionId, name })
         keep('sessions', sessionId, name)
         claim(claims, checkouts.find(one => slashes(one.path) === slashes(cwd ?? '')), name)
@@ -143,7 +154,8 @@ function readSessions () {
 const claim = (claims, checkout, name) => { const key = keyOf(checkout?.path); if (key) claims.set(key, (claims.get(key) ?? new Set()).add(name)) }
 
 // Names seen: a turn of the past names its session and checkout, or the checkout alone
-const kept = (() => { try { return { sessions: {}, checkouts: {}, ...JSON.parse(fs.readFileSync(NAMES_FILE, 'utf8')) } } catch { return { sessions: {}, checkouts: {} } } })()
+const keptThere = () => { try { return { sessions: {}, checkouts: {}, ...JSON.parse(fs.readFileSync(NAMES_FILE, 'utf8')) } } catch { return { sessions: {}, checkouts: {} } } }
+const kept = keptThere()
 let keptChanged = false
 function keep (kind, key, name) {
   if (!key || (kept[kind][key]?.name === name && Date.now() - kept[kind][key].at < 3600 * 1000)) return
@@ -152,17 +164,25 @@ function keep (kind, key, name) {
 }
 function saveKept () {
   if (!keptChanged) return
-  keptChanged = false
-  for (const names of [kept.sessions, kept.checkouts]) {
-    for (const [key, { at }] of Object.entries(names)) if (Date.now() - at > NAMES_KEPT_MS) delete names[key]
+  // Another server or a `print` keeps names there too: the later of each stays
+  const there = keptThere()
+  for (const kind of ['sessions', 'checkouts']) {
+    for (const [key, one] of Object.entries(there[kind])) if (!(kept[kind][key]?.at >= one.at)) kept[kind][key] = one
+    for (const [key, { at }] of Object.entries(kept[kind])) if (Date.now() - at > NAMES_KEPT_MS) delete kept[kind][key]
   }
+  const passing = `${NAMES_FILE}.${process.pid}`
   try {
     fs.mkdirSync(LOGS, { recursive: true })
-    fs.writeFileSync(NAMES_FILE, JSON.stringify(kept, null, 1))
-  } catch { /* unsaved, a name is learnt again from its next job */ }
+    fs.writeFileSync(passing, JSON.stringify(kept, null, 1))
+    fs.renameSync(passing, NAMES_FILE)
+    keptChanged = false
+  } catch {
+    // Read by another at this moment: saved at the next look
+    fs.rmSync(passing, { force: true })
+  }
 }
-// The main checkout is every thread's, so it names none
-const keyOf = folder => { const flat = slashes(folder ?? ''); return flat && flat !== slashes(main?.path ?? '') ? flat : null }
+// The main checkout is every thread's, so it names none, and until git has told which it is, no checkout does
+const keyOf = folder => { if (!main) return null; const flat = slashes(folder ?? ''); return flat && flat !== slashes(main.path) ? flat : null }
 // A turn that names its session is that session's; its checkout may be another's by now
 const threadOf = (session, folder) => (session ? kept.sessions[session] : kept.checkouts[keyOf(folder)])?.name ?? null
 
@@ -232,25 +252,47 @@ const onPod = (session, folder, words) => {
   return { thread: threadOf(session, folder), job: job === named('') ? named(line) : job }
 }
 
-const files = [fileURLToPath(import.meta.url), path.join(here, 'queue_page.html'), path.join(here, 'turn.mjs'), path.join(here, 'pod_queue.mjs'), path.join(here, 'queue_pods.mjs')]
+const files = [fileURLToPath(import.meta.url), path.join(here, 'queue_page.html'), path.join(here, 'turn.mjs'), path.join(here, 'pod_queue.mjs'), path.join(here, 'queue_pods.mjs'), path.join(here, 'pod_yes.mjs')]
 const changed = file => { try { return fs.statSync(file).mtimeMs } catch { return 0 } }
+
+// A checkout one thread alone works in is that thread's
+const keepClaims = claims => {
+  for (const [key, names] of claims) if (names.size === 1) keep('checkouts', key, [...names][0])
+  saveKept()
+}
 
 // `whole` waits for the pods' answers; a page that asks each second gets them at a later look. `after` is what the page has
 // of the past already, as this said it: only what ended since is told
+let shared = { at: 0, look: null }
 export async function state ({ whole = false, after = '' } = {}) {
-  readCheckouts()
+  if (whole || Date.now() - shared.at > LOOK_MS) {
+    const mine = { at: Infinity, look: lookNow(whole) }
+    // Counted from its end, and one that failed serves nobody
+    mine.look.then(() => { mine.at = Date.now() }, () => { mine.at = 0 })
+    shared = mine
+  }
+  const told = await shared.look
+  const [from, seq] = after.split('-')
+  const past = pastSince(told.now, from === boot ? Number(seq) || 0 : 0, onPod, one => ({ thread: threadOf(one.session, one.checkout), job: named(one.what) }))
+  return { ...told, seq: past.seq, fresh: from !== boot, past: past.past }
+}
+async function lookNow (whole) {
+  await readCheckouts()
   const asked = askPods()
   if (whole) await asked
-  const ask = () => ({
-    holder: read(path.join(DIR, 'space-chrome-turn')),
-    tickets: list('space-chrome-queue').map(name => {
+  // The tickets first: one that takes the turn between the two reads stands in both, and is the holder's
+  const ask = () => {
+    const tickets = list('space-chrome-queue').map(name => {
       const [asked, pid] = name.split('-')
       return { pid: +pid, asked: +asked, what: firstLine(read(path.join(DIR, 'space-chrome-queue', name)) ?? '') }
     }).filter(one => one.what !== '')
-  })
-  const before = ask()
-  await freshProcesses([...before.tickets.map(one => one.pid), ...(before.holder ? [parseInt(before.holder)] : [])])
-  // The list took seconds: the moment is read from here on, all at once
+    const holder = read(path.join(DIR, 'space-chrome-turn'))
+    return { holder, tickets: tickets.filter(one => one.pid !== parseInt(holder ?? '')) }
+  }
+  const pidsOf = ({ holder, tickets }) => [...tickets.map(one => one.pid), ...(holder ? [parseInt(holder)] : [])].filter(alive)
+  await freshProcesses(pidsOf(ask()))
+  // The list may have taken seconds: the moment is read from here on, all at once. A job that came meanwhile is told of
+  // without its thread, which the next look knows
   const now = Date.now()
   const { holder, tickets } = ask()
   const claims = readSessions()
@@ -282,7 +324,7 @@ export async function state ({ whole = false, after = '' } = {}) {
   }
 
   let running = null
-  if (holder && processes.has(parseInt(holder))) {
+  if (holder && alive(parseInt(holder))) {
     const [pid, ...words] = firstLine(holder).split(' ')
     // The turn's file is made as the turn is taken; its beat moves the file's other times. NTFS tunneling gives a file
     // made seconds after one of its name went that one's birth time, so the turn began no earlier than the last was
@@ -299,24 +341,24 @@ export async function state ({ whole = false, after = '' } = {}) {
     // nothing says when it ends
     const over = runs > usual(key)
     const left = over ? median((lengths[key] ?? all).slice(-LONGER).filter(length => length > runs).map(length => length - runs)) : usual(key) - runs
-    running = { id: `turn ${pid}`, machine: null, doing: 'draws', thread, job, since, left, usual: usual(key), over: over && runs > 1.5 * usual(key) && runs - usual(key) > 60 }
+    running = { id: `${pid} turn`, machine: null, doing: 'draws', thread, job, since, left, usual: usual(key), over: over && runs > 1.5 * usual(key) && runs - usual(key) > 60 }
   }
-  let starts = running?.left ?? 0
-  const queue = tickets.filter(one => processes.has(one.pid)).map(one => {
+  // Behind one whose end nothing tells, no start is told
+  let starts = running ? running.left : 0
+  const queue = tickets.filter(one => alive(one.pid)).map(one => {
     const { thread, job, key } = seen(one.pid, one.what)
     const takes = usual(key)
-    starts += takes
-    return { id: `ticket ${one.pid}`, machine: null, thread, job, asked: one.asked, starts: starts - takes, takes }
+    const mine = { id: `ticket ${one.pid}`, machine: null, thread, job, asked: one.asked, starts, takes }
+    if (starts !== null) starts += takes
+    return mine
   })
-  for (const [key, names] of claims) if (names.size === 1) keep('checkouts', key, [...names][0])
-  const { machines, running: onPods } = podsNow(now, onPod)
+  keepClaims(claims)
+  const { machines, running: onPods, unfetched } = podsNow(now, onPod)
   // Next in the line for a shared pod is not who asked first (inTurn)
-  const line = inTurn(podTickets()).map(one => ({ id: `pod ticket ${one.pid}`, machine: 'shared', asked: one.asked, ...onPod(one.session, one.top, one.line) }))
-  const [from, seq] = after.split('-')
-  const past = pastSince(now, from === boot ? Number(seq) || 0 : 0, onPod, one => ({ thread: threadOf(one.session, one.checkout), job: named(one.what) }))
-  saveKept()
+  const waiting = podTickets()
+  const line = (waiting.length ? inTurn(waiting) : []).map(one => ({ id: `pod ticket ${one.pid}`, machine: 'shared', asked: one.asked, ...onPod(one.session, one.top, one.line) }))
   looked = now
-  return { now, page: changed(files[1]), boot, seq: past.seq, fresh: from !== boot, machines, running: [...running ? [running] : [], ...onPods], queue: [...queue, ...line], past: past.past }
+  return { now, page: changed(files[1]), boot, machines, running: [...running ? [running] : [], ...onPods], unfetched, queue: [...queue, ...line] }
 }
 
 const page = shot => fs.readFileSync(files[1], 'utf8').replace('/*SNAPSHOT*/null', () => shot ? JSON.stringify(shot).replaceAll('<', '\\u003c') : 'null')
@@ -336,7 +378,7 @@ function print ({ now, machines, running, queue }) {
     console.log(`Под ${pod.name} (${pod.card ?? 'карта ещё не выбрана'}): ${POD[pod.state]}${pod.shared && pod.places ? `, занято мест ${running.filter(one => one.machine === pod.name).length} из ${pod.places}` : ''}`)
     at(pod.name)
   }
-  queue.forEach(one => console.log(`Ждёт ${one.machine === null ? 'карту компьютера' : 'места на поде'}: ${line(one)}; ${minutes((now - one.asked) / 1000)}${one.starts === undefined ? '' : `, начнётся через ${minutes(one.starts)}`}`))
+  queue.forEach(one => console.log(`Ждёт ${one.machine === null ? 'карту компьютера' : 'места на поде'}: ${line(one)}; ${minutes((now - one.asked) / 1000)}${one.starts === undefined ? '' : one.starts === null ? ', когда начнётся, неизвестно' : `, начнётся через ${minutes(one.starts)}`}`))
 }
 
 function serve (port) {
@@ -370,9 +412,15 @@ function serve (port) {
   })
   server.listen(port, '127.0.0.1', () => console.log(`http://127.0.0.1:${port}`))
 
+  // A thread that starts and ends while nobody looks has a name all the same
+  setInterval(async () => {
+    await readCheckouts()
+    keepClaims(readSessions())
+  }, 60000)
+
   // A changed script (a landing, an edit) must stand through two looks, so no half of it is still to come, and print
   // the queue before it takes this one's place
-  const stamp = () => [files[0], files[2], files[3], files[4]].map(changed).join(' ')
+  const stamp = () => files.filter((_, index) => index !== 1).map(changed).join(' ')
   let tried = stamp()
   let seen = tried
   setInterval(async () => {

@@ -44,8 +44,10 @@ Write the pieces down, each with the files it changes, the check that says it is
   on two scenes, a chain with few rounds; the full size for the guess that is left.
 - One computation over a range (a grid, seeds, a sweep of a knob) needs no delegates: cut the range, start each part
   yourself with `run --pod <pod>`, one a pod, side by side in one call.
-- A pod carries up to three pieces: they compute side by side and take turns at its card. A piece that runs every law
-  over and over has a pod to itself.
+- A pod carries up to three pieces: they compute side by side and take turns at its card. Where the number of
+  pods is yours to propose, give each its three before you plan another; where the operator gave it, spread the pieces
+  evenly over theirs: an agent writes between its commands, and a pod of one or two pieces stands idle over a third of
+  the time paid for. A piece that runs every law over and over has a pod to itself.
 - With no shared pod up, add a pod named `landing` to the plan: `land.mjs` runs a landing's checks on it, else on a
   shared pod, never on a piece's own, and raises it again by its yes.
 - The number of pods is the operator's; when they gave none, propose one in step 2. Where the task falls into fewer
@@ -59,8 +61,8 @@ One `up` raises one kind of machine with one `--idle`, so a mixed plan is an `up
 `up` of its own beside the pieces', their budgets adding up to the yes:
 `--encoder` for a film, with `--card <model>` where several pods share a stretch without cuts, `--cpus 14` for laws and builds or for several pieces, `--card 3070` for a bench.
 `withsecret RUN_POD -- node scripts/pod.mjs up <pod> <pod> ... --hours <h> --rate <$/h, 1 at most> --budget <$ for all>
---dry` prints the balance and the cards in stock and rents nothing. Show the operator one table (piece, pod, what it
-computes there) and below it the hours, the dearest $/h, the dollars all pods together may cost at most, and what they
+--dry` prints the balance and the cards in stock and rents nothing. Every `withsecret` command goes through the Bash
+tool: PowerShell finds no `withsecret`. Show the operator one table (piece, pod, what it computes there) and below it the hours, the dearest $/h, the dollars all pods together may cost at most, and what they
 will likely cost at the cheapest cards in stock, their idle minutes (`--idle`) among them. A pod is sure of its hours only when the dollars are pods × hours × the
 dearest $/h; with less, say how long one lasts at that rate. Ask with `AskUserQuestion`: that plan, a smaller one, none.
 
@@ -71,7 +73,7 @@ on none, the computing waits.
 
 Write the briefs of step 4 first, since a pod costs the same while nothing runs on it. Then the same commands without
 `--dry`, in the background, with `--idle 20` for a piece's pod, which stands while its delegate reads and writes;
-`landing` keeps the default five, by its own `up`. Name a pod after its piece (lowercase, digits, dashes); a name `up` calls up already is
+`landing` keeps the default five, by its own `up`. Name a pod after the first of its pieces (lowercase, digits, dashes); a name `up` calls up already is
 another agent's, so take another. The names `shared`, `shared-2`, ... are for a pod the operator wants for every thread
 (`docs/checks.md`, "The shared pods"). `up` exits 3 when a pod got no card: that piece shares a pod that is up, or waits.
 
@@ -83,9 +85,11 @@ a pod that is up, whose last moment its output tells, or waits for one.
 A task the operator wants in a thread of its own moves there first (`t3_thread_launch`): T3 ties a delegate for good to
 the thread that started it.
 
-One delegate a piece, all started in one message, each in a worktree of its own (`delegate_task` with `isolation:
+One delegate a piece, all started in one message once `up` has told each pod's last moment, which goes into its brief (pods
+of one yes end apart: the dearer card spends its share sooner), each in a worktree of its own (`delegate_task` with `isolation:
 "worktree"`; without T3 the Agent tool with `isolation: "worktree"`, whose branch may start behind master). The brief;
-for a piece with no pod of its own the paragraph `Your pod is` becomes `Your commands go to the shared pods:
+pieces that share a pod you raised each get its name in `Your pod is`; for a piece planned on none of them that
+paragraph becomes `Your commands go to the shared pods:
 docs/checks.md, "The shared pods".`, and the others stay:
 
 ```

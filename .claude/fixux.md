@@ -61,5 +61,8 @@ see whether the tasks move, what the pods cost and whether one stands for nothin
 - 28.12.2026: "is my task at work" on a page led by this computer's card, which computes nothing now, and a pod that had
   ended shown as "не отвечает" for hours, 3 decisions → 1, read in the first line. What a night cost and how much of it the
   pods stood idle, not told at all → one line. A task's commands over all its pods, not told → 1 press.
+- 28.12.2026, a second pass by four reviewers and one who tried to break it: "is it stuck" and "is a pod burning money" were
+  answered by reading five lines or not at all → a red line for a pod that does not answer, the pods idle over five
+  minutes named with their dollars. A row keeps its two lines whatever its commands do.
 - Next: a delegate's row under the task that sent it: a night has fifteen of them, and the operator knows one.
 - Decided: «сделай с нуля новый UI/UX» (28.12.2026).
