@@ -118,7 +118,6 @@ function IdlePanel ({ id, period }: { id: string, period: Period }) {
     <Panel>
       <Strips id={id} all={period.jobs} lines={lines.map(one => ({ ...one, name: placeOf(one.name), words: long(one.ms), idle: dollars(one.idle), cost: dollars(one.cost) }))} from={period.from} to={period.to} />
       <Commands id={id} all={period.jobs} whose={null} day={period.to - 1} cut />
-      {period.unknown! >= 0.01 && <p className="text-muted-foreground">Ещё {dollars(period.unknown!)} Runpod списал за время, о котором нет записи: поды были включены, но что они делали, неизвестно.</p>}
     </Panel>
   )
 }
@@ -134,7 +133,7 @@ function Whole ({ day, period }: { day: string, period: Period }) {
   const places = [...world.podsOf(period).map(one => ({ name: placeOf(one.name), lives: one.lives, jobs: one.jobs, words: dollars(one.cost) })), ...world.placesOf(period.jobs, period).filter(one => one.machine === null).map(one => ({ name: placeOf(null), lives: [], jobs: one.jobs, words: dollars(0) }))]
   const lanes = useSome(`lanes ${day}`, places, 8, ['место', 'места', 'мест'])
   if (!all.length) return <p className="px-2 py-2 text-muted-foreground">{day === world.today ? 'Пока ни одной команды' : 'В этот день никто не считал'}</p>
-  const [longest, dearest] = [Math.max(...all.map(one => one.ms), 1), Math.max(told.idle, ...all.map(one => one.cost), 0.01)]
+  const [longest, dearest] = [Math.max(...all.map(one => one.ms), 1), Math.max(told.idle, told.unknown ?? 0, ...all.map(one => one.cost), 0.01)]
   // From when the first pod stood or command ran: an empty morning is no part of the picture
   const begins = Math.max(period.from, Math.min(...places.flatMap(one => [...one.lives, ...one.jobs]).map(one => one.from)))
   const [strips, idle, wrong] = [`${day} strips`, `${day} · pods`, `${day} · broken`]
@@ -151,6 +150,7 @@ function Whole ({ day, period }: { day: string, period: Period }) {
         {some.map(one => <TaskRow key={one.group.name} id={`${day} ${one.group.name}`} group={one.group} period={period} share={one.ms / longest} cost={told.cost > 0 ? one.cost / dearest : undefined} fill={colours.get(one.group.name)?.[1] ?? 'bg-task-rest'} />)}
         {more && <li className="px-2 py-1">{more}</li>}
         {told.cost > 0 && <Row id={idle} name={<span className="flex items-center gap-2 font-normal"><span className="flex w-2.5 justify-center"><Dot tone="note" /></span>Простой подов</span>} cells={<Figures ms={null} price={dollars(told.idle)} cost={told.idle / dearest} fill="bg-idle" />}>{() => <IdlePanel id={idle} period={period} />}</Row>}
+        {told.unknown! >= 0.01 && <Row id={`${day} · unknown`} name={<span className="flex items-center gap-2 font-normal"><span className="flex w-2.5 justify-center"><Dot tone="quiet" /></span>Без записей</span>} cells={<Figures ms={null} price={dollars(told.unknown!)} cost={told.unknown! / dearest} fill="bg-task-rest" />}>{() => <Panel><p className="text-muted-foreground">Runpod списал эти деньги за включённые поды, но что они тогда делали, не записано.</p></Panel>}</Row>}
         {all.length > 1 && broken > 0 && <Row id={wrong} name={<span className="flex items-center gap-2 font-normal"><span className="flex w-2.5 justify-center"><Dot tone="error" /></span>Команды с ошибкой</span>} cells={<span className="tabular-nums text-foreground">{broken}<span className="sr-only"> всего</span></span>}>{() => <Panel><Broken id={wrong} all={period.jobs} day={period.to - 1} /></Panel>}</Row>}
       </ul>
     </>

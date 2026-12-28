@@ -27,8 +27,8 @@ export interface Machine {
   since: number
 }
 export interface Agent { ours: boolean, status: string, since: number, wrote: number | null }
-// `ms`: how long its pods and this machine's card computed, `own` the card's part; `idle`: what the pods' waiting cost, with
-// `unknown`, what Runpod took for a time nobody wrote down
+// `ms`: how long its pods and this machine's card computed, `own` the card's part; `idle`: what the pods' waiting cost,
+// `unknown`: what Runpod took for a time nobody wrote down, work or not
 export interface PastDay { day: string, tasks: [string | null, number][], cost: number, ms: number, own: number, idle: number, unknown?: number }
 export interface WholeDay { jobs: Job[], lives: Life[] }
 export interface State {
@@ -343,7 +343,7 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
     const groups = groupsOf(tasksOf(period))
     const cost = cents(pods.reduce((sum, one) => sum + one.cost, period.unknown ?? 0))
     const lasts = (those: Place[]) => those.reduce((sum, one) => sum + one.ms, 0)
-    return { ms: lasts(places), own: lasts(places.filter(one => one.machine === null)), cost, idle: Math.max(0, cents(cost - groups.reduce((sum, one) => sum + costOf(one, period), 0))), tasks: groups.length, pods: pods.length }
+    return { ms: lasts(places), own: lasts(places.filter(one => one.machine === null)), cost, unknown: period.unknown ?? 0, idle: Math.max(0, cents(cost - (period.unknown ?? 0) - groups.reduce((sum, one) => sum + costOf(one, period), 0))), tasks: groups.length, pods: pods.length }
   }
   // Hour by hour, what the pods' work and their waiting cost
   function hoursOf (period: Period) {
@@ -480,8 +480,8 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
   }
 
   // This machine's own graphics card: a place among the pods that costs nothing and never ends
-  function tellCard (): { tone: 'now' | 'off', text: string } {
-    return state.running.some(one => one.machine === null) ? { tone: 'now', text: 'считает' } : { tone: 'off', text: 'свободен' }
+  function tellCard (): { tone: 'own' | 'off', text: string } {
+    return state.running.some(one => one.machine === null) ? { tone: 'own', text: 'считает' } : { tone: 'off', text: 'свободен' }
   }
 
   // Those that need the reader first, then by name, so that a row stays where it was
@@ -517,11 +517,19 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
   const silentPods = paid.filter(one => one.state === 'silent')
   // Without money Runpod turns every pod off, whatever it computes
   function moneyNeed (): Need | null {
-    const rate = paid.reduce((sum, one) => sum + one.rate, 0)
-    if (typeof state.balance !== 'number' || !rate) return null
-    const left = Math.max(0, state.balance) / rate * HOUR
-    if (left > MONEY_MS || paid.reduce((sum, one) => sum + Math.max(0, one.until - now) / HOUR * one.rate, 0) <= state.balance) return null
-    return { bad: left < HOUR, ask: 'Пополнить счёт', to: BILLING, soon: now + left, head: left < MIN ? 'Деньги на счету Runpod кончились' : `Денег на счету Runpod хватит на ${long(left)}`, note: `${dollars(cents(state.balance))}, потом поды выключатся` }
+    if (typeof state.balance !== 'number') return null
+    // The pods go out one after another, and the money lasts the longer for it
+    let [money, at, left] = [Math.max(0, state.balance), now, Infinity]
+    const ends = paid.map(one => ({ rate: one.rate, to: Math.max(now, Math.min(one.until, one.idle?.ends ?? Infinity)) })).sort((a, b) => a.to - b.to)
+    for (const [index, { to }] of ends.entries()) {
+      const rate = ends.slice(index).reduce((sum, one) => sum + one.rate, 0)
+      const spent = rate * (to - at) / HOUR
+      if (spent >= money && rate) { left = at + money / rate * HOUR - now; break }
+      money -= spent
+      at = to
+    }
+    if (left > MONEY_MS) return null
+    return { bad: left < HOUR, ask: 'Пополнить баланс', to: BILLING, soon: now + left, head: left < MIN ? 'Деньги на Runpod кончились' : `Денег на Runpod хватит на ${long(left)}`, note: `на балансе ${dollars(cents(state.balance))}, потом поды выключатся` }
   }
   const money = moneyNeed()
   const asked: { need: Need, name: string | null }[] = [

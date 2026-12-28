@@ -36,7 +36,7 @@ export function unknownToday (now) {
 }
 
 // Of every day that is over: whose commands ran and when the last ended, how long its pods and this machine's card computed
-// (`ms`, the card's part of it `own`), what the pods cost and how much of that they waited (`idle`), with what no pod is known for (`unknown`). It changes with
+// (`ms`, the card's part of it `own`), what the pods cost and how much of that they waited (`idle`), and what no pod is known for (`unknown`). It changes with
 // the day, with the bill, and as threads get their names (`named`)
 let index = { version: null, days: [] }
 export function daysNow (now, threadOf, named) {
@@ -71,7 +71,7 @@ export function daysNow (now, threadOf, named) {
       const unknown = unknownOf(one.day, stood)
       const cost = ([...pods.values()].reduce((sum, cost) => sum + Math.round(cost * 100), 0) + Math.round(unknown * 100)) / 100
       const busy = stood.reduce((sum, life) => sum + covered((spans.get(life.name) ?? []).map(([from, to]) => [Math.max(from, life.from), Math.min(to, life.to)]).filter(([from, to]) => to > from)) / 3600e3 * life.rate, 0)
-      return { ...one, tasks: [...one.tasks], ms: [...spans.values()].reduce((sum, those) => sum + covered(those), 0), own: covered(spans.get('') ?? []), cost, unknown, idle: Math.max(0, cost - busy) }
+      return { ...one, tasks: [...one.tasks], ms: [...spans.values()].reduce((sum, those) => sum + covered(those), 0), own: covered(spans.get('') ?? []), cost, unknown, idle: Math.max(0, cost - unknown - busy) }
     }) }
   return index
 }

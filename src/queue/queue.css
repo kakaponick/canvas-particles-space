@@ -85,15 +85,16 @@
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
   /* The page's own colours, each with one meaning wherever it stands: a pod's work, the same at this moment, a pod's waiting
-     that is paid for, the work of this computer. Red, `destructive`, asks for the reader */
-  --busy: #338ced;
-  --now: #84b9f3;
-  --idle: #e0ac10;
-  --own: #00a888;
+     that is paid for, the work of this computer. Red, `destructive`, asks for the reader. They are those of the machine's queue
+     (`q page`), which shows the same pods */
+  --busy: #12a594;
+  --now: #6fded0;
+  --idle: #ffb224;
+  --own: #0072f5;
   /* The three greatest tasks of a day, on its timeline and in its list, and the rest. The seven hues over and under this line
      are told from one another with any red or green blindness and in full colour (the dataviz skill's validator, all pairs
-     on --card: 8.1 and 16.3 at the least); no task is near red, which would read as a failure */
-  --task-1: #338ced;
+     on --card: 8.3 and 17.2 at the least); no task is near red, which would read as a failure */
+  --task-1: #12a594;
   --task-2: #b79cf7;
   --task-3: #c44fc0;
   --task-rest: #737373;

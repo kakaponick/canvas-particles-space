@@ -93,7 +93,7 @@ see whether the tasks move, what the pods cost and whether one stands for nothin
   then the days as columns and the one chosen under them (`days.tsx`: its figures, its pods on a timeline, its tasks as a list
   that is the timeline's key). With the pods off, one cell says so in place of two zeros and the table goes. In the
   morning the figures and the day are the night's.
-- Its colours, each of one meaning (`queue.css`): blue a pod's work, yellow a pod's waiting that is paid for, green this
+- Its colours, each of one meaning (`queue.css`): teal a pod's work, yellow a pod's waiting that is paid for, blue this
   computer, red what needs the operator or failed; on a day's timeline the three greatest tasks have hues of their own,
   none near red. A new hue is checked against all of them by the validator of the `dataviz` skill. A dot of a state has its
   word beside it.
@@ -103,9 +103,12 @@ see whether the tasks move, what the pods cost and whether one stands for nothin
   names it, a time of another day its day. A count is of the lines it opens, or the line says how many times. An opened row
   sticks while none within it is open. What is cut short is whole in the opened row or under the pointer.
 - Its money is Runpod's bill, which the machine's queue (`q`) holds and `scripts/queue_bill.mjs` asks it for: a pod that is over
-  costs what was billed, one that stands its price by the hour, and what was billed with no pod known for it counts as waiting. The
+  costs what was billed, one that stands its price by the hour, and what was billed with no pod known for it is a row of its own, «Без записей». The
   account's balance stands under the day's sum; it is asked to be filled up once it ends within 3 hours and before the pods do, in
   red within one.
+- The machine's queue (`q page`, 4788) shows the same pods, so colours, words and the money's threshold are one for both (28.12.2026,
+  «скоординируй свою работу»): teal a pod's work, blue this computer's, yellow a pod's waiting, grey what nothing tells of; that
+  page is of the whole machine and all projects, this one of this project's agents and days. Nothing here moves for ever.
 - Its address holds the day chosen (`day`, Back returns to the one before), the order of its tasks (`order`) and what is looked for
   (`find`), by `useAddress` in `live.ts`; what is opened stays with the tab. A figure that is not known is «—». A row of a table is one
   button, so each figure carries its column's name for who hears the page (`Figure`, `head`).

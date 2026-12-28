@@ -14,6 +14,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
 // ---- The figures over all ----
 
+// The page of the machine's queue, whose the balance is: it is known only while that one answers
+const SPENDING = 'http://127.0.0.1:4788/#/spending'
+
 // One figure: what it is, its value, what to read it beside, and the same drawn at the foot of its cell
 function Cell ({ label, mark, value, unit, words, wide = false, children }: { label: string, mark?: Tone, value: string, unit?: string, words: ReactNode, wide?: boolean, children?: ReactNode }) {
   return (
@@ -78,7 +81,7 @@ export function Figures ({ head }: { head: string }) {
             </Cell>
           </>
         ) : <Cell wide label="Сейчас" value={card ? 'Считает ваш компьютер' : 'Поды выключены'} words={card ? <>{world.jobAt(null)}<br />поды выключены, деньги не тратятся</> : <>{off || 'больше суток'}, деньги не тратятся<br />{own}</>} />}
-        <Cell label={night ? 'Потрачено за ночь' : 'Потрачено сегодня'} value={dollars(spent.cost)} words={<>{night ? `с полуночи ${dollars(world.tellDay(today).cost)}` : `вчера ${dollars(before?.cost ?? 0)}`}{typeof balance === 'number' && <><br />на счету {dollars(cents(balance))}</>}</>}>{spent.cost > 0 && <Hours period={period} slots={night ? 10 : 24} />}</Cell>
+        <Cell label={night ? 'Потрачено за ночь' : 'Потрачено сегодня'} value={dollars(spent.cost)} words={<>{night ? `с полуночи ${dollars(world.tellDay(today).cost)}` : `вчера ${dollars(before?.cost ?? 0)}`}{typeof balance === 'number' && <><br /><a href={SPENDING} target="_blank" rel="noreferrer" title="Все расходы на поды" className="rounded-sm underline decoration-foreground/25 underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">баланс {dollars(cents(balance))}</a></>}</>}>{spent.cost > 0 && <Hours period={period} slots={night ? 10 : 24} />}</Cell>
         <Cell mark="note" label={night ? 'Простой за ночь' : 'Простой сегодня'} value={spent.cost > 0 ? idleShare(spent) : dollars(0)} words={[spent.cost > 0 && dollars(spent.idle), !night && before && before.cost > 0 && `вчера ${idleShare(before)}`].filter(Boolean).join(', ')}>{spent.cost > 0 && <Meter className="h-2" parts={[{ share: spent.idle / spent.cost, fill: 'bg-idle' }]} />}</Cell>
       </dl>
     </Card>
