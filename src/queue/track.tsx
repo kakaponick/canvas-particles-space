@@ -1,12 +1,15 @@
 import { Fragment, type KeyboardEvent, type ReactNode, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { type Job, type Landed, type Life, type Span, type Work, briefly, brokenOf, count, dollars, hhmm, lengthOf, long, lower, nameOf, placeOf, quoted } from './facts'
+import { type Job, type Landed, SERVICE, type Life, type Span, type Work, briefly, brokenOf, count, dollars, hhmm, lengthOf, long, lower, nameOf, placeOf, quoted } from './facts'
 import { Dot } from './dot'
 import { usePage } from './live'
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
+import { ChartTooltipContent } from './ui/chart'
+import { Tooltip, TooltipTrigger } from './ui/tooltip'
 
 // A pointer this near a block, pixels, means it: many are a line wide
 const NEAR = 4
+// An edit is on master a moment after its last check
+const LANDING_MS = 60e3
 // The height of a block, under the dot of a failure
 const HIGH = 10
 // `share`: how much of a block computed, where pauses too short to draw are in it
@@ -70,11 +73,12 @@ function About ({ pick, segment, jobs, others, all, landed, lives, name }: { pic
   const before = there.filter(one => one.to !== null && one.to <= segment.from + 1000).reduce<Job | null>((a, b) => a && a.to! > b.to! ? a : b, null)
   const first = before ? null : there.reduce<Job | null>((a, b) => a && a.from <= b.from ? a : b, null)
   const near = before ?? first
-  // What those who computed here landed meanwhile, else what they landed next, with no command of theirs between
+  // What those who computed here landed meanwhile; a task that computed here itself does so for its helpers' edits too. Else
+  // what they landed next, with no command of theirs between, unless they only made the pod ready
   const mine = new Set(its.map(nameOf))
-  const edits = landed.filter(one => one.title && mine.has(nameOf(one)) && one.at >= segment.from).sort((a, b) => a.at - b.at)
-  const during = edits.filter(one => one.at <= segment.to)
-  const next = during.length ? undefined : edits[0] as Landed | undefined
+  const edits = landed.filter(one => one.title && one.at >= segment.from && (mine.has(nameOf(one)) || mine.has(world.rootOf(nameOf(one))))).sort((a, b) => a.at - b.at)
+  const during = edits.filter(one => one.at <= segment.to + LANDING_MS)
+  const next = during.length || works.every(one => one.kind === SERVICE) ? undefined : edits.find(one => mine.has(nameOf(one)))
   const edit = during.length === 1 ? during[0] : next && !all.some(one => mine.has(nameOf(one)) && one.from > segment.to && one.from < next.at) ? next : null
   const shown = (ms: number) => ms >= Math.min(30e3, lasts / 20)
   return (
@@ -96,7 +100,7 @@ function About ({ pick, segment, jobs, others, all, landed, lives, name }: { pic
       {shared && <p className="border-t pt-2 text-muted-foreground">{works.slice(0, 3).map((one, at) => `${at ? lower(one.kind) : one.kind} ${long(one.ms)}`).join(', ')}{works.length > 3 && ` и ещё ${count(works.length - 3, 'вид', 'вида', 'видов')}`}</p>}
       {(during.length > 0 || edit || broken.length > 0) && (
         <div className="border-t pt-2">
-          {during.length > 1 && <p>{count(during.length, 'правка', 'правки', 'правок')} за это время</p>}
+          {during.length > 1 && <p>{count(during.length, 'правка', 'правки', 'правок')} за это время<span className="tabular-nums text-muted-foreground">: {during.slice(-5).map(one => hhmm(one.at)).join(', ')}{during.length > 5 && ` и ещё ${during.length - 5}`}</span></p>}
           {edit && <p className="line-clamp-2"><span className="text-muted-foreground">{during.length ? 'Правка' : 'Затем правка'} в {hhmm(edit.at)}:</span> {edit.title}</p>}
           {broken.length > 0 && <p className="flex items-baseline gap-2"><span className="-translate-y-px"><Dot tone="error" /></span><span className="line-clamp-2">{its.length === 1 ? 'Не прошла' : broken.length === 1 ? `Не прошла: ${briefly(broken[0].job)}, ${hhmm(broken[0].from)}–${hhmm(broken[0].to!)}` : `Не прошли ${broken.length}: ${broken.slice(0, 2).map(one => briefly(one.job)).join(', ')}${broken.length > 2 ? ` и ещё ${broken.length - 2}` : ''}`}</span></p>}
         </div>
@@ -140,6 +144,7 @@ export function Track ({ failures, onPick, picked, all, landed, segments, lives,
   return (
     <div ref={box} role="group" tabIndex={0} aria-label={`${told}. Стрелки влево и вправо ведут по отрезкам`} className={cn('relative h-4 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50', onPick && segment && segment.kind !== 'idle' && 'cursor-pointer', className)}
       onPointerMove={event => point(event.clientX)} onPointerDown={event => { touched.current = event.pointerType === 'mouse' ? null : chosen; point(event.clientX) }} onClick={() => { if (touched.current === null ? matchMedia('(pointer: fine)').matches : touched.current === chosen) pick() }} onPointerLeave={event => { if (event.pointerType === 'mouse') setChosen(null) }} onBlur={() => setChosen(null)} onKeyDown={onKey}>
+      {segment && <span aria-hidden className="absolute -inset-y-0.5 -translate-x-1 rounded-sm bg-muted" style={{ left: `${at(segment.from)}%`, width: `calc(${widthOf(segment)}% + 0.5rem)` }} />}
       <svg aria-hidden className="absolute inset-0 size-full overflow-visible">
         {segments.map(one => {
           const lit = one.kind === 'now' && !lost
@@ -148,7 +153,7 @@ export function Track ({ failures, onPick, picked, all, landed, segments, lives,
           const told = one === segment || (one.kind !== 'idle' && one.from === picked)
           return (
             <Fragment key={`${one.kind} ${one.from}`}>
-              <rect {...place} y={14 - height} height={height} rx={one.kind === 'idle' ? 1 : 2} className={lit ? 'fill-now' : told ? 'fill-foreground' : one.kind === 'idle' ? 'fill-muted-foreground/50' : 'fill-foreground/70'} />
+              <rect {...place} y={14 - height} height={height} rx={one.kind === 'idle' ? 1 : 2} className={lit ? 'fill-now' : told ? 'fill-foreground' : one.kind === 'idle' ? 'fill-chart-2' : 'fill-chart-1'} />
             </Fragment>
           )
         })}
@@ -157,7 +162,7 @@ export function Track ({ failures, onPick, picked, all, landed, segments, lives,
       {segment && (
         <Tooltip key={segment.from} open>
           <TooltipTrigger asChild><span aria-hidden className="pointer-events-none absolute inset-y-0" style={{ left: `${at(segment.from)}%`, width: `${widthOf(segment)}%` }} /></TooltipTrigger>
-          <TooltipContent side="bottom"><About pick={Boolean(onPick)} all={all} landed={landed} segment={segment} jobs={jobs} others={others} lives={lives} name={name} /></TooltipContent>
+          <ChartTooltipContent side="bottom" className="w-88 max-w-[calc(100vw-1rem)] grid-cols-[minmax(0,1fr)]"><About pick={Boolean(onPick)} all={all} landed={landed} segment={segment} jobs={jobs} others={others} lives={lives} name={name} /></ChartTooltipContent>
         </Tooltip>
       )}
     </div>

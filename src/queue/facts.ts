@@ -138,16 +138,17 @@ export function mendedOf (all: Job[], since: Job[]) {
   // «Проверка законов: sea, air» passes for each subject it names, and a check of all of them, which names none, for any
   const partsOf = (job: string) => { const [name, subjects] = job.split(': '); return subjects ? subjects.split(', ').map(one => `${name}: ${one}`) : [name] }
   const passed = new Map<string, number>()
-  for (const one of [...all, ...since]) if (one.code === '0') for (const part of partsOf(one.job)) passed.set(`${one.thread} ${part}`, Math.max(one.to!, passed.get(`${one.thread} ${part}`) ?? 0))
-  return (one: Job) => failed(one) && partsOf(one.job).every(part => [part, part.split(': ')[0]].some(job => (passed.get(`${one.thread} ${job}`) ?? 0) > one.to!))
+  for (const one of [...all, ...since]) if (one.code === '0') for (const part of partsOf(one.job)) passed.set(`${one.thread} ${part}`, Math.max(one.from, passed.get(`${one.thread} ${part}`) ?? 0))
+  return (one: Job) => failed(one) && partsOf(one.job).every(part => [part, part.split(': ')[0]].some(job => (passed.get(`${one.thread} ${job}`) ?? 0) > one.from))
 }
 // Of the commands that failed and never passed later, the last of each
 export function brokenOf (all: Job[], since: Job[]) {
   const mended = mendedOf(all, since)
   return [...by(all.filter(one => failed(one) && !mended(one)), one => `${one.thread} ${one.job}`).values()].map(those => those.reduce((a, b) => a.to! > b.to! ? a : b))
 }
+export const SERVICE = 'Служебные'
 // What the commands are for, by the names the server gives them (NAMES in scripts/queue.mjs)
-const KINDS: [string, RegExp][] = [['Служебные', /^(Подготовка|Файлы на поде|Проверка (видеокарты|связи|пода))/], ['Проверки', /^(Проверка|Сверка|Сравнение)/], ['Кадры и ролики', /^(Рендер|Пробные|Кадры|Картинки|Обложки|Ролик|Подгонка)/], ['Замеры', /^Замер/], ['Сборка страницы', /^Сборка/]]
+const KINDS: [string, RegExp][] = [[SERVICE, /^(Подготовка|Файлы на поде|Проверка (видеокарты|связи|пода))/], ['Проверки', /^(Проверка|Сверка|Сравнение)/], ['Кадры и ролики', /^(Рендер|Пробные|Кадры|Картинки|Обложки|Ролик|Подгонка)/], ['Замеры', /^Замер/], ['Сборка страницы', /^Сборка/]]
 const OTHER = 'Скрипты агентов'
 export interface Work { kind: string, ms: number, names: [string, number][] }
 export const lastOf = <T, >(those: T[]) => those[those.length - 1] as T | undefined
@@ -245,8 +246,8 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
   // Its price in words: what the computer itself did is free
   const priceOfTask = (group: Group, period: Period) => { const cost = costOf(group, period); return cost > 0 ? dollars(cost) : group.jobs.some(one => one.machine !== null) ? period.lives.length ? dollars(0.001) : '' : period.lives.length ? '0\u00a0$' : '' }
 
-  // The first edit the agent of a failed command landed after it: likely enough it is over by then
-  const editAfter = (one: Job, landed: Landed[]) => [...landed, ...state.landed].filter(edit => nameOf(edit) === nameOf(one) && edit.at > one.to!).reduce<Landed | null>((a, b) => a && a.at <= b.at ? a : b, null)
+  // The first edit landed after a failed command by its agent, or by the task that sent it: likely enough it is over by then
+  const editAfter = (one: Job, landed: Landed[]) => [...landed, ...state.landed].filter(edit => edit.at > one.to! && [nameOf(one), rootOf(nameOf(one))].includes(nameOf(edit))).reduce<Landed | null>((a, b) => a && a.at <= b.at ? a : b, null)
 
   // ---- Periods ----
 
@@ -372,7 +373,7 @@ export function worldOf (state: State, past: Job[], days: PastDay[], parents: Ma
   const needy = [...atWork.values()].filter(one => one.need).sort((a, b) => (a.need!.soon ?? Infinity) - (b.need!.soon ?? Infinity) || rank(a) - rank(b) || born.get(a.name)! - born.get(b.name)!)
 
   // Its last command failed, and in this very turn: that is what it is at
-  const mendingOf = (task: AtWork) => task.state === 'thinks' && task.last && task.last.to! >= (task.agent?.since ?? 0) && failed(task.last) ? task.last : null
+  const mendingOf = (task: AtWork) => task.state === 'thinks' && task.last && task.last.to! >= (task.agent?.since ?? 0) && failed(task.last) && !mendedOf(tasksLately.get(task.name)?.jobs ?? [], [])(task.last) ? task.last : null
   function stateOf (task: AtWork): { tone: 'now' | 'quiet' | 'off', text: string } {
     if (task.state === 'works') {
       const vague = task.heard.filter(one => leftOf(one) === null).sort((a, b) => a.since - b.since)[0] as Running | undefined

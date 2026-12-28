@@ -9,10 +9,12 @@ import { useSome } from './some'
 import { Strips } from './strips'
 import { Works } from './track'
 import { Button } from './ui/button'
+import { Card, CardContent } from './ui/card'
+import { Separator } from './ui/separator'
 import { Table, TableBody, TableCell, TableRow } from './ui/table'
 import { Tabs, TabsList, TabsTrigger } from './ui/tabs'
 
-export const Panel = ({ children }: { children: ReactNode }) => <div className="flex flex-col gap-4 rounded-lg border bg-background p-3 text-xs/relaxed">{children}</div>
+export const Panel = ({ children }: { children: ReactNode }) => <Card size="sm" className="overflow-clip bg-background"><CardContent className="flex flex-col gap-4">{children}</CardContent></Card>
 export function Block ({ title, side, children }: { title: string | null, side?: ReactNode, children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
@@ -30,9 +32,10 @@ export function Stats ({ of }: { of: [string, string][] }) {
 }
 
 // The words asked for stand out of the line that holds them
-export const Marked = ({ text, find }: { text: string, find: string }) => <>{partsOf(text, find).map((one, at) => one.found ? <mark key={at} className="rounded-xs bg-foreground/15 text-foreground">{one.text}</mark> : one.text)}</>
-// `whose` says the task over a run of its edits, and under each the helper it is of
-export function Edits ({ id, landed, whose = false, find }: { id: string, landed: Landed[], whose?: boolean, find?: string }) {
+export const Marked = ({ text, find }: { text: string, find: string }) => <>{partsOf(text, find).map((one, at) => one.found ? <mark key={at} className="rounded-sm bg-foreground/15 text-foreground">{one.text}</mark> : one.text)}</>
+// `whose` says the task over a run of its edits, and under each the helper it is of; `of` is the task
+// all are of
+export function Edits ({ id, landed, whose = false, of, find }: { id: string, landed: Landed[], whose?: boolean, of?: string, find?: string }) {
   const { world } = usePage()
   const { some, more } = useSome(`${id} edits`, [...landed].sort((a, b) => b.at - a.at), 4, ['правка', 'правки', 'правок'])
   const { commits } = world.state
@@ -45,7 +48,7 @@ export function Edits ({ id, landed, whose = false, find }: { id: string, landed
             <time className="tabular-nums text-muted-foreground">{hhmm(one.at)}</time>
             <span className="break-words">
               {commits ? <a href={commits + one.hash} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">{find ? <Marked text={one.title ?? 'Правка'} find={find} /> : one.title ?? 'Правка'}</a> : one.title ?? 'Правка'}
-              {whose && world.rootOf(nameOf(one)) !== nameOf(one) && <span className="block text-muted-foreground">{nameOf(one)}</span>}
+              {(whose ? world.rootOf(nameOf(one)) !== nameOf(one) : of && of !== nameOf(one)) && <span className="block text-muted-foreground">{nameOf(one)}</span>}
             </span>
           </li>
         ))}
@@ -100,21 +103,21 @@ export function Commands ({ id: panel, all: every, landed, whose, day: first, on
   }
   const lengthFor = (one: Job) => (one.to ?? world.now) - one.from
   const line = (key: string, one: Job, ms: number, times?: ReactNode, inner = false) => (
-    <TableRow key={key} className={cn('max-sm:grid', tab === 'broken' ? 'max-sm:grid-cols-[5.5rem_minmax(0,1fr)_auto]' : 'max-sm:grid-cols-[2.75rem_minmax(0,1fr)_auto]')}>
-      <TableCell className={cn('whitespace-nowrap px-0 py-1.5 tabular-nums align-top text-muted-foreground', tab === 'broken' ? 'w-22' : 'w-11')}>{hhmm(one.from)}{tab === 'broken' && hhmm(one.from) !== hhmm(one.to!) && `–${hhmm(one.to!)}`}</TableCell>
-      <TableCell className={cn('py-1.5 pl-0 pr-3 whitespace-normal', inner && 'pl-4 text-muted-foreground')}>
+    <TableRow key={key} className={cn('max-sm:grid', tab === 'broken' ? 'max-sm:grid-cols-[6.5rem_minmax(0,1fr)_auto]' : 'max-sm:grid-cols-[3.75rem_minmax(0,1fr)_auto]')}>
+      <TableCell className={cn('align-top tabular-nums text-muted-foreground', tab === 'broken' ? 'w-26' : 'w-15')}>{hhmm(one.from)}{tab === 'broken' && hhmm(one.from) !== hhmm(one.to!) && `–${hhmm(one.to!)}`}</TableCell>
+      <TableCell className={cn('whitespace-normal', inner && 'pl-6 text-muted-foreground')}>
         <span className="break-words" title={one.job}>{briefly(one.job)}</span>{times}
       </TableCell>
-      {places && <TableCell className="py-1.5 sm:w-24 pl-0 pr-3 align-top text-muted-foreground max-sm:col-start-3 max-sm:row-start-2 max-sm:p-0 max-sm:pb-1.5 max-sm:text-right">{placeOf(one.machine)}</TableCell>}
+      {places && <TableCell className="align-top text-muted-foreground max-sm:col-start-3 max-sm:row-start-2 max-sm:pt-0 max-sm:text-right sm:w-24">{placeOf(one.machine)}</TableCell>}
       {told && (
-        <TableCell className="py-1.5 pl-0 pr-3 align-top max-sm:col-start-2 max-sm:row-start-2 max-sm:p-0 max-sm:pb-1.5 max-sm:empty:hidden">
+        <TableCell className="align-top max-sm:col-start-2 max-sm:row-start-2 max-sm:pt-0 max-sm:empty:hidden">
           {one.to === null && world.silentPod(one.machine) && <span className="flex items-center gap-2 whitespace-nowrap"><Dot tone="bad" />нет связи</span>}
           {world.isGoing(one) && !world.slow.has(one.id) && <span className="flex items-center gap-2 whitespace-nowrap"><Dot tone={lost ? 'off' : 'now'} />идёт</span>}
           {one.to === null && world.slow.has(one.id) && <span className="flex items-center gap-2 whitespace-nowrap"><Dot tone="warn" />идёт долго, обычно до {world.slow.get(one.id)}</span>}
           {['failed', 'killed'].includes(endOf(one)) && <span className={cn('flex items-center gap-2 whitespace-nowrap', mended(one) && 'text-muted-foreground')}><Dot tone={endOf(one) === 'killed' ? 'off' : mended(one) ? 'quiet' : 'error'} />{endOf(one) === 'killed' ? 'прервано' : mended(one) ? 'ошибка, повтор прошёл' : 'ошибка'}</span>}
         </TableCell>
       )}
-      <TableCell className="whitespace-nowrap px-0 py-1.5 text-right align-top tabular-nums max-sm:col-start-3 max-sm:row-start-1">
+      <TableCell className="text-right align-top tabular-nums max-sm:col-start-3 max-sm:row-start-1">
         {one.to === null && world.silentPod(one.machine) ? '' : `${times ? 'всего ' : ''}${long(ms)}`}
       </TableCell>
     </TableRow>
@@ -137,7 +140,7 @@ export function Commands ({ id: panel, all: every, landed, whose, day: first, on
         {stretch && <Button variant="outline" className="self-start tabular-nums" data-stretch aria-label="Убрать отрезок" onClick={() => kept.cut(panel, null)}>{placeOf(stretch.machine)}, {hhmm(stretch.from)}{!stretch.to ? '–сейчас' : hhmm(stretch.to) === hhmm(stretch.from) ? '' : `–${hhmm(stretch.to)}`}<X data-icon="inline-end" /></Button>}
         {only && again.length > 0 && <p className="text-muted-foreground">Команды, которые прошли с повтора, сюда не входят.</p>}
         {kinds.length > 1 && <p className="pb-1 text-muted-foreground">Чаще всего: {kinds.slice(0, 4).map(one => `${one.job} ${one.n}`).join(', ')}{kinds.length > 4 && ` и ещё ${count(kinds.length - 4, 'команда', 'команды', 'команд')}`}</p>}
-        <Table>
+        <div className="-mx-2"><Table>
           <TableBody>
             {some.map(those => {
               const [one] = those
@@ -158,19 +161,19 @@ export function Commands ({ id: panel, all: every, landed, whose, day: first, on
               const wide = kept.has('unfolded', key)
               return (
                 <Fragment key={key}>
-                  {parted && <TableRow className="border-b-0"><TableCell colSpan={5} className="px-0 py-1.5 text-xs text-muted-foreground">{its}</TableCell></TableRow>}
-                  {begins && <TableRow className="border-b-0"><TableCell colSpan={5} className="px-0 pb-0 pt-2.5 font-medium">{edit ? 'После ошибки были правки' : 'После ошибки правок не было'}: {parts[part].length}</TableCell></TableRow>}
-                  {above && <TableRow className="border-b-0"><TableCell colSpan={5} className="whitespace-normal break-words px-0 pb-0 pt-2.5">{above}</TableCell></TableRow>}
-                  {owned && <TableRow className="border-b-0"><TableCell colSpan={5} className="max-w-0 px-0 pb-0.5 pt-2 text-muted-foreground">
-                    <span className="flex items-center justify-between gap-x-3 gap-y-1 max-sm:flex-col max-sm:items-start"><span className="min-w-0 max-w-full truncate" title={name}>{name}</span>{edit ? <span className="shrink-0 tabular-nums">правка в {hhmm(edit.at)}</span> : tab === 'broken' && name !== NOBODY && <span className="-my-0.5 flex shrink-0 max-sm:-ml-2 max-sm:flex-wrap"><CopyButton quiet label="Скопировать вопрос" words={questionOf(name)} /><CopyButton quiet label="Название чата" words={name} /></span>}</span>
+                  {parted && <TableRow className="border-b-0"><TableCell colSpan={5} className="text-muted-foreground">{its}</TableCell></TableRow>}
+                  {begins && <TableRow className="border-b-0"><TableCell colSpan={5} className="pb-0 pt-3 font-medium">{edit ? 'После ошибки были правки' : 'После ошибки правок не было'}: {parts[part].length}</TableCell></TableRow>}
+                  {above && <TableRow className="border-b-0"><TableCell colSpan={5} className="whitespace-normal break-words pb-0">{above}</TableCell></TableRow>}
+                  {owned && <TableRow className="border-b-0"><TableCell colSpan={5} className="max-w-0 pb-0 text-muted-foreground">
+                    <span className="flex items-center justify-between gap-x-3 gap-y-1 max-sm:flex-col max-sm:items-start"><span className="min-w-0 max-w-full truncate" title={name}>{name}</span>{edit ? <span className="shrink-0 tabular-nums">правка в {hhmm(edit.at)}</span> : tab === 'broken' && name !== NOBODY && <span className="-my-0.5 flex shrink-0 max-sm:-ml-2 max-sm:flex-wrap"><CopyButton quiet label="Скопировать сообщение" words={questionOf(name)} /><CopyButton quiet label="Скопировать название чата" words={name} /></span>}</span>
                   </TableCell></TableRow>}
-                  {line(key, one, those.reduce((sum, its) => sum + lengthFor(its), 0), those.length > 1 && <Button variant="ghost" size="sm" className="-my-1 ml-1 h-5 text-muted-foreground max-sm:ml-0 max-sm:pl-0" aria-expanded={wide} onClick={() => kept.toggle('unfolded', key)}>{count(those.length, 'раз', 'раза', 'раз')}<ChevronRight data-icon="inline-end" className={cn('transition-transform', wide && 'rotate-90')} /></Button>)}
+                  {line(key, one, those.reduce((sum, its) => sum + lengthFor(its), 0), those.length > 1 && <Button variant="ghost" size="sm" className="-my-1 ml-1 max-sm:-ml-2" aria-expanded={wide} onClick={() => kept.toggle('unfolded', key)}>{count(those.length, 'раз', 'раза', 'раз')}<ChevronRight data-icon="inline-end" className={cn('transition-transform', wide && 'rotate-90')} /></Button>)}
                   {wide && those.map(its => line(`${key} ${its.id}`, its, lengthFor(its), undefined, true))}
                 </Fragment>
               )
             })}
           </TableBody>
-        </Table>
+        </Table></div>
         {more}
       </div>
     </Block>
@@ -228,16 +231,17 @@ export function TaskPanel ({ id, group, period }: { id: string, group: Group, pe
         : <p className="text-muted-foreground">{period.words} ничего не {its('считала')}.</p>}
       {waits && <p>{waits}</p>}
       {error && <p className="flex items-baseline gap-2"><span className="-translate-y-px"><Dot tone="error" /></span><span>Ошибка: <span className="font-medium">{briefly(error.job)}</span>, {placeOf(error.machine)}, {hhmm(error.from)}–{hhmm(error.to!)}</span></p>}
-      {landed.length > 0 && <Block title="Правки в master"><Edits id={id} landed={landed} /></Block>}
+      {landed.length > 0 && <Block title="Правки в master"><Edits id={id} landed={landed} of={group.name} /></Block>}
       {worked && <Block title={`Когда ${its('считала')}`}><Strips id={id} all={period.jobs} landed={period.landed} lines={places.map(one => ({ name: placeOf(one.machine), lives: one.lives, jobs: one.jobs, others: othersOf(period.jobs, one.machine, one.jobs), words: long(one.ms) }))} {...worked} />{kept.stretch(id) && <Commands id={id} all={jobs} landed={period.landed} whose={group.name} day={period.to - 1} cut />}</Block>}
-      <ul className="flex flex-col divide-y border-t pt-1 empty:hidden">
+      {(kinds || jobs.length > 0 || those.length > 0) && <Separator />}
+      <ul className="-my-2 flex flex-col empty:hidden">
         {kinds}
         <CommandsRow id={id} all={jobs} landed={period.landed} whose={group.name} day={period.to - 1} starts={!helpers.length} />
         {those.length > 0 && (
           <Row id={`${id} · helpers`} inner name={those.length < helpers.length ? 'Помощники, которые закончили' : 'Помощники'} cells={<span>{those.length}</span>}>
             {() => (
               <div className="flex flex-col">
-                <ul className="flex flex-col divide-y">{some.map(one => <TaskRow key={one.name} id={`${id} › ${one.name}`} group={{ ...one, own: one, helpers: [] }} period={period} inner />)}</ul>
+                <ul className="flex flex-col">{some.map(one => <TaskRow key={one.name} id={`${id} › ${one.name}`} group={{ ...one, own: one, helpers: [] }} period={period} inner />)}</ul>
                 {more}
               </div>
             )}
@@ -259,12 +263,13 @@ export function PodPanel ({ id, pod, jobs, period }: { id: string, pod: Machine,
   const whose = [...by(jobs, nameOf)].map(([name, its]) => ({ name, jobs: its, lives, ms: lengthOf(world.spansOf(its, period)) })).filter(one => one.ms > 0).sort((a, b) => b.ms - a.ms)
   return (
     <Panel>
-      {world.askedAt(pod).map(({ need, name }) => <Ask key={name} need={need} name={name} apart where={name ? `${world.rootOf(name) === name ? 'в чат задачи' : 'в чат помощника'} ${quoted(name)}` : 'любому агенту'} />)}
+      {world.askedAt(pod).map(({ need, name }) => <Ask key={name} need={need} name={name} where={name ? `${world.rootOf(name) === name ? 'в чат задачи' : 'в чат помощника'} ${quoted(name)}` : 'любому агенту'} />)}
       <Stats of={[[`Считал ${period.during}`, long(lengthOf(busy))], ['Стоил', dollars(cost)], ['Из них простой', dollars(Math.max(0, cost - world.priceOf(busy, lives)))], ['Команд', amount(jobs.length)]]} />
       <p className="text-muted-foreground">{[pod.card?.replace(/-(?:SXM\d+|PCIE)?-?(\d+)GB$/i, ', $1\u00a0ГБ'), ends, pod.spent === null || !pod.budget ? '' : `Эта аренда: потрачено ${dollars(pod.spent)} из разрешённых ${dollars(pod.budget)}`].filter(Boolean).join('. ')}.</p>
       {queue.length > 0 && <p>В очереди: {queue.map(one => `${lower(one.job)} задачи ${quoted(nameOf(one))}`).join('; ')}.</p>}
       {whose.length > 0 && <Block title="Чьи задачи считал"><Strips id={id} all={period.jobs} landed={period.landed} wide lines={[...whose.length > 1 ? [{ name: 'Все задачи', whole: true, lives, jobs, words: long(lengthOf(busy)) }] : [], ...whose.map(one => ({ ...one, note: whose.some(other => other.name !== one.name && world.rootOf(other.name) === one.name) ? 'без помощников' : '', bare: whose.length > 1, others: othersOf(jobs, pod.name, one.jobs), words: long(one.ms) }))]} from={Math.min(stood[0]?.from ?? Infinity, busy[0].from)} to={period.to} />{whose.reduce((sum, one) => sum + one.ms, 0) > 1.02 * lengthOf(busy) && <p className="text-muted-foreground">Задачи считали и одновременно, поэтому вместе у них больше времени, чем у пода.</p>}{kept.stretch(id) && <Commands id={id} all={jobs} landed={period.landed} whose={null} day={period.to - 1} cut />}</Block>}
-      <ul className="flex flex-col divide-y border-t pt-1">
+      {jobs.length > 0 && <Separator />}
+      <ul className="-my-2 flex flex-col empty:hidden">
         <Kinds id={id} title="Что считал" jobs={jobs} period={period} />
         <CommandsRow id={id} all={jobs} landed={period.landed} whose={null} day={period.to - 1} starts />
       </ul>

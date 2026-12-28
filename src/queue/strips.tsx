@@ -2,6 +2,7 @@ import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { type Job, type Landed, type Life, MOSCOW, type Span, brokenOf, dayOf, hhmm, lastOf, lengthOf, long } from './facts'
 import { usePage } from './live'
 import { type Segment, Track } from './track'
+import { ChartLegendContent, ChartLegendItem } from './ui/chart'
 
 const MIN = 60e3
 const TICKS = [5, 10, 15, 30, 60, 120, 180, 240, 360]
@@ -83,12 +84,13 @@ export function Strips ({ id, lines, all, landed, from, to, wide = false }: Span
           </Fragment>
         )
       })}
-      <p className="flex flex-wrap gap-x-4 text-muted-foreground" aria-hidden>
-        <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-xs bg-foreground/70" />считал{joined && ', ниже — с паузами'}</span>
-        {lines.some(one => one.lives.length) && <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded-full bg-muted-foreground/50" />{money ? 'простой: под включён, команд нет' : 'под включён'}</span>}
-        {!lost && lines.some(one => one.jobs.some(world.isGoing)) && <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-xs bg-now" />считает сейчас</span>}
-        {lines.some(one => one.jobs.some(its => broken.has(its))) && <span className="flex items-center gap-1.5"><span className="size-1 rounded-full bg-destructive" />не прошла команда</span>}
-      </p>
+      <ChartLegendContent aria-hidden className="flex-wrap justify-start gap-y-1 text-muted-foreground">
+        <ChartLegendItem mark="bg-chart-1">считал</ChartLegendItem>
+        {joined && <ChartLegendItem mark="mt-1 h-1 rounded-full bg-chart-1">считал с паузами</ChartLegendItem>}
+        {lines.some(one => one.lives.length) && <ChartLegendItem mark="h-0.5 rounded-full bg-chart-2">{money ? 'простой: под включён, команд нет' : 'под включён'}</ChartLegendItem>}
+        {!lost && lines.some(one => one.jobs.some(world.isGoing)) && <ChartLegendItem mark="bg-now">считает сейчас</ChartLegendItem>}
+        {lines.some(one => one.jobs.some(its => broken.has(its))) && <ChartLegendItem mark="size-1 rounded-full bg-destructive">не прошла команда</ChartLegendItem>}
+      </ChartLegendContent>
     </div>
   )
 }

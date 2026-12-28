@@ -7,31 +7,38 @@ import { usePage } from './live'
 import { Broken, Commands, Edits, Marked, Panel, PodPanel, TaskPanel } from './panel'
 import { useSome } from './some'
 import { Strips } from './strips'
+import { Alert, AlertDescription, AlertTitle } from './ui/alert'
 import { Button } from './ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible'
+import { Item, ItemSeparator, ItemTitle } from './ui/item'
 import { Skeleton } from './ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 import { Tabs, TabsList, TabsTrigger } from './ui/tabs'
 
 // The one row of the page: a name, what is to say of it, its figures. A press opens its details under it. `id` names it for
-// good, so it stays open; `inner` stands within another row's details
-export function Row ({ id, name, cells, under, inner = false, helper = false, sticks = false, starts = false, open: always, children }: { id: string, name: ReactNode, cells: ReactNode, under?: ReactNode, inner?: boolean, helper?: boolean, sticks?: boolean, starts?: boolean, open?: ReactNode, children: () => ReactNode }) {
+// good, so it stays open; `inner` stands within another row's details; `heads` is a heading, over rows of its own
+export function Row ({ id, name, cells, under, inner = false, helper = false, heads = false, sticks = !inner, starts = false, open: always, children }: { id: string, name: ReactNode, cells: ReactNode, under?: ReactNode, inner?: boolean, helper?: boolean, heads?: boolean, sticks?: boolean, starts?: boolean, open?: ReactNode, children: () => ReactNode }) {
   const { kept } = usePage()
   // One that `starts` open is remembered by its shutting
   const [set, open] = starts ? ['unfolded' as const, !kept.has('unfolded', id)] : ['opened' as const, kept.has('opened', id)]
+  const trigger = (
+    <Item asChild size="xs" className={cn('grid grid-cols-[minmax(0,1fr)_0.875rem] gap-x-3 px-1.75 gap-y-1 text-left hover:bg-muted/50 aria-expanded:bg-muted sm:grid-cols-[minmax(0,1fr)_auto_0.875rem]', inner && '-mx-2 w-[calc(100%+1rem)]',
+      // The row that closes them stays in sight while its details scroll, a helper's in place of its task's
+      open && sticks && (inner || !kept.within(`${id} › `)) && 'sticky top-0 z-10')}>
+      <CollapsibleTrigger data-row>
+        <ItemTitle className="line-clamp-none w-full"><span className="min-w-0 flex-1 break-words">{name}</span></ItemTitle>
+        <span className={cn('col-start-1 row-start-2 flex items-center gap-3 text-muted-foreground sm:col-start-2 sm:row-start-1', helper && 'pl-6 sm:pl-0')}>{cells}</span>
+        <ChevronRight aria-hidden className="col-start-2 row-start-1 size-3.5 text-muted-foreground transition-transform group-hover/item:text-foreground group-data-[state=open]/item:rotate-90 sm:col-start-3" />
+      </CollapsibleTrigger>
+    </Item>
+  )
   return (
     <Collapsible asChild open={open} onOpenChange={() => kept.toggle(set, id)}>
-      <li className={cn('flex flex-col', inner ? 'py-0.5' : 'px-2')}>
-        <CollapsibleTrigger data-row className={cn('group grid w-full grid-cols-[minmax(0,1fr)_0.875rem] items-center gap-x-3 gap-y-1 rounded-md px-2 text-left text-xs/relaxed outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/50 sm:grid-cols-[minmax(0,1fr)_auto_0.875rem]', inner ? '-mx-2 w-[calc(100%+1rem)] py-1.5' : 'py-2',
-          // The row that closes them stays in sight while its details scroll, a helper's in place of its task's
-          open && (inner ? sticks && 'sticky top-0 z-10 rounded-none bg-background hover:bg-muted' : !kept.within(`${id} › `) && 'sticky top-0 z-10 rounded-none bg-card hover:bg-muted'))}>
-          <span className="min-w-0 break-words font-medium">{name}</span>
-          <span className={cn('col-start-1 row-start-2 flex items-center gap-3 text-muted-foreground sm:col-start-2 sm:row-start-1', helper && 'pl-6 sm:pl-0')}>{cells}</span>
-          <ChevronRight aria-hidden className="col-start-2 row-start-1 size-3.5 text-muted-foreground transition-transform group-hover:text-foreground group-data-[state=open]:rotate-90 sm:col-start-3" />
-        </CollapsibleTrigger>
+      <li className="flex flex-col">
+        {heads ? <h3>{trigger}</h3> : trigger}
         {under}
         {always}
-        <CollapsibleContent className={cn('pb-2 pt-1', !inner && 'px-2')}><Lazy>{children}</Lazy></CollapsibleContent>
+        <CollapsibleContent className="pb-2 pt-1"><Lazy>{children}</Lazy></CollapsibleContent>
       </li>
     </Collapsible>
   )
@@ -56,24 +63,23 @@ export function CopyButton ({ words, label, quiet = false }: { words: string, la
   const said = copied ? 'Скопировано' : label
   return (
     <Tooltip>
-      <TooltipTrigger asChild><Button variant={quiet ? 'ghost' : 'outline'} size={quiet ? 'sm' : 'default'} className={cn(quiet && 'text-muted-foreground')} aria-label={quiet && !copied ? `Скопировать: ${label.toLowerCase()}` : said} onClick={copy}>{copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}{said}</Button></TooltipTrigger>
-      <TooltipContent>{words}</TooltipContent>
+      <TooltipTrigger asChild><Button variant={quiet ? 'ghost' : 'outline'} size={quiet ? 'sm' : 'default'} aria-label={quiet && !copied ? `Скопировать: ${label.toLowerCase()}` : said} onClick={copy}>{copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}{said}</Button></TooltipTrigger>
+      <TooltipContent collisionPadding={8}>{words}</TooltipContent>
     </Tooltip>
   )
 }
-// What a task or a pod asks of the reader, with the message to its agent. `where`: whose chat, `apart` with the words on a line of
-// their own; `short`: the buttons alone, which show their words; `name`: its title
-export function Ask ({ need, name, where, apart = false, short = false, className }: { need: Need, name: string | null, where: string, apart?: boolean, short?: boolean, className?: string }) {
+// What a task or a pod asks of the reader, with the message to its agent. `where`: whose chat; `short`: the buttons
+// alone, which show their words; `name`: its title
+export function Ask ({ need, name, where, short = false, className }: { need: Need, name: string | null, where: string, short?: boolean, className?: string }) {
   const send = need.own ? need.order ?? '' : `${need.fact} ${need.order}`
   if (short) return <div className={cn('flex flex-wrap gap-2', className)}>{need.order && <CopyButton words={send} label="Скопировать сообщение" />}{name && <CopyButton words={name} label="Скопировать название чата" />}</div>
+  const fact = need.order && !need.own ? need.more : need.fact
   return (
-    <div className={cn('flex flex-col gap-2.5 rounded-lg border p-3 text-xs/relaxed', need.bad || need.soon ? 'border-destructive/60 bg-destructive/10' : 'bg-muted/40', className)}>
-      <div className="flex flex-col gap-0.5">
-        {(!need.order || need.own || need.more) && <p className={cn(need.order && 'text-muted-foreground')}>{need.order && !need.own ? need.more : need.fact}</p>}
-        {need.order && <p><span className="text-muted-foreground">Напишите {where}:</span>{apart ? <span className="block">{quoted(tied(send))}</span> : <> {quoted(tied(send))}</>}</p>}
-      </div>
-      <div className="flex flex-wrap gap-2">{need.order && <CopyButton words={send} label="Скопировать сообщение" />}{name && <CopyButton words={name} label="Скопировать название чата" />}</div>
-    </div>
+    <Alert role="group" variant={need.bad || need.soon ? 'destructive' : 'default'} className={className}>
+      <AlertTitle>{fact || `Напишите ${where}`}</AlertTitle>
+      {need.order && <AlertDescription>{fact && `Напишите ${where}: `}{quoted(tied(send))}</AlertDescription>}
+      <div className="flex flex-wrap gap-2 py-1 text-foreground">{need.order && <CopyButton words={send} label="Скопировать сообщение" />}{name && <CopyButton words={name} label="Скопировать название чата" />}</div>
+    </Alert>
   )
 }
 
@@ -87,7 +93,7 @@ export function WorkRow ({ name, task, helper: under = false, lifted = false, sh
   const need = task?.need
   const told = need ? { tone: need.bad ? 'bad' as const : 'warn' as const, text: need.state } : task ? world.stateOf(task) : { tone: 'off' as const, text: 'ждёт помощников' }
   return (
-    <Row id={id} helper={helper && !lifted} under={need && <Ask need={need} name={name} where={helper ? 'в чат этого помощника' : 'в чат этой задачи'} short={short} className="mx-2 mb-2" />}
+    <Row id={id} helper={helper && !lifted} under={need && <Ask need={need} name={name} where={helper ? 'в чат этого помощника' : 'в чат этой задачи'} short={short} className={short ? 'px-2 pb-2' : 'mb-2 mt-1'} />}
       name={helper && lifted ? <span className="font-normal">{name}<span className="block truncate text-muted-foreground" title={root}>помощник задачи: {root}</span></span> : helper ? <span className="flex gap-2"><CornerDownRight aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" /><span className="min-w-0 break-words font-normal">{name}</span></span> : name}
       cells={<><Told {...told} /><Figure className="ml-auto sm:w-20">{task && world.podOf(task)}</Figure></>}>
       {() => <TaskPanel id={id} period={lately} group={helper ? alone(tasksLately.get(name) ?? noTask(name)) : world.groupsOf(tasksLately).find(one => one.name === name) ?? alone(noTask(name))} />}
@@ -118,7 +124,7 @@ export function TaskRow ({ id, group, period, inner, open }: { id: string, group
   )
 }
 
-const Coming = () => <div className="flex flex-col gap-2 px-4 py-2.5">{[0, 1, 2].map(one => <Skeleton key={one} className="h-7 w-full" />)}</div>
+const Coming = () => <div className="flex flex-col gap-2 px-2 py-2">{[0, 1, 2].map(one => <Skeleton key={one} className="h-7 w-full" />)}</div>
 
 // The period of a day, whole; asks for it when it is not here yet
 function usePeriod (day: string) {
@@ -131,8 +137,10 @@ function usePeriod (day: string) {
 }
 function Wait ({ failed, day }: { failed: boolean, day: string }) {
   const { days } = usePage()
-  return failed ? <div className="flex items-center gap-3 px-4 py-2.5 text-xs/relaxed text-muted-foreground">День не загрузился <Button variant="outline" onClick={() => days.load(day)}>Загрузить ещё раз</Button></div> : <Coming />
+  return failed ? <div className="flex items-center gap-3 px-2 py-2 text-muted-foreground">День не загрузился <Button variant="outline" onClick={() => days.load(day)}>Загрузить ещё раз</Button></div> : <Coming />
 }
+
+const Parted = () => <ItemSeparator className="mx-2 data-horizontal:w-auto" />
 
 function DayTasks ({ day }: { day: string }) {
   const { world } = usePage()
@@ -158,20 +166,20 @@ function DayTasks ({ day }: { day: string }) {
   const failures = brokenOf(period.jobs, world.lately.jobs)
   const broken = failures.length
   const open = failures.filter(one => !world.editAfter(one, period.landed)).length
-  const all = several && period.landed.length > 0 && <Row id={edits} name={<span className="flex items-center gap-2"><GitMerge aria-hidden className="size-3.5 text-muted-foreground" />Все правки</span>} cells={<Told3 edits={editsOf(period.landed.length)} price="" />}>{() => <Panel><Edits id={edits} landed={period.landed} whose /></Panel>}</Row>
+  const all = several && period.landed.length > 0 && <Row id={edits} name={<span className="flex items-center gap-2"><GitMerge aria-hidden className="size-3.5 text-muted-foreground" />Все правки</span>} cells={null}>{() => <Panel><Edits id={edits} landed={period.landed} whose /></Panel>}</Row>
   return (
-    <div className="flex flex-col gap-1 pb-2">
-      {all && <ul className="mx-4 flex flex-col border-b pb-1 [&>li]:-mx-4">{all}</ul>}
-      {(priced || idle >= 0.01) && <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pb-1">
+    <div className="flex flex-col">
+      {all && <><ul className="flex flex-col">{all}</ul><Parted /></>}
+      {(priced || idle >= 0.01) && <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-2 pb-1">
         <p className="tabular-nums text-muted-foreground">{idle >= 0.01 && `Задачи ${dollars(cents(cost - idle))}, простой подов ${dollars(idle)}`}</p>
         {priced && <Tabs value={dearest ? 'price' : 'time'} onValueChange={() => kept.toggle('failed', 'days by price')}>
           <TabsList><TabsTrigger value="time">По времени</TabsTrigger><TabsTrigger value="price">По цене</TabsTrigger></TabsList>
         </Tabs>}
       </div>}
-      {groups.length ? <ul className="flex flex-col">{some.map(one => <TaskRow key={one.name} id={`${day} ${one.name}`} group={one} period={period} />)}</ul> : <p className="px-4 py-2.5 text-xs/relaxed text-muted-foreground">Пока ни одной правки и ни одной команды</p>}
-      {more && <div className="px-4">{more}</div>}
+      {groups.length ? <ul className="flex flex-col">{some.map(one => <TaskRow key={one.name} id={`${day} ${one.name}`} group={one} period={period} />)}</ul> : <p className="px-2 py-2 text-muted-foreground">Пока ни одной правки и ни одной команды</p>}
+      {more && <div className="px-2 py-1">{more}</div>}
       {(pods.length > 0 || (several && broken > 0)) && (
-        <ul className="mx-4 flex flex-col border-t pt-1 [&>li]:-mx-4">
+        <><Parted /><ul className="flex flex-col">
           {several && broken > 0 && <Row id={wrong} name={<span className="flex items-center gap-2"><CircleX aria-hidden className="size-3.5 text-muted-foreground" />Не прошли{open < broken && <span className="font-normal text-muted-foreground">{open ? `${open} без правок после ошибки` : 'после всех были правки'}</span>}</span>} cells={<Told3 edits={count(broken, 'команда', 'команды', 'команд')} price="" />}>{() => <Panel><Broken id={wrong} all={period.jobs} landed={period.landed} day={period.to - 1} /></Panel>}</Row>}
           {pods.length > 0 && (
             <Row id={its} name={<span className="flex items-center gap-2"><Server aria-hidden className="size-3.5 text-muted-foreground" />{idle >= 0.01 ? 'Простой подов' : 'Поды'}</span>} cells={<Told3 edits={count(pods.length, 'под', 'пода', 'подов')} price={idle >= 0.01 ? dollars(idle) : ''} />}>
@@ -179,32 +187,20 @@ function DayTasks ({ day }: { day: string }) {
                 <Panel>
                   <Strips id={its} all={period.jobs} landed={period.landed} lines={ordered.map(one => ({ ...one, words: long(one.ms), idle: dollars(one.idle), cost: dollars(one.cost) }))} from={period.from} to={period.to} />
                   {kept.stretch(its) && <Commands id={its} all={period.jobs} landed={period.landed} whose={null} day={period.to - 1} cut />}
-                  {pods.some(one => one.lives.some(life => life.reckoned)) && <p className="text-xs text-muted-foreground">Когда первые поды включались, не записано: их цена посчитана по времени команд.</p>}
+                  {pods.some(one => one.lives.some(life => life.reckoned)) && <p className="text-muted-foreground">Когда первые поды включались, не записано: их цена посчитана по времени команд.</p>}
                 </Panel>
               )}
             </Row>
           )}
-        </ul>
+        </ul></>
       )}
     </div>
   )
 }
 
 export function DayRow ({ day, title, landed, cost }: { day: string, title?: ReactNode, landed: number, cost: number }) {
-  const { world, kept } = usePage()
-  const id = `day ${day}`
-  return (
-    <Collapsible open={kept.has('opened', id)} onOpenChange={() => kept.toggle('opened', id)} className="border-t first:border-t-0">
-      <h3>
-        <CollapsibleTrigger data-row className="group grid w-full grid-cols-[minmax(0,1fr)_0.875rem] items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left text-xs/relaxed outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 sm:grid-cols-[minmax(0,1fr)_auto_0.875rem]">
-          <span className="font-medium">{title ?? world.dayTitle(day)}</span>
-          <span className="col-start-1 row-start-2 flex items-center gap-3 sm:col-start-2 sm:row-start-1"><Told3 edits={editsOf(landed)} price={cost > 0 ? dollars(cost) : ''} /></span>
-          <ChevronRight aria-hidden className="col-start-2 row-start-1 size-3.5 text-muted-foreground transition-transform group-data-[state=open]:rotate-90 sm:col-start-3" />
-        </CollapsibleTrigger>
-      </h3>
-      <CollapsibleContent><DayTasks day={day} /></CollapsibleContent>
-    </Collapsible>
-  )
+  const { world } = usePage()
+  return <Row id={`day ${day}`} heads sticks={false} name={title ?? world.dayTitle(day)} cells={<Told3 edits={editsOf(landed)} price={cost > 0 ? dollars(cost) : ''} />}>{() => <DayTasks day={day} />}</Row>
 }
 
 // ---- What is found ----
@@ -222,8 +218,8 @@ export function FoundDay ({ day, tasks, find }: Found & { find: string }) {
   const { period } = usePeriod(day)
   const known = period && world.tasksOf(period)
   return (
-    <section className="border-t py-2 first:border-t-0">
-      <h3 className="px-4 py-1.5 text-xs/relaxed font-medium">{world.dayTitle(day)}</h3>
+    <section className="pb-2">
+      <h3 className="px-2 py-2 font-medium">{world.dayTitle(day)}</h3>
       <ul className="flex flex-col">
         {tasks.map(({ name, at, edits, landed }) => {
           // Its own name, apart from the same row of the day
