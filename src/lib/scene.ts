@@ -121,6 +121,9 @@ export interface SceneInput {
   // Whether newborn go up with no past, the field settling in the frames shown: Settle Field First off, or a film's
   // "settle": false
   unsettled?: boolean
+  // Whether the frame moves the matter and leaves its picture out (FrameInput.matterAlone): one a render's walk takes to the
+  // frame a part of the film begins at (film_walk.ts)
+  matterAlone?: boolean
   // A second camera on the same matter and the window it is seen in (second_view.ts): a film's "inset"; none on the page
   second?: SecondInput | null
 }
@@ -611,6 +614,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     background,
     updateScene: true,
     present: true,
+    matterAlone: false,
     fadeRate: 0,
     steadyTrails: false,
     field,
@@ -1284,7 +1288,7 @@ const VIEW_LAID = [
 const OWN_OF_MATTER = ['time', 'speed', 'ringdown', 'anchorX', 'anchorY', 'mergerBuilt', 'kickLaw'] as const
 const FRAME_OF_MATTER = [
   'vanishX', 'vanishY', 'fieldCount', 'fieldBorn', 'fieldSeed', 'fieldTick', 'palette', 'spawnRadius', 'speedVariance', 'ringTurned', 'ringKeep', 'ringClear',
-  'ringFed', 'updateScene', 'orbitCount', 'orbitRow', 'orbitRowNew', 'orbitDimmed', 'orbitFramed', 'orbitUnit'
+  'ringFed', 'updateScene', 'matterAlone', 'orbitCount', 'orbitRow', 'orbitRowNew', 'orbitDimmed', 'orbitFramed', 'orbitUnit'
 ] as const satisfies readonly (keyof FrameInput)[]
 
 // A second view of the scene of `p`: the parts a view holds made anew, starting as the first's stand, over the matter's own.
@@ -2346,6 +2350,7 @@ function stepStars (
   // A frozen frame keeps the scene texture; only the composite (lens, flash, title) is redrawn
   frame.updateScene = frameScale > 0
   frame.present = present
+  frame.matterAlone = clocks.from.matterAlone === true
   // The orbiting stars move by the field's law of gravity, its knobs and all (bodyPull in orbiters.ts), and a
   // flow's Gravity Pace reads it, frozen frame or not
   orbitTuning.gravity = settings.gravityStrength

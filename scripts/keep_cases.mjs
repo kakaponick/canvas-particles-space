@@ -87,6 +87,23 @@ try {
   is('seconds of its sound, to a tenth', Math.round(soundOf(out) * 10) / 10, 10)
   is('folders left by a render that ended', foldersLeft(), 0)
 
+  // A part of a film from its frame 240 on, whose video begins there and whose copies go by the film's frames
+  const part = { place: 'here/part.mp4', first: 240 }
+  const begun = open(part)
+  is('a part begins at its own first frame', [begun.frame, begun.copy], [240, null])
+  encode(begun.begin(`${out}.part`), 240, 500)
+  copy(begun, 360)
+  copy(begun, 480)
+  begun.end(true)
+  fs.rmSync(`${out}.part`, { force: true })
+  keep = open(part)
+  is('and goes on from its newest copy', keep.frame, 480)
+  encode(keep.begin(`${out}.part`), 480, 600)
+  keep.finish(out, 360)
+  keep.end(false)
+  is('frames of a part stopped once that are not the whole one\'s', hashes(out).filter((hash, at) => hash !== frames[240 + at]).length, 0)
+  is('its frames, the part\'s', hashes(out).length, 360)
+
   for (const key of ['film', 'code', 'card']) {
     stop({}, 300, [240])
     const next = open({ [key]: 'another' })

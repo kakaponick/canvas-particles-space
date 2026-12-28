@@ -41,6 +41,7 @@ import { createReader } from './film_reader.mjs'
 import { DIST, ROOT, openStudio } from './studio.mjs'
 import { keyOf, standing } from './warm_browser.mjs'
 import { openKeep, pageHash } from './render_keep.mjs'
+import { giveCopies, takeCopy } from './copy_share.mjs'
 
 const SERVER = { name: 'space-film', version: '1.0.0' }
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
@@ -228,7 +229,9 @@ async function pictureKey (args) {
 // The render a call asks for, as render_keep.mjs finds it again: its film, pictures, sound and quality; the page and the
 // programs that draw and encode it; its place, by the checkout's name, a pod's own folder of it (`<name>.<job>`) too
 async function keepOf (args, out, page, say) {
-  const { out: _out, ...said } = args
+  // A part is found by its frames, not by the walk it came of
+  const { out: _out, part, ...said } = args
+  if (part) said.part = [part.from, part.to]
   const code = crypto.createHash('sha256').update(JSON.stringify([pageHash(DIST), page.way, page.local.electron, page.local.encoder, process.env.SPACE_WAY ?? '']))
   for (const name of ['local_encoder.cjs', 'local_host.cjs', 'studio.mjs']) code.update(fs.readFileSync(path.join(ROOT, 'mcp', name)))
   return openKeep({
@@ -237,6 +240,7 @@ async function keepOf (args, out, page, say) {
     card: await page.evaluate('window.space.film.card()'),
     place: `${path.basename(ROOT).split('.')[0]}/${path.relative(ROOT, out).replaceAll('\\', '/')}`,
     ffmpeg: page.local.ffmpeg,
+    first: part?.from,
     say
   })
 }
@@ -444,7 +448,8 @@ function oldBuild () {
   return `\nOld build: dist/ was built before ${newer.slice(0, 3).join(', ')}${newer.length > 3 ? ` and ${newer.length - 3} more` : ''} changed, so this is not drawn from src/ as it stands. Run "pnpm build".`
 }
 
-async function runTool (name, args, report) {
+// `copy`: the file of the copy a part of a film goes on from (args.part, takeCopy)
+async function runTool (name, args, report, copy = null) {
   const text = value => ({ content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 1) }] })
   // A plan's notes as the lines an agent reads (what changes nothing, then what was adjusted), and whole, each
   // { code, key, message }, with the settings that change nothing and those moved onto their sliders, as the
@@ -549,6 +554,27 @@ async function runTool (name, args, report) {
     }
   }
 
+  // The next two are scripts/pod_film.mjs's alone, and in no list of tools: a film cut in parts for `count` cards, and walked to
+  // the frames its parts begin at
+  if (name === 'space_parts') return text(JSON.stringify(await reader.ask('filmParts', reelOf(filmOf(args)), args.count, args.cost)))
+
+  if (name === 'space_walk') {
+    const film = reelOf(filmOf(args))
+    const token = crypto.randomUUID()
+    page.copies.set(token, giveCopies(args.copies))
+    const films = filmsOfPage(page)
+    try {
+      const pictures = await filmPictures(films, film, args.input)
+      if (pictures.missing.length > 0) throw new Error(pictures.missing.join('\n'))
+      const options = { images: pictures.images, input: args.input, at: args.at, light: args.light === true, keeps: `${page.origin}/__film/copy/${token}` }
+      const walked = await withProgress(page, report, () => page.evaluate(inPage('film.walk', film, options)))
+      return text(`Walked. ${Object.entries(walked).map(([key, value]) => `${key}: ${value}`).join(', ')}`)
+    } finally {
+      films.release()
+      page.copies.delete(token)
+    }
+  }
+
   if (name === 'space_render') {
     if (typeof args.out !== 'string' || args.out.trim() === '') throw new Error('out takes the path of the mp4 to write')
     const film = reelOf(filmOf(args))
@@ -561,6 +587,18 @@ async function runTool (name, args, report) {
     if (args.quality !== undefined) options.quality = args.quality
     if (args.input !== undefined) options.input = args.input
     const tokens = []
+    const { part } = args
+    if (part) {
+      if (!page.local) throw new Error('A part of a film is encoded outside the browser alone, and this machine has no such encoder (docs/films.md)')
+      if (args.audio !== undefined) throw new Error('The sound of a film drawn in parts is laid under the whole')
+      Object.assign(options, { from: part.from, to: part.to })
+      if (copy) {
+        const token = crypto.randomUUID()
+        await page.hand(token, copy)
+        tokens.push(() => page.take(token))
+        options.goesOn = `${page.origin}/__film/file/${token}`
+      }
+    }
     if (args.audio !== undefined) {
       const audio = path.resolve(process.cwd(), String(args.audio))
       if (!fs.existsSync(audio)) throw new Error(`No audio file at ${audio}`)
@@ -608,6 +646,7 @@ async function runTool (name, args, report) {
         await page.hand(copy, keep.copy)
         tokens.push(() => page.take(copy))
         options.goesOn = `${page.origin}/__film/file/${copy}`
+        delete options.from
         delete options.audio
         say(`A render of this film stopped here: this one goes on from its frame ${keep.frame}.`)
       }
@@ -618,7 +657,7 @@ async function runTool (name, args, report) {
       // An encoder outside the browser is another program, and it may be stopped under the film. The film
       // is then drawn again for the browser's own encoder, and the answer says so
       const summary = await draw().catch(error => {
-        if (!options.local || !String(error.message).startsWith('ffmpeg stopped')) throw error
+        if (!options.local || part || !String(error.message).startsWith('ffmpeg stopped')) throw error
         said.push(`The encoder outside the browser failed (${error.message}); the browser encoded this film.`)
         for (const key of ['local', 'keeps', 'goesOn']) delete options[key]
         options.audio = audio
@@ -634,7 +673,7 @@ async function runTool (name, args, report) {
       if (outside && keep && !(options.local === target.path && process.env.SPACE_STREAM === '1')) {
         const laid = `${target.path}.whole`
         try {
-          const frames = keep.frame + summary.frames
+          const frames = keep.frame - (part?.from ?? 0) + summary.frames
           const sound = keep.frame > 0 && args.audio !== undefined ? { file: path.resolve(process.cwd(), String(args.audio)), seconds: frames / summary.fps } : null
           keep.finish(laid, frames, sound)
           fs.renameSync(laid, out)
@@ -688,7 +727,7 @@ async function withProgress (page, report, work) {
 const write = message => process.stdout.write(JSON.stringify(message) + '\n')
 // The page draws one film at a time, so calls wait their turn
 let queue = Promise.resolve()
-const DRAWS = /_(preview|render)$/
+const DRAWS = /_(preview|render|walk)$/
 
 // Nothing is rendered on the operator's own card (the operator, 26.12.2026): on Windows a call that draws is refused
 // before a browser starts. SPACE_HERE lets it through: `operator` by their yes, 1 in a landing's own checks
@@ -726,6 +765,7 @@ async function handle (message) {
       // not (space.mjs), so a call that stands in the queue never looks like one that hangs
       const say = text => report ? report(0, 1, text) : console.error(text)
       let release = null
+      let taken = null
       try {
         // The browser is at hand before the turn is taken, so the turn is held for the drawing alone. The
         // tools that only read a film start no browser and take no turn
@@ -741,6 +781,9 @@ async function handle (message) {
         if (drawn) return reply(drawn)
         if (draws && process.env.SPACE_TURN_HELD) studio ?? await open(wayOf(params.name, params.arguments))
         else if (draws) await getStudio(params.name, say, params.arguments)
+        // A part waits for the copy it goes on from before it holds the turn, which the walk may need
+        const { part, copies } = params?.arguments ?? {}
+        if (part?.copy > 0) taken = await takeCopy(copies, part.copy, say)
         if (draws && !process.env.SPACE_TURN_HELD) release = await takeTurn(params.name, say)
         // The standing browser is this call's from here. One lent to a call that is gone gives way to a browser of this one's own
         if (draws && studio?.lend && !await studio.lend()) {
@@ -750,7 +793,7 @@ async function handle (message) {
         const lent = draws && studio?.lend ? studio : null
         let answer
         try {
-          answer = await runTool(params?.name, params?.arguments ?? {}, report)
+          answer = await runTool(params?.name, params?.arguments ?? {}, report, taken?.file)
           await lent?.back(true)
         } catch (error) {
           await lent?.close()
@@ -762,6 +805,7 @@ async function handle (message) {
         reply({ content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }], isError: true })
       } finally {
         release?.()
+        taken?.drop()
       }
     })
     return

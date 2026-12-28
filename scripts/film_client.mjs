@@ -54,6 +54,12 @@ export function startFilms (root) {
       if (isError) throw new Error(text)
       return { image: content.find(part => part.type === 'image').data, tiles: structuredContent.tiles, text }
     },
+    // A film cut in parts for so many cards (src/lib/film_parts.ts)
+    parts: async args => {
+      const { content, isError } = await call('tools/call', { name: 'space_parts', arguments: args })
+      if (isError) throw new Error(content[0].text)
+      return JSON.parse(content[0].text)
+    },
     // Closing its input is how the server is told to leave: it closes its browser and keeps the shaders it compiled
     close: async () => {
       server.stdin.end()

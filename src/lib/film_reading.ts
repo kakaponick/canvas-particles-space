@@ -3,6 +3,7 @@
 import { BUILT_IN_PRESETS, DEFAULT_PRESET, usePresetStore } from '../store/preset_store'
 import { describeSettings, type DescribeQuery } from './describe_settings'
 import { filmPictures, planFilm } from './film'
+import { cutFilm, type WalkCost } from './film_parts'
 import { writeFilm } from './film_script'
 import { isReel, planReel } from './reel'
 import type { PlanNote } from './plan_notes'
@@ -61,6 +62,9 @@ export function checkFilm (source: unknown, input?: unknown) {
     inert: plan.inert
   }
 }
+
+/** A film without cuts, or a reel's stretch between two, in parts for as many cards (film_parts.ts); a script comes as its JSON */
+export const filmParts = (source: unknown, count: number, cost: WalkCost) => cutFilm(isReel(source) ? planReel(source) : planFilm(source), count, cost)
 
 // The variant of the field's step a film's settings take (step_gates.ts), its tracks left aside: films of one variant
 // share the programs a card compiles for minutes (scripts/fuzz.mjs)

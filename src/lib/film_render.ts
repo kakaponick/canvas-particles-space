@@ -19,7 +19,8 @@ import { TITLE_DRAWN_KEYS, titleStyleOf } from './title_life'
 import { tracksPart, type FilmTrack } from './film_track'
 import type { StreamTargetChunk } from 'mediabunny'
 import { applyTracks, filmFade, filmSpeed, loopTime, planFilm, type FilmPlan } from './film'
-import { createFilmSteps, filmInput } from './film_play'
+import { keyFramesApart } from './film_parts'
+import { createFilmSteps, filmInput, loopFrames } from './film_play'
 import { createCrowd, crowdNotes, drawCaptions, loadCaptionFonts } from './film_captions'
 import { drawGraphics, drawnLive, loadGraphicImages, type FilmImages } from './film_graphics'
 import { type EarthHeld, readEarth } from './earth_load'
@@ -44,7 +45,7 @@ import { hasFace, wearsMap } from './star_system'
 // A film waits for its faces: a title in a fallback face would be a different video
 const FONT_WAIT_MS = 8000
 // Frames drawn between two breaths of the page, so it stays responsive and a cancel is heard
-const FRAMES_PER_BREATH = 24
+export const FRAMES_PER_BREATH = 24
 // Bits per pixel per frame: the field is fine detail in motion, which costs more than ordinary video
 const QUALITY_BITS = { medium: 0.12, high: 0.25, max: 0.45 } as const
 // The quantizer the card's encoder in the browser is driven by, for each quality: lower is finer. Told a
@@ -55,7 +56,6 @@ const QUALITY_QUANTIZER = { medium: 24, high: 20, max: 16 } as const
 export type FilmQuality = keyof typeof QUALITY_BITS
 // The fastest film the bits are counted for; see where the bitrate is set
 const BITRATE_FPS = 60
-const KEY_FRAME_SECONDS = 2
 const AUDIO_BITRATE = 160_000
 // The shortest packet an audio encoder makes, in samples; the file's index is given room for that many
 const SHORTEST_AUDIO_PACKET = 960
@@ -109,9 +109,6 @@ const FRAME_KEYS = ['duration', 'fps', 'frames', 'width', 'height', 'scale', 'se
 // map): a change to one of these tracks needs a new player
 const PREPARED_KEYS = new Set<string>([...TITLE_DRAWN_KEYS, 'starSystem', 'earthPlace'])
 
-// Warm-up steps a looping film's second scene takes for each frame of the film before the blend, where the
-// film has room for them; a shorter film crowds them into the frames it has
-const LOOP_WARM_PER_FRAME = 1
 // Milliseconds between two asks whether a new second scene's programs are compiled, in the film mode
 const LOOP_POLL_MS = 50
 // and whether a film's scene's programs are, before its first frame, or those a setting the viewer moves opens
@@ -254,9 +251,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   // turn, the clouds' drift and the renderer's own textures as they were, so a recycled scene would not draw
   // a fresh one's bytes
   const loops = plan.loop > 0
-  const { lead, warmSteps } = filmSteps
-  const blendFrom = plan.frames - lead
-  const warmFrom = Math.max(0, blendFrom - Math.ceil(warmSteps / LOOP_WARM_PER_FRAME))
+  const { lead, warmSteps, blendFrom, warmFrom } = loopFrames(plan)
   const twoScenes = loops && through >= warmFrom
   let second: FilmScene | null = null
   // Where the second scene is: started, warm-up steps taken, lead-in frames stepped
@@ -545,8 +540,8 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
 
   // Draws frame `index`, the film at index / fps seconds. Frames come in order, and a looping film's first
   // follows its last once the second scene is there to carry on from (wrap); `show` false only moves the
-  // scene on, for a contact sheet that skips to its next frame
-  const drawFrame = (index: number, show = true) => {
+  // scene on, for a contact sheet that skips to its next frame, and with `alone` its matter only (SceneInput.matterAlone)
+  const drawFrame = (index: number, show = true, alone = false) => {
     if (index !== drawn + 1 && !(index === 0 && drawn === plan.frames - 1 && wrap())) fail(`Frames are drawn in order: ${drawn + 1} is next, not ${index}`)
     if (lost()) fail(`${CONTEXT_LOST} It went before the film's second ${(index / plan.fps).toFixed(1)}.`)
     drawn = index
@@ -558,6 +553,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
       scene.turnBefore(look.yaw - copyTurn.yaw, look.pitch - copyTurn.pitch)
     }
     showTitle(scene, time)
+    input.matterAlone = alone
     filmSteps.frame(scene, index, show)
     if (!show) return
     ctx.drawImage(glCanvas, 0, 0)
@@ -952,8 +948,6 @@ function avcLevel (width: number, height: number, fps: number, bitrate: number) 
   return (fits ?? AVC_LEVELS[AVC_LEVELS.length - 1])[0]
 }
 
-const keyFramesApart = (fps: number) => Math.max(1, Math.round(KEY_FRAME_SECONDS * fps))
-
 // The browser's software encoder names level 5.2 at most, whatever the frame rate. A stream above its
 // named level gets the true one written into the decoder's description, so a player is told what it is
 // given: in avcC and in the parameter set inside it the level is one whole byte. A level is only raised
@@ -1074,7 +1068,7 @@ export async function encodeVideo (job: EncodeJob, options: RenderOptions, start
   // bitrate's share of that rate
   const video = new media.CanvasSource(canvas, {
     codec,
-    keyFrameInterval: KEY_FRAME_SECONDS,
+    keyFrameInterval: keyFramesApart(job.fps) / job.fps,
     ...(told !== null
       ? {
         quality: new media.Quality({ quantizer: QUALITY_QUANTIZER[quality], bitrate: Math.round(bitrate * told / job.fps) }),
@@ -1253,14 +1247,25 @@ async function encodeLocally (
 const partsOf = (plan: FilmPlan): FilmPart[] => plan.shots.map(shot => ({ name: shot.name, from: Math.round(shot.from * plan.fps), to: Math.round(shot.to * plan.fps) }))
 
 // What a render of a film or a reel is drawn by
-interface Drawn {
+export interface Drawn {
   canvas: HTMLCanvasElement
-  // Draws a frame, or only moves on to it
-  drawFrame: (index: number, show?: boolean) => unknown
+  // Draws a frame, or only moves on to it, with `alone` its matter only
+  drawFrame: (index: number, show?: boolean, alone?: boolean) => unknown
   refused: () => string[]
   tell: (out: BytesOut, light?: boolean) => CopyTold | null
   goOn: (told: never, bytes: Uint8Array) => boolean | Promise<boolean>
   dispose: () => void
+}
+
+// The bytes of a frame in a word, by which two parts of a film tell that they meet: the one before draws the next one's first
+// frame too. Read off a copy, since a canvas that is read is moved off the card
+async function frameWord (source: HTMLCanvasElement) {
+  const { width, height } = source
+  const ctx = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })
+  if (!ctx) fail('A 2D canvas is not available')
+  ctx.drawImage(source, 0, 0)
+  const sum = await crypto.subtle.digest('SHA-1', ctx.getImageData(0, 0, width, height).data)
+  return Array.from(new Uint8Array(sum), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
 /**
@@ -1282,7 +1287,10 @@ export async function drawVideo<Player extends Drawn> (
     // A reel's canvas has its size from here
     if (copy && !await player.goOn(copy.head.player as never, copy.bytes)) fail('The copy the render was to go on from does not fit its film')
     const watch = watchFilm(player.canvas, player.drawFrame, player.refused, plan.fps, parts)
-    if (copy) watch.goOn(copy.head.watch as StateTree, copy.bytes)
+    // A walk's copy (film_walk.ts) has told nothing of its frames
+    if (copy?.head.watch) watch.goOn(copy.head.watch as StateTree, copy.bytes)
+    // A part that goes on from its own copy drew its first frame before it
+    let firstFrame = copy?.head.first ?? ''
     copy = null
     for (let index = begins; index < from; index++) {
       checkCancelled()
@@ -1292,20 +1300,29 @@ export async function drawVideo<Player extends Drawn> (
     const keeper = options.keeps && options.local
       ? createKeeper({ url: options.keeps, apart: keyFramesApart(plan.fps), every: options.keepsEvery, at: options.keepsAt }, out => {
         const told = player.tell(out, options.keepsTrails ?? true)
-        return told && { ...told, watch: watch.tell(out) }
+        return told && { ...told, watch: watch.tell(out), first: firstFrame }
       })
       : null
     const frames = to - from
     const part = from > 0 || to < plan.frames
-    const job = { canvas: player.canvas, fps: plan.fps, frames, duration: frames / plan.fps, draw: watch.draw, first: from, drawn: keeper?.drawn }
+    const draw = async (index: number) => {
+      await watch.draw(index)
+      if (part && index === from && !firstFrame) firstFrame = await frameWord(player.canvas)
+    }
+    const job = { canvas: player.canvas, fps: plan.fps, frames, duration: frames / plan.fps, draw: part ? draw : watch.draw, first: from, drawn: keeper?.drawn }
     const { blob, facts } = await encodeVideo(job, part ? { ...options, audio: undefined } : options, started)
+    let nextFrame = ''
+    if (part && to < plan.frames) {
+      await player.drawFrame(to)
+      nextFrame = await frameWord(player.canvas)
+    }
     await keeper?.rest()
     const kept = keeper?.kept
     if (kept?.wrong) plan.notes.push(note('render', 'render', `the render left no more copies of itself to go on from: ${kept.wrong}`))
     return {
       blob, player,
       summary: {
-        ...facts, ...(part ? { fromFrame: from, toFrame: to } : {}),
+        ...facts, ...(part ? { fromFrame: from, toFrame: to, firstFrame, ...(nextFrame ? { nextFrame } : {}), card: cardName() } : {}),
         ...(kept && kept.copies > 0 ? { copies: kept.copies, copyMegabytes: kept.megabytes, copyHeldMs: kept.held } : {}),
         picture: watch.told()
       }

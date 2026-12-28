@@ -10,6 +10,7 @@ the scene as an agent" keeps the rules.
   A guide quotes a slider's value only beside its key (`` `key` N ``, `` `key` N, the default ``), where the
   audit holds it to the slider's range, and to its default, nature's value or its end where the words call
   it that; a default told with no key beside it fails.
+- **Settings stay a flat list, and the film format has no versions**: no film and no law waits for either.
 - **A new setting** is a spec with its default, a description under the same key and a row in
   `settings_body.tsx`: the store's field and default and its key in `SIMULATION_SETTING_KEYS` are made from the
   spec, and the panel, the agent API and films pick it up from there. A switch is a key of `SIMULATION_SWITCHES`

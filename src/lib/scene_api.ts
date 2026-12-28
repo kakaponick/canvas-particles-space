@@ -15,6 +15,7 @@ import { previewVariants, type VariantsOptions } from './film_variants'
 import { playFromAddress, playInScene, sceneFilmTime, stopInScene, type SceneFilmOptions } from './film_in_scene'
 import { sceneHooks } from './scene_hooks'
 import { REFERENCE_FPS } from './units'
+import { walkFilm, walkReel, type WalkOptions } from './film_walk'
 import { cancelFilm, filmProgress, previewFilm, renderFilm, type PreviewOptions, type RenderOptions } from './film_render'
 import { cardName } from './render_copy'
 import { isReel } from './reel'
@@ -242,6 +243,8 @@ export const sceneApi = {
       const { summary } = await renderFilm(read.film, options)
       return { ...summary, notes: [...read.notes, ...summary.notes] }
     },
+    // For the film server alone, which cuts a film over pods (film_walk.ts)
+    walk: (film: unknown, options: WalkOptions & { input?: unknown }) => isReel(film) ? walkReel(film, options) : walkFilm(readFilm(film, options.input).film, options),
     progress: filmProgress,
     card: cardName,
     cancel: cancelFilm,

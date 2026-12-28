@@ -708,6 +708,9 @@ export interface FrameInput extends FieldInput, Record<FrameCopy, number>, Omit<
   updateScene: boolean
   // False draws into the scene only and shows nothing: a film's extra step between two of its frames
   present: boolean
+  // True steps the field and keeps what a later frame reads of this one, and draws nothing: no stroke, no fade, no line. The
+  // trails are then to be laid again by the frames before the first that is seen (LAID_AGAIN)
+  matterAlone: boolean
   // The trails: the e-folds of their light they lose over a 60 Hz frame (trailRate)
   fadeRate: number
   // Whether the camera's own motion is kept out of them (Camera Trails off; steady_trails.ts)
@@ -4325,6 +4328,11 @@ export function createParticleRenderer (
     if (shared.fieldSolved) sendFlash(frontField)
     return shared.fieldSolved
   }
+  // A frame that is not shown keeps the field as the shown one would: it is solved again only past a step of its numbers, so
+  // the one a later frame draws by hangs on the frames before it
+  function holdFlash (grid: GridSettings) {
+    if (grid.brightness > 0 && grid.front > 0 && grid.throat > 0) layFlash(grid, grid.frontSolve)
+  }
   function sendFlash (solved: FrontField) {
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.flashDelay)
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FRONT_FIELD_RADII, solved.turn ? FRONT_FIELD_ROWS : FRONT_FIELD_ANGLES, gl.RED, gl.FLOAT, solved.delay)
@@ -4515,6 +4523,24 @@ export function createParticleRenderer (
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   }
 
+  // The ring's energy, sent when it changed
+  function feedRing (frame: FrameInput) {
+    if (!frame.ringFed || sameBytes(shared.ringSent, frame.ringTexels)) return
+    shared.ringSent.set(frame.ringTexels)
+    sendRing()
+  }
+
+  // What a frame that draws nothing (matterAlone) leaves for the frames after it, as drawView leaves it: how much fade the
+  // trails owe, so the next fade falls on the same frame, the stars' traces and the ring's energy
+  function carryUndrawn (frame: FrameInput, leads: boolean) {
+    const due = own.trailOwed + frame.fadeRate * frame.step.frameScale
+    own.trailOwed = due > OWED_MOST ? 0 : due
+    if (!leads) return
+    if (frame.orbitCount > 0) keepRow(frame)
+    else dropTraces()
+    feedRing(frame)
+  }
+
   // Draws the view taken: its picture of the field's step, its trails, its layers and its composite. The first steps the
   // field, keeps the stars' traces and is put on the screen; the second is finished into a picture of its own
   function drawView (frame: FrameInput, leads: boolean) {
@@ -4560,6 +4586,11 @@ export function createParticleRenderer (
       } else field.see(frame)
       field.lightRing(frame)
       own.ringLit = field.ringKept && frame.step.ringEnergy !== null
+      if (frame.matterAlone) {
+        carryUndrawn(frame, leads)
+        holdFlash(frame.grid)
+        return
+      }
       gl.viewport(0, 0, width, height)
       drawSystem(frame, true)
       // The trails keep e^(-rate t) of their light over t 60 Hz frames, so this frame keeps that over its
@@ -4653,10 +4684,7 @@ export function createParticleRenderer (
       own.frontLinesShown = inFront && anyLines
       if (!own.frontLinesShown) clearLayer(frontLines)
 
-      if (leads && frame.ringFed && !sameBytes(shared.ringSent, frame.ringTexels)) {
-        shared.ringSent.set(frame.ringTexels)
-        sendRing()
-      }
+      if (leads) feedRing(frame)
     }
     // A frame that moves nothing and is shown after a resize draws the bodies' layer again
     if (!frame.updateScene && frame.present && !systemLaid) drawSystem(frame, false)
@@ -4694,7 +4722,10 @@ export function createParticleRenderer (
       own.sheetLaid = true
       own.orbitsShown = true
     }
-    if (!frame.present) return
+    if (!frame.present) {
+      holdFlash(frame.grid)
+      return
+    }
     // A frame that blooms, is graded or takes a photograph's noise goes into a texture, the sheet with it, and the
     // finish pass lays it on the screen; any other goes straight there
     const bloomed = frame.bloom.strength > 0

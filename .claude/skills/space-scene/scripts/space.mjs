@@ -22,6 +22,9 @@
 //   preview's list; a still only for a frame wanted at full size.
 // - A render that was cut off (its job stopped, the browser gone) goes on where the same command is sent again on the same
 //   pod, from a copy a minute back at most (docs/film_rules/resume.md); SPACE_KEEP=0 draws it from the first frame.
+// - `walk <film> --copies <name> --at <frame>,<frame> [--light]` steps a film's matter alone and leaves a copy of the scene before each frame, and
+//   `render ... --part <from>-<to> [--copy <frame> --copies <name>]` draws frames of it from such a copy: scripts/pod_film.mjs's own words, which
+//   cuts a film without cuts over pods (docs/film_rules/parts.md).
 // - A seconds list of "-" leaves the frames to the film: one a shot, or nine spread over it. A preview prints check's
 //   timeline, so no check is needed before it.
 // - guide, describe and check read src/ in Node: under a second, no browser, no turn. preview, still and render go to a
@@ -116,8 +119,26 @@ function readVariants (words) {
   }
 }
 
+// What scripts/pod_film.mjs says of a walk and of a part of a film: { at, light, copies } or { part: { from, to, copy }, copies }
+function readPart (words) {
+  const take = flag => {
+    const at = words.indexOf(flag)
+    return at < 0 ? undefined : words.splice(at, 2)[1] ?? ''
+  }
+  const [at, part, copy, copies] = ['--at', '--part', '--copy', '--copies'].map(take)
+  const light = words.indexOf('--light')
+  if (light >= 0) words.splice(light, 1)
+  const [, from, to] = /^(\d+)-(\d+)$/.exec(part ?? '') ?? []
+  if (part !== undefined && !(Number(to) > Number(from))) throw new Error('--part takes the frames of the part, <from>-<to>, the last not among them')
+  return {
+    ...(copies ? { copies } : {}), ...(at ? { at: at.split(',').map(Number), light: light >= 0 } : {}),
+    ...(part ? { part: { from: Number(from), to: Number(to), copy: Number(copy ?? 0) } } : {})
+  }
+}
+
 function readJobs (command, given) {
   const words = [...given]
+  const parted = command === 'walk' || command === 'render' ? readPart(words) : {}
   let input
   const flag = words.indexOf('--input')
   if (flag >= 0) {
@@ -172,13 +193,17 @@ function readJobs (command, given) {
       jobs.push({ tool: 'space_preview', args, out: path.resolve(out), name: path.basename(film) })
       at += shrunk ? 4 : 3
     }
+  } else if (command === 'walk') {
+    const [film] = words
+    if (!film || !parted.at || !parted.copies) throw new Error('walk takes <film> --copies <name> --at <frame>,<frame> [--light]')
+    jobs.push({ tool: 'space_walk', args: { ...readFilm(film, input), ...parted }, name: path.basename(film) })
   } else if (command === 'render') {
     const qualities = ['medium', 'high', 'max']
     for (let at = 0; at < words.length;) {
       const [film, out] = words.slice(at, at + 2)
       if (!film || !out) throw new Error('render takes <film> <out.mp4> [medium|high|max] [audio file]')
       at += 2
-      const args = { ...readFilm(film, input), out: path.resolve(out) }
+      const args = { ...readFilm(film, input), ...parted, out: path.resolve(out) }
       if (qualities.includes(words[at])) args.quality = words[at++]
       if (words[at] !== undefined && !isFilm(words[at])) args.audio = path.resolve(words[at++])
       jobs.push({ tool: 'space_render', args, name: path.basename(film) })
@@ -198,7 +223,7 @@ try {
   console.error(error.message)
   process.exit(2)
 }
-if (['preview', 'still', 'render'].includes(command)) podFirst(import.meta.url)
+if (['preview', 'still', 'render', 'walk'].includes(command)) podFirst(import.meta.url)
 
 const server = spawn(process.execPath, [path.join(root, 'mcp', 'space_mcp.mjs')], { cwd: root, stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, ...(process.env.SPACE_COLD ? {} : { SPACE_WARM: '1' }) } })
 const waiting = new Map()

@@ -24,7 +24,7 @@ what it draws looks wrong. What yours teach is written there (step 6).
 | Tracers, stills, previews, a film's render | pod |
 | One look tried on several scenes, by several values, before and after: `node .claude/skills/space-scene/scripts/shots.mjs <list.json> <folder> --pods <pod>,<pod>` (its header) | pod |
 | A chain of steps, maps then pictures: `node scripts/kept.mjs --` put before the command of each step of its script that computes, the picture commands of `space.mjs` plain after them, since they keep their own stills (its header), so an edit reruns its step and those after it | pod |
-| A long reel, or one in 4K, with cuts between its clips: `node scripts/pod_film.mjs`, its parts side by side on one pod or several (its header: the minutes and the price of a strong card and of cheap ones). One with no cut: `run` (`docs/checks.md`, "The shared pods") | pod |
+| A long film or reel, or one in 4K: `node scripts/pod_film.mjs`, its parts side by side on one pod or several (its header: the minutes and the price of a strong card and of cheap ones). Where the places (pods × `--at-once`) are more than its cuts fill, a stretch without cuts, a reel's too, is shared as well, and then the pods must be of one model of card | pod |
 | What a change costs a frame (`bench.mjs passes --readback 8 --readback-passes <the passes changed>`, since a pod's card gives a bench no clock), two texts of the step compared (`step_pair.mjs same`): both states on one pod, an RTX 3070 (`up --card 3070`), whose numbers the ledgers hold | pod |
 | What Direct3D's compiler makes of a shader (`lab.mjs hlsl`, which draws nothing) | here |
 | The checks a landing owes, sent there by `land.mjs`, once a piece | pod |
@@ -57,7 +57,7 @@ Done when every part of the task stands in exactly one piece, and each piece cou
 
 One `up` raises one kind of machine with one `--idle`, so a mixed plan is an `up` for each kind, and `landing` has an
 `up` of its own beside the pieces', their budgets adding up to the yes:
-`--encoder` for a film, `--cpus 14` for laws and builds or for several pieces, `--card 3070` for a bench.
+`--encoder` for a film, with `--card <model>` where several pods share a stretch without cuts, `--cpus 14` for laws and builds or for several pieces, `--card 3070` for a bench.
 `withsecret RUN_POD -- node scripts/pod.mjs up <pod> <pod> ... --hours <h> --rate <$/h, 1 at most> --budget <$ for all>
 --dry` prints the balance and the cards in stock and rents nothing. Show the operator one table (piece, pod, what it
 computes there) and below it the hours, the dearest $/h, the dollars all pods together may cost at most, and what they

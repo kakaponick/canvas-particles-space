@@ -23,6 +23,7 @@ The step, the lines and the bodies move a place by the closed-form rays of a hol
 Each has the operator's yes, dated over its code with the three facts.
 
 - The orbit's plane keeps still while light crosses the pair (`pair_rays.ts`): with spins of 0.9 the sky's median goes from 0.35 px at Distance 8 to 3 touching.
+- Another metric (a charged hole, a wormhole) joins here: a pair's ray is one question, where it comes out, what it met, when and how shifted.
 - A pixel between coarse rays that agree follows none of its own (`pair_rays_pass.ts`): five times as many own rays move no number of the table.
 - The holes' motion in matter's images is first order in their speed (`pair_late.ts`): a hole's matter stands within 3 px of its shadow on the mean at Distance 8, 6 at 4 and 13, and 18 touching, one behind the other at 0.44 c.
 

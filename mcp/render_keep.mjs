@@ -43,10 +43,10 @@ export function pageHash (dist) {
 
 /**
  * The folder of the render of `film` by the page `code` on `card` to `place` (two hashes and two names), and what it is to go on
- * from: `frame` and `copy`, a file, or none. `say` hears why a render left there is not gone on with. Null where another
+ * from: `frame` and `copy`, a file, or none. `first`: the film's frame its video begins at, a part's own. `say` hears why a render left there is not gone on with. Null where another
  * process draws the same.
  */
-export function openKeep ({ film, code, card, place, ffmpeg, say }) {
+export function openKeep ({ film, code, card, place, ffmpeg, say, first = 0 }) {
   fs.mkdirSync(KEPT, { recursive: true })
   const folder = path.join(KEPT, hash(JSON.stringify([film, code, card, place])))
   for (const name of fs.readdirSync(KEPT)) {
@@ -98,9 +98,10 @@ export function openKeep ({ film, code, card, place, ffmpeg, say }) {
       const names = [about.whole, about.last].filter(name => name && fs.existsSync(at(name)))
       const whole = `whole-${frame}.mp4`
       try {
-        if (names.length > 0 && (frame === about.frames || lay(names, frame, at(`${whole}.new`)) === frame)) {
-          if (frame !== about.frames) fs.renameSync(at(`${whole}.new`), at(whole))
-          Object.assign(about, { whole, frames: frame, last: null })
+        const laid = frame - first
+        if (names.length > 0 && (laid === about.frames || lay(names, laid, at(`${whole}.new`)) === laid)) {
+          if (laid !== about.frames) fs.renameSync(at(`${whole}.new`), at(whole))
+          Object.assign(about, { whole, frames: laid, last: null })
           write()
           for (const name of names) if (name !== whole) fs.rmSync(at(name), { force: true })
           return { frame, copy: file }
@@ -111,7 +112,7 @@ export function openKeep ({ film, code, card, place, ffmpeg, say }) {
       fs.rmSync(at(`${whole}.new`), { force: true })
       fs.rmSync(file, { force: true })
     }
-    return { frame: 0, copy: null }
+    return { frame: first, copy: null }
   }
   // Whatever this one goes on from, no other's leavings stand beside it
   const clear = () => {

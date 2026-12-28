@@ -1,14 +1,14 @@
 # Films
 
-The rules for the code that makes films, by the code they govern: before a change, read the rules of the code
-it touches, and end on "Verify". *Gated*, *deterministic* and the scene's invariants are `CLAUDE.md`'s, the
+The rules for the code that makes films: before a change, read those of the code it touches, and end on "Verify". *Gated*, *deterministic* and the scene's invariants are `CLAUDE.md`'s, the
 laws of the scene a film draws `docs/scene.md`'s.
 
 | The code | Its rules |
 |---|---|
 | The film and its plan: `src/lib/film.ts`, `film_events.ts`, `film_powers.ts`, `film_track.ts`, `agent_values.ts`, `opening.ts`, the title's sprite (`title_sprite.ts`, `title_draw.ts`, the scene's `useTitle`) | [film_rules/plan.md](film_rules/plan.md) |
 | The film's scene and its player: `film_play.ts`, `film_render.ts`, `film_live.ts`, `film_session.ts`, `film_mode.tsx`, `film_player.tsx`, `film_ui.ts`, `film_library.ts`, `film_timeline.ts(x)`, `timeline_store.ts`, `film_store.ts`, `film_programs.ts`, `film_steps.ts`, `film_keep.ts`, `film_lane_edits.ts`, `film_recent.ts`, `film_seek.ts`, `film_dock.ts`, `film_key_editor.tsx`, `film_keep_button.tsx`, `film_save_stop.tsx`, and the mode's shell before its chunk loads (`mode_shell.tsx`, `film_page.ts`) | [film_rules/player.md](film_rules/player.md) |
-| A render that stops goes on: `render_copy.ts`, `mcp/render_keep.mjs` | [film_rules/resume.md](film_rules/resume.md) |
+| A render that stops goes on: `render_copy.ts` | [film_rules/resume.md](film_rules/resume.md) |
+| One shot over several cards: `film_parts.ts`, `film_walk.ts` | [film_rules/parts.md](film_rules/parts.md) |
 | Over the frame (fade, shapes, captions, subtitles, inset, tilt): `film_inset.ts`, `film_graphics.ts`, `film_globe.ts`, `globe_*.ts`, `air_light.ts`, the globe's map scripts (`films/pictures/`: `earth_map.py`, `earth_pieces.py`, `fine_ground.py`, `pacific_clouds.py` with `pacific/`, `photo_light.py` and `photo_place.py` with `photos/`), `film_body.ts`, `film_captions.ts`, `caption_text.ts`, `speech_chunks.ts`, `platform_zones.ts`, `device_tilt.ts`, `public/fonts`, `index.css` | [film_rules/frame.md](film_rules/frame.md) |
 | The films of the repository: `films/README.md`, `scripts/films.mjs` | below |
 | Scripts: `film_script.ts` | below |
@@ -76,8 +76,7 @@ A reel is several films in one video (`src/lib/reel.ts`, `src/lib/reel_render.ts
 
 ## Encoding and output
 
-- **A film is encoded by WebCodecs** through `mediabunny`, imported only when a film is rendered, so visitors
-  never download it. The card's encoder takes only a frame size and rate it offers together, so
+- **A film is encoded by WebCodecs** through `mediabunny`, imported only when a film is rendered. The card's encoder takes only a frame size and rate it offers together, so
   `hardwareRate` finds one it takes and the encoder is told that rate (the frames carry their own times).
 - **The card's encoder is driven by a quantizer per quality** (`QUALITY_QUANTIZER`), since told a bitrate it
   holds one picture whatever the budget; the software encoder keeps the bitrate, counted for 60 fps at most
@@ -158,7 +157,7 @@ skill is the how-to.
 
 ## Verify
 
-A film change is done when each check that applies passes:
+A change is done when each check that applies passes:
 
 - Two previews with one seed are the same bytes, and a rendered mp4 plays (`<video>` in Chrome, or
   mediabunny's `Input` in Node for its tracks).

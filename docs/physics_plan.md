@@ -2,7 +2,6 @@
 
 Closed to new packages (CLAUDE.md, "Checking a change"). An id that code, a doc or a commit names has landed or
 been left: `git log --grep '<id>'` finds its commit.
-What the engine is to become is `docs/engine_plan.md`.
 
 ## Laws waiting
 

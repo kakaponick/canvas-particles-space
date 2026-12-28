@@ -36,7 +36,7 @@ export interface ReelOptions {
 // clip's own film or, with `show` false, only to move on to it
 interface ClipPlayer {
   canvas: HTMLCanvasElement
-  draw: (index: number, show: boolean) => unknown
+  draw: (index: number, show: boolean, alone?: boolean) => unknown
   dispose: () => void
   // A film clip's camera turned by the viewer, and whether it has one to turn (film_render.ts)
   setLook: (yaw: number, pitch: number, zoom: number) => void
@@ -100,7 +100,7 @@ interface ToldReel {
 // A scene only goes forward, so every frame before the one shown is stepped
 async function makePlayer (clip: ReelClip, pixel: number, images: Record<string, string> | undefined, measure: boolean, opened: Record<string, unknown>, awaited?: () => boolean, goesOn = false): Promise<ClipPlayer> {
   const player = await createFilmPlayer(clip.plan, pixel, images, Infinity, measure, opened, awaited, goesOn)
-  return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, field: player.field, refused: player.refused, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, prepares: player.prepares, setOverrides: player.setOverrides, filmValues: player.filmValues, system: player.system, crowded: player.crowded, wraps: player.wraps, save: player.save, load: player.load, drop: player.drop, round: player.round, tell: player.tell, goOn: player.goOn, mark: player.mark, fadeFrames: player.fadeFrames, brightest: player.brightest }
+  return { canvas: player.canvas, draw: (index, show, alone) => player.drawFrame(index, show, alone), dispose: player.dispose, field: player.field, refused: player.refused, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, prepares: player.prepares, setOverrides: player.setOverrides, filmValues: player.filmValues, system: player.system, crowded: player.crowded, wraps: player.wraps, save: player.save, load: player.load, drop: player.drop, round: player.round, tell: player.tell, goOn: player.goOn, mark: player.mark, fadeFrames: player.fadeFrames, brightest: player.brightest }
 }
 
 // The reel's player at `pixel` video pixels a film pixel. `first` is the first frame of the reel that will
@@ -335,8 +335,8 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
     if (players[copy.clip] === copy.player) copy.player.drop(copy.copy)
   }
   // Moves on to frame `frame`, the one after the last drawn, without showing it: only within the stretch where
-  // the clip of the last frame drawn plays alone. False anywhere else
-  const step = (frame: number) => {
+  // the clip of the last frame drawn plays alone, with `alone` its matter only. False anywhere else
+  const step = (frame: number, alone = false) => {
     const clip = clips[current]
     const player = players[current]
     const own = frame - clip.start
@@ -344,7 +344,7 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
     if (!player || own < 0 || own >= clip.count || (after && frame >= after.start) || openCount() !== 1) return false
     if (current > 0 && clip.transition === 'dissolve' && own < clip.arrival) return false
     if (clip.fromFrame + own !== next[current]) return false
-    player.draw(next[current], false)
+    player.draw(next[current], false, alone)
     next[current]++
     return true
   }
@@ -394,6 +394,12 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
   return { canvas, drawFrame, dispose, notes, crowded, field, refused, setLook, looks, zooms, holds, setTilt, setSubtitleFloor, prepares, setOverrides, filmValues, system, wraps, save, load, drop, tell, goOn, step, round, mark, fadeFrames, brightest }
 }
 
+// The reel's player as a render steps it: a frame no one sees is only stepped where one clip plays alone
+export async function createReelDrawer (plan: ReelPlan, options: ReelOptions & { images?: Record<string, string> }, first: number, goesOn = false) {
+  const player = await createReelPlayer(plan, plan.scale, options, first, goesOn)
+  return { ...player, drawFrame: (frame: number, show = true, alone = false) => (!show && player.step(frame, alone)) || player.drawFrame(frame) }
+}
+
 // Draws the whole reel into an mp4
 export async function renderReel (source: unknown, options: RenderOptions & ReelOptions = {}) {
   const plan = planReel(source)
@@ -401,11 +407,7 @@ export async function renderReel (source: unknown, options: RenderOptions & Reel
 
   return exclusively(plan.frames, async () => {
     const parts = plan.clips.map((clip, index) => ({ name: clip.name, from: clip.start, to: plan.clips[index + 1]?.start ?? plan.frames }))
-    const { blob, player, summary } = await drawVideo(plan, parts, options, async (goesOn, first) => {
-      const player = await createReelPlayer(plan, plan.scale, options, first, goesOn)
-      // A frame no one sees is only stepped where one clip plays alone
-      return { ...player, drawFrame: (frame: number, show = true) => (!show && player.step(frame)) || player.drawFrame(frame) }
-    })
+    const { blob, player, summary } = await drawVideo(plan, parts, options, (goesOn, first) => createReelDrawer(plan, options, first, goesOn))
     return { blob, summary: { ...summary, clips: plan.clips.length, notes: [...plan.notes, ...player.notes], crowded: player.crowded() } }
   })
 }

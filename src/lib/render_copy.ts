@@ -15,6 +15,8 @@ export interface CopyHead {
   frame: number
   player: unknown
   watch: unknown
+  // Of a render of a film's part: its first frame's bytes in a word (frameWord in film_render.ts)
+  first?: string
 }
 
 /** A player's copy on its way to a file: its words, and when the bytes laid beside them are whole */
@@ -73,17 +75,17 @@ export interface KeeperOptions {
  * Takes the copies of one render as its frames are drawn. `tell` gives the player's copy, its bytes laid into what it is
  * handed, or null where the player cannot be copied (two scenes drawn at once), which the next key frame asks again.
  */
-export function createKeeper ({ url, apart, every, at }: KeeperOptions, tell: (out: BytesOut) => (CopyTold & { watch: unknown }) | null) {
+export function createKeeper ({ url, apart, every, at }: KeeperOptions, tell: (out: BytesOut) => (CopyTold & Pick<CopyHead, 'watch' | 'first'>) | null) {
   const card = cardName()
   const kept = { copies: 0, megabytes: 0, held: 0, wrong: '' }
   let sending: Promise<void> | null = null
   let last = performance.now()
   let wait = every ?? KEEP_EVERY_MS
 
-  async function send (frame: number, { told, watch, come }: CopyTold & { watch: unknown }, out: BytesOut, began: number) {
+  async function send (frame: number, { told, watch, first, come }: CopyTold & Pick<CopyHead, 'watch' | 'first'>, out: BytesOut, began: number) {
     try {
       await come
-      const sent = await fetch(`${url}?frame=${frame}`, { method: 'POST', body: copyFile({ card, frame, player: told, watch }, out) })
+      const sent = await fetch(`${url}?frame=${frame}`, { method: 'POST', body: copyFile({ card, frame, player: told, watch, first }, out) })
       if (!sent.ok) throw new Error(`${sent.status} ${await sent.text()}`)
       kept.copies++
       kept.megabytes = Math.round(out.size / 1e5) / 10

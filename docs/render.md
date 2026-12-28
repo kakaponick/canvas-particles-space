@@ -136,7 +136,7 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
     light), drawn by the same compiled program after the matter's draw (`see`) with its own camera's uniforms, its first
     picture told that no light time is kept (`u_afresh` 0). The strokes, the ring's light and the steady trails read the
     view taken; what reads the matter alone (the censuses, `measure()`) needs none.
-  - **Steps nobody sees take the first program alone**: the newborn's past does, all but its last `PAST_SEEN`
+  - **Steps nobody sees take the first program alone** (a film's walk takes both, film_rules/parts.md): the newborn's past does, all but its last `PAST_SEEN`
     steps, by the first program's text in a loop (docs/past_cost.md, "The past's own program").
   - **The first camera's word on the matter is one**: a shape stands before the camera that laid it, so where it faces
     goes to the step as a number of the shape (`u_shapeEye`), sent from the first view.

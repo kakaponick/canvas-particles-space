@@ -15,6 +15,22 @@ export function filmInput (plan: FilmPlan): SceneInput {
   return { settings: plan.settings, reducedMotion: false, tilt, filmed: true, cameraPace: createCameraRates(), unsettled: !plan.settle, second: insetInput(plan, tilt) }
 }
 
+// Warm-up steps a looping film's second scene takes for each frame of the film before the blend, where the
+// film has room for them; a shorter film crowds them into the frames it has
+const LOOP_WARM_PER_FRAME = 1
+
+/**
+ * Where a looping film's second scene works: `lead`, the frames of the blend its end dissolves into its start over (0: it does
+ * not loop), `warmSteps`, the steps of the warm-up, `blendFrom`, the blend's first frame, and `warmFrom`, the frame the second
+ * scene's warm-up begins at, from which on the film is two scenes
+ */
+export function loopFrames (plan: FilmPlan) {
+  const lead = plan.loop > 0 ? Math.max(1, Math.min(plan.frames - 1, Math.round(plan.loop * plan.fps))) : 0
+  const warmSteps = Math.round(plan.warmup * REFERENCE_FPS)
+  const blendFrom = plan.frames - lead
+  return { lead, warmSteps, blendFrom, warmFrom: Math.max(0, blendFrom - Math.ceil(warmSteps / LOOP_WARM_PER_FRAME)) }
+}
+
 /** What a film steps: a whole scene, or its motion alone (createSceneMotion), which film_events.ts asks for the events */
 export type Stepped = Pick<Scene, 'reseed' | 'time' | 'restart' | 'advance'>
 
@@ -40,12 +56,12 @@ export function createFilmSteps (plan: FilmPlan, input: SceneInput, track: (time
   // A looping film's first frame is the step after a lead-in of `lead` frames stepped as the film's last frames are,
   // after a warm-up at the film's own last seconds
   const loops = plan.loop > 0
-  const lead = loops ? Math.max(1, Math.min(plan.frames - 1, Math.round(plan.loop * plan.fps))) : 0
-  const warmSteps = Math.round(plan.warmup * REFERENCE_FPS)
+  const { lead, warmSteps } = loopFrames(plan)
   // The film's second a looping film's warm-up starts at, a little more than a lead-in before second 0
   const warmStart = -(lead + 1) / plan.fps - warmSteps / REFERENCE_FPS
   // Motion is stepped at about the page's 60 Hz whatever the film's frame rate, so gravity and trails
-  // behave as they do live; only the last step of a frame is shown, and the tracks move at every step
+  // behave as they do live (at 60 and 30 frames a second a step is 1/60 s; one at 24 or 25 would ask for that step
+  // there too, some of them drawing no picture); only the last step of a frame is shown, and the tracks move at every step
   const steps = Math.max(1, Math.round(REFERENCE_FPS / plan.fps))
   const dt = 1 / (plan.fps * steps)
   // The camera's pace is read with its keys (Speed Seen)

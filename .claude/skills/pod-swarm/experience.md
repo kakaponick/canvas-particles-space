@@ -13,6 +13,12 @@ command is called stands in `node scripts/pod.mjs --help`.
   the build, the mirrors and every law; `node scripts/land.mjs log` tells their seconds.
 - **A long film**: the minutes and the price of a strong card and of cheap ones stand in the header of
   `scripts/pod_film.mjs`. Its parts go side by side on one pod: one alone takes nearly as long as four.
+- **Pods of one card seldom have one driver**: of three RTX A4000 raised by one plan each had its own (595.91.07, 595.112.07,
+  595.112.13), and all three drew 3 000 frames of four films to the byte. So for a film without cuts on several pods
+  ask `up` for one model (`--card A4000`). Where their drivers differ, first send some 20 s without cuts to the same pods by
+  `pod_film.mjs` with `--at-once 1`, and go on if it is joined: it joins nothing where two cards differ by a byte at a seam,
+  which a long film would tell only once all is drawn. Two runs held against each other stay on one pod (`docs/checks.md`,
+  "The shared pods").
 
 ## When a job fails, or what it draws looks wrong
 
@@ -38,6 +44,10 @@ command is called stands in `node scripts/pod.mjs --help`.
   `public/` and `films/` left out (150 MB).
 - **A still that comes back in a second, the same as before**: the pod handed over the kept one. `SPACE_FRESH=1` before a command here
   does not reach the pod; send it inside, `pod.mjs run -- env SPACE_FRESH=1 node ...`.
+
+- **A part of `pod_film.mjs` that failed with no word of its own**: a `pod.mjs wait` with no job named ran beside it from the same
+  checkout and took the part's files. The part is drawn again, a minute or two lost: beside a running `pod_film.mjs` name the jobs
+  `wait` is to hear.
 
 ## How to spend fewer minutes
 - **Jobs that draw take turns at a pod's one card**: a check cut in parts gains nothing on one pod. Laws and builds do go side by side.

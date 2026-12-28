@@ -8,6 +8,7 @@ Every law of the scene counts in r_s and r_s / c, so one picture is a hole of te
 
 - **One function turns suns into kilometres and seconds**, `lifeSize` of `src/lib/units.ts`; `lifeSizeBy` gives the same two where a body of a known radius is the measure. Nothing else multiplies suns.
 - **`lifeOf` (`src/lib/life_size.ts`) says whose measure it is**: the hole's; a neutron star's in the hole's place, 1.4 suns (`PULSAR_SUNS`); a real Earth's where the camera flies round it or no hole is: its Radius is 6371 km, its Mass the Earth's, a second Earth's Time or what its Mass makes of it. A hole counts formed whole, before a merger grew it; with none, as the one Lattice Unit, No Hole stands for.
+- **How far the hole stands hangs on the frame's shape**: 16:9 and 9:16 see it from one distance, a square frame from nearer. No film has asked for a world measured apart from its frame.
 - **A second of the scene** is as many of life as light takes over r_s in life against the scene (`pace`), so it goes by Black Hole Size too: a hole drawn larger runs slower.
 
 Checked: `scripts/laws/world.mjs`: the numbers of one sun and the year; three frames of five scenes at 0.1 and 1e11 suns, number for number; the pace against the world's light.

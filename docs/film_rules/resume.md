@@ -36,12 +36,13 @@ scene and the renderer keep from frame to frame is `docs/render.md`'s.
 
 ## A copy at a frame, a render from a to b
 
-`film.render` in the page takes them, for whoever cuts a film over pods; the film server does not ask for them yet.
+`film.render` in the page takes them. A film cut over pods is their user ([parts.md](parts.md)): its copies come of a walk
+(`film.walk`), which draws nothing, and are read here as any other.
 
 - `keeps`, an address, `keepsAt`, the frames that come next after each copy, and `keepsTrails` leave copies at those frames;
   the address is `/__film/copy/<token>` of `openStudio`, whose `copies` hand each to a `keep(file, frame)`.
 - `goesOn`, the address of a copy, `from` and `to` draw the frames from `from` up to `to` into a file of their own. Frames
-  between the copy and `from` are drawn and not shown, so a copy without its trails is taken the length above before `from`.
+  between the copy and `from` are drawn and not shown, so a copy without its trails is taken the length of its light before `from` (parts.md, the run-up).
   With no copy, every frame before `from` is stepped.
 
 ## Checks
