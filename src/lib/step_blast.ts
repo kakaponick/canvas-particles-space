@@ -6,8 +6,8 @@
 import { SWEPT_FASTEST } from './blast'
 
 export const BLAST_GLSL = `  // Where the blast happened in the scene: at the hole's depth, where the camera at rest shows the hole
-  vec3 blastAt (vec2 vanish, float worldPerPixel, float pivot) {
-    return vec3((vec2(s_revealX, s_revealY) - vanish) * worldPerPixel, pivot);
+  vec3 blastAt (float worldPerPixel, float pivot) {
+    return vec3((vec2(s_revealX, s_revealY) - vec2(s_vanishX, s_vanishY)) * worldPerPixel, pivot);
   }
 
   // u, the speed along a way by a body's own clock, in light's, that makes "far" of light's along it by a far camera's
@@ -84,5 +84,5 @@ export const BLAST_GLSL = `  // Where the blast happened in the scene: at the ho
 
 // Goes where stepSpace's loop has ended, before Expansion carries the frame's end
 export const SPACE_BLAST_GLSL = `    // A blast's matter front takes along what it overtook (blastSweep, step_blast.ts)
-    if (s_blastPush > 0.0 && taken == 0 && inertial) blastSweep(was, at, kept, blastAt(vanish, worldPerPixel, pivot), light);
+    if (s_blastPush > 0.0 && taken == 0 && inertial) blastSweep(was, at, kept, blastAt(worldPerPixel, pivot), light);
 `

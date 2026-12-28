@@ -1,41 +1,18 @@
-// The light of a particle of the field's loop in space (stepSpace, step_space.ts), two blocks of its text
-// that step_space.ts joins where they stand, so the step's text is the one the loop would hold whole: what a
-// horizon's take and a skim leave in the photon ring, and the light of its stroke. They read the loop's own
-// names (the holes' list, where the particle stands and what it keeps, what took it) and the laws of light
-// (step_light.ts), and keep none of their own.
+// The light of a particle in space as a camera sees it, two blocks of seenParticle's text (step_picture.ts): what a skim
+// leaves in the photon ring, and the light of its stroke. They read that function's own names (the holes' list, where the
+// particle stands and what it keeps) and the laws of light (step_light.ts), and keep none of their own.
 import { SPACE_SYSTEM_CLIMB_GLSL } from './step_system'
 
-// What a horizon took, and what skims one, leaves in the hole's photon ring, where the ring sees it; a take
-// ends the particle's step there, made anew at the horizon
-export const SPACE_RING_GLSL = `    // What a horizon took leaves light in its ring, where the particle is seen round the hole, and so
-    // does what skims one
-    if (nearMain || taken == 1) {
-      vec3 toHole = hole - at;
-      vec3 ringAt = vec3(-dot(u_pose[0].xyz, toHole), -dot(u_pose[1].xyz, toHole), 0.0);
-      if (taken == 1) {
-        if (s_ringFed > 0.5) deposit = ringLight(ringAt.xy, s_ringFeedCapture, false);
-        did.reborn = 2;
-        did.horizonAt = hole;
-        did.horizonRadius = capture;
-        return;
+// What skims a horizon leaves light in the hole's photon ring, where the ring sees it, while the hole reaches it
+export const SPACE_RING_GLSL = `      if (s_ringFed > 0.5) {
+        for (int k = 0; k < holes; k++) {
+          if (k == 0 ? !hasHole : b_fed(1) <= 0.5) continue;
+          vec3 from = at - bodyAt(k);
+          float skim = min((k == 0 ? s_holeRadius * worldPerPixel : secondRadius) * s_ringFeedReach, reaches[k]);
+          if (dot(from, from) < skim * skim) deposit = ringLight(seenAcross(from), s_ringFeedSkim * s_frameScale, k == 1);
+        }
       }
-      float skim = radius * s_ringFeedReach;
-      if (taken == 0 && s_ringFed > 0.5 && dot(toHole, toHole) < skim * skim) deposit = ringLight(ringAt.xy, s_ringFeedSkim * s_frameScale, false);
-    }
-    if (nearSecond || taken == 2) {
-      vec3 toHole = second - at;
-      bool secondFed = s_ringFed > 0.5 && b_fed(1) > 0.5;
-      vec3 ringAt = vec3(-dot(u_pose[0].xyz, toHole), -dot(u_pose[1].xyz, toHole), 0.0);
-      if (taken == 2) {
-        if (secondFed) deposit = ringLight(ringAt.xy, s_ringFeedCapture, true);
-        did.reborn = 2;
-        did.horizonAt = second;
-        did.horizonRadius = secondCapture;
-        return;
-      }
-      float skim = secondRadius * s_ringFeedReach;
-      if (secondFed && dot(toHole, toHole) < skim * skim) deposit = ringLight(ringAt.xy, s_ringFeedSkim * s_frameScale, true);
-    }`
+`
 
 // The light of its stroke: the column's ends fading as the camera turns from them, the climb out of each
 // hole's well, a disc's heat, the shift of its own motion and of Expansion, and how far it stands from a blast
@@ -47,8 +24,8 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
       float toEnd = min(s_farZ - at.z, at.z) / (s_farZ * s_threeDEndFade);
       if (toEnd < 1.0) shown = 1.0 - endWeight * (1.0 - max(toEnd, 0.0));
     }
-    // A body of a pair that moves or spins read in the holes' own frames (lit: SPACE_OWN_END_GLSL of
-    // step_space_pair.ts, F47): its place from each hole in that hole's frame
+    // A body of a pair that moves or spins read in the holes' own frames (lit, by the 4-velocity the step told:
+    // SPACE_OWN_END_GLSL of step_space_pair.ts, F47): its place from each hole in that hole's frame
     vec3 litFrom[2] = vec3[2](vec3(0.0), vec3(0.0));
 #if STEP_PAIR
     if (lit) {
@@ -182,10 +159,10 @@ ${SPACE_SYSTEM_CLIMB_GLSL}    // Matter in orbit that the nearer hole holds (bou
     // than before
 #if STEP_SYSTEM
     // (the bodies of a star system move matter with no hole too, and send the frame it is counted in)
-    if (s_particleDoppler > 0.0 && light > 0.0 && lived > 0.0 &&
+    if (s_particleDoppler > 0.0 && light > 0.0 && s_frameScale > 0.0 &&
       (system_count > 0.0 || (hasHole && (lit || kept != vec3(0.0) || spins[0] + spins[1] > 0.0)))) {
 #else
-    if (s_particleDoppler > 0.0 && hasHole && light > 0.0 && lived > 0.0 && (lit || kept != vec3(0.0) || spins[0] + spins[1] > 0.0)) {
+    if (s_particleDoppler > 0.0 && hasHole && light > 0.0 && s_frameScale > 0.0 && (lit || kept != vec3(0.0) || spins[0] + spins[1] > 0.0)) {
 #endif
       vec3 motion = kept / light;
       vec3 frame = vec3(0.0);
@@ -258,4 +235,4 @@ ${SPACE_SYSTEM_CLIMB_GLSL}    // Matter in orbit that the nearer hole holds (bou
     did.shown = shown;
     // A blast reveals the field by the true distance from it, which happened at the hole's depth where the
     // camera at rest shows it, in CSS pixels at that depth
-    did.fromBlast = length(at - blastAt(vanish, worldPerPixel, pivot)) / worldPerPixel;`
+    did.fromBlast = length(at - blastAt(worldPerPixel, pivot)) / worldPerPixel;`

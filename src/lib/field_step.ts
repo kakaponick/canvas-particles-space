@@ -1,11 +1,10 @@
-// The step of the particle field, on the graphics card. A particle's state lives in a buffer there and a
-// vertex shader with transform feedback writes the next state into a second one: where the particle now
-// stands, the speed it keeps, and the stroke it draws this frame, which the particle program reads straight
-// from that buffer. The main thread hands over the step's numbers and is done: no loop over the particles
-// runs in JavaScript.
+// The step of the particle field, on the graphics card: two vertex shaders, each writing by transform feedback. The
+// matter's (matterStepSource) takes a particle's record to its next: where it stands, the speed it keeps, its age. A
+// picture's (pictureStepSource) reads the two and writes the stroke one camera sees, which the particle program reads
+// straight from its buffer (docs/render.md, "The step is two programs"). No loop over the particles runs in JavaScript.
 // This file is the step's door and its join. The text of each law is a part, a module of its own whose GLSL
-// is joined here in the order the shader needs, as RIDE_GLSL of sheet_glsl.ts and BEHIND_GLSL of
-// behind_glsl.ts are handed in; the shader's main, here, picks the loop a particle takes. A part holds what is its own: its
+// is joined here in the order the shaders need, as RIDE_GLSL of sheet_glsl.ts and BEHIND_GLSL of
+// behind_glsl.ts are handed in; the matter's main, here, picks the loop a particle takes. A part holds what is its own: its
 // functions, its constants, the uniforms only it reads, the names of its packed uniform's numbers and the
 // function that packs them. What the page reads of the step it imports from here.
 //
@@ -35,6 +34,7 @@
 //                    and where a pair stands through the frame, joined into step_laws.ts's text after Kerr's
 //   step_pair_kerr.ts pairKerr, pairSolve: each hole's own still field, Kerr's or Schwarzschild's,
 //                    joined into step_pair.ts's text before pairPull
+//   step_pair_growth.ts pairGrowth: what a growing space takes of a pair's lapse, joined before step_pair_boost.ts's text
 //   step_pair_boost.ts pairBoosted, pairBoostedPace, pairSpun, pairSpunPace: the field of two holes where one moves
 //                    or spins, each hole's own boosted to its velocity, joined after step_pair_kerr.ts's text
 //   step_pair_whirl.ts pairWhirled: the rate, in that field, of the speed a body keeps beside space's own, which the
@@ -68,12 +68,13 @@
 //                    that leave the stream's own state (u_redrawFrom, u_redrawSpan, u_redrawPasses)
 //   step_chance.ts   chance, the random numbers of a step, and a particle's own numbers (ownShare, ownOrbit,
 //                    ownBirth)
-// Light
+// Light, the picture's from here to its strokes
 //   step_light.ts    heldStill and motionShift, climbed, comovingSeen, pairSeen (a pair's that moves or spins, in the holes'
 //                    own frames), discHeat and heated, stretched
-//   step_space_light.ts  the light a particle of stepSpace leaves in a ring and the light of its stroke, two
-//                    blocks of stepSpace's text joined into step_space.ts's text where they stand
+//   step_space_light.ts  the light a particle in space leaves in a ring and the light of its stroke, two blocks of
+//                    seenParticle's text joined into step_picture.ts's text where they stand
 // Picture
+//   step_picture.ts  seenParticle, seenOnSheet and takenLight: what the camera sees of what the matter's program did
 //   step_mcvittie.ts McVittie's comoving line and clock for the images while the camera moves with the growth:
 //                    comovingPast, sliceLead, growthReach, cameraSpan (before step_past.ts)
 //   step_past.ts     pastStep, the body's geodesic stepped back over its light's delay in the step's own law, and
@@ -100,7 +101,7 @@
 //   step_record.ts   a particle's record in the buffer; its kinds (KINDS_GLSL: isFlight, isOrbit, isDebris, isSheet,
 //                    isGas, flightShare, the stream's marks, a shape's claim, the signs of a stroke's opacity and of
 //                    a ring's light), the one block that reads and writes them, joined with the record before every
-//                    part; and Stepped, what a loop hands on
+//                    part; Fate, what a loop hands on, and Stepped, what a picture's functions do
 //
 // The laws are those of the field's loop, stepSpace: the field is a volume of the scene, seen by the camera
 // through its pose, with the flight towards the camera, the pull of the
@@ -112,10 +113,11 @@
 // push on the particles is a function of its part and a row of field_laws.ts, whose lines the loops join; a law that
 // is no push, a few lines of stepSpace and its row, by its past alone. A second loop, stepSheet,
 // moves what lives on the sheet, and a third, stepShape, what a shape holds.
-// A loop keeps nothing in the shader's globals but the particle's own record: what it found it writes into
-// the Stepped main hands it, and main hands that on to rebirth or to stroke.
+// A loop keeps nothing in the shader's globals but the particle's own record: why it is made anew it writes into
+// the Fate main hands it, and main hands that on to rebirth.
 // A random number is drawn from the particle's own number and the step's, so the same seed and the same
 // steps give the same field on the same machine.
+import { ANGLE_GLSL } from './behind_glsl'
 import { BIRTH_GLSL } from './step_birth'
 import { BLAST_GLSL } from './step_blast'
 import { CHANCE_GLSL, DRAWN_GLSL, STREAMS, streamGlslBy } from './step_chance'
@@ -126,18 +128,19 @@ import { GAS_STEP_GLSL } from './step_gas'
 import { LAWS_GLSL } from './step_laws'
 import { LIGHT_GLSL } from './step_light'
 import { LIGHT_TIME_GATED } from './light_time'
-import { STEP_NUMBERS_GLSL } from './step_numbers'
-import { RECORD_GLSL } from './step_record'
+import { MATTER_NUMBERS_GLSL, STEP_NUMBERS_GLSL } from './step_numbers'
+import { AGED_GLSL, PICTURE_READS_GLSL, PICTURE_RECORD_GLSL, PICTURE_SEEN_GLSL, RECORD_GLSL, SIDES_GLSL } from './step_record'
 import { PAST_GLSL } from './step_past'
+import { PICTURE_GLSL } from './step_picture'
 import { RETARDED_STEPPED_GLSL } from './step_retarded'
 import { MCVITTIE_PAST_GLSL } from './step_mcvittie'
 import { SHAPE_GLSL } from './step_shape'
-import { SHEET_STEP_GLSL } from './step_sheet'
+import { SHEET_LAID_GLSL, SHEET_STEP_GLSL, SHEET_WELLS_GLSL } from './step_sheet'
 import { spaceGlsl } from './step_space'
 import { LINE_SEEN_GLSL, SEEN_GLSL } from './step_seen'
 import { STROKE_GLSL } from './step_stroke'
-import { SYSTEM_GLSL } from './step_system'
-import { GATE_ZEROS_GLSL, STEP_ALL, STEP_SEEN, gatedText } from './step_gates'
+import { SYSTEM_GLSL, SYSTEM_SEEN_GLSL } from './step_system'
+import { GATE_ZEROS_GLSL, STEP_ALL, gatedText } from './step_gates'
 
 export { FIELD_PALETTE, PALETTE_SIZE_FLOATS, STREAM_KEPT_FROM, STREAM_WAITS, STREAM_WAITS_BELOW, fillPalette, fillPaletteSize } from './step_birth'
 export {
@@ -149,8 +152,9 @@ export {
 } from './step_gas'
 export { STEP_SLOTS, STEP_VECTOR_COUNT, fillStepNumbers, flightStepNumbers, settleStepNumbers } from './step_numbers'
 export {
-  COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_HEAT_OFFSET, FIELD_LIGHT_LEFT_OFFSET, FIELD_SECOND_LIGHT_OFFSET, FIELD_SECOND_OFFSET,
-  FIELD_SEGMENT_OFFSET, FIELD_STRIDE, FIELD_STYLE_OFFSET, FIELD_VARYINGS, fieldStepFragmentShaderSource
+  COLOR_KEPT, FIELD_AGE_FLOAT, FIELD_COLOR_OFFSET, FIELD_FLOATS, FIELD_STRIDE, FIELD_TOLD_OFFSET, FIELD_VARYINGS, GROWN, PICTURE_DEPOSIT_OFFSET, PICTURE_FLOATS, PICTURE_HEAT_OFFSET,
+  PICTURE_LIGHT_LEFT_OFFSET, PICTURE_SECOND_LIGHT_OFFSET, PICTURE_SECOND_OFFSET, PICTURE_SEGMENT_OFFSET, PICTURE_STRIDE, PICTURE_STYLE_OFFSET, PICTURE_VARYINGS,
+  fieldStepFragmentShaderSource
 } from './step_record'
 export { ringDepositFragmentShaderSource, ringDepositVertexShaderSource } from './step_ring'
 export { SHAPE_FLOATS, fillShape } from './step_shape'
@@ -167,14 +171,9 @@ const PAST_STEPS_GLSL = `  uniform uint u_steps;   // the steps this draw takes,
   uint pastTaken;
 `
 // The loop of that step: in a past run in passes, what stands through the draw takes none of its steps
-// (redrawFirst in step_birth.ts) and draws nothing, so the record it writes is laid out before the loop
-const PAST_LOOP_GLSL = `    segment = vec4(0.0);
-    style = vec4(0.0);
-    deposit = vec3(0.0);
+// (redrawFirst in step_birth.ts), so what the record tells of a step is laid out before the loop
+const PAST_LOOP_GLSL = `    told = vec3(0.0);
     rushed = 0.0;
-    secondStroke = vec4(0.0);
-    secondLight = vec3(0.0);
-    heat = 0.0;
     pastTaken = 0u;
 #if STEP_STREAM
     pastTaken = redrawFirst(max(u_steps, 1u));
@@ -182,57 +181,72 @@ const PAST_LOOP_GLSL = `    segment = vec4(0.0);
     for (; pastTaken < max(u_steps, 1u); pastTaken++) {
 `
 
-// "ride" is RIDE_GLSL of sheet_glsl.ts, the sheet for what the card places, and "behind" BEHIND_GLSL of
-// behind_glsl.ts, the share of a stroke behind the holes that is seen through the lens, after which the light time's
-// text (light_time.ts) reads its angleOf. The parts follow in the order of
-// what each reads of those before it: the record and the numbers first, the field's loop last. With `steps` it
-// is the step of the newborn's past (PAST_STEPS_GLSL), the frame's own text round a loop
-export const fieldStepVertexShaderSource = (ride: string, behind: string, steps = false, gates = STEP_ALL) => gatedText(`#version 300 es
+// What both programs' texts begin with
+const HEAD_GLSL = `#version 300 es
   precision highp float;
   precision highp int;
 
-${RECORD_GLSL}
-${STEP_NUMBERS_GLSL}
-${GATE_ZEROS_GLSL}  uniform vec4 u_pose[3];       // the camera's pose row by row, a turn and an offset
-  uniform vec4 u_poseFrom[3];   // the pose of the frame before, where a stroke starts
-${ride}${behind}${LIGHT_TIME_GATED}
+`
+const TURN_GLSL = `
   const float TWO_PI = 6.2831853;
 
-${LAWS_GLSL}
+`
+// The camera of a picture
+const POSES_GLSL = `  uniform vec4 u_pose[3];       // the camera's pose row by row, a turn and an offset
+  uniform vec4 u_poseFrom[3];   // the pose of the frame before, where a stroke starts
+`
+
+// The numbers a gate that is off writes as 0, but the camera's among them (step_numbers.ts), for the matter's program
+const MATTER_ZEROS_GLSL = GATE_ZEROS_GLSL.replace(/#undef s_lensGrowth\n#define s_lensGrowth 0\.0\n/, '')
+
+// What both programs read first
+const COMMON_GLSL = `${LAWS_GLSL}
 ${SYSTEM_GLSL}${DRAWN_GLSL}
 ${CHANCE_GLSL}
-${LIGHT_GLSL}
+`
+
+// The matter's laws past those in the order of what each reads of those before it, the field's loop last
+const matterGlsl = (steps: boolean) => `${GAS_STEP_GLSL}
+#if STEP_SHAPE
+${SHAPE_SPOT_GLSL}
+#endif
+${CLAIM_GLSL}
+#if STEP_SHAPE
+${SHAPE_GLSL}
+#endif
+${SHEET_LAID_GLSL}${SHEET_STEP_GLSL}
+${BLAST_GLSL}
+${BIRTH_GLSL}
+${steps ? PAST_STEPS_GLSL : ''}${spaceGlsl(steps)}`
+
+// What a picture's program reads past the matter's laws, in the order of what each reads of those before it
+const SEEN_PARTS_GLSL = `${SYSTEM_SEEN_GLSL}${LIGHT_GLSL}
 ${MCVITTIE_PAST_GLSL}
 ${PAST_GLSL}
 ${RETARDED_STEPPED_GLSL}
 ${LINE_SEEN_GLSL}
 ${DISC_GLSL}
 ${BALL_GLSL}${SEEN_GLSL}
-${STROKE_GLSL}
-${GAS_STEP_GLSL}
-${SHAPE_SPOT_GLSL}
-${CLAIM_GLSL}
-${SHAPE_GLSL}
-${SHEET_STEP_GLSL}
-${BLAST_GLSL}
-${BIRTH_GLSL}
-${steps ? PAST_STEPS_GLSL : ''}${spaceGlsl(steps)}
+${STROKE_GLSL}`
+
+/**
+ * The step's first program: it moves the matter, takes it and bears it anew, from a particle's record to its next
+ * (RECORD_GLSL of step_record.ts), and knows no camera: its text has no name for a pose, for a number of the picture
+ * (MATTER_NUMBERS_GLSL) or for a ray. A frame's own step, or with `steps` the step of the newborn's past
+ * (PAST_STEPS_GLSL), the frame's own text round a loop; with the laws `gates` turns on (step_gates.ts)
+ */
+export const matterStepSource = (steps = false, gates = STEP_ALL) => gatedText(`${HEAD_GLSL}${RECORD_GLSL}
+${MATTER_NUMBERS_GLSL}
+${MATTER_ZEROS_GLSL}${SHEET_WELLS_GLSL}
+${ANGLE_GLSL}${TURN_GLSL}${AGED_GLSL}${COMMON_GLSL}${matterGlsl(steps)}
   void main () {
     place = a_place;
     drift = a_drift;
-    look = a_look;
-    lightLeft = a_lightLeft;
-    // The camera the field's images are seen by (behind_glsl.ts): the one that moves with the growth round a lone
-    // still hole in a growing space (F41), else the static one
-    imageMass = s_lensMass;
-    imageGrowth = s_lensGrowth;
-${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
-    style = vec4(0.0);
-    deposit = vec3(0.0);
+    look = a_look.xyz;
+    age = a_look.w;
+${steps ? PAST_LOOP_GLSL : ''}    told = vec3(0.0);
     rushed = 0.0;
-    secondStroke = vec4(0.0);
-    secondLight = vec3(0.0);
-    heat = 0.0;
+    age = aged(age);
     uint tick = ${steps ? 'u_tick + pastTaken' : 'u_tick'};
     seed = ${streamGlslBy(STREAMS.chance, 'uint(gl_VertexID)', 'tick')};
     chance();
@@ -251,8 +265,7 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
     if (!onSheet && !shaped && s_burst > 0.0 && held && drawn(${streamGlslBy(STREAMS.burst, 'uint(gl_VertexID)', 'uint(s_burstSeed)')}) < s_burst) {
       // A share of the field is torn from a star this step, and draws nothing until the next
       burstBirth();
-      // born in place: young, its age 0 kept in the primary's b (lightLeft)
-      lightLeft = vec4(0.0, -1.0, 0.0, 0.0);
+      age = MADE;
     } else {
       // Matter passes between the flight and orbit as Orbit Birth changes, made anew where it now belongs (with
       // no pull to orbit in, all of it flies); what a star left stays until a horizon takes it
@@ -262,9 +275,9 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
       // a star meets the matter round it once a frame, before its loop moves it
       Gas gas = noGas();
       if (gas_on > 0.0 && held && !onSheet && !shaped && isGas(place)) gas = gasMeet();
-      // What became of the particle and the stroke it is to draw, which its loop writes. The loop is handed
-      // it to fill: one that returned it took the driver twice as long to compile (docs/step_cost.md)
-      Stepped did = stood();
+      // What became of the particle, which its loop writes. The loop is handed it to fill: one that returned it took
+      // the driver twice as long to compile (docs/step_cost.md)
+      Fate did = Fate(FLIES, vec3(0.0), 0.0);
       // A change of the flight since the particle's last step pushes what keeps its speed: matter on the sheet,
       // and in space the field at Inertia above 0 and all it holds in orbit (flightPush). From the flight its
       // record last flew at: what was made anew since that step, at a flight of its own (s_newbornFlight).
@@ -279,17 +292,17 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
       }
       // In a past, matter of the flight in a slot of the sheet stands until its step of birth (orbitWaits)
       if (onSheet != sheetPlace) {
-        if (!(onSheet && isFlight(place) && orbitWaits(tick))) did.reborn = 1;
+        if (!(onSheet && isFlight(place) && orbitWaits(tick))) did.reborn = LEFT;
       }
 #if STEP_SHEET
       else if (onSheet) stepSheet(did);
 #endif
 #if STEP_SHAPE
-      else if (shaped) stepShape(mine, did);
+      else if (shaped) stepShape(mine);
 #endif
       // In a past, matter of the flight in a slot of orbit stands until its step of birth (orbitWaits)
       else if (isFlight(place) && inOrbit && orbitWaits(tick)) {}
-      else if (isFlight(place) ? inOrbit : (isOrbit(place) && !inOrbit)) did.reborn = 1;
+      else if (isFlight(place) ? inOrbit : (isOrbit(place) && !inOrbit)) did.reborn = LEFT;
       // In a past run in passes the flight's matter (what is left above 0 here) waits its turn, goes its cycle
       // or stands kept (redrawStands, redrawStand), and one whose cycle ends waits for the next pass (redrawWaits,
       // in rebirth): nothing of a pass is live through stepSpace, so a frame's step, which runs none, pays for none
@@ -299,31 +312,84 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
       else stepSpace(gas, did);
       // Each loop is called in this one place: a card's compiler writes a function out again wherever it is
       // called, and the page waits for it
-      // What is made anew leaves no time its light left it to seed the next step's
-      if (did.reborn > 0) {
-        lightLeft = vec4(0.0);
+      if (did.reborn != FLIES) {
+        age = did.reborn == LEFT ? MADE : (did.reborn == TAKEN_BY_MAIN ? MADE_BY_MAIN : MADE_BY_SECOND);
         rebirth(onSheet, did);
-        // What is born in place in orbit is young: no light left it before its birth (lightLeft's b, seenStroke)
-        if (isOrbit(place)) lightLeft.y = -1.0;
       }
-#if STEP_SEEN
-      else if (did.drawn) stroke(did);
-#endif
-      // A young body keeps its age in its primary's b, whose solve seenStroke and stroke are done with
-      if (did.lineAge >= 0.0) lightLeft.y = -1.0 - did.lineAge;
     }
 ${steps ? '    }\n' : ''}
     v_place = place;
     v_drift = drift;
-    v_look = look;
+    v_look = vec4(look, age);
+    v_told = vec4(told, rushed);
+    gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
+  }
+`, gates)
+
+/**
+ * The step's second program: one camera's picture of what the first did (step_picture.ts), from the matter's records
+ * before the step and after it to that picture's own (PICTURE_RECORD_GLSL of step_record.ts). "ride" is RIDE_GLSL of
+ * sheet_glsl.ts, the sheet for what the card places, and "behind" BEHIND_GLSL of behind_glsl.ts, the share of a stroke
+ * behind the holes that is seen through the lens, after which the light time's text (light_time.ts) reads its angleOf
+ */
+export const pictureStepSource = (ride: string, behind: string, gates = STEP_ALL) => gatedText(`${HEAD_GLSL}${PICTURE_RECORD_GLSL}
+${STEP_NUMBERS_GLSL}
+${GATE_ZEROS_GLSL}${POSES_GLSL}${ride}${behind}${LIGHT_TIME_GATED}${TURN_GLSL}${COMMON_GLSL}${SEEN_PARTS_GLSL}
+${SHEET_LAID_GLSL}${BLAST_GLSL}
+${PICTURE_GLSL}
+  void main () {
+    place = a_place;
+    drift = a_drift;
+    look = a_look.xyz;
+    lightLeft = uint(gl_VertexID) < u_afresh ? a_lightLeft : vec4(0.0);
+    // The camera the field's images are seen by (behind_glsl.ts): the one that moves with the growth round a lone
+    // still hole in a growing space (F41), else the static one
+    imageMass = s_lensMass;
+    imageGrowth = s_lensGrowth;
+    segment = vec4(0.0);
+    style = vec4(0.0);
+    deposit = vec3(0.0);
+    secondStroke = vec4(0.0);
+    secondLight = vec3(0.0);
+    heat = 0.0;
+    // What the step made anew draws nothing until the next, and leaves no time its light left it to seed that one's
+    if (a_look.w <= MADE) {
+      lightLeft = vec4(0.0);
+      if (a_look.w < MADE) deposit = takenLight(a_look.w == MADE_BY_SECOND);
+    }
+#if STEP_STREAM
+    // In a past run in passes the flight's matter that stood through the step (its marks: streamGoes) is not seen
+    else if (isFlight(place) && !(streamGoes(place) && streamGoes(a_was))) {}
+#endif
+    else {
+      Stepped did = stood();
+#if STEP_SHEET
+      if (isSheet(place)) seenOnSheet(did);
+      else
+#endif
+      seenParticle(did);
+      if (did.drawn) stroke(did);
+      // A body still young is solved unseeded by the next step too: its primary's b stays 0 (seenStroke)
+      if (did.lineAge >= 0.0) lightLeft.y = 0.0;
+    }
+
     v_segment = segment;
     v_style = style;
-    v_deposit = deposit;
-    v_rushed = rushed;
     v_secondStroke = secondStroke;
     v_secondLight = secondLight;
     v_heat = heat;
+    v_deposit = deposit;
     v_lightLeft = lightLeft;
     gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
   }
-`, gates | (steps ? 0 : STEP_SEEN))
+`, gates)
+
+/**
+ * The laws of both programs in one text, each part once, which the laws and the mirrors cut a function out of by its
+ * name (scripts/mirrors/cut.mjs), the last of a name where two have it (holePull: the sheet's). No driver is handed it
+ */
+export const fieldStepVertexShaderSource = (ride: string, behind: string) => gatedText(`${HEAD_GLSL}${RECORD_GLSL}
+${SIDES_GLSL}${PICTURE_READS_GLSL}${PICTURE_SEEN_GLSL}${STEP_NUMBERS_GLSL}
+${GATE_ZEROS_GLSL}${POSES_GLSL}${ride}${behind}${LIGHT_TIME_GATED}${TURN_GLSL}${AGED_GLSL}${COMMON_GLSL}${SEEN_PARTS_GLSL}
+${PICTURE_GLSL}
+${matterGlsl(false)}`, STEP_ALL)

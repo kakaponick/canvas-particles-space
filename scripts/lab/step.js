@@ -6,9 +6,9 @@
 //   round a hole the camera at rest sees straight on, in the hole's plane, with the gas's census and means before each
 //   step as field_feedback.ts takes them (`ringLines` says what is read).
 // - With `records` it steps those particles instead and returns each one's record as the step wrote it.
-// - Each reading ends in the records' bytes as one number, which tells two texts of the step apart, and in the matter's
-//   alone (place, speed and look). With `steps` the step of the newborn's past runs instead, that many steps a draw,
-//   which writes the matter and nothing a frame sees, and then the frame's step a step a draw over the same records:
+// - Each reading ends in the picture's records' bytes as one number, which tells two texts of the step apart, and in the
+//   matter's (place, speed and look). With `steps` the step of the newborn's past runs instead, that many steps a draw,
+//   which no picture sees, and then the frame's step a step a draw over the same records:
 //   the last line tells how far apart the two leave the matter (`besideFrame`).
 // - With `passes` the flight's particles stand waiting at the far end and the steps are a past run in passes
 //   (redrawStands in step_birth.ts), each reading told by how many wait, go their cycle and stand kept.
@@ -23,9 +23,12 @@ import { BEHIND_GLSL, RIDE_GLSL } from '../../src/lib/webgl_shaders'
 
 const COVER = `#version 300 es
   void main () { gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }`
-const ATTRIBUTES = { a_place: 0, a_drift: 1, a_look: 2, a_lightLeft: 3 }
-// A record's parts as the step writes them (FIELD_VARYINGS), by how many floats each takes
-const PARTS = [['place', 4], ['drift', 4], ['look', 3], ['segment', 4], ['style', 4], ['deposit', 3], ['rushed', 1]]
+const ATTRIBUTES = { a_place: 0, a_drift: 1, a_look: 2 }
+const PICTURE_ATTRIBUTES = { a_place: 0, a_drift: 1, a_look: 2, a_told: 3, a_was: 4, a_lightLeft: 5 }
+// The parts of the matter's record and of the picture's as the step's two programs write them (FIELD_VARYINGS,
+// PICTURE_VARYINGS), by how many floats each takes
+const PARTS = [['place', 4], ['drift', 4], ['look', 3], ['age', 1], ['told', 3], ['rushed', 1]]
+const SEEN_PARTS = [['segment', 4], ['style', 4], ['second stroke', 4], ['second light', 3], ['heat', 1], ['deposit', 3], ['light left', 4]]
 
 function build (gl, vertex, fragment, attributes, varyings) {
   const program = gl.createProgram()
@@ -148,13 +151,12 @@ function aimLines (back, count, aim, steps) {
   ]
 }
 
-// The records' bytes as one number (FNV-1a over their 32-bit words): two texts of the step that leave them the same
-// bytes give the same
-// `floats` of each record, from its first on
-function recordsHash (back, floats = step.FIELD_FLOATS) {
+// The bytes of the first `floats` of each record of `stride` as one number (FNV-1a over their 32-bit words): two texts of
+// the step that leave them the same bytes give the same
+function recordsHash (back, stride, floats = stride) {
   let hash = 2166136261
   const words = new Uint32Array(back.buffer, back.byteOffset, back.length)
-  for (let i = 0; i < words.length; i++) if (i % step.FIELD_FLOATS < floats) hash = Math.imul(hash ^ words[i], 16777619) >>> 0
+  for (let i = 0; i < words.length; i++) if (i % stride < floats) hash = Math.imul(hash ^ words[i], 16777619) >>> 0
   return hash.toString(16).padStart(8, '0')
 }
 // The matter's own of a record: its place, its speed and its look
@@ -182,16 +184,18 @@ function besideFrame (past, frame, count) {
   return `the past's draws beside the frame's step a draw a step: the matter of ${same} of ${count} the same bytes${floats.length > 0 ? `; apart: ${floats.join(', ')}` : ''}`
 }
 
-function recordLines (back, count, steps) {
+function recordLines (back, seen, count, steps) {
   const lines = [`${steps} steps:`]
-  for (let i = 0; i < count; i++) {
-    let at = i * step.FIELD_FLOATS
-    const parts = PARTS.map(([name, floats]) => {
-      const numbers = Array.from(back.subarray(at, at + floats), value => Number(value.toPrecision(7)))
+  const told = (records, stride, i, names) => {
+    let at = i * stride
+    return names.map(([name, floats]) => {
+      const numbers = Array.from(records.subarray(at, at + floats), value => Number(value.toPrecision(7)))
       at += floats
       return `${name} ${numbers.join(' ')}`
     })
-    lines.push(`   ${i}: ${parts.join('  ')}`)
+  }
+  for (let i = 0; i < count; i++) {
+    lines.push(`   ${i}: ${[...told(back, step.FIELD_FLOATS, i, PARTS), ...(seen ? told(seen, step.PICTURE_FLOATS, i, SEEN_PARTS) : [])].join('  ')}`)
   }
   return lines
 }
@@ -235,7 +239,9 @@ function runField (gl, opts) {
   // mapped before each, as the past's does, and ends where a line is read or the flight changes
   const past = opts.steps !== undefined
   const most = Math.max(Math.floor(opts.steps ?? 1), 1)
-  const stepProgram = build(gl, step.fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL, past, opts.gates), step.fieldStepFragmentShaderSource, ATTRIBUTES, step.FIELD_VARYINGS)
+  const stepProgram = build(gl, step.matterStepSource(past, opts.gates), step.fieldStepFragmentShaderSource, ATTRIBUTES, step.FIELD_VARYINGS)
+  // the picture of each step, which the past's has none of
+  const pictureProgram = past ? null : build(gl, step.pictureStepSource(RIDE_GLSL, BEHIND_GLSL, opts.gates), step.fieldStepFragmentShaderSource, PICTURE_ATTRIBUTES, step.PICTURE_VARYINGS)
   const census = build(gl, step.gasCensusVertexShaderSource, step.gasCensusFragmentShaderSource, ATTRIBUTES)
   const means = build(gl, COVER, step.gasMeansFragmentShaderSource, {})
   const SIDE = step.GAS_SIDE
@@ -310,11 +316,11 @@ function runField (gl, opts) {
     if (given) {
       // x, y, z, its share of the flight; the speed it keeps, its alpha; pulse, claim, colour
       const [x = 0, y = 0, z = settings.holeDepth, share = 0, dx = 0, dy = 0, dz = 0, alpha = 1, pulse = 0, claim = 0, colour = 0] = given[i]
-      records.set([x, y, z, share, dx, dy, dz, alpha, pulse, claim, colour], i * FLOATS)
+      records.set([x, y, z, share, dx, dy, dz, alpha, pulse, claim, colour, step.GROWN], i * FLOATS)
       continue
     }
     if (passSpan > 0) {
-      records.set([0, 0, settings.farZ, step.STREAM_WAITS, 0, 0, 0, 1, 0, 0, 0], i * FLOATS)
+      records.set([0, 0, settings.farZ, step.STREAM_WAITS, 0, 0, 0, 1, 0, 0, 0, step.GROWN], i * FLOATS)
       continue
     }
     if (aim && opts.sheet) {
@@ -323,7 +329,7 @@ function runField (gl, opts) {
       const off = capture * (2 * random() - 1) * 0.999
       const before = 4 * capture + aim.speed * (1 + random())
       aim.offsets.push(Math.abs(off))
-      records.set([-before, off, 0, SHEET_PLACE, aim.speed, 0, 0, 1, AIMED, 0, 0], i * FLOATS)
+      records.set([-before, off, 0, SHEET_PLACE, aim.speed, 0, 0, 1, AIMED, 0, 0, step.GROWN], i * FLOATS)
       continue
     }
     if (aim) {
@@ -336,7 +342,7 @@ function runField (gl, opts) {
       const at = [0, 1, 2].map(k => aim.hole[k] - aim.way[k] * before + (a[k] * Math.cos(turn) + b[k] * Math.sin(turn)) * off)
       const kept = aim.way.map(k => k * aim.speed)
       aim.offsets.push(off)
-      records.set([...at, 1, ...kept, 1, AIMED, 0, 0], i * FLOATS)
+      records.set([...at, 1, ...kept, 1, AIMED, 0, 0, step.GROWN], i * FLOATS)
       continue
     }
     const d = Math.sqrt((middle - half) ** 2 + ((middle + half) ** 2 - (middle - half) ** 2) * random()) * R
@@ -344,10 +350,10 @@ function runField (gl, opts) {
     const newton = d * G0 * (R / d) ** 2
     const speed = Math.sqrt(newton / Math.max(1 - 3 * settings.gravityRelativity * newton / (light * light), 0.1))
     if (opts.shaderBirth) {
-      records.set([0, 0, settings.holeDepth, 1, 0, 0, 0, 1, 0, 0, 0], i * FLOATS)
+      records.set([0, 0, settings.holeDepth, 1, 0, 0, 0, 1, 0, 0, 0, step.GROWN], i * FLOATS)
       continue
     }
-    records.set([Math.cos(angle) * d, Math.sin(angle) * d, 1000, 0, -Math.sin(angle) * speed + (opts.push ?? 0) * Math.sqrt(G0 * R / middle), Math.cos(angle) * speed, 0, 1, 0, 0, 0], i * FLOATS)
+    records.set([Math.cos(angle) * d, Math.sin(angle) * d, 1000, 0, -Math.sin(angle) * speed + (opts.push ?? 0) * Math.sqrt(G0 * R / middle), Math.cos(angle) * speed, 0, 1, 0, 0, 0, step.GROWN], i * FLOATS)
   }
   const buffers = [gl.createBuffer(), gl.createBuffer()]
   const arrays = [gl.createVertexArray(), gl.createVertexArray()]
@@ -355,9 +361,25 @@ function runField (gl, opts) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffers[side])
     gl.bufferData(gl.ARRAY_BUFFER, records, gl.STATIC_COPY)
     gl.bindVertexArray(arrays[side])
-    for (const [at, size, offset] of [[0, 4, 0], [1, 4, 16], [2, 3, 32], [3, 4, step.FIELD_LIGHT_LEFT_OFFSET]]) {
+    for (const at of [0, 1, 2]) {
       gl.enableVertexAttribArray(at)
-      gl.vertexAttribPointer(at, size, gl.FLOAT, false, STRIDE, offset)
+      gl.vertexAttribPointer(at, 4, gl.FLOAT, false, STRIDE, at * 16)
+    }
+  }
+  // The picture's two buffers and its arrays: each step's from the matter it left, the matter before it and the picture
+  // before. Both go round together, so side k holds the same step's
+  const pictures = [gl.createBuffer(), gl.createBuffer()]
+  const pictureArrays = [gl.createVertexArray(), gl.createVertexArray()]
+  for (let side = 0; side < 2; side++) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, pictures[side])
+    gl.bufferData(gl.ARRAY_BUFFER, count * step.PICTURE_STRIDE, gl.STATIC_COPY)
+  }
+  for (let side = 0; side < 2; side++) {
+    gl.bindVertexArray(pictureArrays[side])
+    for (let at = 0; at < 6; at++) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, at < 4 ? buffers[side] : at === 4 ? buffers[1 - side] : pictures[1 - side])
+      gl.enableVertexAttribArray(at)
+      gl.vertexAttribPointer(at, 4, gl.FLOAT, false, at === 5 ? step.PICTURE_STRIDE : STRIDE, at < 4 ? at * 16 : at === 4 ? 0 : step.PICTURE_LIGHT_LEFT_OFFSET)
     }
   }
   gl.bindVertexArray(null)
@@ -399,28 +421,32 @@ function runField (gl, opts) {
   gl.useProgram(means)
   gl.uniform1i(gl.getUniformLocation(means, 'u_gasSums'), units.gasSums)
   gl.uniform4fv(gl.getUniformLocation(means, 'u_gas'), gasNumbers(true))
-  gl.useProgram(stepProgram)
+  for (const program of [pictureProgram, stepProgram]) {
+    if (!program) continue
+    gl.useProgram(program)
+    const at = name => gl.getUniformLocation(program, name)
+    gl.uniform1i(at('u_behindShape'), units.shadowShape)
+    gl.uniform1i(at('u_shapePoints'), units.shapePlaces)
+    gl.uniform1i(at('u_shapeTally'), units.shapeTally)
+    gl.uniform1i(at('u_rayImage'), units.rayImage)
+    gl.uniform1i(at('u_lightTime'), units.lightTime)
+    gl.uniform1i(at('u_gasMeans'), units.gasMeans)
+    gl.uniform4fv(at('u_ride'), packedNumbers(step.RIDE_FLOATS, step.fillRide, opts.sheet ? 1 : 0, 0, 0, 1))
+    // The main hole's well on the sheet: its throat one radius out (Well Width 1), as deep as a radius; and the
+    // equator the sheet's places run along in the scene (--equator), the plane across the line of flight a hole
+    // with no spin lays otherwise, which a change of the flight pushes nothing of
+    if (opts.sheet) gl.uniform4fv(at('u_sheetWell'), new Float32Array([R, 1, 0, 0]))
+    if (opts.sheet) gl.uniform3fv(at('u_equator'), new Float32Array(opts.equator ?? [1, 0, 0, 0, 1, 0, 0, 0, 1]))
+    // The camera at rest, this step and the one before: no turn, the pivot at the hole's depth where it stands
+    const atRest = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, settings.holeDepth])
+    for (const name of ['u_pose', 'u_poseFrom', 'u_shapeEye', 'u_shapeEyeFrom']) gl.uniform4fv(at(name), atRest)
+    gl.uniform1ui(at('u_afresh'), count)
+    gl.uniform4fv(at('u_gas'), gasNumbers(collisions > 0 || pressure > 0))
+    gl.uniform4fv(at('u_palette'), new Float32Array(step.FIELD_PALETTE * 4).fill(255))
+    gl.uniform4fv(at('u_paletteSize'), packedNumbers(step.PALETTE_SIZE_FLOATS, step.fillPaletteSize, 1, 255))
+    gl.uniform4fv(at('u_step'), numbers)
+  }
   const at = name => gl.getUniformLocation(stepProgram, name)
-  gl.uniform1i(at('u_behindShape'), units.shadowShape)
-  gl.uniform1i(at('u_shapePoints'), units.shapePlaces)
-  gl.uniform1i(at('u_shapeTally'), units.shapeTally)
-  gl.uniform1i(at('u_rayImage'), units.rayImage)
-  gl.uniform1i(at('u_lightTime'), units.lightTime)
-  gl.uniform1i(at('u_gasMeans'), units.gasMeans)
-  gl.uniform4fv(at('u_ride'), packedNumbers(step.RIDE_FLOATS, step.fillRide, opts.sheet ? 1 : 0, 0, 0, 1))
-  // The main hole's well on the sheet: its throat one radius out (Well Width 1), as deep as a radius; and the
-  // equator the sheet's places run along in the scene (--equator), the plane across the line of flight a hole
-  // with no spin lays otherwise, which a change of the flight pushes nothing of
-  if (opts.sheet) gl.uniform4fv(at('u_sheetWell'), new Float32Array([R, 1, 0, 0]))
-  if (opts.sheet) gl.uniform3fv(at('u_equator'), new Float32Array(opts.equator ?? [1, 0, 0, 0, 1, 0, 0, 0, 1]))
-  // The camera at rest, this step and the one before: no turn, the pivot at the hole's depth where it stands
-  const atRest = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, settings.holeDepth])
-  gl.uniform4fv(at('u_pose'), atRest)
-  gl.uniform4fv(at('u_poseFrom'), atRest)
-  gl.uniform4fv(at('u_gas'), gasNumbers(collisions > 0 || pressure > 0))
-  gl.uniform4fv(at('u_palette'), new Float32Array(step.FIELD_PALETTE * 4).fill(255))
-  gl.uniform4fv(at('u_paletteSize'), packedNumbers(step.PALETTE_SIZE_FLOATS, step.fillPaletteSize, 1, 255))
-  gl.uniform4fv(at('u_step'), numbers)
   // --passes: the passes run from the first step on
   if (passSpan > 0) {
     gl.uniform1ui(at('u_redrawFrom'), 1 + (opts.tick ?? 0))
@@ -429,12 +455,26 @@ function runField (gl, opts) {
   }
   gl.enable(gl.BLEND)
 
+  const feed = (array, into) => {
+    gl.bindVertexArray(array)
+    gl.bindBuffer(gl.ARRAY_BUFFER, null)
+    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, into)
+    gl.enable(gl.RASTERIZER_DISCARD)
+    gl.beginTransformFeedback(gl.POINTS)
+    gl.drawArrays(gl.POINTS, 0, count)
+    gl.endTransformFeedback()
+    gl.disable(gl.RASTERIZER_DISCARD)
+    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
+    gl.bindVertexArray(null)
+  }
+
   const lines = []
   let current = 0
   // Aimed particles are read once, when the last has gone four of the horizon's radii past the hole's centre
   const frames = opts.frames ?? (aim ? Math.ceil((8 * capture + 3 * aim.speed) / (aim.speed * settings.frameScale)) + 1 : 300)
   const every = opts.every ?? (aim ? frames : 100)
   const back = new Float32Array(count * FLOATS)
+  const seen = pictureProgram ? new Float32Array(count * step.PICTURE_FLOATS) : null
   // The ring as it was born, which its whole is told against
   const start = given || aim ? null : ringSums(records, count, settings, R)
   if (start) lines.push(wholeLine(start, start, 0))
@@ -478,28 +518,28 @@ function runField (gl, opts) {
       gl.uniform4fv(at('u_step'), numbers)
     }
     gl.uniform4fv(at('u_gas'), gasNumbers(gas))
-    gl.bindVertexArray(arrays[current])
-    gl.bindBuffer(gl.ARRAY_BUFFER, null)
-    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, buffers[1 - current])
-    gl.enable(gl.RASTERIZER_DISCARD)
-    gl.beginTransformFeedback(gl.POINTS)
-    gl.drawArrays(gl.POINTS, 0, count)
-    gl.endTransformFeedback()
-    gl.disable(gl.RASTERIZER_DISCARD)
-    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
-    gl.bindVertexArray(null)
+    feed(arrays[current], buffers[1 - current])
     current = 1 - current
+    if (pictureProgram) {
+      gl.useProgram(pictureProgram)
+      if (opts.before !== undefined && f <= 2) gl.uniform4fv(gl.getUniformLocation(pictureProgram, 'u_step'), numbers)
+      feed(pictureArrays[current], pictures[current])
+    }
     const done = f + taken - 1
     if (done % every === 0) {
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers[current])
       gl.getBufferSubData(gl.ARRAY_BUFFER, 0, back)
+      if (seen) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, pictures[current])
+        gl.getBufferSubData(gl.ARRAY_BUFFER, 0, seen)
+      }
       gl.bindBuffer(gl.ARRAY_BUFFER, null)
       if (passSpan > 0) lines.push(passLine(back, count, done, settings))
-      if (given) lines.push(...recordLines(back, count, done))
+      if (given) lines.push(...recordLines(back, seen, count, done))
       else if (passSpan > 0) {}
       else if (aim) lines.push(...aimLines(back, count, aim, done))
       else lines.push(...ringLines(back, count, settings, R, done), wholeLine(ringSums(back, count, settings, R), start, done))
-      lines.push(`  the records after ${done} steps${past ? `, up to ${most} a draw` : ''}: ${recordsHash(back)}, the matter's ${recordsHash(back, MATTER_FLOATS)}`)
+      lines.push(`  the records after ${done} steps${past ? `, up to ${most} a draw` : ''}: ${seen ? `the picture's ${recordsHash(seen, step.PICTURE_FLOATS)}, ` : ''}the matter's ${recordsHash(back, FLOATS, MATTER_FLOATS)}`)
     }
   }
   const error = gl.getError()

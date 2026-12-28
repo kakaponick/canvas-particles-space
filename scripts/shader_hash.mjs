@@ -23,7 +23,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const ENTRY = `
 export * as shaders from './src/lib/webgl_shaders.ts'
-export { fieldStepVertexShaderSource } from './src/lib/field_step.ts'
+export { matterStepSource, pictureStepSource } from './src/lib/field_step.ts'
 export { systemBodyVertexShaderSource, systemBodyFragmentShaderSource, systemWipeFragmentShaderSource } from './src/lib/system_shaders.ts'
 export { particleOrderedVertexShaderSource } from './src/lib/stroke_shaders.ts'
 `
@@ -57,8 +57,8 @@ for (const [name, value] of Object.entries(loaded.shaders)) {
   if (typeof value === 'string') sources[name] = value
 }
 for (const name of ['systemBodyVertexShaderSource', 'systemBodyFragmentShaderSource', 'systemWipeFragmentShaderSource', 'particleOrderedVertexShaderSource']) sources[name] = loaded[name]
-sources['fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL)'] =
-  loaded.fieldStepVertexShaderSource(loaded.shaders.RIDE_GLSL, loaded.shaders.BEHIND_GLSL)
+sources['matterStepSource()'] = loaded.matterStepSource()
+sources['pictureStepSource(RIDE_GLSL, BEHIND_GLSL)'] = loaded.pictureStepSource(loaded.shaders.RIDE_GLSL, loaded.shaders.BEHIND_GLSL)
 
 const all = crypto.createHash('sha256')
 for (const name of Object.keys(sources).sort()) {

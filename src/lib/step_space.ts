@@ -11,10 +11,9 @@ import { pushesOf } from './field_laws'
 import { SPACE_BLAST_GLSL } from './step_blast'
 import { SPACE_CLOCK_GLSL } from './step_space_clock'
 import { SPACE_WHIRL_GLSL } from './step_space_whirl'
-import { SPACE_LIGHT_GLSL, SPACE_RING_GLSL } from './step_space_light'
 import { SPACE_PAST_GLSL } from './step_space_past'
 import { SPACE_CARRY_GLSL, SPACE_CARRIED_GLSL } from './step_space_carry'
-import { SPACE_SYSTEM_GLSL, SPACE_SYSTEM_END_GLSL, SPACE_SYSTEM_LINE_GLSL } from './step_system'
+import { SPACE_SYSTEM_GLSL, SPACE_SYSTEM_END_GLSL } from './step_system'
 import { SPACE_PAIR_GLSL, SPACE_OWN_FLOOR_GLSL, SPACE_OWN_HAND_GLSL, SPACE_OWN_END_GLSL, SPACE_OWN_LOOP_GLSL } from './step_space_pair'
 
 // The loop's text: the frame's, or with `past` the step of the newborn's past's, whose frame ends by
@@ -29,10 +28,9 @@ export const spaceGlsl = (past: boolean) => `  // The loop in space: the black h
   // it, the other way round, points a little behind the hole for anything going round it and takes its
   // angular momentum as a friction would: a circular orbit three radii out fell in within one turn. A kick
   // then a whole move kept the momentum too, and left a ring's mean radius 0.4% out over 3 000 steps
-  void stepSpace (Gas gas, inout Stepped did) {
+  void stepSpace (Gas gas, inout Fate did) {
     float pivot = s_holeDepth;
     float worldPerPixel = pivot / s_focal;
-    vec2 vanish = vec2(s_vanishX, s_vanishY);
     vec3 at = place.xyz;
     vec3 was = at;
 
@@ -298,11 +296,19 @@ ${SPACE_SYSTEM_END_GLSL}${SPACE_OWN_LOOP_GLSL}${SPACE_OWN_END_GLSL}${SPACE_BLAST
     // and out of its side, or through a shrinking space's horizon (leftSpace); expand says what else left under Expansion
     if (!orbiting && leftSpace(at, hole, kept, hasHole)) outside = true;
     if (outside && taken == 0) {
-      did.reborn = 1;
+      did.reborn = LEFT;
       return;
     }
 
-${SPACE_RING_GLSL}
+    // A horizon took it: it is made anew outside that horizon, and the pictures are told where it was met, from the
+    // hole's middle
+    if (taken > 0) {
+      did.reborn = taken == 1 ? TAKEN_BY_MAIN : TAKEN_BY_SECOND;
+      did.horizonAt = taken == 1 ? hole : second;
+      did.horizonRadius = taken == 1 ? capture : secondCapture;
+      told = at - did.horizonAt;
+      return;
+    }
 
     // Matter in orbit loses angular momentum to Orbit Drag round the nearer hole, a drag nature has not: its
     // speed round that hole falls by Orbit Drag of itself for each radian it turns, so it spirals in over
@@ -322,7 +328,7 @@ ${SPACE_RING_GLSL}
         }
       }
       if (length(at - hole) > s_orbitReach * radius) {
-        did.reborn = 1;
+        did.reborn = LEFT;
         return;
       }
     }
@@ -337,38 +343,13 @@ ${SPACE_RING_GLSL}
     // E38), and else the root of the coordinates' clock it is on (E49), with a pair's static frame (E38)
     if (s_holeLift <= 0.0 && s_spinGrowth <= 0.0) drift.w = ownHole >= 0 ? -1.0 - alphaOf(drift.w) - stillHeld : alphaOf(drift.w) + (rootOther ? ROOT_WORD : 0.0) + stillHeld;
 
-    // A step of the newborn's past that no frame shows (UNSEEN) leaves the body where it stands: its images, its light and
-    // its stroke are solved by the past's last steps, afresh from there, a young body's age counted on till then
-    // (lightLeft's b, seenStroke)
-#if STEP_SEEN
-    if (UNSEEN) {
-      lightLeft = vec4(0.0, lightLeft.y < 0.0 ? lightLeft.y - s_frameScale : 0.0, 0.0, 0.0);
-      return;
+    // What the pictures read of this step beside the record (step_record.ts): round a pair that moves or spins the body's
+    // 4-velocity (c T, u) in its coordinates
+#if STEP_PAIR
+    if (lit) {
+      told = litSpeed;
+      if (rushed <= 0.0) rushed = -litTime;
     }
-
-    // The world line it came along, whose places its images are drawn at where their light left them (lineOf)
-    lineOf(was, at, s_frameScale, kept, centres[0], centres[1], vec2(hasHole ? shadows[0] : 0.0, hasSecond ? shadows[1] : 0.0) *
-      (s_gravityStrength / SHADOW_RADII), vec2(reaches[0], reaches[1]), light, did);
-${SPACE_SYSTEM_LINE_GLSL}
-    // Its stroke, from where it stood through the camera of the frame before to where it stands through this
-    // one, and its own move on the screen
-    vec3 seenTo;
-    if (!seenStroke(was, at, did, seenTo)) return;
-
-    // Its light round a pair's spinning hole reads Kerr's law, which no pair's static frame takes (E38).
-    // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
-    // taken as recommended), 14.12.2026, E38: round a spinning hole of a pair in a growing space its light climbs by
-    // Kerr's lapse (kerrLapse), and its matter's motion is read in Kerr's frame (kerrBeside, boundTo), not Kerr and de
-    // Sitter's of its own growth over its top at its own turnaround radius. Where it stops holding: exact at Expansion 0
-    // and at Spin 0 (a still hole's lift takes Kottler's); the top, 1 - 3 r_s / (2 R_t) on the axis, puts the clocks some
-    // 0.81 of each other near the hole at the default pair's 4.4 r_s at Expansion 3, worked out, not measured. What
-    // nature's law would cost: kerrLapse handed the hole's index and grownLapse its push, reach and top (a reach more a
-    // hole in the step's numbers), a few operations a light read
-    if (grownPair) grownFrame = 0.0;
-    grownPair = false;
-${SPACE_LIGHT_GLSL}
-#else
-    lightLeft = vec4(0.0, lightLeft.y < 0.0 ? lightLeft.y - s_frameScale : 0.0, 0.0, 0.0);
 #endif
   }
 `

@@ -28,7 +28,7 @@ export const SEEN_GLSL = `  // Strokes are cut where they pass this close in fro
     // (step_retarded.ts): the end where the light this camera sees left it, the start where the light the camera
     // of the frame before saw did, solved from when the last step found it left (lightLeft). Without one no
     // image's time is kept.
-    // A body born in place keeps its age in lightLeft's b while it is young (below 0, step_record.ts), and is
+    // A body born in place ("lineAge" its age, seenParticle's) is young while its primary's b is kept 0, and is
     // solved unseeded: while the light the camera sees left before its birth nature draws nothing of it, and its
     // stroke starts where it was born (retardedEnds). It is grown once its age passes both images' delays by two
     // frames' spans, past which a delay, which changes slower than the clock, does not catch it
@@ -37,10 +37,7 @@ export const SEEN_GLSL = `  // Strokes are cut where they pass this close in fro
     vec4 hole = vec4(0.0);
     if (did.retarded) {
       seeLine(seenTo, did);
-      if (solve.y < 0.0) {
-        did.lineAge = -1.0 - solve.y + did.lineSpan;
-        solve.y = 0.0;
-      }
+      if (solve.y > 0.0) did.lineAge = -1.0;
       hole = imagingHole(did.lineAt, eye);
     }
     else lightLeft = vec4(0.0);

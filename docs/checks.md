@@ -90,10 +90,11 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   integrated card), `node scripts/step_pair.mjs same <the text before>` runs both texts of the step in turn on the
   page's records and gives their ratio by the page's clock; `passes --readback 8` times a pass drawn over
   what is there, and `passes --rate 60` a whole step, the card waited for, which is what a change to the
-  frame's passes is judged by there. `same` runs the frame's program alone.
-- **A change to the past's text** (`fieldStepVertexShaderSource(..., true)`: the step without what a frame sees,
-  `STEP_SEEN`, in a loop) is held by `node scripts/lab.mjs step --steps <n> --gates <sum>`, whose last line tells how
-  far apart it and the frame's step leave the matter: the same bytes, or a float's last digits where the compiler
+  frame's passes is judged by there. `same` runs the frame's two programs as one step, never the past's, against a pair of
+  texts or a single one from before there were two; for the milliseconds of a step alone it takes `--rate 60 --draws 10`,
+  whose median of paired differences repeats within some 10 µs.
+- **A change to the past's text** (`matterStepSource(true)`: the matter's program in a loop) is held by `node scripts/lab.mjs step --steps <n> --gates <sum>`, whose last line tells how
+  far apart it and the frame's first program leave the matter: the same bytes, or a float's last digits where the compiler
   rounded one text otherwise. Its scenes are those the change runs in (`--aim` for the flight, `--collisions 0` for a
   ring the gas leaves alone).
 - **A path the defaults do not run keeps their bytes by leaving master's expressions whole**: its value is

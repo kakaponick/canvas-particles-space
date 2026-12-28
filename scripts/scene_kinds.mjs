@@ -49,10 +49,10 @@ const LAWS = {
   'the Earth in the hole\'s stead, seen from a spacecraft: its size and pull, how its camera flies and where the sun stands, and the pass that lays the pictures handed to it into the layers a supernova\'s are read from, built and sent from the ground': ['earth.ts', 'earth_pass.ts'],
   'the step: its runner and its variants by the laws a scene runs, its numbers, a particle\'s record and chance, its laws and Kerr\'s, its loops, the gas, its light': [
     'field_feedback.ts', 'step_gates.ts', 'field_laws.ts',
-    'step_numbers.ts', 'step_record.ts', 'step_chance.ts', 'step_laws.ts', 'step_bounds.ts', 'step_bodies.ts', 'step_expansion.ts', 'step_kerr.ts', 'step_kerr_grown.ts', 'step_pair.ts', 'step_pair_kerr.ts', 'step_pair_boost.ts', 'step_pair_whirl.ts', 'step_stream.ts', 'step_space.ts', 'step_space_clock.ts', 'step_space_whirl.ts', 'step_space_past.ts', 'step_space_carry.ts', 'step_space_pair.ts', 'step_sheet.ts',
+    'step_numbers.ts', 'step_record.ts', 'step_chance.ts', 'step_laws.ts', 'step_bounds.ts', 'step_bodies.ts', 'step_expansion.ts', 'step_kerr.ts', 'step_kerr_grown.ts', 'step_pair.ts', 'step_pair_kerr.ts', 'step_pair_growth.ts', 'step_pair_boost.ts', 'step_pair_whirl.ts', 'step_stream.ts', 'step_space.ts', 'step_space_clock.ts', 'step_space_whirl.ts', 'step_space_past.ts', 'step_space_carry.ts', 'step_space_pair.ts', 'step_sheet.ts',
     'step_gas.ts', 'step_blast.ts', 'step_system.ts', 'step_system_rows.ts', 'step_birth.ts', 'step_light.ts', 'step_space_light.ts', 'step_ring.ts'
   ],
-  'the picture of matter: a particle\'s stroke, the lines': ['step_mcvittie.ts', 'step_past.ts', 'step_retarded.ts', 'step_disc.ts', 'step_ball.ts', 'step_seen.ts', 'step_stroke.ts', 'stroke_shaders.ts', 'line_shaders.ts'],
+  'the picture of matter: a particle\'s stroke, the lines': ['step_picture.ts', 'step_mcvittie.ts', 'step_past.ts', 'step_retarded.ts', 'step_disc.ts', 'step_ball.ts', 'step_seen.ts', 'step_stroke.ts', 'stroke_shaders.ts', 'line_shaders.ts'],
   'light: one shift of light, the lens, the disc, the ring, a black body, a blast\'s echo': [
     'shift_light.ts', 'black_body.ts', 'lens_trace.ts', 'falling_camera.ts', 'falling_spin.ts', 'fall_light.ts', 'gas_light.ts', 'blast_echo.ts', 'blast_echo_moving.ts', 'ray_image.ts', 'light_time.ts', 'disc_trace.ts', 'disc_kerr.ts', 'disc_heat.ts', 'disc_glsl.ts', 'ring_energy.ts', 'behind_glsl.ts', 'composite_lens.ts',
     'composite_bodies.ts'

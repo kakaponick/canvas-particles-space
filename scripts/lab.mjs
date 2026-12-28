@@ -70,8 +70,8 @@
 //   --tick                  the number the steps are counted from, which their random numbers are drawn by (0)
 //   --gates <sum>           the variant of the step with these laws' gates alone (step_gates.ts), 0 the defaults': the
 //                           whole text, which takes the card many minutes to compile cold, where none is given
-//   --steps <n>             the step of the newborn's past instead, up to n steps a draw, one where the gas is
-//                           mapped before each, and the frame's step after it, a draw a step over the same records:
+//   --steps <n>             the matter's program in the past's loop instead, up to n steps a draw, one where the gas is
+//                           mapped before each, and the frame's after it, a draw a step over the same records:
 //                           the last line tells how many particles' matter the two leave the same bytes and how far
 //                           apart the rest. The card's compiler rounds the two texts apart in a float's last digits,
 //                           which a gas or a close pass of a hole grows: more, over a few steps, is a law lost
@@ -176,7 +176,7 @@
 // assembly differs, every count before -> after and the opcodes it gains and loses, and exits 1 when the one
 // after holds more temporaries, slots or divisions, or keeps fewer branches, in any shader. A tree is a
 // checkout's folder or a commit, whose src/ is written out of git into the temporary folder; --only takes
-// words of the programs' names split at commas (field.step,TRACED_DISC; the keys of startRendererPrograms, as
+// words of the programs' names split at commas (field.matter,TRACED_DISC; the keys of startRendererPrograms, as
 // bloomDown,finish; a program prepare starts itself by what it draws, `prepare: echo sheet table`), and words that name no
 // program end the run unread, --keep a folder each shader's HLSL and assembly are written into, for reading where an
 // opcode went, --loops each loop of over 100 slots the assembly keeps, with the temporaries' components live into it
@@ -197,7 +197,7 @@
 // the pods build by Vulkan, which takes what Direct3D's compiler refuses (a division by a 0 it can work out, X4010, in a
 // branch never taken too), and Chrome then calls the program linked and loses the context at its first draw.
 // The habit: a gate, a dormant branch or a reshape is read here before any bench, the change against master
-// (`node scripts/lab.mjs hlsl master . --only field.step`); a path whose effect is off costs nothing when it
+// (`node scripts/lab.mjs hlsl master . --only field.matter,field.picture`); a path whose effect is off costs nothing when it
 // holds master's temporaries and slots or fewer and keeps its branch (docs/checks.md, "A cost and its chase").
 // The counts are the compiler's, the same at every run; the seconds are the processor's and move with its load,
 // so a compile's time is still the card's to say (`step_pair.mjs compile`). What a count costs a frame is the

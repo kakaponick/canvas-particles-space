@@ -1,6 +1,6 @@
 // The particle field on the graphics card: the two buffers its particles live in, the pass that steps them
-// from one into the other (field_step.ts), the pass that adds what they leave to the photon ring's light, and
-// the passes that count the field before a step for what the step reads of it: the map of the gas of matter in
+// from one into the other, the pass that draws a camera's picture of the step from both (the step's two programs,
+// field_step.ts), the pass that adds what they leave to the photon ring's light, and the passes that count the field before a step for what the step reads of it: the map of the gas of matter in
 // orbit, and what a step may claim for the show (FieldClaims: the census of a shape that gathers, shape_census.ts).
 // The step's text and the claims are handed in by the renderer, which joins the laws and the show: this module
 // reads the step's parts, never its join.
@@ -21,8 +21,9 @@ import { fallLaid, fallSpent, layFall, placeNewborn, prepareFall } from './newbo
 import { SWIRL_NODES, layStream, laySwirl, placeStream, placeSwirl, prepareStream, prepareSwirl, streamKept, streamPasses, streamRinged, streamSpan, streamToLay, swirlLaid, swirlSpent } from './newborn_swirl'
 import { ORBIT_PLACED, orbitKind, orbitSpent, ownOrbit, ownSheet, placeOrbit, placeSheet, sheetKind } from './orbit_age'
 import {
-  COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_HEAT_OFFSET, FIELD_LIGHT_LEFT_OFFSET, FIELD_SECOND_LIGHT_OFFSET, FIELD_SECOND_OFFSET,
-  FIELD_SEGMENT_OFFSET, FIELD_STRIDE, FIELD_STYLE_OFFSET, FIELD_VARYINGS, STREAM_WAITS, fieldStepFragmentShaderSource
+  COLOR_KEPT, FIELD_AGE_FLOAT, FIELD_COLOR_OFFSET, FIELD_DRIFT_OFFSET, FIELD_FLOATS, FIELD_LOOK_OFFSET, FIELD_STRIDE, FIELD_TOLD_OFFSET, FIELD_VARYINGS, GROWN,
+  PICTURE_DEPOSIT_OFFSET, PICTURE_HEAT_OFFSET, PICTURE_LIGHT_LEFT_OFFSET, PICTURE_SECOND_LIGHT_OFFSET, PICTURE_SECOND_OFFSET, PICTURE_SEGMENT_OFFSET, PICTURE_STRIDE,
+  PICTURE_STYLE_OFFSET, PICTURE_VARYINGS, STREAM_WAITS, fieldStepFragmentShaderSource
 } from './step_record'
 import { STEP_VECTOR_COUNT, fillStepNumbers, flightStepNumbers, settleStepNumbers } from './step_numbers'
 import { FIELD_PALETTE, PALETTE_SIZE_FLOATS, fillPalette, fillPaletteSize } from './step_birth'
@@ -102,11 +103,12 @@ export function copyBuffer (gl: WebGL2RenderingContext, held: { buffer: WebGLBuf
   return { buffer, bytes: Math.max(bytes, 4) }
 }
 
-// What the card holds of the field between two steps, copied: every particle's record and the rings' light;
+// What the card holds of the field between two steps, copied: every particle's record, the picture's and the rings' light;
 // and what the step carries from the step before, the share a shape held and its morph then, and the flight
 // the records last flew at with those made since
 export interface FieldCopy {
   records: { buffer: WebGLBuffer | null, bytes: number } | null
+  pictures: { buffer: WebGLBuffer | null, bytes: number } | null
   held: number
   ring: CopyTarget | null
   // What the claims carry from one step to the next (FieldClaims.save)
@@ -114,6 +116,8 @@ export interface FieldCopy {
   flown: number
   newbornFrom: number
   newbornFlight: number
+  // The particles from here on no picture has seen yet
+  seenTo: number
   // Whether the field's last step stood a pair still
   pairStood: boolean
 }
@@ -199,16 +203,22 @@ export interface FieldFeedback {
   // Whether the ring's light from the field can be kept on this card at all
   ringKept: boolean
   // How many strokes the last step wrote, and the instanced attributes pointed at them: the strokes, or their
-  // second images (the stroke's segment, its own light, and the particle's style and colour)
+  // second images (the stroke's segment, its own light, and the particle's style and colour), and where each particle
+  // stands and moves, with the time its images' light left it, for a stroke that is ordered by its depth
   count: () => number
   bindStrokes: () => void
   bindSecondStrokes: () => void
+  bindStands: () => void
+  // Binds the matter's records, or the picture's, as the last step wrote them, for a pass that points at them itself
+  // (step_record.ts: their strides and offsets)
+  bindMatter: () => void
+  bindPicture: () => void
   // Copies the records and the rings' light into `into` (made when null) and returns it; puts a copy back, the
   // records into the buffer the next step reads; lets a copy's memory go
   save: (into: FieldCopy | null) => FieldCopy
   load: (copy: FieldCopy) => void
   drop: (copy: FieldCopy) => void
-  // The records of the particles the last step moved, read back from the card: on demand, never by a frame
+  // The matter's records of the particles the last step moved, read back from the card: on demand, never by a frame
   read: () => Float32Array
   dispose: () => void
 }
@@ -252,10 +262,9 @@ const REDRAW_STEPS_MOST = 2 ** 32 - 1
 // (RTX, Spin 0.9, 11.12.2026)
 const PASS_SHARE_LEAST = 1 / 32
 const PASS_STRETCHES = 16
-// The last steps of a past, whose images and light the step solves as a frame's does: the first of them afresh, the next
-// from what it found, which the field's first frame starts its own from. The steps before them work out the matter's
-// places and speeds alone, which is all the next step reads: the past's program holds no more (STEP_SEEN of
-// step_gates.ts), and the frame's step, where it takes one of them, stops there (UNSEEN of step_numbers.ts)
+// The last steps of a past, each drawn as a frame's is: the picture's program solves the first of them afresh (u_afresh),
+// the next from what it found, which the field's first frame starts its own from. The steps before them move the matter
+// alone
 export const PAST_SEEN = 2
 // What a step that solves them costs beside one that does not, as slices are weighed
 const SEEN_WORK = 8
@@ -293,17 +302,21 @@ export interface FieldClaims<Target> {
   // Sends what the step reads of the claims to the program `target` stands for, in use: true when the step
   // may claim, which the field is then counted for first (count)
   send: (target: Target) => boolean
-  // Counts the `count` records the step's vertex array `records` reads, by the step's numbers and the camera's
-  // pose this step (u_pose's rows), a pass over its targets drawn with `cover`. Leaves `program` in use, the
+  // Counts the `count` records the step's vertex array `records` reads, by the step's numbers and the pose of the
+  // eye a shape is laid for this step (u_shapeEye's rows), a pass over its targets drawn with `cover`. Leaves `program` in use, the
   // frame buffer unbound and the viewport for the caller to set
-  count: (records: WebGLVertexArrayObject | null, cover: WebGLVertexArrayObject | null, count: number, numbers: Float32Array, pose: Float32Array, program: WebGLProgram) => void
+  count: (records: WebGLVertexArrayObject | null, cover: WebGLVertexArrayObject | null, count: number, numbers: Float32Array, eye: Float32Array, program: WebGLProgram) => void
   save: (into: number[]) => void
   load: (from: readonly number[]) => void
 }
 
-// The step's vertex shader (fieldStepVertexShaderSource of field_step.ts, its parts joined), of a frame's own
-// step or, `steps`, of the newborn's past, with the laws `gates` turns on (step_gates.ts), which the renderer hands in
-export type StepSource = (steps: boolean, gates: number) => string
+// The vertex shaders of the step's two programs (matterStepSource and pictureStepSource of field_step.ts, their parts
+// joined), with the laws `gates` turns on (step_gates.ts), which the renderer hands in: the matter's of a frame's own step
+// or, `steps`, of the newborn's past, and the picture's
+export interface StepSources {
+  matter: (steps: boolean, gates: number) => string
+  picture: (gates: number) => string
+}
 
 // A float texture on the unit `unit` and the frame buffer that draws into it, for a pass that counts the field
 // (the gas's sums here, a shape's census in shape_census.ts)
@@ -330,32 +343,44 @@ export const COVER_VERTEX = `#version 300 es
   }
 `
 
-// Where the step's programs read a particle's record
+// Where the step's first program reads a particle's record, and its second, by numbers of its own (its vertex arrays are
+// read by no other), the matter's records before the step and after it and its own of the step before
 const STEP_ATTRIBUTES = {
   a_place: ATTRIBUTE_LOCATIONS.fieldPlace,
   a_drift: ATTRIBUTE_LOCATIONS.fieldDrift,
-  a_look: ATTRIBUTE_LOCATIONS.fieldLook,
-  a_lightLeft: ATTRIBUTE_LOCATIONS.fieldLightLeft
+  a_look: ATTRIBUTE_LOCATIONS.fieldLook
 }
+const PICTURE_ATTRIBUTES = { a_place: 0, a_drift: 1, a_look: 2, a_told: 3, a_was: 4, a_lightLeft: 5 }
 
 // The field's programs, handed to the driver (startProgram) so they compile beside the renderer's own. The
 // step of the newborn's past is not among them: no first frame waits for it (startVariantsAhead of particle_renderer.ts)
 export interface FieldPrograms {
-  // the frame's step with the laws of the scene's first settings (stepGates), none for a scene with no field
-  step: ProgramBuild | null
+  // the frame's step with the laws of the scene's first settings (stepGates), its two programs, none for a scene with no field
+  matter: ProgramBuild | null
+  picture: ProgramBuild | null
   deposit: ProgramBuild | null
   cover: ProgramBuild | null
   gasCensus: ProgramBuild | null
   gasMeans: ProgramBuild | null
 }
 
-// The step with the laws `gates` turns on, handed to the driver: the frame's, or with `past` the newborn's past's
-export const startStep = (gl: WebGL2RenderingContext, stepSource: StepSource, gates: number, past = false) =>
-  startProgram(gl, stepSource(past, gates), fieldStepFragmentShaderSource, STEP_ATTRIBUTES, FIELD_VARYINGS)
+// A variant of the step handed to the driver: the program of the matter and the one of the picture, none for the newborn's
+// past, whose steps nobody sees
+export interface StepBuild {
+  matter: ProgramBuild | null
+  picture: ProgramBuild | null
+}
 
-export function startFieldPrograms (gl: WebGL2RenderingContext, stepSource: StepSource, gates: number): FieldPrograms {
+// The step with the laws `gates` turns on, handed to the driver: the frame's two programs, or with `past` the newborn's
+// past's one
+export const startStep = (gl: WebGL2RenderingContext, sources: StepSources, gates: number, past = false): StepBuild => ({
+  matter: startProgram(gl, sources.matter(past, gates), fieldStepFragmentShaderSource, STEP_ATTRIBUTES, FIELD_VARYINGS),
+  picture: past ? null : startProgram(gl, sources.picture(gates), fieldStepFragmentShaderSource, PICTURE_ATTRIBUTES, PICTURE_VARYINGS)
+})
+
+export function startFieldPrograms (gl: WebGL2RenderingContext, sources: StepSources, gates: number): FieldPrograms {
   return {
-    step: gates === STEP_NONE ? null : startStep(gl, stepSource, gates),
+    ...(gates === STEP_NONE ? { matter: null, picture: null } : startStep(gl, sources, gates)),
     deposit: startProgram(gl, ringDepositVertexShaderSource, ringDepositFragmentShaderSource, {
       a_deposit: ATTRIBUTE_LOCATIONS.fieldDeposit
     }),
@@ -370,25 +395,27 @@ export function startFieldPrograms (gl: WebGL2RenderingContext, stepSource: Step
 }
 
 export function createFieldFeedback<Target> (
-  gl: WebGL2RenderingContext, programs: FieldPrograms, stepGates: number, stepSource: StepSource, claims: FieldClaims<Target>,
+  gl: WebGL2RenderingContext, programs: FieldPrograms, stepGates: number, sources: StepSources, claims: FieldClaims<Target>,
   // Variants of the frame's step and of the past's started before this, by their gates
-  ahead: { step: ReadonlyMap<number, ProgramBuild | null>, past: ReadonlyMap<number, ProgramBuild | null> } = { step: new Map(), past: new Map() }
+  ahead: { step: ReadonlyMap<number, StepBuild | null>, past: ReadonlyMap<number, StepBuild | null> } = { step: new Map(), past: new Map() }
 ): FieldFeedback | null {
-  const stepProgram = finishProgram(gl, programs.step)
+  const matterProgram = finishProgram(gl, programs.matter)
+  const pictureProgram = finishProgram(gl, programs.picture)
   const depositProgram = finishProgram(gl, programs.deposit)
   const coverProgram = finishProgram(gl, programs.cover)
   const gasCensusProgram = finishProgram(gl, programs.gasCensus)
   const gasMeansProgram = finishProgram(gl, programs.gasMeans)
-  const made = [stepProgram, depositProgram, coverProgram, gasCensusProgram, gasMeansProgram]
-  if ((!stepProgram && stepGates !== STEP_NONE) || !depositProgram || !coverProgram || !gasCensusProgram || !gasMeansProgram) {
+  const made = [matterProgram, pictureProgram, depositProgram, coverProgram, gasCensusProgram, gasMeansProgram]
+  if (((!matterProgram || !pictureProgram) && stepGates !== STEP_NONE) || !depositProgram || !coverProgram || !gasCensusProgram || !gasMeansProgram) {
     for (const program of made) if (program) gl.deleteProgram(program)
     return null
   }
 
   // A program of the step with the places of its uniforms, and what it was last told of what is sent only
-  // when it changes: the frame's own, a step a draw, and the newborn's past's, which takes the steps it is
-  // told (u_steps, `steps`). A uniform the step reads that is not sent here reads 0 in the other program
-  function stepProgramOf (program: WebGLProgram, past: boolean, gates: number) {
+  // when it changes: the matter's of a frame, a step a draw, the newborn's past's, which takes the steps it is
+  // told (u_steps, `steps`), and a picture's. Each is sent what its text reads (a place the driver gives none for is not
+  // written)
+  function stepProgramOf (program: WebGLProgram, past: boolean) {
     const uniform = (name: string) => gl.getUniformLocation(program, name)
     gl.useProgram(program)
     gl.uniform1i(uniform('u_behindShape'), TEXTURE_UNITS.shadowShape)
@@ -402,6 +429,9 @@ export function createFieldFeedback<Target> (
         step: uniform('u_step'),
         pose: uniform('u_pose'),
         poseFrom: uniform('u_poseFrom'),
+        shapeEye: uniform('u_shapeEye'),
+        shapeEyeFrom: uniform('u_shapeEyeFrom'),
+        afresh: uniform('u_afresh'),
         palette: uniform('u_palette'),
         paletteSize: uniform('u_paletteSize'),
         starTable: uniform('u_starTable'),
@@ -446,8 +476,6 @@ export function createFieldFeedback<Target> (
         gas: uniform('u_gas')
       },
       past,
-      // The laws its text holds (step_gates.ts)
-      gates,
       // What the claims send to it (FieldClaims.ready)
       claim: claims.ready(program),
       paletteSent: null as PaletteSampler | null,
@@ -467,35 +495,55 @@ export function createFieldFeedback<Target> (
     }
   }
   type StepProgram = ReturnType<typeof stepProgramOf>
+  // A variant of the step the driver has made: its programs (the past's has no picture) and the laws their texts hold
+  // (step_gates.ts)
+  interface StepVariant {
+    matter: StepProgram
+    picture: StepProgram | null
+    gates: number
+  }
   // The variants of a step by their gates, the sum of those its text keeps (step_gates.ts), started before this or by the
   // first step that asks
   const parallel = askCompiled(gl)
-  function variantsOf (past: boolean, started: ReadonlyMap<number, ProgramBuild | null>) {
-    const programs: (StepProgram | null)[] = Array.from({ length: STEP_VARIANTS }, () => null)
-    const builds: (ProgramBuild | null)[] = Array.from({ length: STEP_VARIANTS }, (_, gates) => started.get(gates) ?? null)
+  const stepDone = (build: StepBuild | null) => programDone(gl, build?.matter ?? null, parallel) && (!build?.picture || programDone(gl, build.picture, parallel))
+  function variantsOf (past: boolean, started: ReadonlyMap<number, StepBuild | null>) {
+    const programs: (StepVariant | null)[] = Array.from({ length: STEP_VARIANTS }, () => null)
+    const builds: (StepBuild | null)[] = Array.from({ length: STEP_VARIANTS }, (_, gates) => started.get(gates) ?? null)
     const failed = Array.from({ length: STEP_VARIANTS }, () => false)
     // Starts the variant where it is not, and takes it once the driver has it (with `now`, at once, waiting for the
     // driver): the program, or null while it compiles or where it does not build
     function take (gates: number, now: boolean) {
       if (programs[gates] || failed[gates]) return programs[gates]
-      if (!builds[gates]) builds[gates] = startStep(gl, stepSource, gates, past)
+      if (!builds[gates]) builds[gates] = startStep(gl, sources, gates, past)
       const build = builds[gates]
-      if (!now && !programDone(gl, build, parallel)) return null
-      const program = finishProgram(gl, build)
+      if (!now && !stepDone(build)) return null
+      const matter = finishProgram(gl, build?.matter ?? null)
+      const picture = finishProgram(gl, build?.picture ?? null)
       builds[gates] = null
-      if (program) programs[gates] = stepProgramOf(program, past, gates)
-      else failed[gates] = true
+      if (matter && (picture || past)) programs[gates] = { matter: stepProgramOf(matter, past), picture: picture ? stepProgramOf(picture, false) : null, gates }
+      else {
+        failed[gates] = true
+        if (matter) gl.deleteProgram(matter)
+        if (picture) gl.deleteProgram(picture)
+      }
       return programs[gates]
     }
     // Starts it where it is not: whether the driver still compiles it
     function compiles (gates: number) {
       if (programs[gates] || failed[gates]) return false
-      if (!builds[gates]) builds[gates] = startStep(gl, stepSource, gates, past)
-      return !programDone(gl, builds[gates], parallel)
+      if (!builds[gates]) builds[gates] = startStep(gl, sources, gates, past)
+      return !stepDone(builds[gates])
     }
     function dispose () {
-      for (const variant of programs) if (variant && variant !== frameStep) gl.deleteProgram(variant.program)
-      for (const build of builds) dropProgram(gl, build)
+      for (const variant of programs) {
+        if (!variant || variant === frameStep) continue
+        gl.deleteProgram(variant.matter.program)
+        if (variant.picture) gl.deleteProgram(variant.picture.program)
+      }
+      for (const build of builds) {
+        dropProgram(gl, build?.matter ?? null)
+        dropProgram(gl, build?.picture ?? null)
+      }
     }
     return { programs, failed, take, compiles, dispose }
   }
@@ -505,7 +553,9 @@ export function createFieldFeedback<Target> (
   // (leftOut: the scene's wait line says so); a step drawn whole (a film's render, drawWhole) takes its own
   // variant always, finished now if the driver still has it, so its bytes are its settings' alone
   // The step the scene started with; none where it had no field, whose first is built when one is turned on
-  const frameStep: StepProgram | null = stepProgram ? stepProgramOf(stepProgram, false, stepGates) : null
+  const frameStep: StepVariant | null = matterProgram && pictureProgram
+    ? { matter: stepProgramOf(matterProgram, false), picture: stepProgramOf(pictureProgram, false), gates: stepGates }
+    : null
   const frameVariants = variantsOf(false, ahead.step)
   if (frameStep) frameVariants.programs[stepGates] = frameStep
   // The variant the last step ran on, and whether it left a law of its settings out
@@ -522,7 +572,7 @@ export function createFieldFeedback<Target> (
   // The frame's step for a step whose settings turn on `wanted`: its own variant, else (on the page, while the
   // driver compiles it) one compiled that keeps all of it, the fewest gates more first, else the last one taken; null
   // while the first of a scene that began with no field compiles
-  function frameFor (wanted: number): StepProgram | null {
+  function frameFor (wanted: number): StepVariant | null {
     frameLeftOut = 0
     let chosen = frameVariants.take(wanted, whole)
     if (!chosen) {
@@ -559,12 +609,21 @@ export function createFieldFeedback<Target> (
   const setUniform4 = gl.uniform4f.bind(gl)
   const depositPhase = gl.getUniformLocation(depositProgram, 'u_phase')
 
-  // The two buffers a step reads and writes in turn, and for each the arrays a step and the ring's pass read
+  // The two buffers a step reads and writes in turn, and for each the array a step reads
   let buffers: [WebGLBuffer | null, WebGLBuffer | null] = [null, null]
   const stepArrays: [WebGLVertexArrayObject | null, WebGLVertexArrayObject | null] = [null, null]
-  const depositArrays: [WebGLVertexArrayObject | null, WebGLVertexArrayObject | null] = [null, null]
   const coverArray = gl.createVertexArray()
   let current = 0
+  // The picture of the page's camera: its two records' buffers, written in turn as well but only by a step that is seen,
+  // the array the ring's pass reads of each, and the arrays its program reads, by which of the matter's buffers holds the
+  // step's end and which of its own the picture before. A second view is another of these, its buffers its own, its program
+  // the same, its uniforms the other camera's (docs/render.md, "The step is two programs")
+  const view = {
+    buffers: [null, null] as [WebGLBuffer | null, WebGLBuffer | null],
+    current: 0,
+    deposits: [null, null] as [WebGLVertexArrayObject | null, WebGLVertexArrayObject | null],
+    arrays: [null, null, null, null] as (WebGLVertexArrayObject | null)[]
+  }
   let capacity = 0
   // Particles the last step moved, each with its stroke: those through their past
   let held = 0
@@ -612,9 +671,10 @@ export function createFieldFeedback<Target> (
 
   const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
   const pose = new Float64Array(POSE_SLOTS)
-  const rows = new Float32Array(12)
-  // The camera's pose this step as the census takes it (rows ends the step holding the pose before)
+  // The camera's pose this step, and the frame's before it, as the step's programs take them: the picture's as its
+  // camera, the matter's as the eye a shape is laid for, with the census
   const poseNow = new Float32Array(12)
+  const poseBefore = new Float32Array(12)
   const paletteNumbers = new Float32Array(FIELD_PALETTE * 4)
   let staging = new Float32Array(0)
   let stagingBits = new Uint32Array(0)
@@ -653,6 +713,8 @@ export function createFieldFeedback<Target> (
   let flown = NaN
   let newbornFrom = Infinity
   let newbornFlight = NaN
+  // The particles from here on have been seen by no picture: the newborn sent up with no past to run since the last step
+  let seenTo = Infinity
   // Whether the field's last step stood a pair still: a past's (settleStepNumbers), or a frame's whose holes moved at
   // no speed. A body the pair then moves keeps its momentum as it sets off (pairWhirled, E53)
   let pairStood = true
@@ -677,45 +739,55 @@ export function createFieldFeedback<Target> (
   let mapCollisionsSent = NaN
   let mapPressureSent = NaN
 
-  function readFrom (buffer: WebGLBuffer | null, location: number, size: number, offset: number) {
+  function readFrom (buffer: WebGLBuffer | null, location: number, size: number, stride: number, offset: number) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
     gl.enableVertexAttribArray(location)
-    gl.vertexAttribPointer(location, size, gl.FLOAT, false, FIELD_STRIDE, offset)
+    gl.vertexAttribPointer(location, size, gl.FLOAT, false, stride, offset)
+  }
+
+  // A pair of buffers of `room` records in the place of `old`, the current one's first `kept` bytes carried over
+  function grown (old: [WebGLBuffer | null, WebGLBuffer | null], from: number, room: number, stride: number, kept: number) {
+    const pair: [WebGLBuffer | null, WebGLBuffer | null] = [gl.createBuffer(), gl.createBuffer()]
+    for (const buffer of pair) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+      gl.bufferData(gl.ARRAY_BUFFER, room * stride, gl.STATIC_COPY)
+    }
+    copyBytes(gl, old[from], pair[from], kept * stride)
+    for (const buffer of old) gl.deleteBuffer(buffer)
+    return pair
   }
 
   // Room for `count` particles; what is already on the card is carried over whole
   function reserve (count: number) {
     if (count <= capacity) return
     const room = Math.ceil(Math.max(count, capacity * 1.5))
-    const grown: [WebGLBuffer | null, WebGLBuffer | null] = [gl.createBuffer(), gl.createBuffer()]
+    buffers = grown(buffers, current, room, FIELD_STRIDE, capacity)
+    view.buffers = grown(view.buffers, view.current, room, PICTURE_STRIDE, capacity)
     for (let side = 0; side < 2; side++) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, grown[side])
-      gl.bufferData(gl.ARRAY_BUFFER, room * FIELD_STRIDE, gl.STATIC_COPY)
-    }
-    if (capacity > 0) {
-      gl.bindBuffer(gl.COPY_READ_BUFFER, buffers[current])
-      gl.bindBuffer(gl.COPY_WRITE_BUFFER, grown[current])
-      gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, 0, 0, capacity * FIELD_STRIDE)
-      gl.bindBuffer(gl.COPY_READ_BUFFER, null)
-      gl.bindBuffer(gl.COPY_WRITE_BUFFER, null)
-    }
-    for (let side = 0; side < 2; side++) {
-      gl.deleteBuffer(buffers[side])
       gl.deleteVertexArray(stepArrays[side])
-      gl.deleteVertexArray(depositArrays[side])
       stepArrays[side] = gl.createVertexArray()
       gl.bindVertexArray(stepArrays[side])
-      readFrom(grown[side], ATTRIBUTE_LOCATIONS.fieldPlace, 4, 0)
-      readFrom(grown[side], ATTRIBUTE_LOCATIONS.fieldDrift, 4, 16)
-      readFrom(grown[side], ATTRIBUTE_LOCATIONS.fieldLook, 3, 32)
-      readFrom(grown[side], ATTRIBUTE_LOCATIONS.fieldLightLeft, 4, FIELD_LIGHT_LEFT_OFFSET)
-      depositArrays[side] = gl.createVertexArray()
-      gl.bindVertexArray(depositArrays[side])
-      readFrom(grown[side], ATTRIBUTE_LOCATIONS.fieldDeposit, 3, FIELD_DEPOSIT_OFFSET)
+      readFrom(buffers[side], STEP_ATTRIBUTES.a_place, 4, FIELD_STRIDE, 0)
+      readFrom(buffers[side], STEP_ATTRIBUTES.a_drift, 4, FIELD_STRIDE, FIELD_DRIFT_OFFSET)
+      readFrom(buffers[side], STEP_ATTRIBUTES.a_look, 4, FIELD_STRIDE, FIELD_LOOK_OFFSET)
+      gl.deleteVertexArray(view.deposits[side])
+      view.deposits[side] = gl.createVertexArray()
+      gl.bindVertexArray(view.deposits[side])
+      readFrom(view.buffers[side], ATTRIBUTE_LOCATIONS.fieldDeposit, 3, PICTURE_STRIDE, PICTURE_DEPOSIT_OFFSET)
+      for (let before = 0; before < 2; before++) {
+        gl.deleteVertexArray(view.arrays[side * 2 + before])
+        view.arrays[side * 2 + before] = gl.createVertexArray()
+        gl.bindVertexArray(view.arrays[side * 2 + before])
+        readFrom(buffers[side], PICTURE_ATTRIBUTES.a_place, 4, FIELD_STRIDE, 0)
+        readFrom(buffers[side], PICTURE_ATTRIBUTES.a_drift, 4, FIELD_STRIDE, FIELD_DRIFT_OFFSET)
+        readFrom(buffers[side], PICTURE_ATTRIBUTES.a_look, 4, FIELD_STRIDE, FIELD_LOOK_OFFSET)
+        readFrom(buffers[side], PICTURE_ATTRIBUTES.a_told, 4, FIELD_STRIDE, FIELD_TOLD_OFFSET)
+        readFrom(buffers[1 - side], PICTURE_ATTRIBUTES.a_was, 4, FIELD_STRIDE, 0)
+        readFrom(view.buffers[before], PICTURE_ATTRIBUTES.a_lightLeft, 4, PICTURE_STRIDE, PICTURE_LIGHT_LEFT_OFFSET)
+      }
     }
     gl.bindVertexArray(null)
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
-    buffers = grown
     capacity = room
   }
 
@@ -794,8 +866,9 @@ export function createFieldFeedback<Target> (
         staging[o + 9] = 0
         stagingBits[o + 10] = (field.color[i] & 0xffffff) | COLOR_KEPT
       }
-      // A newborn has drawn nothing yet
-      staging.fill(0, o + 11, o + FIELD_FLOATS)
+      // A newborn is older than any light of it on its way, and no step has told anything of it
+      staging.fill(0, o + FIELD_AGE_FLOAT, o + FIELD_FLOATS)
+      staging[o + FIELD_AGE_FLOAT] = GROWN
       i++
       if (orbitSpent() - spentBefore + fallSpent() + swirlSpent() - fallBefore + (i - at) * (placed ? FALL_WORK : SEND_WORK) >= work) break
     }
@@ -825,27 +898,26 @@ export function createFieldFeedback<Target> (
     return sentTo >= placeTo
   }
 
-  // A pose as the shader takes it: a row of the turn and its share of the offset in each vec4
-  function sendPose (location: WebGLUniformLocation | null) {
+  // The pose cameraPose laid, as a shader takes it: a row of the turn and its share of the offset in each vec4
+  function layPose (rows: Float32Array) {
     for (let row = 0; row < 3; row++) {
       rows[row * 4] = pose[row * 3]
       rows[row * 4 + 1] = pose[row * 3 + 1]
       rows[row * 4 + 2] = pose[row * 3 + 2]
       rows[row * 4 + 3] = pose[9 + row]
     }
-    gl.uniform4fv(location, rows)
   }
 
   // A step's program, `target`, in use with what a step of `input`
   // reads: its numbers, a step `scale` 60 Hz frames long when one is given (the newborn's past,
-  // settleStepNumbers) and otherwise the push of the flight's change since the field's last step, the camera's
-  // two poses, the palette and the sheet
-  function prepare (input: FieldInput, target: StepProgram, scale = -1, unseen = false) {
+  // settleStepNumbers) and otherwise the push of the flight's change since the field's last step, and, where its text
+  // reads them, the camera's two poses, a shape's eye's, the palette and the sheet
+  function prepare (input: FieldInput, target: StepProgram, scale = -1) {
     const settings = input.step
     const u = target.uniforms
     gl.useProgram(target.program)
     fillStepNumbers(numbers, settings, input.spawnRadius, input.speedVariance)
-    if (scale >= 0) settleStepNumbers(numbers, settings, scale, unseen)
+    if (scale >= 0) settleStepNumbers(numbers, settings, scale)
     else {
       flightStepNumbers(
         numbers, Number.isFinite(flown) ? flown : settings.speed, Math.min(newbornFrom, input.fieldCount),
@@ -866,21 +938,24 @@ export function createFieldFeedback<Target> (
       settings.cameraYaw, settings.cameraPitch, settings.cameraRoll, settings.cameraLookYaw, settings.cameraLookPitch,
       settings.cameraMoveRight, settings.cameraMoveUp, settings.cameraMoveIn, settings.holeDepth, pose
     )
-    sendPose(u.pose)
-    poseNow.set(rows)
+    layPose(poseNow)
     cameraPose(
       settings.cameraYawFrom, settings.cameraPitchFrom, settings.cameraRollFrom, settings.cameraLookYawFrom, settings.cameraLookPitchFrom,
       settings.cameraMoveRightFrom, settings.cameraMoveUpFrom, settings.cameraMoveInFrom, settings.holeDepth, pose
     )
-    sendPose(u.poseFrom)
-    if (input.palette !== target.paletteSent) {
+    layPose(poseBefore)
+    if (u.pose) gl.uniform4fv(u.pose, poseNow)
+    if (u.poseFrom) gl.uniform4fv(u.poseFrom, poseBefore)
+    if (u.shapeEye) gl.uniform4fv(u.shapeEye, poseNow)
+    if (u.shapeEyeFrom) gl.uniform4fv(u.shapeEyeFrom, poseBefore)
+    if (u.palette && input.palette !== target.paletteSent) {
       target.paletteSent = input.palette
       const colors = fillPalette(paletteNumbers.fill(0), input.palette)
       gl.uniform4fv(u.palette, paletteNumbers)
       fillPaletteSize(paletteSize, colors, input.palette.totalWeight)
       gl.uniform4fv(u.paletteSize, paletteSize)
     }
-    if (settings.starTableMade !== target.starTableSent) {
+    if (u.starTable && settings.starTableMade !== target.starTableSent) {
       target.starTableSent = settings.starTableMade
       gl.uniform4fv(u.starTable, settings.starTable)
     }
@@ -961,10 +1036,18 @@ export function createFieldFeedback<Target> (
       target.stepsSent = taken
     }
 
-    gl.bindVertexArray(stepArrays[current])
+    feed(stepArrays[current], buffers[1 - current], from, count, FIELD_STRIDE)
+    current = 1 - current
+    return taken
+  }
+
+  // Runs the program in use over the particles `from`..`count` of `records`, its record of each into the same place of
+  // `into`
+  function feed (records: WebGLVertexArrayObject | null, into: WebGLBuffer | null, from: number, count: number, stride: number) {
+    gl.bindVertexArray(records)
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
-    if (from === 0) gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, buffers[1 - current])
-    else gl.bindBufferRange(gl.TRANSFORM_FEEDBACK_BUFFER, 0, buffers[1 - current], from * FIELD_STRIDE, (count - from) * FIELD_STRIDE)
+    if (from === 0) gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, into)
+    else gl.bindBufferRange(gl.TRANSFORM_FEEDBACK_BUFFER, 0, into, from * stride, (count - from) * stride)
     gl.enable(gl.RASTERIZER_DISCARD)
     gl.beginTransformFeedback(gl.POINTS)
     gl.drawArrays(gl.POINTS, from, count - from)
@@ -972,8 +1055,15 @@ export function createFieldFeedback<Target> (
     gl.disable(gl.RASTERIZER_DISCARD)
     gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
     gl.bindVertexArray(null)
-    current = 1 - current
-    return taken
+  }
+
+  // Draws the picture of the step just made of the particles `from`..`count` by `target`, the picture's program in use
+  // (prepare): from the matter's records before it and after it, and from the picture before for all but the particles
+  // numbered from `afresh` on, which no picture has seen yet
+  function seeOnce (target: StepProgram, from: number, count: number, afresh: number) {
+    gl.uniform1ui(target.uniforms.afresh, Math.min(afresh, count))
+    feed(view.arrays[current * 2 + view.current], view.buffers[1 - view.current], from, count, PICTURE_STRIDE)
+    view.current = 1 - view.current
   }
 
   // The newborn, `fieldBorn` on, go up as the scene made them, where a flight with no hole would have put
@@ -1029,8 +1119,14 @@ export function createFieldFeedback<Target> (
     // first frame with no warm-up, whose copy a seek goes back to) holds them; their strokes are drawn only
     // after a step
     held = steps > 0 ? from : count
-    if (!(steps > 0)) return true
-    if (from > 0) copyBytes(gl, buffers[current], buffers[1 - current], from * FIELD_STRIDE)
+    if (!(steps > 0)) {
+      seenTo = Math.min(seenTo, from)
+      return true
+    }
+    if (from > 0) {
+      copyBytes(gl, buffers[current], buffers[1 - current], from * FIELD_STRIDE)
+      copyBytes(gl, view.buffers[view.current], view.buffers[1 - view.current], from * PICTURE_STRIDE)
+    }
     pastFrom = from
     pastTo = count
     pastSteps = steps
@@ -1042,9 +1138,10 @@ export function createFieldFeedback<Target> (
   }
 
   // Carries the past on by `steps` of its steps, from where it stands, in draws of `target`'s of `most` steps at
-  // most, `unseen` or its last (PAST_SEEN); at its end its particles are the field's. Returns the draws made
-  function carry (input: FieldInput, steps: number, target: StepProgram, most: number, unseen: boolean) {
-    prepare(input, target, SETTLE_SCALE, unseen)
+  // most, each of its last (PAST_SEEN) seen by `picture`; at its end its particles are the field's. Returns the draws made
+  function carry (input: FieldInput, steps: number, target: StepProgram, most: number, picture: StepProgram | null) {
+    if (picture) prepare(input, picture, SETTLE_SCALE)
+    prepare(input, target, SETTLE_SCALE)
     let draws = 0
     // Its births in orbit are spread over its last ORBIT_SPREAD_MOST steps at most, whose count a step's number
     // holds
@@ -1057,6 +1154,10 @@ export function createFieldFeedback<Target> (
       const took = stepOnce(input, target, pastFrom, pastTo, pastTick + stood, Math.min(steps - done, most, inPass), pastTick + pastSteps - spread, spread, pastTick, redrawSpan, redrawPasses)
       pastLeft -= took
       done += took
+      if (!picture) continue
+      gl.useProgram(picture.program)
+      seeOnce(picture, pastFrom, pastTo, stood === Math.max(pastSteps - PAST_SEEN, 0) ? pastFrom : pastTo)
+      gl.useProgram(target.program)
     }
     if (pastLeft === 0) held = pastTo
     pairStood = true
@@ -1138,7 +1239,7 @@ export function createFieldFeedback<Target> (
       const frame = frameFor(input.step.gates)
       if (!frame) break
       const unseen = pastLeft > PAST_SEEN
-      const own = unseen && (parallel || whole) ? pastVariants.take(frame.gates, whole) : null
+      const own = unseen && (parallel || whole) ? pastVariants.take(frame.gates, whole)?.matter ?? null : null
       // A past run in passes is taken a stretch of a pass at a time, weighed by the particles that move in it
       const stood = pastSteps - pastLeft
       const alike = unseen ? pastLeft - PAST_SEEN : pastLeft
@@ -1148,7 +1249,7 @@ export function createFieldFeedback<Target> (
       const room = paced ? Math.floor(budget / (moving + PAST_DRAW / most)) : stretch
       if (room <= 0 && carried) break
       const steps = Math.min(Math.max(room, 1), stretch)
-      const draws = carry(input, steps, own ?? frame, most, unseen)
+      const draws = carry(input, steps, own ?? frame.matter, most, unseen ? null : frame.picture)
       carried = true
       if (paced) budget -= steps * moving + draws * PAST_DRAW
     }
@@ -1182,8 +1283,13 @@ export function createFieldFeedback<Target> (
     }
     carryPast(input, false)
     held = count
-    prepare(input, target)
-    stepOnce(input, target, 0, count, input.fieldTick)
+    prepare(input, target.matter)
+    stepOnce(input, target.matter, 0, count, input.fieldTick)
+    if (target.picture) {
+      prepare(input, target.picture)
+      seeOnce(target.picture, 0, count, seenTo)
+    }
+    seenTo = Infinity
     flown = input.step.speed
     newbornFrom = Infinity
     newbornFlight = NaN
@@ -1254,7 +1360,7 @@ export function createFieldFeedback<Target> (
         gl.blendFunc(gl.ONE, gl.ONE)
         gl.useProgram(depositProgram)
         gl.uniform1f(depositPhase, input.ringTurned)
-        gl.bindVertexArray(depositArrays[current])
+        gl.bindVertexArray(view.deposits[view.current])
         gl.drawArrays(gl.POINTS, 0, held)
       }
       gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA)
@@ -1269,18 +1375,29 @@ export function createFieldFeedback<Target> (
     input.ringClear = false
   }
 
+  const bindMatter = () => gl.bindBuffer(gl.ARRAY_BUFFER, buffers[current])
+  const bindPicture = () => gl.bindBuffer(gl.ARRAY_BUFFER, view.buffers[view.current])
   function bindStrokes () {
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffers[current])
-    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.segment, 4, gl.FLOAT, false, FIELD_STRIDE, FIELD_SEGMENT_OFFSET)
-    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.style, 4, gl.FLOAT, false, FIELD_STRIDE, FIELD_STYLE_OFFSET)
+    bindMatter()
     gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.color, 4, gl.UNSIGNED_BYTE, true, FIELD_STRIDE, FIELD_COLOR_OFFSET)
-    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.heat, 1, gl.FLOAT, false, FIELD_STRIDE, FIELD_HEAT_OFFSET)
+    bindPicture()
+    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.segment, 4, gl.FLOAT, false, PICTURE_STRIDE, PICTURE_SEGMENT_OFFSET)
+    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.style, 4, gl.FLOAT, false, PICTURE_STRIDE, PICTURE_STYLE_OFFSET)
+    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.heat, 1, gl.FLOAT, false, PICTURE_STRIDE, PICTURE_HEAT_OFFSET)
   }
 
   function bindSecondStrokes () {
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffers[current])
-    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.segment, 4, gl.FLOAT, false, FIELD_STRIDE, FIELD_SECOND_OFFSET)
-    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.secondLight, 3, gl.FLOAT, false, FIELD_STRIDE, FIELD_SECOND_LIGHT_OFFSET)
+    bindPicture()
+    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.segment, 4, gl.FLOAT, false, PICTURE_STRIDE, PICTURE_SECOND_OFFSET)
+    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.secondLight, 3, gl.FLOAT, false, PICTURE_STRIDE, PICTURE_SECOND_LIGHT_OFFSET)
+  }
+
+  function bindStands () {
+    bindMatter()
+    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.fieldPlace, 4, gl.FLOAT, false, FIELD_STRIDE, 0)
+    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.fieldDrift, 4, gl.FLOAT, false, FIELD_STRIDE, FIELD_DRIFT_OFFSET)
+    bindPicture()
+    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.fieldLightLeft, 4, gl.FLOAT, false, PICTURE_STRIDE, PICTURE_LIGHT_LEFT_OFFSET)
   }
 
   // A copy holds a field through its past: what is left of a past under way runs first. A paced past is the
@@ -1288,14 +1405,17 @@ export function createFieldFeedback<Target> (
   function save (into: FieldCopy | null): FieldCopy {
     if (placing && placeInput) carryPast(placeInput, false)
     if (pastLeft > 0 && pastInput) carryPast(pastInput, false)
-    const copy = into ?? { records: null, held: 0, ring: null, claims: [], flown: NaN, newbornFrom: Infinity, newbornFlight: NaN, pairStood: true }
+    const copy = into ?? { records: null, pictures: null, held: 0, seenTo: Infinity, ring: null, claims: [], flown: NaN, newbornFrom: Infinity, newbornFlight: NaN, pairStood: true }
     copy.records = copyBuffer(gl, copy.records, held * FIELD_STRIDE)
     copyBytes(gl, buffers[current], copy.records.buffer, held * FIELD_STRIDE)
+    copy.pictures = copyBuffer(gl, copy.pictures, held * PICTURE_STRIDE)
+    copyBytes(gl, view.buffers[view.current], copy.pictures.buffer, held * PICTURE_STRIDE)
     copy.held = held
     claims.save(copy.claims)
     copy.flown = flown
     copy.newbornFrom = newbornFrom
     copy.newbornFlight = newbornFlight
+    copy.seenTo = seenTo
     copy.pairStood = pairStood
     if (ringKept) {
       copy.ring = copyTarget(gl, copy.ring, RING_BINS, 2, gl.R16F)
@@ -1308,6 +1428,7 @@ export function createFieldFeedback<Target> (
   function load (copy: FieldCopy) {
     reserve(copy.held)
     if (copy.records) copyBytes(gl, copy.records.buffer, buffers[current], copy.held * FIELD_STRIDE)
+    if (copy.pictures) copyBytes(gl, copy.pictures.buffer, view.buffers[view.current], copy.held * PICTURE_STRIDE)
     held = copy.held
     pastLeft = 0
     pastInput = null
@@ -1317,14 +1438,17 @@ export function createFieldFeedback<Target> (
     flown = copy.flown
     newbornFrom = copy.newbornFrom
     newbornFlight = copy.newbornFlight
+    seenTo = copy.seenTo
     pairStood = copy.pairStood
     if (ringKept && copy.ring) copyPixels(gl, copy.ring.framebuffer, ringFramebuffer, RING_BINS, 2)
   }
 
   function drop (copy: FieldCopy) {
     if (copy.records) gl.deleteBuffer(copy.records.buffer)
+    if (copy.pictures) gl.deleteBuffer(copy.pictures.buffer)
     dropTarget(gl, copy.ring)
     copy.records = null
+    copy.pictures = null
     copy.ring = null
   }
 
@@ -1344,8 +1468,10 @@ export function createFieldFeedback<Target> (
     for (let side = 0; side < 2; side++) {
       gl.deleteBuffer(buffers[side])
       gl.deleteVertexArray(stepArrays[side])
-      gl.deleteVertexArray(depositArrays[side])
+      gl.deleteBuffer(view.buffers[side])
+      gl.deleteVertexArray(view.deposits[side])
     }
+    for (const array of view.arrays) gl.deleteVertexArray(array)
     gl.deleteVertexArray(coverArray)
     gl.deleteFramebuffer(ringFramebuffer)
     gl.deleteTexture(ringTexture)
@@ -1368,5 +1494,5 @@ export function createFieldFeedback<Target> (
   const laying = () => placeInput !== null && placeInput.fieldRedrawn && fallLaying
   const past = () => pastLeft > 0 ? pastLeft : placing ? Math.max(placeSettle, 1) + placeTo - placeAt + (laying() ? streamToLay() : 0) : 0
   const pastSpan = () => pastLeft > 0 ? pastSteps : placing ? Math.max(placeSettle, 1) + placeTo - placeFrom + (laying() ? SWIRL_NODES : 0) : 0
-  return { stands, settle, past, pastSpan, placeSpent: () => placeSpent, step, leftOut: () => frameLeftOut, drawWhole: () => { whole = true }, waiting, lightRing, ringKept, count: () => held, bindStrokes, bindSecondStrokes, save, load, drop, read, dispose }
+  return { stands, settle, past, pastSpan, placeSpent: () => placeSpent, step, leftOut: () => frameLeftOut, drawWhole: () => { whole = true }, waiting, lightRing, ringKept, count: () => held, bindStrokes, bindSecondStrokes, bindStands, bindMatter, bindPicture, save, load, drop, read, dispose }
 }

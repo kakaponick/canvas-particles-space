@@ -21,16 +21,15 @@ import {
 } from './finish_shaders'
 import {
   copyBuffer, copyBytes, copyPixels, copyTarget, createFieldFeedback, dropTarget, startFieldPrograms, startStep,
-  type CopyTarget, type FieldCopy, type FieldFeedback, type FieldPrograms, type FieldInput
+  type CopyTarget, type FieldCopy, type FieldFeedback, type FieldPrograms, type FieldInput, type StepBuild, type StepSources
 } from './field_feedback'
 import { copyState, putState, type StateCopy } from './state_copy'
 import type { SceneColor } from './scene_color'
 import type { GradeSettings } from './grade'
 import type { PhotoLaid } from './film_look'
 import type { StepSettings } from './particle_simulation'
-import { fieldStepVertexShaderSource } from './field_step'
+import { matterStepSource, pictureStepSource } from './field_step'
 import { STEP_ALL, STEP_NONE } from './step_gates'
-import { FIELD_DRIFT_FLOAT, FIELD_LIGHT_LEFT_OFFSET, FIELD_PLACE_FLOAT, FIELD_STRIDE } from './step_record'
 import { BEHIND_GLSL } from './behind_glsl'
 import { LENS_ROWS } from './composite_lens'
 import { BENT } from './pair_sight'
@@ -997,9 +996,9 @@ export interface RendererPrograms {
   stepGates: number
 }
 
-// The step's text, its parts joined (field_step.ts) round the sheet and the holes' sides, of a frame's own step
-// or of the newborn's past, which the step's runner is handed (field_feedback.ts)
-const fieldStepSource = (steps: boolean, gates: number) => fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL, steps, gates)
+// The texts of the step's two programs, their parts joined (field_step.ts), the picture's round the sheet and the holes'
+// sides, which the step's runner is handed (field_feedback.ts)
+const stepSources: StepSources = { matter: matterStepSource, picture: gates => pictureStepSource(RIDE_GLSL, BEHIND_GLSL, gates) }
 
 // Hands every program of the renderer to the driver at once, so they compile side by side, on the driver's
 // threads where it has KHR_parallel_shader_compile. Nothing here waits: createParticleRenderer does
@@ -1067,7 +1066,7 @@ export function startRendererPrograms (gl: WebGL2RenderingContext, stepGates = S
     finish: startProgram(gl, compositeVertexShaderSource, finishFragmentShaderSource, position),
     finishGrain: startProgram(gl, compositeVertexShaderSource, finishGrainFragmentShaderSource, position),
     finishPhoto: startProgram(gl, compositeVertexShaderSource, finishPhotoFragmentShaderSource, position),
-    field: startFieldPrograms(gl, fieldStepSource, stepGates),
+    field: startFieldPrograms(gl, stepSources, stepGates),
     stepGates,
     shape: startShapePrograms(gl)
   }
@@ -1098,7 +1097,7 @@ export const rendererProgramsTotal = (programs: RendererPrograms) => rendererBui
 
 /** How many programs a film's frames take beside them, `first` the variant of the step the renderer is made with */
 export function filmProgramsTotal (programs: FilmPrograms, first: number) {
-  let total = programs.variants.length + programs.steps.filter(gates => gates !== first).length + programs.pasts.length
+  let total = programs.variants.length + 2 * programs.steps.filter(gates => gates !== first).length + programs.pasts.length
   for (const part of programs.parts) total += PROGRAM_PARTS[part]
   // The disc's map and the flows' strokes share the pass that cuts them (PROGRAM_PARTS)
   return total
@@ -1120,20 +1119,21 @@ export function rendererProgramsCount (gl: WebGL2RenderingContext, programs: Ren
  */
 export interface VariantBuilds {
   composite: Map<number, ProgramBuild | null>
-  step: Map<number, ProgramBuild | null>
+  step: Map<number, StepBuild>
   // and the step of the newborn's past (field_feedback.ts)
-  past: Map<number, ProgramBuild | null>
+  past: Map<number, StepBuild>
 }
 export const noVariants = (): VariantBuilds => ({ composite: new Map(), step: new Map(), past: new Map() })
-const buildsOf = (ahead: VariantBuilds) => [...ahead.composite.values(), ...ahead.step.values(), ...ahead.past.values()]
-export const variantsTotal = (ahead: VariantBuilds) => ahead.composite.size + ahead.step.size + ahead.past.size
+// (a variant of the step is two programs, the matter's and the picture's, and the past's one)
+const buildsOf = (ahead: VariantBuilds) => [...ahead.composite.values(), ...[...ahead.step.values()].flatMap(build => [build.matter, build.picture]), ...[...ahead.past.values()].map(build => build.matter)]
+export const variantsTotal = (ahead: VariantBuilds) => buildsOf(ahead).length
 const startVariantProgram = (gl: WebGL2RenderingContext, variant: number) =>
   startProgram(gl, compositeVariantVertex(variant), compositeVariantSource(variant), { a_position: ATTRIBUTE_LOCATIONS.position })
 // (`first`: the variant of the step the renderer's own programs hold)
 export function startVariantsAhead (gl: WebGL2RenderingContext, ahead: VariantBuilds, { variants, steps, pasts }: FilmPrograms, first: number) {
   for (const variant of variants) if (!ahead.composite.has(variant)) ahead.composite.set(variant, startVariantProgram(gl, variant))
-  for (const gates of steps) if (gates !== first && !ahead.step.has(gates)) ahead.step.set(gates, startStep(gl, fieldStepSource, gates))
-  for (const gates of pasts) if (!ahead.past.has(gates)) ahead.past.set(gates, startStep(gl, fieldStepSource, gates, true))
+  for (const gates of steps) if (gates !== first && !ahead.step.has(gates)) ahead.step.set(gates, startStep(gl, stepSources, gates))
+  for (const gates of pasts) if (!ahead.past.has(gates)) ahead.past.set(gates, startStep(gl, stepSources, gates, true))
 }
 // How many of them the driver has made
 export function variantsDone (gl: WebGL2RenderingContext, ahead: VariantBuilds) {
@@ -1184,7 +1184,7 @@ export function createParticleRenderer (
   // The particle field: its buffers and the passes that step it, with the census of a shape that gathers, what
   // the step may claim of it for the show (FieldClaims), handed in
   const madeCensus = createShapeCensus(gl, built.shape)
-  const madeField = madeCensus ? createFieldFeedback(gl, built.field, built.stepGates, fieldStepSource, madeCensus, ahead) : null
+  const madeField = madeCensus ? createFieldFeedback(gl, built.field, built.stepGates, stepSources, madeCensus, ahead) : null
   if (!madeCensus || !madeField) {
     for (const program of programs) gl.deleteProgram(program)
     if (!madeCensus) for (const build of Object.values(built.field)) dropProgram(gl, build)
@@ -2453,9 +2453,7 @@ export function createParticleRenderer (
     sendStrokes(particleUniforms, frame, energy)
     field.bindStrokes()
     if (ordered) {
-      gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.fieldPlace, 4, gl.FLOAT, false, FIELD_STRIDE, FIELD_PLACE_FLOAT * 4)
-      gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.fieldDrift, 4, gl.FLOAT, false, FIELD_STRIDE, FIELD_DRIFT_FLOAT * 4)
-      gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.fieldLightLeft, 4, gl.FLOAT, false, FIELD_STRIDE, FIELD_LIGHT_LEFT_OFFSET)
+      field.bindStands()
       for (const location of ORDERED_ATTRIBUTES) {
         gl.vertexAttribDivisor(location, 1)
         gl.enableVertexAttribArray(location)
@@ -4389,7 +4387,7 @@ export function createParticleRenderer (
       // lays them whole as it sees them now (steady_trails.ts)
       if (!steady.ready(frame.steadyTrails, whole > 0)) leftOut++
       if (steady.stretch) layHoleSpins(frame.step)
-      const anew = steady.step(field.count(), lasted, rate, frame.step, sidePose, systemView, field.bindStrokes)
+      const anew = steady.step(field.count(), lasted, rate, frame.step, sidePose, systemView, field.bindMatter, field.bindPicture)
       const fades = anew || due > OWED_MOST
       own.trailOwed = fades ? 0 : due
       // The light the frame's strokes lay, carried at the share the trails now hold their light at: a trail drawn anew
@@ -4800,7 +4798,7 @@ export function createParticleRenderer (
       copyBytes(gl, traceBuffer, copy.traces.buffer, copy.traceRoom * STRETCH_STRIDE)
     }
     copy.bytes = targetBytes(copy.scene) + targetBytes(copy.front) + targetBytes(copy.lines) + targetBytes(copy.frontLines) + targetBytes(copy.disc) +
-      (copy.field.records?.bytes ?? 0) + (copy.field.ring ? RING_BINS * 2 * 2 : 0) + (copy.traces?.bytes ?? 0) + copy.own.bytes
+      (copy.field.records?.bytes ?? 0) + (copy.field.pictures?.bytes ?? 0) + (copy.field.ring ? RING_BINS * 2 * 2 : 0) + (copy.traces?.bytes ?? 0) + copy.own.bytes
     return copy
   }
 

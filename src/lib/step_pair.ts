@@ -137,12 +137,15 @@ export const PAIR_PULL_GLSL = `  // The space, the identity stretched by a1 and 
     float inverseSq = 1.0 / (r1 * r1) + 1.0 / (r2 * r2);
     vec3 line = -apart / gap;
     // The lapse squared and its gradient, with the growth's term within a pair's static frame in a growing space
-    // (pairGrown)
-    vec3 grown = at - pairGrown.y * first - pairGrown.z * second;
+    // (pairGrowth)
+    vec3 growthGrad;
+    float growthRate;
+    float growth = pairGrowth(at, first, second, vec3(0.0), vec3(0.0), n1, n2, r1, r2, sizes, vec2(f1, f2), n1 * (-sizes.x / (r1 * r1)),
+      n2 * (-sizes.y / (r2 * r2)), vec2(0.0), growthGrad, growthRate);
     float lapseSq = f1 * f2 + shared * (1.0 / r1 + 1.0 / r2) - across * (k * inverseSq + dot(line, n1) / (r1 * r1) - dot(line, n2) / (r2 * r2)) -
-      pairGrown.x * dot(grown, grown);
+      growth;
     vec3 gradient = pairOwn(n1, n2, r1, sizes.x, f2, shared, across, k, inverseSq, line, -1.0) + pairOwn(n2, n1, r2, sizes.y, f1, shared, across, k, inverseSq,
-      line, 1.0) - 2.0 * pairGrown.x * grown;
+      line, 1.0) - growthGrad;
     float along1 = dot(n1, velocity);
     float along2 = dot(n2, velocity);
     float speedSq = dot(velocity, velocity);
@@ -180,8 +183,10 @@ export const PAIR_PACE_GLSL = `  // The rate of a far camera's clock at which th
       0.5 * sizes.x * sizes.y * (dot(n1, n2) * (1.0 / (r1 * r1) + 1.0 / (r2 * r2)) + dot(line, n1) / (r1 * r1) - dot(line, n2) / (r2 * r2)) -
       sizes.x / r1 * (dot(firstSpeed, firstSpeed) + 0.5 * q1 * q1) / lightSq - 0.5 * sizes.x * dot(n1, firstFall) / lightSq -
       sizes.y / r2 * (dot(secondSpeed, secondSpeed) + 0.5 * q2 * q2) / lightSq - 0.5 * sizes.y * dot(n2, secondFall) / lightSq;
-    vec3 grown = at - pairGrown.y * first - pairGrown.z * second;
-    lapseSq -= pairGrown.x * dot(grown, grown);
+    vec3 growthGrad;
+    float growthRate;
+    lapseSq -= pairGrowth(at, first, second, vec3(0.0), vec3(0.0), n1, n2, r1, r2, sizes, vec2(1.0 - sizes.x / r1, 1.0 - sizes.y / r2), vec3(0.0),
+      vec3(0.0), vec2(0.0), growthGrad, growthRate);
     vec3 shift = -sizes.x / r1 * (firstSpeed + q1 * n1) - sizes.y / r2 * (secondSpeed + q2 * n2);
     float stretched = dot(velocity, velocity) + sizes.x / (r1 - sizes.x) * along1 * along1 + sizes.y / (r2 - sizes.y) * along2 * along2;
     return 1.0 / pairTime(lapseSq, shift, velocity, stretched, light);

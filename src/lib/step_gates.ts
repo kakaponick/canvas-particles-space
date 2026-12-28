@@ -32,12 +32,9 @@ export const STEP_EARTH = 128
 // An opaque ball at the centre, which hides matter: the Earth or an exploding star, none with no light of any
 // (ball_radius; step_ball.ts)
 export const STEP_BALL = 256
-// Every gate on: the step's whole text
+// Every gate on: the whole text of the step's programs
 export const STEP_ALL = STEP_PAIR | STEP_GROW | STEP_SPIN | STEP_SHEET | STEP_SHAPE | STEP_SYSTEM | STEP_STREAM | STEP_EARTH | STEP_BALL
-// No gate of a scene's: the text a frame sees of a step, the images', their light's and the stroke's, which the program
-// of the newborn's past goes without (field_step.ts); beside the gates' sums, never among them
-export const STEP_SEEN = 512
-// The variants there are, by their sum
+// The variants there are, by their sum; one is two programs of the same gates, the matter's and the picture's (field_step.ts)
 export const STEP_VARIANTS = STEP_ALL + 1
 
 // What stands for the variant of a scene with no field: it steps no particle, so no step is built for it
@@ -51,7 +48,7 @@ export function popCount (gates: number) {
 }
 
 // Each gate by the word its lines name it by
-const GATE_WORDS: Readonly<Record<string, number>> = { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, STEP_SYSTEM, STEP_STREAM, STEP_EARTH, STEP_BALL, STEP_SEEN }
+const GATE_WORDS: Readonly<Record<string, number>> = { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, STEP_SYSTEM, STEP_STREAM, STEP_EARTH, STEP_BALL }
 
 // The step's numbers each gate keeps at 0 while it is off, written into its text as 0.0 there (gateZeros), so the
 // compiler folds what they gate where the text does not take it out: s_<name> of step_numbers.ts

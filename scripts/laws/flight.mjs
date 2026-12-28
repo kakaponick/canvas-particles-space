@@ -111,10 +111,15 @@ export default function flight ({ law }, m) {
     let numbers = null
     let equator = null
     let feeding = false
+    // (the step's second program, told which particles it sees first, draws the step's picture and is no step)
+    let program = null
+    const pictures = new Set()
     for (const [name, args] of calls) {
       if (name === 'uniform4fv' && args[1]?.length === STEP_VECTOR_COUNT * 4) numbers = args[1]
       if (name === 'uniform3fv' && args[0]?.name === 'u_equator') equator = args[1]
-      if (name === 'beginTransformFeedback') feeding = true
+      if (name === 'useProgram') program = args[0]
+      if (name === 'uniform1ui' && args[0]?.name === 'u_afresh') pictures.add(program)
+      if (name === 'beginTransformFeedback') feeding = !pictures.has(program)
       if (name === 'endTransformFeedback') feeding = false
       if (name === 'drawArrays' && feeding) steps.push({ first: args[1], count: args[2], numbers, equator })
     }

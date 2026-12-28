@@ -3,17 +3,17 @@
 //
 //   node scripts/step_hash.mjs            a line to each source: its hash, its name, its length
 //   node scripts/step_hash.mjs --text     also writes each source into step_hash/ of the temp folder, to diff
-//   node scripts/step_hash.mjs --gates 0,4   also the frame's step of each variant named by its gates' sum
-//                                          (src/lib/step_gates.ts), the text a scene with those gates steps with
+//   node scripts/step_hash.mjs --gates 0,4   also the frame's two programs of each variant named by its gates' sum
+//                                          (src/lib/step_gates.ts), the texts a scene with those gates steps with
 //
 // Every checkout writes --text into the same folder: copy it aside after each run, before the next writes. A commit's
 // text needs a checkout of it (git worktree add --detach, pnpm install --offline); one spare worktree moved with `git
 // checkout --detach <commit>` serves every commit after.
 //
 // It bundles the module with the project's esbuild, as the audit does (audit.mjs of the space-scene skill): no
-// browser, no build, a second or two. The step's vertex shader is a function of the two texts it is joined with; it is
-// hashed as field_feedback.ts builds it, with RIDE_GLSL and BEHIND_GLSL of webgl_shaders.ts, with two marks in their
-// stead (the step's own text alone), and again as the step of the newborn's past. It hashes the checkout it stands in:
+// browser, no build, a second or two. The step is two programs: the matter's is hashed as field_feedback.ts builds it and
+// again as the step of the newborn's past, the picture's, a function of the two texts it is joined with, with RIDE_GLSL and
+// BEHIND_GLSL of webgl_shaders.ts and with two marks in their stead (the step's own text alone). It hashes the checkout it stands in:
 // a comparison with another runs it there too. The last two lines are what else the module exports (the names, and the
 // values of what is no function) and the numbers fillStepNumbers writes for the settings createStepSettings makes of
 // the store's defaults.
@@ -59,26 +59,24 @@ async function load () {
 
 const sha = text => crypto.createHash('sha256').update(text).digest('hex')
 const { step, RIDE_GLSL, BEHIND_GLSL, createStepSettings, useParticleStore } = await load()
-const sources = []
+const sources = [
+  ['matter', step.matterStepSource()],
+  ['matter, the past', step.matterStepSource(true)],
+  ['picture', step.pictureStepSource(RIDE_GLSL, BEHIND_GLSL)],
+  ['picture of <ride>, <behind>', step.pictureStepSource('<ride>', '<behind>')],
+  ...variants.flatMap(gates => [[`matter ${gates}`, step.matterStepSource(false, gates)], [`picture ${gates}`, step.pictureStepSource(RIDE_GLSL, BEHIND_GLSL, gates)]])
+]
 for (const name of Object.keys(step).sort()) {
   if (!name.endsWith('ShaderSource')) continue
-  const source = step[name]
-  if (typeof source === 'function') {
-    sources.push([`${name}(RIDE_GLSL, BEHIND_GLSL)`, source(RIDE_GLSL, BEHIND_GLSL)])
-    sources.push([`${name}(<ride>, <behind>)`, source('<ride>', '<behind>')])
-    // The step of the newborn's past, the same text round a loop (`steps`)
-    if (name === 'fieldStepVertexShaderSource') sources.push([`${name}(RIDE_GLSL, BEHIND_GLSL, steps)`, source(RIDE_GLSL, BEHIND_GLSL, true)])
-    if (name === 'fieldStepVertexShaderSource') for (const gates of variants) sources.push([`${name}(RIDE_GLSL, BEHIND_GLSL, gates ${gates})`, source(RIDE_GLSL, BEHIND_GLSL, false, gates)])
-  } else {
-    sources.push([name, source])
-  }
+  // (the laws' text of both programs, a function too, no driver is handed)
+  if (typeof step[name] !== 'function') sources.push([name, step[name]])
 }
 
 const textDir = process.argv.includes('--text') ? path.join(os.tmpdir(), 'step_hash') : null
 if (textDir) fs.mkdirSync(textDir, { recursive: true })
 for (const [name, source] of sources) {
   console.log(`${sha(source)}  ${name}  ${source.length} chars, ${source.split('\n').length} lines`)
-  if (textDir) fs.writeFileSync(path.join(textDir, name.replace(/[^A-Za-z0-9]+/g, '_') + '.glsl'), source)
+  if (textDir) fs.writeFileSync(path.join(textDir, name.replace(/[^A-Za-z0-9]+/g, '_').replace(/_$/, '') + '.glsl'), source)
 }
 
 const rest = Object.keys(step).sort().filter(name => !name.endsWith('ShaderSource'))

@@ -145,7 +145,7 @@ over it, `docs/ux_scene.md`.
 ## Render performance
 
 Frame time is the hard constraint. The **per-frame path**: `renderFrame` (`particle_canvas.tsx`), `advance`
-(`scene.ts`), the field's step (the vertex shader `field_step.ts` joins from `step_*.ts`, run by
+(`scene.ts`), the field's step (two vertex shaders `field_step.ts` joins from `step_*.ts`, run by
 `field_feedback.ts` for every particle), `render` (`particle_renderer.ts`) and the composite fragment shader
 (`composite_shader.ts` with its `composite_*.ts`). The step and its stroke cost per particle (24 000 by
 default, 200 000 at most), the composite per pixel.
@@ -167,7 +167,7 @@ uniform, texture, program or per-particle value, `docs/render_adding.md` too. Ev
 - **Opening Settings builds nothing**.
 - **The field is the graphics card's**: nothing of it is read back by a frame.
 - **The step is its parts**, none over 400 lines; each loop is called in one place, `main`, handed its
-  `Stepped`.
+  `Fate`.
 - **Motion is frame-rate independent**, a particle's light adds whatever its speed, and gravity is never
   scaled by the flight speed.
 - **The composite shader is gated effect by effect.**

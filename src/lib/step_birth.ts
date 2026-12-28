@@ -130,7 +130,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   // What a pass does with what stands: what goes its cycle as the next pass opens is kept; what is kept stands,
   // its mark taken away at the past's last step; what waits is born at the far end at its own step of the pass,
   // and at the past's last step whichever its own ("did")
-  void redrawStand (uint tick, inout Stepped did) {
+  void redrawStand (uint tick, inout Fate did) {
     uvec2 at = redrawAt(tick);
     bool last = at.x + 1u >= u_redrawPasses && at.y + 1u == u_redrawSpan;
     if (streamGoes(place)) markStream(place, STREAM_KEPT);
@@ -138,7 +138,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
       if (last) markStream(place, STREAM_WAITS);
       return;
     }
-    if (last || at.y == redrawStep(at.x)) did.reborn = 1;
+    if (last || at.y == redrawStep(at.x)) did.reborn = LEFT;
   }
 
   // Whether a pass has the flight's matter whose cycle ended (a horizon took it, or it left) wait where it stood,
@@ -313,7 +313,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   // by its weight. One a horizon took comes back outside it, so a horizon wider than the birth disc cannot
   // swallow the whole field: a few places are tried, then it is put on the horizon's rim. "did" is what its
   // loop handed on: what became of it, and the horizon that took it
-  void rebirth (bool onSheet, Stepped did) {
+  void rebirth (bool onSheet, Fate did) {
     // In a past run in passes the flight's matter whose cycle ended may wait for the next pass instead
 #if STEP_STREAM
     if (u_redrawSpan > 0u && redrawWaits(onSheet)) return;
@@ -351,7 +351,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
         deep = bornZ - did.horizonAt.z;
       }
       vec2 away = at - did.horizonAt.xy;
-      if (did.reborn < 2 || dot(away, away) + deep * deep >= did.horizonRadius * did.horizonRadius) {
+      if (did.reborn == LEFT || dot(away, away) + deep * deep >= did.horizonRadius * did.horizonRadius) {
         placed = true;
         break;
       }

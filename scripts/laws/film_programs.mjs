@@ -313,8 +313,8 @@ export default function filmPrograms ({ law }, m) {
     })())
     const programs = filmPrograms(plan)
     scene.expect(programs)
-    // (each variant of the step with the program of its newborn's past)
-    const more = programs.variants.length + programs.steps.length + programs.pasts.length
+    // (each variant of the step is two programs, the matter's and the picture's, beside its newborn's past's one)
+    const more = programs.variants.length + 2 * programs.steps.length + programs.pasts.length
     t.is('programs of the film beside the scene\'s own', handed.length - own, more)
     t.is('the variants its spin brings among them', programs.variants.filter(variant => variant >= 128).length, 2)
     t.is('programs it waits for', scene.waiting(), handed.length)

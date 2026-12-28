@@ -117,6 +117,23 @@ export default function gates ({ law }, m) {
     }
   })
 
+  // A second view, a render that goes on and a seek ask for the matter alone (docs/render.md, "The step is two programs"):
+  // what the first program reads of a camera would move the matter with it
+  law('The step\'s first program knows no camera: whatever laws its variant holds, a frame\'s step or the past\'s, its text names no pose, no picture, no lens and no ray, but the eye a shape is laid for, a number of the shape\'s own, in the variants that hold a shape; and the second program reads the camera and moves nothing', t => {
+    const { matterStepSource, pictureStepSource } = m.field_step
+    const { STEP_ALL } = m.step_gates
+    const bare = text => text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')
+    const named = (text, words) => [...new Set([...bare(text).matchAll(/[A-Za-z_]\w*/g)].map(([name]) => name).filter(name => words.test(name)))].sort().join(' ')
+    // (u_ride_lensed is a component of the row that says what share of the field lives on the sheet)
+    const CAMERA = /pose(?!\d)|camera|picture|image|lens(?!ed$)|eye|ray|front(?!$|.*Front)|opacity|stroke|segment|lightLeft/i
+    const alone = [0, STEP_PAIR, STEP_PAIR | STEP_SPIN, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SYSTEM, STEP_STREAM, STEP_EARTH | STEP_BALL, STEP_BALL, STEP_ALL & ~STEP_SHAPE]
+    for (const gates of alone) for (const past of [false, true]) t.is(`gates ${gates}${past ? ', the past\'s' : ''}: what its text names of a camera`, named(matterStepSource(past, gates), CAMERA).replace(/s_blastFront|transpose/g, '').trim(), '')
+    for (const gates of [STEP_SHAPE, STEP_ALL]) t.is(`gates ${gates}, a shape: what its text names of a camera`, named(matterStepSource(false, gates), CAMERA).replace(/s_blastFront|transpose/g, '').trim().replace(/ +/g, ' '), 'u_shapeEye u_shapeEyeFrom')
+    const picture = bare(pictureStepSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL))
+    t.is('the picture\'s program reads the pose', /\bu_pose\b/.test(picture) && /\bu_poseFrom\b/.test(picture), true)
+    t.is('and writes no part of the matter\'s record', m.field_step.FIELD_VARYINGS.filter(name => new RegExp(`\\b${name}\\b`).test(picture)).join(' '), '')
+  })
+
   // The page steps with the last variant while the driver compiles the shape's (frameFor in field_feedback.ts)
   law('A shape turned on while the page still steps with a variant without its text claims in the first step its own variant takes, as one turned on under that variant does, and once', t => {
     const card = censusCard()

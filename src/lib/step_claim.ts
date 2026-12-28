@@ -18,9 +18,13 @@ import { SHAPE_NUMBERS_GLSL } from './step_shape'
 export const SHAPE_CENSUS_SIDE = 64
 const CENSUS_SHIFT = Math.round(Math.log2(SHAPE_CURVE * SHAPE_CURVE / (SHAPE_CENSUS_SIDE * SHAPE_CENSUS_SIDE)))
 
-// Declares u_shape, its numbers by name (shape_<name>), and reads the step's numbers (s_<name>) and u_pose
+// Declares u_shape, its numbers by name (shape_<name>), and u_shapeEye, and reads the step's numbers (s_<name>)
 export const SHAPE_SPOT_GLSL = `
 ${SHAPE_NUMBERS_GLSL}
+  // The eye a shape is laid for, a pose row by row, a turn and an offset: it stands on that eye's picture, faces it
+  // (Face Camera) and gathers what that eye sees by it. A number of the shape's own, which the scene lays where its first
+  // camera stands: any other view sees the shape where that eye has it
+  uniform vec4 u_shapeEye[3];
   // In [0, 1), the same in every step: the shape holds the particle while this is below the share it holds. Its number
   // times a power of the plastic number, so any share of the field's numbers is spread as evenly as numbers come
   float ownShape () {
@@ -99,13 +103,13 @@ ${SHAPE_NUMBERS_GLSL}
   // In the camera's space (at its origin, looking along z): q = A (p - c) + b, c the pivot at the hole's depth
   vec3 seenAt (vec3 p) {
     vec3 d = p - vec3(0.0, 0.0, s_holeDepth);
-    return vec3(dot(u_pose[0].xyz, d), dot(u_pose[1].xyz, d), dot(u_pose[2].xyz, d)) + vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
+    return vec3(dot(u_shapeEye[0].xyz, d), dot(u_shapeEye[1].xyz, d), dot(u_shapeEye[2].xyz, d)) + vec3(u_shapeEye[0].w, u_shapeEye[1].w, u_shapeEye[2].w);
   }
 
   // In the camera's space
   void seenShape (vec3 middle, mat3 frame, out vec3 seenMiddle, out mat3 seenFrame) {
     seenMiddle = seenAt(middle);
-    seenFrame = transpose(mat3(u_pose[0].xyz, u_pose[1].xyz, u_pose[2].xyz)) * frame;
+    seenFrame = transpose(mat3(u_shapeEye[0].xyz, u_shapeEye[1].xyz, u_shapeEye[2].xyz)) * frame;
   }
 
   // The point of the shape's plane on the camera's ray through "seen", all in the camera's space; w is 0 for a point
@@ -136,7 +140,7 @@ ${SHAPE_NUMBERS_GLSL}
     if (shapeInSpace()) return 1.0;
     vec3 middle;
     mat3 frame;
-    shapeFrame(u_pose[0], u_pose[1], u_pose[2], middle, frame);
+    shapeFrame(u_shapeEye[0], u_shapeEye[1], u_shapeEye[2], middle, frame);
     // A frame turned only part of the way to a camera behind it can fold flat: it claims nothing
     float unit = shape_scale * s_holeDepth * shape_depth / s_focal;
     if (abs(determinant(frame)) <= 0.001 * unit * unit * unit) return 0.0;
@@ -157,7 +161,8 @@ ${SHAPE_NUMBERS_GLSL}
   }
 `
 
-export const CLAIM_GLSL = `  uniform highp sampler2D u_shapeTally;   // the census of what the shape is to claim and of the ranks it holds, summed (shape_census.ts)
+export const CLAIM_GLSL = `#if STEP_SHAPE
+  uniform highp sampler2D u_shapeTally;   // the census of what the shape is to claim and of the ranks it holds, summed (shape_census.ts)
 
   // The tally at "index": x, y how many of what the shape is still to claim stand before that bin along the curve, and
   // in it; z, w how many it holds have their ranks before that share of the ranks, and in it
@@ -209,6 +214,7 @@ export const CLAIM_GLSL = `  uniform highp sampler2D u_shapeTally;   // the cens
     }
     claim(look, rank);
   }
+#endif
 
   // Whether a shape holds the particle this step, asked once by main (field_step.ts), before the loops; "mine" gets its
   // share of the way along the morph. A shape holds its given share of the field off the sheet, chosen by each
@@ -264,7 +270,6 @@ export const shapeCensusVertexShaderSource = gatedText(`#version 300 es
   in vec4 a_place;
   in vec3 a_look;
 ${STEP_NUMBERS_GLSL}
-  uniform vec4 u_pose[3];
 ${KINDS_GLSL}
   out vec2 v_counts;  // one in the count it adds to: what is to come, or what is held
 ${DRAWN_GLSL}

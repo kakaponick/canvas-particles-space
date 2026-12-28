@@ -45,16 +45,8 @@ export const CAMERA_LEG_GLSL = `  // How far round a hole a ray of the impact pa
 // Schwarzschild radius out, what stands in front left where it is, what stands far behind on the Einstein
 // ring; and a particle's second image, on the far side of the centre. The field's step and the line
 // shaders read this one text
-export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning main hole's shadow (kerr_shadow.ts): its radius all the way round, in round-shadow radii
-  uniform sampler2D u_rayImage;     // what a hole's rays add to a point's straight projection, as a multiple of the weak field's, and under it its second image's b, as a multiple of sqrt(b2w^2 + b_c^2), each with its two slopes (ray_image.ts): two blocks of rows of sqrt(r_s / r) from 0 to 1, each of the angle round the hole from the camera's way, 0 to pi
-  // The camera that moves with the growth round a lone still hole (F41 of docs/physics_plan.md), which the field's
-  // step sets from its numbers (s_lensMass, s_lensGrowth) before it solves an image, and the line shaders from theirs
-  // (u_sideLens, pieceImage of line_shaders.ts): the hole's mass over the one its shadow on the picture gives (its r_s, worked out
-  // from the shadow, comovingCamera of lens_trace.ts) and its growth H r_s / c, 0 for the static camera
-  float imageMass = 1.0;
-  float imageGrowth = 0.0;
-
-  // The angle, 0 to pi, whose sine and cosine are "sine" and "cosine" times one length, "sine" never below 0:
+// The arctangent by arithmetic, which the matter's program of the field's step reads with no picture (step_pair.ts)
+export const ANGLE_GLSL = `  // The angle, 0 to pi, whose sine and cosine are "sine" and "cosine" times one length, "sine" never below 0:
   // the arctangent by arithmetic alone. A card's own atan of two arguments is a polynomial its compiler writes
   // out, good to 0.000012 of a radian and to 0.00013 of a small angle (Direct3D, read off the RTX 3070 on
   // 11.12.2026): the pair's rate read through it stood that far from the law's (pairTurned of step_pair.ts),
@@ -79,7 +71,18 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
     return cosine < 0.0 ? 3.1415927 - angle : angle;
   }
 
-  // How far a shadow of "radius" reaches toward "from" on the picture: round while "spin.x" is 0, else the
+`
+
+export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning main hole's shadow (kerr_shadow.ts): its radius all the way round, in round-shadow radii
+  uniform sampler2D u_rayImage;     // what a hole's rays add to a point's straight projection, as a multiple of the weak field's, and under it its second image's b, as a multiple of sqrt(b2w^2 + b_c^2), each with its two slopes (ray_image.ts): two blocks of rows of sqrt(r_s / r) from 0 to 1, each of the angle round the hole from the camera's way, 0 to pi
+  // The camera that moves with the growth round a lone still hole (F41 of docs/physics_plan.md), which the field's
+  // step sets from its numbers (s_lensMass, s_lensGrowth) before it solves an image, and the line shaders from theirs
+  // (u_sideLens, pieceImage of line_shaders.ts): the hole's mass over the one its shadow on the picture gives (its r_s, worked out
+  // from the shadow, comovingCamera of lens_trace.ts) and its growth H r_s / c, 0 for the static camera
+  float imageMass = 1.0;
+  float imageGrowth = 0.0;
+
+${ANGLE_GLSL}  // How far a shadow of "radius" reaches toward "from" on the picture: round while "spin.x" is 0, else the
   // outline of a spinning hole whose axis is turned "spin.y" on the picture, read in the row "spin.x" of the
   // outlines' texture. It holds two rows, the main hole's and under it the second's, read between its texels at
   // the middle of each, 0.25 and 0.75 (OUTLINE_ROWS of lens_trace.ts; the composite's rows, shadowEdgeOf of

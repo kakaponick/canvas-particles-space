@@ -32,8 +32,8 @@ import { getUniform, getUniforms, put3, put4, rowUniforms, setUniform1f, setUnif
 import type { StepSettings } from './particle_simulation'
 import { LEAST_MARGIN } from './step_bounds'
 import {
-  FIELD_DRIFT_FLOAT, FIELD_HEAT_OFFSET, FIELD_LIGHT_LEFT_OFFSET, FIELD_PLACE_FLOAT, FIELD_SECOND_LIGHT_OFFSET, FIELD_SECOND_OFFSET, FIELD_SEGMENT_OFFSET,
-  FIELD_STRIDE, FIELD_STYLE_OFFSET, fieldStepFragmentShaderSource
+  FIELD_DRIFT_OFFSET, FIELD_LOOK_OFFSET, FIELD_STRIDE, PICTURE_HEAT_OFFSET, PICTURE_LIGHT_LEFT_OFFSET, PICTURE_SECOND_LIGHT_OFFSET, PICTURE_SECOND_OFFSET, PICTURE_SEGMENT_OFFSET,
+  PICTURE_STRIDE, PICTURE_STYLE_OFFSET, fieldStepFragmentShaderSource
 } from './step_record'
 import {
   SEEN_AT_OFFSET, SEEN_MOVED_OFFSET, SEEN_SECOND_AT_OFFSET, SEEN_SECOND_STANDS_OFFSET, SEEN_STRIDE, SEEN_VARYINGS, STEADY_AT_OFFSET, STEADY_COLOUR_OFFSET,
@@ -60,8 +60,6 @@ const SLIGHT = 0.5
 const NEAR_SHARE = 0.25
 // The numbers a hole is kept by
 const HOLE_SLOTS = 4
-// The field's look (its pulse phase, a shape's claim and its colour) stands after the kept speed and the alpha
-const FIELD_LOOK_OFFSET = 32
 // Each attribute's location, in an array of its program's own
 const KEEP_AT = { a_place: 0, a_drift: 1, a_look: 2, a_segment: 3, a_style: 4, a_secondStroke: 5, a_secondLight: 6, a_heat: 7, a_lightLeft: 8 } as const
 const SEEN_AT = { a_at: 0, a_colour: 1, a_off: 2, a_secondAt: 3, a_secondOff: 4 } as const
@@ -254,8 +252,8 @@ function createSteadyPass (gl: WebGL2RenderingContext, builds: SteadyPrograms) {
     gl.disable(gl.RASTERIZER_DISCARD)
     gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
   }
-  function pointRecord (location: number, floats: number, offset: number) {
-    gl.vertexAttribPointer(location, floats, gl.FLOAT, false, FIELD_STRIDE, offset)
+  function pointRecord (location: number, floats: number, stride: number, offset: number) {
+    gl.vertexAttribPointer(location, floats, gl.FLOAT, false, stride, offset)
   }
 
   // Finds where the camera sees the places of slot `slot` now, into `into`
@@ -275,8 +273,8 @@ function createSteadyPass (gl: WebGL2RenderingContext, builds: SteadyPrograms) {
 
   return {
     ages, reserve, stretch, uniforms: stretchUniforms,
-    // Keeps where every particle of the bound records stands in slot `slot`
-    keep (slot: number, count: number, step: StepSettings, pose: ArrayLike<number>, view: SteadyView, bindRecords: () => void) {
+    // Keeps where every particle of the matter's records and the picture's stands in slot `slot`
+    keep (slot: number, count: number, step: StepSettings, pose: ArrayLike<number>, view: SteadyView, bindMatter: () => void, bindPicture: () => void) {
       const u = keepUniforms
       gl.useProgram(keep)
       sendSeen(u, step)
@@ -286,16 +284,17 @@ function createSteadyPass (gl: WebGL2RenderingContext, builds: SteadyPrograms) {
       setUniform1f(gl, u.radius, step.holeRadius * step.holeDepth / step.focal)
       gl.uniform3fv(u.equator, step.sheet.equator)
       gl.bindVertexArray(keepArray)
-      bindRecords()
-      pointRecord(KEEP_AT.a_place, 4, FIELD_PLACE_FLOAT * 4)
-      pointRecord(KEEP_AT.a_drift, 4, FIELD_DRIFT_FLOAT * 4)
-      pointRecord(KEEP_AT.a_look, 3, FIELD_LOOK_OFFSET)
-      pointRecord(KEEP_AT.a_segment, 4, FIELD_SEGMENT_OFFSET)
-      pointRecord(KEEP_AT.a_style, 4, FIELD_STYLE_OFFSET)
-      pointRecord(KEEP_AT.a_secondStroke, 4, FIELD_SECOND_OFFSET)
-      pointRecord(KEEP_AT.a_secondLight, 3, FIELD_SECOND_LIGHT_OFFSET)
-      pointRecord(KEEP_AT.a_heat, 1, FIELD_HEAT_OFFSET)
-      pointRecord(KEEP_AT.a_lightLeft, 4, FIELD_LIGHT_LEFT_OFFSET)
+      bindMatter()
+      pointRecord(KEEP_AT.a_place, 4, FIELD_STRIDE, 0)
+      pointRecord(KEEP_AT.a_drift, 4, FIELD_STRIDE, FIELD_DRIFT_OFFSET)
+      pointRecord(KEEP_AT.a_look, 3, FIELD_STRIDE, FIELD_LOOK_OFFSET)
+      bindPicture()
+      pointRecord(KEEP_AT.a_segment, 4, PICTURE_STRIDE, PICTURE_SEGMENT_OFFSET)
+      pointRecord(KEEP_AT.a_style, 4, PICTURE_STRIDE, PICTURE_STYLE_OFFSET)
+      pointRecord(KEEP_AT.a_secondStroke, 4, PICTURE_STRIDE, PICTURE_SECOND_OFFSET)
+      pointRecord(KEEP_AT.a_secondLight, 3, PICTURE_STRIDE, PICTURE_SECOND_LIGHT_OFFSET)
+      pointRecord(KEEP_AT.a_heat, 1, PICTURE_STRIDE, PICTURE_HEAT_OFFSET)
+      pointRecord(KEEP_AT.a_lightLeft, 4, PICTURE_STRIDE, PICTURE_LIGHT_LEFT_OFFSET)
       feed(buffers[slot], count)
       gl.bindVertexArray(null)
       counts[slot] = count
@@ -447,7 +446,7 @@ export function createSteadyTrails (gl: WebGL2RenderingContext, parallel: KHR_pa
      * Takes a stepped frame, `lasted` 60 Hz frames long, of `count` particles, the trails fading at `rate`: keeps their
      * places when one is to join, or when the frame draws the trails anew. Whether it does: the camera has moved
      */
-    step (count: number, lasted: number, rate: number, step: StepSettings, pose: ArrayLike<number>, view: SteadyView, bindRecords: () => void) {
+    step (count: number, lasted: number, rate: number, step: StepSettings, pose: ArrayLike<number>, view: SteadyView, bindMatter: () => void, bindPicture: () => void) {
       if (!pass || count === 0) return false
       if (pass.reserve(count)) forget()
       const { ages } = pass
@@ -464,7 +463,7 @@ export function createSteadyTrails (gl: WebGL2RenderingContext, parallel: KHR_pa
       const tail = moved(step, pose, view) / lasted * Math.min(rate > 0 ? 1 / rate : Infinity, LONGEST)
       joins = kept === 0 || since >= trailSpan(rate) / KNOTS * JOINS
       const anew = tail > SLIGHT && kept > 0 && (kept === KNOTS || ages[order[kept]] * rate >= FOLDS_FIRST)
-      if (joins || anew) pass.keep(order[0], count, step, pose, view, bindRecords)
+      if (joins || anew) pass.keep(order[0], count, step, pose, view, bindMatter, bindPicture)
       return anew
     },
     /** The program the stretches are drawn by and its uniforms, those of the strokes among them; null while there is none */

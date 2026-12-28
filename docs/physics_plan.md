@@ -41,7 +41,7 @@ the code named.
 - **G18** (`bloom`'s mip levels, `PhotonTables`): `lab.mjs units`, `step_pair.mjs same`, the
   bloom's bench.
 - **F42** (`ECHO_FRONT`): `lab.mjs sheet`, the front's cost against the search.
-- **E38** (`step_kerr_grown.ts`, `pairGrown`): `step_pair.mjs same` at Expansion 0, the step's cost in the
+- **E38** (`step_kerr_grown.ts`, `pairGrowth`): `step_pair.mjs same` at Expansion 0, the step's cost in the
   pair's frame.
 - **F43** (`step_retarded.ts`, `step_past.ts`): `lab.mjs hlsl`, a bench of the step, a still of a place
   behind the camera.

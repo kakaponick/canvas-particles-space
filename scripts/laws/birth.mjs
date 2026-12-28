@@ -189,6 +189,8 @@ export default function birth ({ law, waiting }, m) {
     let program = null
     const taken = new Map()
     const ticks = new Map()
+    // The step's second program, told which particles it sees first (u_afresh), draws a step's picture: no step of its own
+    const pictures = new Set()
     let feeding = false
     return {
       steps,
@@ -201,7 +203,8 @@ export default function birth ({ law, waiting }, m) {
         if (name === 'useProgram') program = args[0]
         else if (name === 'uniform1ui' && args[0]?.name === 'u_steps') taken.set(program, Math.max(args[1], 1))
         else if (name === 'uniform1ui' && args[0]?.name === 'u_tick') ticks.set(program, args[1])
-        else if (name === 'beginTransformFeedback') feeding = true
+        else if (name === 'uniform1ui' && args[0]?.name === 'u_afresh') pictures.add(program)
+        else if (name === 'beginTransformFeedback') feeding = !pictures.has(program)
         else if (name === 'endTransformFeedback') feeding = false
         else if (name === 'drawArrays' && feeding) {
           const tick = ticks.get(program) ?? null

@@ -137,8 +137,26 @@ export const STEP_SLOTS: Readonly<Record<string, number>> = {
   ...Object.fromEntries(BODY_TABLE.flatMap(([, ...from], at) => from.flatMap((key, k) => (typeof key === 'string' ? [[key, bodySlot(k, at)]] : []))))
 }
 // u_step as a shader that reads the step's numbers declares it, each number by its name, and the bodies' table
-// UNSEEN: a step of the newborn's past that no frame shows (settleStepNumbers), told by an opacity below 0
-export const STEP_NUMBERS_GLSL = `  uniform vec4 u_step[${STEP_VECTOR_COUNT}];\n${STEP.defines}\n  #define UNSEEN (s_opacityScale < 0.0)\n${BODY_GLSL}`
+export const STEP_NUMBERS_GLSL = `  uniform vec4 u_step[${STEP_VECTOR_COUNT}];\n${STEP.defines}\n${BODY_GLSL}`
+
+// The numbers of the camera's picture among them: the size of the picture, how it draws a particle, and where and through
+// which rays it shows the holes. The step's first program, which knows no camera, has no name for one of them
+// (MATTER_NUMBERS_GLSL), so a law of the matter that reads one does not build.
+// (Left it: focal, holeDepth and vanish, the scene's own measure, a CSS pixel at the hole's depth in its units and where
+// its axis stands on the screen, by which a shape and a blast are laid)
+const PICTURE_NUMBERS = [
+  'width', 'height', 'clipMargin', 'opacityScale', 'particleSize', 'particleSizeMin', 'particleSizeSpread', 'particleLightSpread', 'threeDEndFade', 'depthFade',
+  'pulseSpeedMultiplier', 'pulseIntensity', 'baseBrightness', 'minOpacity', 'maxOpacity', 'gravityRedshift', 'expansionRedshift', 'particleDoppler', 'particleBeam',
+  'particleDopplerTint', 'discKelvin', 'fieldOrbitHeat', 'revealing', 'revealRadius', 'revealFeather', 'frontAway', 'frontDepth', 'frontReach', 'frontLetGo',
+  'frontPower', 'rayImage', 'cameraClimb', 'lensMass', 'lensGrowth', 'ringFed', 'ringFeedCapture', 'ringFeedReach', 'ringFeedSkim'
+]
+const PICTURE_BODY = ['x', 'y', 'seen', 'front', 'heatPeak', 'sheetHeatPeak', 'fed', 'shape', 'turn', 'bentRoom', 'bentMiddle', 'bentLevel', 'bentSlope', 'bentCurve', 'wentX', 'wentY', 'wentZ']
+const pictureNames = new Set([
+  ...PICTURE_NUMBERS.map(name => `s_${name}`),
+  ...BODY_TABLE.filter(([name]) => PICTURE_BODY.includes(name)).flatMap(([name, main]) => [`b_${name}(k)`, `s_${String(main)}`]),
+  'bodyBent(k)', 'went(k)'
+])
+export const MATTER_NUMBERS_GLSL = STEP_NUMBERS_GLSL.split('\n').filter(line => !pictureNames.has(/^\s*#define (\w+(?:\(k\))?) /.exec(line)?.[1] ?? '')).join('\n')
 
 const finite = (value: number) => (Number.isFinite(value) ? value : 0)
 
@@ -200,12 +218,10 @@ export function flightStepNumbers (out: Float32Array, before: number, newbornFro
  * newborn through the time before their first frame (settle in field_feedback.ts). No star is torn in it (a tearing is
  * the frame's, not their past's), and their past is flown at the frame's flight, which pushes nothing. A pair stands
  * still where the frame placed it, its holes at no speed, or each step of the past would carry them through the frame's
- * arc again (pairAt of step_pair.ts; docs/scene/companion.md, "The field of two holes"). `unseen`: a step that leaves
- * nothing but the matter's places and speeds, every one but the past's last (PAST_SEEN of field_feedback.ts).
+ * arc again (pairAt of step_pair.ts; docs/scene/companion.md, "The field of two holes").
  */
-export function settleStepNumbers (out: Float32Array, settings: StepSettings, scale: number, unseen = false) {
+export function settleStepNumbers (out: Float32Array, settings: StepSettings, scale: number) {
   const at = STEP.slot
-  if (unseen) out[at.opacityScale] = -1
   out[at.frameScale] = scale
   out[at.inertial] = settings.gravityInertia > 0 && scale > 0 ? 1 : 0
   out[at.burst] = 0

@@ -2,6 +2,12 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node but the mirrors, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### Whole frames of two builds held to the same bytes (2026-12-28)
+- Missing: `step_pair.mjs frames <dist> <dist> --set '<json>' ...`, a hash of the frame each build draws from one seed,
+  scene by scene, each build read twice so a scene that does not repeat itself is told from one that changed. A change of
+  what the strokes are read from (a buffer, an array) shows there alone: `same` reads the records before they are drawn.
+- Where: `scripts/step_pair.mjs` (the habit, in its header).
+
 ### A picture whole on every pod and torn in the viewer's browser (2026-12-27)
 - Missing: `space.mjs still --ways`, one frame by Vulkan and by Direct3D 11 from one build, with the count of pixels that
   part and a crop of the worst: pods draw by Vulkan alone, and a rounding that differs from pixel to pixel shows under
@@ -102,9 +108,9 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: `space.mjs still --dist <dist> --set '<json>' --seed <n>`, a build's page in a profile kept warm, and
   `measure({ list })` handing the records a region's strokes come from (their ends, light and delays).
 - Where: `.claude/skills/space-scene/scripts/space.mjs`, `measureField` in `src/lib/scene_measure.ts`. The habit:
-  a stroke's factors are read by a scratch build that writes them into record slots no frame reads back
-  (deposit, heat, rushed; never lightLeft, the next frame's seed), the records kept on globalThis by `read` of
-  `field_feedback.ts`, a page driven by `openBrowser` of `scripts/chrome.mjs` under `getReady` and `takeTurn`.
+  a stroke's factors are read by a scratch build that writes them into slots of the picture's record no frame reads back
+  (deposit, heat; never lightLeft, the next frame's seed), that buffer (`view` of `field_feedback.ts`) kept on
+  globalThis as `read` keeps the matter's, a page driven by `openBrowser` of `scripts/chrome.mjs` under `getReady` and `takeTurn`.
 
 ### A still's defect traced to its particles by variant builds (2026-12-13)
 - Missing: `lab.mjs step --records` on the page's own camera and tables (it binds a stand-in for the light time's
@@ -243,7 +249,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 
 ### The past's program held to the same bytes (2026-12-11)
 - Missing: `step_pair.mjs same` taking the past's program too (`--past <steps>`), the page's past drawn by both
-  texts at once; `same` runs the frame's program alone.
+  texts at once; `same` runs the frame's two programs alone.
 - Where: `scripts/step_pair.mjs`, `scripts/lab.mjs` (`step --steps`; a ring run without `--collisions 0` compares
   two texts that run the same branch), docs/checks.md (the habit, beside `same`).
 

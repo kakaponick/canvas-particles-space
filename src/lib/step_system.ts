@@ -139,6 +139,19 @@ ${HEAD.glsl}  uniform vec4 u_systemBodies[${ROWS * SYSTEM_MOST}];
     return push;
   }
 
+  // A motion counted beside the centre (u in light's speed, as the observer at rest there has it) as the scene has it: a boost
+  // by "goes", the centre's velocity in light's (labSpeedOf's, one frame carried by another; systemSeen of system_motion.ts, its twin)
+  vec3 systemSeen (vec3 motion, vec3 goes) {
+    float gamma = inversesqrt(max(1.0 - dot(goes, goes), 0.000001));
+    return motion + goes * (gamma * gamma / (gamma + 1.0) * dot(goes, motion) + gamma * sqrt(1.0 + dot(motion, motion)));
+  }
+
+#endif
+`
+
+// What a picture reads of them (step_picture.ts): their pull on the line its images are drawn along, the wells its light
+// climbs out of, and their push along the stepped past
+export const SYSTEM_SEEN_GLSL = `#if STEP_SYSTEM
   // Their pull on a body at "at" moving at "speed" where the frame ends, in the far camera's time, into the world line of
   // its images (holePull of step_retarded.ts for each): the scene's own, with nothing taken for the centre's fall, since
   // the line is counted in the scene
@@ -171,13 +184,6 @@ ${HEAD.glsl}  uniform vec4 u_systemBodies[${ROWS * SYSTEM_MOST}];
       climb *= max(1.0 - began.w / max(length(at - systemCentre - began.xyz - moves.xyz), max(moves.w, 0.000001)), LEAST_CLIMB);
     }
     return climb;
-  }
-
-  // A motion counted beside the centre (u in light's speed, as the observer at rest there has it) as the scene has it: a boost
-  // by "goes", the centre's velocity in light's (labSpeedOf's, one frame carried by another; systemSeen of system_motion.ts, its twin)
-  vec3 systemSeen (vec3 motion, vec3 goes) {
-    float gamma = inversesqrt(max(1.0 - dot(goes, goes), 0.000001));
-    return motion + goes * (gamma * gamma / (gamma + 1.0) * dot(goes, motion) + gamma * sqrt(1.0 + dot(motion, motion)));
   }
 
   // A vector of the scene in the camera's frame and back, and a place of the camera's measure in the scene
@@ -251,16 +257,22 @@ export const SPACE_SYSTEM_GLSL = `#if STEP_SYSTEM
 // After its loop: what came to a body's surface is the body's, and made anew
 export const SPACE_SYSTEM_END_GLSL = `#if STEP_SYSTEM
     if (taken == 3) {
-      did.reborn = 1;
+      did.reborn = LEFT;
       return;
     }
 #endif
 `
 
-// Its world line is the scene's, which the centre goes through, and its stroke starts where it stood there
+// Its world line is the scene's, which the centre goes through (seenParticle, step_picture.ts): counted beside the centre
+// as the step moved it, from "was" carried with the centre, then given the centre's own way, and its stroke starts where
+// it stood in the scene
+export const SPACE_SYSTEM_FROM_GLSL = `#if STEP_SYSTEM
+      was += systemMoved + (orbiting ? systemLeapt : vec3(0.0));
+#endif
+`
 export const SPACE_SYSTEM_LINE_GLSL = `#if STEP_SYSTEM
-    did.lineSpeed += systemWent();
-    was -= systemMoved;
+      did.lineSpeed += systemWent();
+      was -= systemMoved;
 #endif
 `
 

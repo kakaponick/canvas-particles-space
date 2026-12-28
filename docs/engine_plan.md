@@ -12,15 +12,11 @@ The operator alone adds a piece. What a task meets on its way goes where CLAUDE.
 | Piece | After | What it gives |
 |---|---|---|
 | 2.6 The real Earth is a row of the list | | The Moon and the Sun past the Earth's edge in one frame |
-| 3.1 The step keeps the matter, a second program draws it | | Matter that knows no camera |
-| 3.2 A render stops and goes on | 3.1 | A render that breaks off loses nothing |
+| 3.2 A render stops and goes on | | A render that breaks off loses nothing |
 | 3.3 One shot over several pods | 3.2 | A film without cuts shares its frames among pods |
-| 3.4 A second camera | 3.1 | Two views of one matter in one frame |
+| 3.4 A second camera | | Two views of one matter in one frame |
 | 5.1 The hole's mass in suns | | Kilometres and seconds for every body |
 | 6.2 A pair's rays on a grid | | Two close shadows bend each other as in nature |
-
-3.1 starts from the program of the newborn's past, which draws nothing already
-(`STEP_SEEN` of `step_gates.ts`).
 
 ## Taking a piece
 
@@ -32,7 +28,7 @@ A piece is one task for one agent in a worktree of its own.
    the code and never seen: draw the still, or read the number, that shows it before anything changes. A fault that does
    not show leaves the piece, the reason in the commit.
 3. Write its law first and see it fail. A law runs the shader's own text in Node (`scripts/mirrors/glsl_js.mjs`); what
-   the step's loops hand over in a struct (`Stepped`) is held on the card (`lab.mjs step`, `lab.mjs system`); how pieces
+   the step's loops hand over in a struct (`Fate`, `Stepped`) is held on the card (`lab.mjs step`, `lab.mjs system`); how pieces
    of a drawing meet is a still. No other harness is needed.
 4. What a **Way** marks *to prove* is tried first, on a branch thrown away after: where it fails, the piece comes back
    with what was found, before the rest is built.
@@ -67,27 +63,14 @@ look stay the scene's, one look of a kind. How the panel leads from such a body 
 
 ## 3. The matter apart from its picture
 
-### 3.1 The step keeps the matter, a second program draws it
-
-- **Now.** A particle's record holds 35 numbers (`step_record.ts`): 11 say what it does, the others are one camera's picture
-  of it, solved in the same program. So a second view, a film cut in parts and a seek all pay for pictures nobody sees.
-- **Target.** One program moves, takes and bears the matter and knows no camera. A second reads it before and after a step
-  and writes one camera's strokes, second images and light in the ring. What a body hides from the camera and the Earth's
-  shadow (`step_ball.ts`) are the second's; what a body pulls and takes stays the first's.
-- **Way.** What the loops hand the drawing is `Stepped`. To prove, by the card: whether the first program should keep the
-  pull and its rate at the frame's end for the images' world line, or the second take them anew, since the record read and
-  written sets the step's cost (`docs/step_cost.md`). A pass over the records costs some 0.1 ms at 200 000 particles on the
-  RTX 3070 (`docs/render_adding.md`).
-- **Done when.** The strokes are the one program's to the card's rounding, in every scene a loop runs in, `step_pair.mjs`
-  reading the two programs as one. The first program's text names no camera. The defaults at 200 000 cost at most 0.15 ms
-  more; past that the piece comes back with the numbers before it lands.
-
 ### 3.2 A render stops and goes on
 
 - **Now.** A copy of the scene lives in its renderer's memory and fits that one alone (`SceneCopy` in `scene.ts`); a render
   that breaks off starts again from its first frame.
 - **Target.** The matter and the main thread's numbers (`state_copy.ts`) go to a file and come back in another browser; the
   trails are laid again by drawing the seconds they last.
+- **Way.** The matter is its record alone, 64 bytes a particle (docs/render.md, "The step is two programs"); a picture's
+  record holds the last light times, which the next step's solve starts from, so the same bytes ask for it too.
 - **Done when.** A render killed half way and resumed gives, byte for byte, the frames of one never stopped, on one card.
 
 ### 3.3 One shot over several pods
@@ -102,7 +85,8 @@ look stay the scene's, one look of a kind. How the panel leads from such a body 
 
 ### 3.4 A second camera
 
-- **Now.** The trails, the front layers and the composite's numbers are the renderer's own, one of each. So are the Earth's
+- **Now.** The field's strokes can be drawn for a second view already (docs/render.md, "A second view"). The trails, the
+  front layers and the composite's numbers are the renderer's own, one of each. So are the Earth's
   pictures, painted for one camera over many frames (`earth_pass.ts`).
 - **Target.** They belong to a view, the Earth's pictures too, with one painter taking the views in turn, and a film may
   show two views of one matter in one frame: an inset, a side view beside the front one.
@@ -146,7 +130,8 @@ look stay the scene's, one look of a kind. How the panel leads from such a body 
 ## Not in this plan
 
 - **One step of 1/60 s at any frame rate.** Films are made at 60 and 30 frames a second, where the step is one already.
-  A film at 24 or 25 brings it back, cheap after 3.1.
+  A film at 24 or 25 brings it back: a step between two frames draws no picture (docs/render.md, "The step is two
+  programs").
 - **A world measured apart from the frame.** A frame of 16:9 and one of 9:16 see the hole from one distance; a square
   one stands nearer.
 - **The renderer cut for its own sake, settings as a tree, versions of the film format.** No film and no law waits for

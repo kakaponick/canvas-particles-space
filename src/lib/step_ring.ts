@@ -1,7 +1,7 @@
 // The pass that adds the light the step's particles leave to the photon rings (lightRing in field_feedback.ts): where
 // round a hole a capture or a skim lands, and how much (deposit)
 import { RING_BINS } from './ring_energy'
-import { KINDS_GLSL } from './step_record'
+import { SIDES_GLSL } from './step_record'
 
 // Each deposit lands in the bin of its direction round the hole: the main hole's in the first row, the second's (below
 // 0) in the second. The composite pass spreads a bin over its neighbours when it reads a ring
@@ -11,7 +11,7 @@ export const ringDepositVertexShaderSource = `#version 300 es
   in vec3 a_deposit;      // where round the hole the light lands, how much (0 = none; below 0 round the second hole)
   uniform float u_phase;  // radians the ring's pattern has turned
   out float v_amount;
-${KINDS_GLSL}
+${SIDES_GLSL}
   void main () {
     v_amount = ringAmount(a_deposit);
     gl_PointSize = 1.0;

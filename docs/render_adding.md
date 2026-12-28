@@ -7,11 +7,14 @@ holds. Read it when adding one of these.
 
 What joins the field's step (`docs/render.md`, "The field is the graphics card's"):
 
-- a per-particle value: a float of the record (`FIELD_FLOATS`, `FIELD_VARYINGS` and the offsets in
-  `step_record.ts`; `send` in `field_feedback.ts`); one the next step reads back is an attribute of the step's
-  vertex array too (`a_lightLeft`), whose location is one no program that reads the same array takes (all
-  16 locations a context is sure of hold one, so it shares the ring deposit's), and `lab/step.js`
-  binds it as the page does;
+- a per-particle value: what the particle is or does is a float of the matter's record (`FIELD_FLOATS`,
+  `FIELD_VARYINGS`, `RECORD_GLSL` and the offsets in `step_record.ts`; `send` in `field_feedback.ts`), what a camera
+  sees of it one of a picture's (`PICTURE_FLOATS`, `PICTURE_VARYINGS`, `PICTURE_RECORD_GLSL`), which a view pays for
+  and the newborn's past does not. What the step alone knows and a picture needs is told in the matter's (`told`), only
+  where the picture cannot work it out from the two records and the step's numbers. One the next step reads back is an
+  attribute of the vertex arrays too, whose location is one no program that reads the same array takes (all 16 locations
+  a context is sure of hold one, so `a_lightLeft` shares the ring deposit's); `lab/step.js`, `step_pair.mjs` and
+  `steady_trails.ts` lay the records out as the page does;
 - a slider the step takes unchanged: its key in `STEP_COPIES` (`step_numbers.ts`), which makes it a number of
   `StepSettings` and of `u_step` under the store's key, read as `s_<key>`, and copies it in `advance`; a number
   worked out from several: a name in `STEP_WORKED`, its field in `StepSettings`, its resting value in
@@ -22,9 +25,9 @@ What joins the field's step (`docs/render.md`, "The field is the graphics card's
   numbers named once in the `packed` list of `step_numbers.ts` and filled by its part's function
   (`fillShape`, `fillGas`), which `shape_census.ts` and `field_feedback.ts` send; one another program reads too is a row instead
   (`u_ride` of `RIDE_ROWS`, filled by `fillRide` through `fill4`). Each component is read by its name;
-- what a particle leaves for the rest of the scene: a value of its record that a pass adds into a texture,
+- what a particle leaves for the rest of the scene: a value of its picture's record that a pass adds into a texture,
   as the ring's light does (`lightRing`);
-- work only some particles need stays in the step: a pass of its own over the records costs some 107 µs at
+- work only some particles need stays in the step's two programs: a pass of its own over the records costs some 107 µs at
   200 000 on RTX whatever it does, and points into a texture, which ANGLE on Direct3D draws through a
   geometry shader once the shader writes `gl_PointSize`, more (`docs/step_cost.md`, "A pass of its own
   over the field"). A variant timed is drawn too, a still against the build before: a draw that writes

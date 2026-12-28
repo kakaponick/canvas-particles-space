@@ -52,7 +52,7 @@ export function createShapeCensus (gl: WebGL2RenderingContext, programs: ShapePr
   }
   const censusUniforms = {
     step: gl.getUniformLocation(censusProgram, 'u_step'),
-    pose: gl.getUniformLocation(censusProgram, 'u_pose'),
+    eye: gl.getUniformLocation(censusProgram, 'u_shapeEye'),
     shape: gl.getUniformLocation(censusProgram, 'u_shape')
   }
   gl.useProgram(rowsProgram)
@@ -140,10 +140,10 @@ export function createShapeCensus (gl: WebGL2RenderingContext, programs: ShapePr
   // Counts what a shape is to claim and the ranks it holds as the step is about to find them, for the claims
   // it makes (claimRank in step_claim.ts): the census, its rows summed, and the tally. Leaves the step's program
   // in use, the frame buffer unbound (the step reads the tally) and the viewport for the caller to set
-  function count (records: WebGLVertexArrayObject | null, cover: WebGLVertexArrayObject | null, held: number, numbers: Float32Array, pose: Float32Array, program: WebGLProgram) {
+  function count (records: WebGLVertexArrayObject | null, cover: WebGLVertexArrayObject | null, held: number, numbers: Float32Array, eye: Float32Array, program: WebGLProgram) {
     gl.useProgram(censusProgram)
     gl.uniform4fv(censusUniforms.step, numbers)
-    gl.uniform4fv(censusUniforms.pose, pose)
+    gl.uniform4fv(censusUniforms.eye, eye)
     gl.uniform4fv(censusUniforms.shape, shapeNumbers)
     gl.bindFramebuffer(gl.FRAMEBUFFER, census.framebuffer)
     gl.viewport(0, 0, SHAPE_CENSUS_SIDE, SHAPE_CENSUS_SIDE)

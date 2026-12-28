@@ -212,7 +212,7 @@ export const flightTint = (at: string) => `    // Relativistic aberration, styli
 // "ordered": the strokes laid while a star system's bodies are drawn (system_pass.ts), each at its particle's place among
 // them on the camera's ray (ORDER_GLSL), so the bodies' depth leaves out what stands behind one; what lives on the sheet, a
 // diagram laid over the picture, before them all. That place is where the light of the image left it, as the step solved it
-// (lightLeft): the record keeps the place the frame ends at, carried back here on the circle its hole's pull there turns
+// (lightLeft): the matter's record keeps the place the frame ends at, carried back here on the circle its hole's pull there turns
 // it on, exact for matter that goes round
 const particleVertex = (ordered: boolean) => MODERN_VERTEX + `
   attribute vec2 a_position;  // quad corner: x picks the segment end, y the side

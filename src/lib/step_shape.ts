@@ -205,7 +205,8 @@ export function fillShape (out: Float32Array, shape: ShapeStep, heldBefore: numb
 
 // The loop of what a shape holds. It reads what a shape claims (SHAPE_SPOT_GLSL of step_claim.ts, which
 // declares u_shape) and seenStroke (step_stroke.ts)
-export const SHAPE_GLSL = `  uniform highp sampler2D u_shapePoints;  // the places of A in its first half of rows, of B in its second
+export const SHAPE_GLSL = `  uniform vec4 u_shapeEyeFrom[3];         // the shape's eye (u_shapeEye, step_claim.ts) at the frame before
+  uniform highp sampler2D u_shapePoints;  // the places of A in its first half of rows, of B in its second
   // The shape's places a row of their texture (shape_table.ts)
   const int SHAPE_SIDE = ${SHAPE_SIDE};
 
@@ -235,8 +236,9 @@ export const SHAPE_GLSL = `  uniform highp sampler2D u_shapePoints;  // the plac
   // after t frames it is e^(-zeta w t) (x0 cos(wd t) + (v0 + zeta w x0) sin(wd t) / wd) off it,
   // wd = w sqrt(1 - zeta^2). Within the core w is the rate Gather gives; beyond it w falls so the pull, w^2
   // times the distance, falls as a hole's does with Pull Falloff, and the step takes w as it stands at the
-  // step's start. The flight, the holes and the horizon leave it alone. It writes its stroke into "did"
-  void stepShape (float mine, inout Stepped did) {
+  // step's start. The flight, the holes and the horizon leave it alone. What a
+  // camera sees of it is seenParticle's (step_picture.ts)
+  void stepShape (float mine) {
     uint id = uint(gl_VertexID);
     // Its rank is its claim's; in B it is moved along the curve by up to Shuffle of it
     float rankA = rankOf(look);
@@ -258,7 +260,7 @@ export const SHAPE_GLSL = `  uniform highp sampler2D u_shapePoints;  // the plac
     local += scatter;
     vec3 middle;
     mat3 frame;
-    shapeFrame(u_pose[0], u_pose[1], u_pose[2], middle, frame);
+    shapeFrame(u_shapeEye[0], u_shapeEye[1], u_shapeEye[2], middle, frame);
     vec3 was = place.xyz;
     vec3 speed = drift.xyz;
 #if STEP_SYSTEM
@@ -274,7 +276,7 @@ export const SHAPE_GLSL = `  uniform highp sampler2D u_shapePoints;  // the plac
     if (shape_face > 0.0) {
       vec3 middleWas;
       mat3 frameWas;
-      shapeFrame(u_poseFrom[0], u_poseFrom[1], u_poseFrom[2], middleWas, frameWas);
+      shapeFrame(u_shapeEyeFrom[0], u_shapeEyeFrom[1], u_shapeEyeFrom[2], middleWas, frameWas);
       // A frame turned only part of the way to a camera behind it can fold flat: such a one carries nothing
       if (abs(determinant(frameWas)) > 0.001 * unit * unit * unit) {
         mat3 carry = frame * inverse(frameWas);
@@ -314,19 +316,6 @@ export const SHAPE_GLSL = `  uniform highp sampler2D u_shapePoints;  // the plac
     drift.xyz = speed;
 #if STEP_SYSTEM
     drift.xyz -= systemGoes;
-#endif
-
-#if STEP_SEEN
-    if (UNSEEN) return;
-    vec2 vanish = vec2(s_vanishX, s_vanishY);
-    // As stepSpace sees a particle: a particle the shape holds still draws its disc
-    vec3 seenTo;
-    if (!seenStroke(was, at, did, seenTo)) return;
-    float worldPerPixel = s_holeDepth / s_focal;
-    did.farShare = min(seenTo.z / s_farZ, 1.0);
-    did.shown = 1.0;
-    vec3 blast = vec3((vec2(s_revealX, s_revealY) - vanish) * worldPerPixel, s_holeDepth);
-    did.fromBlast = length(at - blast) / worldPerPixel;
 #endif
   }
 `

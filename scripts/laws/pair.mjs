@@ -9,6 +9,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { AT_REST, frameOf, sceneOf } from './stand_in.mjs'
+import { cutFunction } from '../mirrors/cut.mjs'
+import { readGlsl } from '../mirrors/glsl_run.mjs'
 import { ringThrough, shadowThrough } from './direct.mjs'
 
 // The remnant's checks (scripts/remnant): surfinBH's evaluation of NRSur7dq4Remnant and SEOBNRv5HM's turn (checks.json,
@@ -1672,5 +1674,45 @@ export default function pair ({ law, waiting }, m) {
     const out = new Float64Array(10)
     m.pair_metric.pairMetric(m.pair_metric.pairRow({ ...placed, sizes: [2, 1], floors: [2.1, 1.05] }, 20), [20, 30, 1490], out)
     t.is('the shift there', out[1] === 0 && out[2] === 0 && out[3] === 0, true)
+  })
+  // Within a pair's static frame in a growing space the lapse squared loses (H R / c)^2, R from the frame's centre
+  // (pairGrowth of step_pair_growth.ts). Laid whole beside a hole that stands far from that centre, it put the lapse's
+  // end past the floor the metric is read to, and a body there left at gammas of 1e9 to 1e13 (step_pair.mjs, Companion
+  // Size 1 at Expansion 1). In r_s of either hole and c
+  law('In a growing space the clocks beside each hole of a pair run on to the floor its metric is read to, however far the hole stands from the pair\'s centre: at 1.05 r_s of the default pair at Expansion 1 a body at rest keeps nine tenths of the clock it has there with no growth, holes still and moving. Beside one hole alone the lapse squared is Kottler\'s, 1 - r_s / R - (H R / c)^2, and the term\'s slope and rate are its own', t => {
+    const text = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
+    const { PAIR_FLOOR, SHADOW_RADII } = m.units
+    const { fieldLight } = m.particle_simulation
+    const step = frameOf(m, { companionSize: 1, expansion: 1 }).step
+    const h = step.expansion * step.holeRadius / SHADOW_RADII / fieldLight(step)
+    t.within('Expansion 1 round the default hole: H r_s / c', h, 0.0257, 0.02)
+    const half = 4 * SHADOW_RADII
+    const pace = readGlsl(cutFunction(text, 'pairPace').text)
+    const clockSq = (x, y, speed, growth, second = 1, shares = [0.5, 0.5]) => pace({ x, y, speed, hh: growth * growth, second, s1: shares[0], s2: shares[1], half, floor: PAIR_FLOOR },
+      'pairGrown = vec3(hh, s1, s2); vec3 v1 = vec3(0.0, speed, 0.0); float p = pairPace(vec3(x, y, 0.0), vec3(0.0), vec3(-half, 0.0, 0.0), vec3(half, 0.0, 0.0), ' +
+      'v1, -v1, vec3(0.0), vec3(0.0), vec4(1.0, second, floor, floor * second), 1.0, 2);', ['p'])[0] ** 2
+    for (const speed of [0, 0.11]) {
+      for (const [side, dx, dy] of [['out of the pair', -1, 0], ['between the two', 1, 0], ['beside', 0, 1]]) {
+        const [x, y] = [-half + PAIR_FLOOR * dx, PAIR_FLOOR * dy]
+        const share = Math.sqrt(clockSq(x, y, speed, h) / clockSq(x, y, speed, 0))
+        t.above(`holes at ${speed} c, ${side}, ${PAIR_FLOOR} r_s from one: the clock of a body at rest over the one with no growth`, share, 0.9)
+      }
+    }
+    for (const r of [1.05, 1.5, 4, 9]) {
+      t.within(`one hole alone, ${r} r_s out: the lapse squared against Kottler's`, clockSq(-half + r, 0, 0, h, 0, [1, 0]), 1 - 1 / r - h * h * r * r, 1e-9)
+    }
+    const growth = readGlsl(cutFunction(text, 'pairGrowth').text)
+    const term = (x, y, z, now, gives) => growth({ x, y, z, now, hh: h * h, half }, 'pairGrown = vec3(hh, 0.6, 0.4); vec3 at = vec3(x, y, z); vec3 v1 = vec3(0.02, 0.1, -0.03); vec3 v2 = vec3(-0.05, -0.07, 0.04); ' +
+      'vec3 p1 = vec3(-half, 0.0, 0.0) + v1 * now; vec3 p2 = vec3(half, 1.0, 0.0) + v2 * now; float r1 = length(at - p1); float r2 = length(at - p2); vec3 n1 = (at - p1) / r1; vec3 n2 = (at - p2) / r2; ' +
+      'vec4 sizes = vec4(1.0, 0.7, 1.0, 0.7); vec3 slope; float rate; float g = pairGrowth(at, p1, p2, v1, v2, n1, n2, r1, r2, sizes, vec2(1.0 - 1.0 / r1, 1.0 - 0.7 / r2), -n1 / (r1 * r1), ' +
+      '-0.7 * n2 / (r2 * r2), vec2(dot(n1, v1) / (r1 * r1), 0.7 * dot(n2, v2) / (r2 * r2)), slope, rate);', gives)
+    const d = 1e-4
+    for (const at of [[-half + 1.2, 0.3, 0.1], [2, -5, 3], [half - 0.9, 0.8, 0.2]]) {
+      const [sx, sy, sz, rate] = term(...at, 0, ['slope.x', 'slope.y', 'slope.z', 'rate'])
+      const value = (k, by) => term(...at.map((c, i) => (i === k ? c + by : c)), k === 3 ? by : 0, ['g'])[0]
+      ;[sx, sy, sz, rate].forEach((told, k) => {
+        t.near(`at ${at.map(c => c.toFixed(1))}: ${['the slope right', 'the slope down', 'the slope away', 'the rate'][k]} against differences, of (H r_s / c)^2`, told / (h * h), (value(k, d) - value(k, -d)) / (2 * d * h * h), 1e-4)
+      })
+    }
   })
 }

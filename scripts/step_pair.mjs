@@ -2,15 +2,19 @@
 // Two texts of the field's step shader side by side on one graphics card: whether they write the same
 // bytes, what a step of each takes, and what each takes to compile cold. It is the check of a change to the
 // step's text that is to change no number (a cut, a function moved, a global made a value handed on), and
-// the measure of the step on a card whose clock answers no query, where `bench.mjs passes` reads 0.0.
+// the measure of the step on a card whose clock answers no query, where `bench.mjs passes` reads 0.0. A step is two
+// programs, the matter's and the picture's (docs/render.md, "The step is two programs"), read here as one: their two
+// records are laid side by side and their milliseconds are the two draws'.
 // Needs Node 22+ and Chrome, Chromium or Edge.
 //
-//   node scripts/step_pair.mjs same <other.glsl> [--dist <dist>] [--set '<json>' ...] [--steps 120]
-//                                  [--within <share> [--nudge | --records <share>]] [--show <n>]
+//   node scripts/step_pair.mjs same <matter.glsl> <picture.glsl> [--dist <dist>] [--set '<json>' ...] [--steps 120]
+//                                  [--within <share> [--nudge | --records <share>]] [--show <n>] [--rate 60] [--draws 10]
+//   node scripts/step_pair.mjs same <one.glsl> ...   the other side one program, a commit's from before there were two
 //   node scripts/step_pair.mjs compile <a.glsl> <b.glsl> [<c.glsl> ...] [--rounds 3] [--together]
 //
-// A text is the step's vertex shader as field_feedback.ts builds it, in a file: `node scripts/step_hash.mjs
-// --text` writes this checkout's into step_hash/ of the temporary folder; for a commit's, check it out
+// A text is a vertex shader of the step as field_feedback.ts builds it, in a file: `node scripts/step_hash.mjs
+// --text --gates <sum>` writes this checkout's into step_hash/ of the temporary folder (matter_<sum>.glsl and
+// picture_<sum>.glsl of a variant, matter.glsl and picture.glsl the whole); for a commit's, check it out
 // beside (git worktree add) and run it there.
 //
 // A page steps with the variant its settings take (step_gates.ts), which the card compiles to other roundings than
@@ -22,8 +26,8 @@
 // defaults; a key "then" holds settings that are set a third of the way through the steps, so they see a
 // shape come to hold or matter pass from one loop to another), and after every step the page makes it runs
 // the step twice more on the same records, the same
-// uniforms and the same textures, into buffers of its own: once with the page's own program and once with a
-// program made of the other text. It compares what the three wrote, float for float by their bits, and times
+// uniforms and the same textures, into buffers of its own: once with the page's own programs and once with those
+// made of the other texts (its picture reads what its own matter wrote). It compares what the three wrote, float for float by their bits, and times
 // the two runs by the page's clock, each waited for (gl.finish before, a read of the buffer after), in turn.
 // So a busy card weighs on both alike, and their ratio reads where no microsecond does. Where the bytes differ
 // it tells the float of the record the two stand farthest apart in, a float that is no number (a NaN, an
@@ -54,7 +58,11 @@
 // take (step_gates.ts: readout().compiling 0), while the page still grows the field and carries its
 // newborn through their past: time a scene at the page's own count (numParticles 24 000, which needs no
 // growth), or its frames run long, each a frameScale up to 6, and the field never settles in the run.
-// The other text gets the page's uniforms, varyings and stride. Where the change moves the record or the
+// --rate 60 steps the paused page a sixtieth of a second at a time, so every step's pieces are a 60 Hz frame's; --draws n
+// times n draws a run and eight runs a step after one of each untimed, since the card's clock falls while the records of
+// the step before are read. The difference told is the median of the paired ones, with their middle half; time the same
+// text against itself beside it, whose spread is the least that says anything (-20 to 10 us at 200 000 on an RTX A4000).
+// The other texts get the page's uniforms, varyings and strides; 0 and -0 are read as one. Where the change moves the record or the
 // numbers, the control is made so that master's arithmetic runs on the new layout:
 // - a varying the change adds: master's text with it declared beside the one before and written 0 at the end
 //   of main (`out float v_rushed;`, `v_rushed = 0.0;`); same then ends in exit 1, the times still read
@@ -75,6 +83,10 @@
 // together, and reads each text's ratio to the first, which holds while the seconds move from 8 to 18 (a text
 // against itself read 0.93 to 1.03 over five rounds on the RTX 3070); two texts are apart when every round's ratio lies on one side of 1 by more than the ratios'
 // spread over the rounds.
+//
+// --dist takes a build whose step is two programs: of an older one it sees no step and waits out the half hour. Whole
+// frames of the two are compared by a page of each stepped from one seed (window.space.step) and its canvas hashed in the
+// same evaluate; a pair, an orbiting star and the Earth do not repeat a frame from one start of a page to the next.
 //
 // Each command ends in a line that begins VERDICT. It takes the machine's turn alone, as bench.mjs does
 // (turn.mjs).
@@ -106,6 +118,8 @@ const nudge = args.includes('--nudge')
 if (nudge) args.splice(args.indexOf('--nudge'), 1)
 if (nudge && !(within > 0)) throw new Error('--nudge reads its records beyond --within: name it')
 const rounds = Number(flags('--rounds')[0] ?? 3)
+const rate = Number(flags('--rate')[0] ?? 0)
+const draws = Math.max(Number(flags('--draws')[0] ?? 1), 1)
 const dist = flags('--dist')[0] ?? path.join(root, 'dist')
 const together = args.includes('--together')
 if (together) args.splice(args.indexOf('--together'), 1)
@@ -212,9 +226,11 @@ function pairInPage () {
   proto.shaderSource = function (shader, source) { sources.set(shader, source); return shaderSource.call(this, shader, source) }
   proto.attachShader = function (program, shader) { if (this.getShaderParameter(shader, this.SHADER_TYPE) === this.VERTEX_SHADER) vertexOf.set(program, sources.get(shader)); return attachShader.call(this, program, shader) }
   const pair = window.stepPair = {
-    // The other text of the step's vertex shader, the fragment shader it is linked with, and whether the
+    // The other side's texts of the step's vertex shaders, the matter's and the picture's, or one that is both; what each
+    // program's feedback writes (the matter's, the picture's), the fragment shader they are linked with, and whether the
     // page's steps are made again
-    other: null,
+    others: null,
+    varyings: null,
     fragment: null,
     on: false,
     error: null,
@@ -239,6 +255,7 @@ function pairInPage () {
     shown: [],
     // The kinds of particle and the strokes of the last step made again
     held: null,
+    draws: 1,
     ownMs: [],
     otherMs: [],
     compileMs: 0,
@@ -258,19 +275,33 @@ function pairInPage () {
     beyond: 0,
     recordsBeyond: 0
   }
-  // Whether a program is the frame's step: a trail's pieces, their sums and a blast's front write feedbacks too, and the
-  // newborn's past steps on a text of its own, round a loop (u_steps)
+  // Which of the frame's step's programs a program is, the matter's or the picture's: a trail's pieces, their sums and a
+  // blast's front write feedbacks too, and the newborn's past steps on a text of its own, round a loop (u_steps)
   const steps = new WeakMap()
-  const isStep = program => {
-    if (!program) return false
+  const partOf = program => {
+    if (!program) return null
     if (!steps.has(program)) {
       const text = vertexOf.get(program) ?? ''
-      steps.set(program, text.includes('place = a_place;') && !text.includes('uniform uint u_steps;'))
+      steps.set(program, !text.includes('place = a_place;') || text.includes('uniform uint u_steps;') ? null : text.includes('in vec4 a_was;') ? 'picture' : 'matter')
     }
     return steps.get(program)
   }
+  // The two programs' records read as one, by the float: what the matter's holds, then what the picture's does. An age is
+  // counted from the step after a birth (step_record.ts), and what the step told is read as it stands
+  const PARTS = [['v_place', 4], ['v_drift', 4], ['v_look', 3], ['age', 1], ['told', 3], ['v_rushed', 1], ['v_segment', 4], ['v_style', 4], ['v_deposit', 3], ['v_secondStroke', 4], ['v_secondLight', 3], ['v_heat', 1], ['v_lightLeft', 4]]
+  const AT = {}
+  let FLOATS = 0
+  for (const [name, floats] of PARTS) { AT[name] = FLOATS; FLOATS += floats }
+  const MATTER = [['v_place', 4], ['v_drift', 4], ['v_look', 3], ['age', 1], ['told', 3], ['v_rushed', 1]]
+  const PICTURE = [['v_segment', 4], ['v_style', 4], ['v_secondStroke', 4], ['v_secondLight', 3], ['v_heat', 1], ['v_deposit', 3], ['v_lightLeft', 4]]
+  // and the record of the one program there was before the two: a body's youth stood in its primary image's b, -1 less its
+  // age, where the matter's record holds the age now, and it told nothing beside
+  const ONE = [['v_place', 4], ['v_drift', 4], ['v_look', 3], ['v_segment', 4], ['v_style', 4], ['v_deposit', 3], ['v_rushed', 1], ['v_secondStroke', 4], ['v_secondLight', 3], ['v_heat', 1], ['v_lightLeft', 4]]
+  const ONE_VARYINGS = ONE.map(([name]) => name)
+  const floatsOf = parts => parts.reduce((sum, [, floats]) => sum + floats, 0)
   let stepping = null
   let count = 0
+  let first0 = 0
   let busy = false
   let made = null
 
@@ -287,85 +318,125 @@ function pairInPage () {
     return list
   }
 
-  function make (gl, own) {
-    const other = gl.createProgram()
-    const start = performance.now()
+  function link (gl, vertex, attributes, varyings, like) {
     // The page lays its samplers' precision under each text's first line (built of gl_program.ts), and the other text
     // gets the same lines: without them Vulkan reads the step's tables at half precision, and a text parted from itself
-    const added = /^#version.*\n((?:precision highp sampler\w+;\n)*)/.exec(vertexOf.get(own) ?? '')?.[1] ?? ''
-    const built = [[gl.VERTEX_SHADER, pair.other], [gl.FRAGMENT_SHADER, pair.fragment]].map(([type, source]) => {
+    const added = /^#version.*\n((?:precision highp sampler\w+;\n)*)/.exec(vertexOf.get(like) ?? '')?.[1] ?? ''
+    const program = gl.createProgram()
+    const built = [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, pair.fragment]].map(([type, source]) => {
       const shader = gl.createShader(type)
       gl.shaderSource(shader, source.includes(added) ? source : source.replace('\n', '\n' + added))
       gl.compileShader(shader)
-      gl.attachShader(other, shader)
+      gl.attachShader(program, shader)
       return shader
     })
-    for (let i = 0; i < gl.getProgramParameter(own, gl.ACTIVE_ATTRIBUTES); i++) {
-      const { name } = gl.getActiveAttrib(own, i)
-      if (!name.startsWith('gl_')) gl.bindAttribLocation(other, gl.getAttribLocation(own, name), name)
+    attributes.forEach((name, at) => gl.bindAttribLocation(program, at, name))
+    gl.transformFeedbackVaryings(program, varyings, gl.INTERLEAVED_ATTRIBS)
+    gl.linkProgram(program)
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error('a text did not build: ' + built.map(shader => gl.getShaderInfoLog(shader)).join(' ') + ' ' + gl.getProgramInfoLog(program))
     }
-    // What the feedback writes, in the record's order, and where each part lies in it, in floats
-    const varyings = []
-    const offsets = {}
-    let stride = 0
-    for (let i = 0; i < gl.getProgramParameter(own, gl.TRANSFORM_FEEDBACK_VARYINGS); i++) {
-      const info = gl.getTransformFeedbackVarying(own, i)
-      varyings.push(info.name)
-      offsets[info.name] = stride / 4
-      stride += 4 * SIZES[info.type] * info.size
-    }
-    gl.transformFeedbackVaryings(other, varyings, gl.getProgramParameter(own, gl.TRANSFORM_FEEDBACK_BUFFER_MODE))
-    gl.linkProgram(other)
-    if (!gl.getProgramParameter(other, gl.LINK_STATUS)) {
-      throw new Error('the other text did not build: ' + built.map(shader => gl.getShaderInfoLog(shader)).join(' ') + ' ' + gl.getProgramInfoLog(other))
-    }
-    pair.compileMs = performance.now() - start
+    return program
+  }
+
+  // Where each program reads: the matter's record before the step, and the picture's the two records and the picture before
+  const MATTER_READS = ['a_place', 'a_drift', 'a_look']
+  const PICTURE_READS = ['a_place', 'a_drift', 'a_look', 'a_told', 'a_was', 'a_lightLeft']
+  const ONE_READS = ['a_place', 'a_drift', 'a_look', 'a_lightLeft']
+
+  // The uniforms of a program that the page's two have, each from the one that keeps it, the picture's first
+  function given (gl, program, page, alone) {
     const uniforms = []
-    const ownNames = names(gl, own)
-    for (const { name, type } of names(gl, other)) {
-      const from = gl.getUniformLocation(own, name)
-      if (from) uniforms.push({ type, from, to: gl.getUniformLocation(other, name) })
-      else pair.unmatched.push(name + ' (the other text alone)')
+    for (const { name, type } of names(gl, program)) {
+      const from = [page.picture, page.matter].find(own => gl.getUniformLocation(own, name))
+      if (from) uniforms.push({ type, own: from, from: gl.getUniformLocation(from, name), to: gl.getUniformLocation(program, name) })
+      else if (alone) pair.unmatched.push(name + ' (the other text alone)')
     }
-    // The page's own uniforms are handed to itself before its run, so both runs start with every uniform
-    // newly sent and neither is timed with the other's upload
-    const ownUniforms = []
-    for (const { name, type } of ownNames) {
-      const at = gl.getUniformLocation(own, name)
-      ownUniforms.push({ type, from: at, to: at })
-      if (!gl.getUniformLocation(other, name)) pair.unmatched.push(name + ' (the page alone)')
-    }
+    return uniforms
+  }
+
+  // A side of the comparison: its programs, their uniforms, and the buffers and arrays its run is made in
+  function side (gl, page, programs, one = false) {
+    const buffers = [gl.createBuffer(), gl.createBuffer()]
+    return { one, programs, uniforms: programs.map(program => given(gl, program, page, false)), buffers, arrays: [gl.createVertexArray(), gl.createVertexArray()] }
+  }
+
+  function make (gl, page) {
+    const start = performance.now()
+    const own = side(gl, page, [page.matter, page.picture])
+    const one = pair.others.length === 1
+    const other = side(gl, page, one
+      ? [link(gl, pair.others[0], ONE_READS, ONE_VARYINGS, page.matter)]
+      : [link(gl, pair.others[0], MATTER_READS, pair.varyings[0], page.matter), link(gl, pair.others[1], PICTURE_READS, pair.varyings[1], page.picture)], one)
+    pair.compileMs = performance.now() - start
+    const kept = new Set(other.programs.flatMap(program => names(gl, program).map(({ name }) => name)))
+    for (const program of other.programs) given(gl, program, page, true)
+    for (const { name } of [page.matter, page.picture].flatMap(program => names(gl, program))) if (!kept.has(name) && !pair.unmatched.includes(name + ' (the page alone)')) pair.unmatched.push(name + ' (the page alone)')
     let nudged = null
-    let nudgedUniforms = null
     if (pair.nudge) {
-      const text = vertexOf.get(own) ?? ''
+      const moved = '(1.0 + 1.0 / 8388608.0)'
+      const text = vertexOf.get(page.matter) ?? ''
       const at = 'place = a_place;'
       const atDrift = 'drift = a_drift;'
       if (text.split(at).length !== 2 || text.split(atDrift).length !== 2) throw new Error('--nudge finds no one "' + at + '" and "' + atDrift + '" in the page\'s step to move')
-      nudged = gl.createProgram()
-      const shaders = [[gl.VERTEX_SHADER, text.replace(at, 'place = vec4(a_place.xyz * (1.0 + 1.0 / 8388608.0), a_place.w);').replace(atDrift, 'drift = vec4(a_drift.xyz * (1.0 + 1.0 / 8388608.0), a_drift.w);')], [gl.FRAGMENT_SHADER, pair.fragment]].map(([type, source]) => {
-        const shader = gl.createShader(type)
-        gl.shaderSource(shader, source)
-        gl.compileShader(shader)
-        gl.attachShader(nudged, shader)
-        return shader
-      })
-      for (let i = 0; i < gl.getProgramParameter(own, gl.ACTIVE_ATTRIBUTES); i++) {
-        const { name } = gl.getActiveAttrib(own, i)
-        if (!name.startsWith('gl_')) gl.bindAttribLocation(nudged, gl.getAttribLocation(own, name), name)
-      }
-      gl.transformFeedbackVaryings(nudged, varyings, gl.getProgramParameter(own, gl.TRANSFORM_FEEDBACK_BUFFER_MODE))
-      gl.linkProgram(nudged)
-      if (!gl.getProgramParameter(nudged, gl.LINK_STATUS)) throw new Error('the page\'s step nudged did not build: ' + shaders.map(shader => gl.getShaderInfoLog(shader)).join(' ') + ' ' + gl.getProgramInfoLog(nudged))
-      nudgedUniforms = ownNames.map(({ name, type }) => ({ type, from: gl.getUniformLocation(own, name), to: gl.getUniformLocation(nudged, name) })).filter(uniform => uniform.from && uniform.to)
-      pair.nudged = { slots: Array.from({ length: stride / 4 }, () => ({ ulps: 0, share: 0, beyond: 0 })), beyond: 0, recordsBeyond: 0, differing: 0, unsound: 0 }
+      nudged = side(gl, page, [
+        link(gl, text.replace(at, `place = vec4(a_place.xyz * ${moved}, a_place.w);`).replace(atDrift, `drift = vec4(a_drift.xyz * ${moved}, a_drift.w);`), MATTER_READS, pair.varyings[0], page.matter),
+        link(gl, (vertexOf.get(page.picture) ?? '').replace(/\ba_was\.(xyz?)\b/g, `(a_was.$1 * ${moved})`), PICTURE_READS, pair.varyings[1], page.picture)
+      ])
+      pair.nudged = { slots: Array.from({ length: FLOATS }, () => ({ ulps: 0, share: 0, beyond: 0 })), beyond: 0, recordsBeyond: 0, differing: 0, unsound: 0 }
     }
-    return { gl, own, other, nudged, nudgedUniforms, uniforms, ownUniforms, stride, offsets, bytes: 0, buffers: [gl.createBuffer(), gl.createBuffer(), gl.createBuffer()], read: [] }
+    return { gl, page, own, other, nudged, room: 0, youth: gl.createBuffer(), read: [] }
+  }
+
+  // Room for `count` particles on every side, and its arrays laid over the page's records as they stood before the step
+  // ("from": the matter's, "before": the picture's)
+  function lay (gl, side, count, from, before, youth) {
+    const read = (array, reads) => {
+      gl.bindVertexArray(array)
+      reads.forEach(([buffer, floats, stride, offset], at) => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+        gl.enableVertexAttribArray(at)
+        gl.vertexAttribPointer(at, floats, gl.FLOAT, false, stride * 4, offset * 4)
+      })
+      gl.bindVertexArray(null)
+      gl.bindBuffer(gl.ARRAY_BUFFER, null)
+    }
+    const M = floatsOf(MATTER)
+    const P = floatsOf(PICTURE)
+    const place = (buffer, floats = 4) => [buffer, floats, M, 0]
+    if (side.one) {
+      read(side.arrays[0], [place(from), [from, 4, M, 4], [from, 3, M, 8], [youth, 4, 4, 0]])
+      return
+    }
+    // The page's own locations are its programs', so its own arrays are laid by them
+    const sorted = (program, reads) => {
+      const laid = []
+      for (const [name, how] of Object.entries(reads)) {
+        const at = gl.getAttribLocation(program, name)
+        if (at >= 0) laid.push([at, how])
+      }
+      return laid
+    }
+    const layBy = (array, laid) => {
+      gl.bindVertexArray(array)
+      for (const [at, [buffer, floats, stride, offset]] of laid) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+        gl.enableVertexAttribArray(at)
+        gl.vertexAttribPointer(at, floats, gl.FLOAT, false, stride * 4, offset * 4)
+      }
+      gl.bindVertexArray(null)
+      gl.bindBuffer(gl.ARRAY_BUFFER, null)
+    }
+    const to = side.buffers[0]
+    layBy(side.arrays[0], sorted(side.programs[0], { a_place: place(from), a_drift: [from, 4, M, 4], a_look: [from, 4, M, 8] }))
+    layBy(side.arrays[1], sorted(side.programs[1], {
+      a_place: place(to), a_drift: [to, 4, M, 4], a_look: [to, 4, M, 8], a_told: [to, 4, M, 12], a_was: place(from), a_lightLeft: [before, 4, P, P - 4]
+    }))
   }
 
   // The uniforms of the program in use as the page's stand, by name
-  function hand (gl, uniforms, own) {
-    for (const { type, from, to } of uniforms) {
+  function hand (gl, uniforms) {
+    for (const { type, own, from, to } of uniforms) {
       const value = gl.getUniform(own, from)
       if (type === gl.FLOAT) gl.uniform1f(to, typeof value === 'number' ? value : value[0])
       else if (type === gl.FLOAT_VEC2 || type === gl.FLOAT_VEC3 || type === gl.FLOAT_VEC4) {
@@ -382,62 +453,125 @@ function pairInPage () {
     }
   }
 
-  function again (gl) {
-    const own = gl.getParameter(gl.CURRENT_PROGRAM)
-    if (!made || made.gl !== gl || made.own !== own) made = make(gl, own)
-    const out = gl.getIndexedParameter(gl.TRANSFORM_FEEDBACK_BUFFER_BINDING, 0)
-    const bytes = count * made.stride
-    const words = bytes / 4
-    if (made.bytes < bytes) {
-      for (const buffer of made.buffers) {
-        gl.bindBuffer(gl.COPY_WRITE_BUFFER, buffer)
-        gl.bufferData(gl.COPY_WRITE_BUFFER, bytes, gl.STATIC_COPY)
+  // Runs a side over the page's records and gives its milliseconds by the page's clock, the card waited for by the read of
+  // a word: what the records weigh to read back is no part of it
+  const word = new Uint32Array(1)
+  function run (gl, side) {
+    side.programs.forEach((program, at) => {
+      gl.useProgram(program)
+      hand(gl, side.uniforms[at])
+    })
+    gl.finish()
+    gl.bindBuffer(gl.COPY_READ_BUFFER, side.buffers[side.one ? 0 : 1])
+    gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, word)
+    gl.bindBuffer(gl.COPY_READ_BUFFER, null)
+    const start = performance.now()
+    for (let draw = 0; draw < pair.draws; draw++) side.programs.forEach((program, at) => {
+      gl.useProgram(program)
+      gl.bindVertexArray(side.arrays[at])
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, side.buffers[at])
+      real.begin.call(gl, gl.POINTS)
+      real.draw.call(gl, gl.POINTS, 0, count)
+      real.end.call(gl)
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
+    })
+    gl.bindVertexArray(null)
+    gl.bindBuffer(gl.COPY_READ_BUFFER, side.buffers[side.one ? 0 : 1])
+    gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, word)
+    gl.bindBuffer(gl.COPY_READ_BUFFER, null)
+    return (performance.now() - start) / pair.draws
+  }
+
+  function wordsOf (gl, buffer, floats) {
+    const words = new Uint32Array(count * floats)
+    gl.bindBuffer(gl.COPY_READ_BUFFER, buffer)
+    gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, words)
+    gl.bindBuffer(gl.COPY_READ_BUFFER, null)
+    return words
+  }
+
+  // The records of a side as one, laid by PARTS into "into"; "page" fills what the one program does not write
+  function gather (parts, words, into) {
+    const stride = floatsOf(parts)
+    let at = 0
+    for (const [name, floats] of parts) {
+      for (let k = 0; k < floats; k++) for (let i = 0, o = AT[name] + k, w = at + k; i < count; i++, o += FLOATS, w += stride) into[o] = words[w]
+      at += floats
+    }
+    return into
+  }
+  // A clock below 0 round a pair is what the step told the picture, not a frame that ran out of pieces
+  function rushedOf (record) {
+    const floats = new Float32Array(record.buffer)
+    for (let o = AT.v_rushed; o < floats.length; o += FLOATS) if (floats[o] < 0) floats[o] = 0
+    return record
+  }
+
+  function again (gl, step) {
+    if (!made || made.gl !== gl || made.page.matter !== step.matter || made.page.picture !== step.picture) made = make(gl, { matter: step.matter, picture: step.picture })
+    const M = floatsOf(MATTER)
+    const P = floatsOf(PICTURE)
+    if (made.room < count) {
+      for (const side of [made.own, made.other, made.nudged]) {
+        if (!side) continue
+        side.buffers.forEach((buffer, at) => {
+          gl.bindBuffer(gl.COPY_WRITE_BUFFER, buffer)
+          gl.bufferData(gl.COPY_WRITE_BUFFER, count * 4 * (side.one ? floatsOf(ONE) : at === 0 ? M : P), gl.STATIC_COPY)
+        })
       }
       gl.bindBuffer(gl.COPY_WRITE_BUFFER, null)
-      made.bytes = bytes
-      made.read = [new Uint32Array(words), new Uint32Array(words), new Uint32Array(words), new Uint32Array(words)]
+      made.room = count
     }
-    const [page, rerun, other] = made.read
-    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
-    gl.bindBuffer(gl.COPY_READ_BUFFER, out)
-    gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, page, 0, words)
-    // The two take turns at going first
-    const order = pair.steps % 2 === 0 ? [0, 1] : [1, 0]
-    for (const which of order) {
-      const program = which === 0 ? own : made.other
-      gl.useProgram(program)
-      hand(gl, which === 0 ? made.ownUniforms : made.uniforms, own)
-      gl.finish()
-      const start = performance.now()
-      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, made.buffers[which])
-      real.begin.call(gl, gl.POINTS)
-      real.draw.call(gl, gl.POINTS, 0, count)
-      real.end.call(gl)
-      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
-      gl.bindBuffer(gl.COPY_READ_BUFFER, made.buffers[which])
-      gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, which === 0 ? rerun : other, 0, words)
-      ;(which === 0 ? pair.ownMs : pair.otherMs).push(performance.now() - start)
+    // A young body's age as the one program kept it, in the b of its primary image, and no solve kept for what the picture
+    // sees first in this step (u_afresh)
+    const { one } = made.other
+    if (one) {
+      const left = new Float32Array(count * 4)
+      const matter = new Float32Array(wordsOf(gl, step.from, M).buffer)
+      const before = new Float32Array(wordsOf(gl, step.before, P).buffer)
+      const afresh = gl.getUniform(step.picture, gl.getUniformLocation(step.picture, 'u_afresh'))
+      for (let i = 0; i < count; i++) {
+        const age = matter[i * M + 11]
+        if (i < afresh) for (let k = 0; k < 4; k++) left[i * 4 + k] = before[i * P + P - 4 + k]
+        if (age <= -2) left[i * 4 + 1] = matter[i * M + 3] <= 0 && matter[i * M + 3] !== -2 ? -1 : 0
+        else if (age >= 0 && matter[i * M + 3] <= 0 && matter[i * M + 3] !== -2 && left[i * 4 + 1] === 0) left[i * 4 + 1] = -1 - age
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, made.youth)
+      gl.bufferData(gl.ARRAY_BUFFER, left, gl.DYNAMIC_DRAW)
+      gl.bindBuffer(gl.ARRAY_BUFFER, null)
     }
-    if (made.nudged) {
-      gl.useProgram(made.nudged)
-      hand(gl, made.nudgedUniforms, own)
-      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, made.buffers[2])
-      real.begin.call(gl, gl.POINTS)
-      real.draw.call(gl, gl.POINTS, 0, count)
-      real.end.call(gl)
-      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
-      gl.bindBuffer(gl.COPY_READ_BUFFER, made.buffers[2])
-      gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, made.read[3], 0, words)
+    for (const side of [made.own, made.other, made.nudged]) if (side) lay(gl, side, count, step.from, step.before, made.youth)
+    // The two take turns at going first. With --draws each is drawn so many times a run and run eight times a step, after a
+    // run of each that is not timed: the card's clock falls while the records of the step before are read
+    const turns = pair.draws > 1 ? 8 : 1
+    if (pair.draws > 1) for (const side of [made.own, made.other]) run(gl, side)
+    for (let turn = 0; turn < turns; turn++) {
+      const ms = [0, 0]
+      for (const which of (pair.steps + turn) % 2 === 0 ? [0, 1] : [1, 0]) ms[which] = run(gl, which === 0 ? made.own : made.other)
+      pair.ownMs.push(ms[0])
+      pair.otherMs.push(ms[1])
     }
-    gl.bindBuffer(gl.COPY_READ_BUFFER, null)
-    gl.useProgram(own)
-    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, out)
+    if (made.nudged) run(gl, made.nudged)
+    const pairOf = buffers => rushedOf(gather(PICTURE, wordsOf(gl, buffers[1], P), gather(MATTER, wordsOf(gl, buffers[0], M), new Uint32Array(count * FLOATS))))
+    const page = pairOf([step.to, step.after])
+    const rerun = pairOf(made.own.buffers)
+    let other
+    if (one) {
+      const bits = new Uint32Array(count * FLOATS)
+      bits.set(page)
+      other = gather(ONE, wordsOf(gl, made.other.buffers[0], floatsOf(ONE)), bits)
+      // its young, as the two keep them
+      const floats = new Float32Array(other.buffer)
+      for (let o = AT.v_lightLeft + 1; o < floats.length; o += FLOATS) if (floats[o] < 0) floats[o] = 0
+    } else other = pairOf(made.other.buffers)
+    made.read = [page, rerun, other, made.nudged ? pairOf(made.nudged.buffers) : null]
+    const words = page.length
 
     const floats = { page: new Float32Array(page.buffer), other: new Float32Array(other.buffer) }
-    const perRecord = made.stride / 4
+    const perRecord = FLOATS
     if (!pair.slots) {
       pair.slots = Array.from({ length: perRecord }, () => ({ ulps: 0, share: 0, beyond: 0 }))
-      pair.offsets = made.offsets
+      pair.offsets = AT
     }
     const scale = new Float64Array(perRecord)
     for (let i = 0; i < words; i++) if (Number.isFinite(floats.page[i])) scale[i % perRecord] += floats.page[i] * floats.page[i]
@@ -489,7 +623,8 @@ function pairInPage () {
           if (!pair.shown.some(record => record.at === at && record.step === pair.steps)) pair.shown.push({ step: pair.steps, at, page: Array.from(floats.page.subarray(at, at + perRecord), String), other: Array.from(floats.other.subarray(at, at + perRecord), String) })
         }
       }
-      if (page[i] === other[i]) continue
+      // (0 and -0 are one value)
+      if (page[i] === other[i] || floats.page[i] === floats.other[i]) continue
       differing++
       const apart = Math.abs(floats.page[i] - floats.other[i])
       const slot = pair.slots[i % perRecord]
@@ -510,10 +645,10 @@ function pairInPage () {
       if (far > pair.largest || !pair.farthest) {
         pair.largest = far
         // As words: JSON has none for what is no number
-        pair.farthest = { float: i % (made.stride / 4), page: String(floats.page[i]), other: String(floats.other[i]) }
+        pair.farthest = { float: i % FLOATS, page: String(floats.page[i]), other: String(floats.other[i]) }
       }
       if (!pair.first) {
-        const perParticle = made.stride / 4
+        const perParticle = FLOATS
         pair.first = { step: pair.steps, particle: Math.floor(i / perParticle), float: i % perParticle, page: floats.page[i], other: floats.other[i] }
       }
     }
@@ -526,8 +661,8 @@ function pairInPage () {
     // What the step compared held, by the marks of a particle's kind (KINDS_GLSL in step_record.ts), so a
     // scene meant to try a loop shows that it did
     const held = pair.held = { flight: 0, orbit: 0, debris: 0, sheet: 0, shape: 0, strokes: 0, front: 0, crossing: 0, shifted: 0, deposits: 0 }
-    const perParticle = made.stride / 4
-    const { v_place: place, v_look: look, v_style: style, v_deposit: deposit } = made.offsets
+    const perParticle = FLOATS
+    const { v_place: place, v_look: look, v_style: style, v_deposit: deposit } = AT
     for (let at = 0; at < words; at += perParticle) {
       const share = floats.page[at + place + 3]
       if (floats.page[at + look + 1] >= 1) held.shape++
@@ -544,28 +679,45 @@ function pairInPage () {
     }
   }
 
+  // What a step reads and writes: the matter's draw is kept till the picture's, which ends the step
+  let step = null
+  const readAt = (gl, program, name) => gl.getVertexAttrib(gl.getAttribLocation(program, name), gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING)
   proto.beginTransformFeedback = function (mode) {
-    stepping = this
+    stepping = null
+    if (!busy) {
+      const program = this.getParameter(this.CURRENT_PROGRAM)
+      const part = partOf(program)
+      const into = part && this.getIndexedParameter(this.TRANSFORM_FEEDBACK_BUFFER_BINDING, 0)
+      if (part === 'matter') step = { gl: this, matter: program, picture: null, from: readAt(this, program, 'a_place'), to: into, before: null, after: null }
+      else if (part === 'picture' && step && step.gl === this) Object.assign(step, { picture: program, before: readAt(this, program, 'a_lightLeft'), after: into })
+      if (part) stepping = part
+    }
     return real.begin.call(this, mode)
   }
   proto.drawArrays = function (mode, first, n) {
-    if (stepping === this) count = n
+    if (stepping) [first0, count] = [first, n]
     return real.draw.call(this, mode, first, n)
   }
   proto.endTransformFeedback = function () {
     real.end.call(this)
-    const stepped = stepping === this
+    const ended = stepping === 'picture' && step?.picture
     stepping = null
-    if (!stepped || !isStep(this.getParameter(this.CURRENT_PROGRAM))) return
+    if (!ended) return
     pair.seen++
-    if (!pair.on || busy || count === 0) return
+    // (a past's last steps move the newborn alone, from the first of them on: they are not made again)
+    if (!pair.on || busy || count === 0 || first0 !== 0) return
     busy = true
+    const [program, array, out] = [this.getParameter(this.CURRENT_PROGRAM), this.getParameter(this.VERTEX_ARRAY_BINDING), this.getIndexedParameter(this.TRANSFORM_FEEDBACK_BUFFER_BINDING, 0)]
+    this.bindBufferBase(this.TRANSFORM_FEEDBACK_BUFFER, 0, null)
     try {
-      again(this)
+      again(this, step)
     } catch (error) {
       pair.error = String(error && error.stack ? error.stack : error)
       pair.on = false
     } finally {
+      this.useProgram(program)
+      this.bindVertexArray(array)
+      this.bindBufferBase(this.TRANSFORM_FEEDBACK_BUFFER, 0, out)
       busy = false
     }
   }
@@ -585,11 +737,11 @@ const most = values => Math.max(...values)
 const FIRST_STEP_MS = 1800000
 const PAIR_MS = 600000
 
-async function same (otherFile) {
+async function same (otherFiles) {
   if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error(`${dist} has no index.html; run pnpm build`)
-  const other = fs.readFileSync(otherFile, 'utf8').replace(/\r\n/g, '\n')
+  const texts = otherFiles.map(file => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'))
   // The page's programs keep no shader to read a source from: the fragment shader is this checkout's
-  const { fieldStepFragmentShaderSource } = await stepNames()
+  const { FIELD_VARYINGS, PICTURE_VARYINGS, fieldStepFragmentShaderSource } = await stepNames()
   const server = await serve(dist)
   const { send, evaluate, close } = await openBrowser()
   const told = []
@@ -628,16 +780,30 @@ async function same (otherFile) {
         if (waited > 600000) throw new Error('the page still compiled a part of its scene after ten minutes')
         await sleep(500)
       }
-      await evaluate(`window.stepPair.other = ${JSON.stringify(other)}; window.stepPair.fragment = ${JSON.stringify(fieldStepFragmentShaderSource)}; window.stepPair.within = ${within}; window.stepPair.show = ${show}; window.stepPair.nudge = ${nudge}; window.stepPair.on = true`)
+      await evaluate(`window.stepPair.others = ${JSON.stringify(texts)}; window.stepPair.varyings = ${JSON.stringify([FIELD_VARYINGS, PICTURE_VARYINGS])}; window.stepPair.fragment = ${JSON.stringify(fieldStepFragmentShaderSource)}; window.stepPair.within = ${within}; window.stepPair.show = ${show}; window.stepPair.nudge = ${nudge}; window.stepPair.draws = ${draws}; window.stepPair.on = ${rate === 0}`)
+      // --rate: the paused page stepped at that rate from one seed, four seconds of it before the steps that are made again
+      const paced = async (count, options) => {
+        const took = await evaluate(`(() => { try { return window.space.step(${count}, ${JSON.stringify(options)}).steps } catch (error) { return 'refused: ' + error.message } })()`)
+        if (!(took > 0)) throw new Error(`${label} cannot step at a fixed rate (${took})`)
+      }
+      if (rate > 0) {
+        await paced(1, { rate, seed: 11 })
+        for (let done = 0; done < 4 * rate; done += 20) await paced(20, { rate })
+        await evaluate('window.stepPair.on = true')
+      }
       let read
       let later = then
       for (let waited = 0; ; waited += 500) {
-        read = JSON.parse(await evaluate('JSON.stringify({ ...window.stepPair, other: null, fragment: null })'))
+        read = JSON.parse(await evaluate('JSON.stringify({ ...window.stepPair, others: null, fragment: null })'))
         if (later && read.steps >= steps / 3) {
           await set(later)
           later = null
         }
         if (read.error || read.steps >= steps) break
+        if (rate > 0) {
+          await paced(1, { rate })
+          continue
+        }
         if (waited > PAIR_MS) throw new Error(`${label}: ${read.steps} steps made again in ${PAIR_MS / 1000} s, of ${steps}`)
         await sleep(500)
       }
@@ -646,6 +812,9 @@ async function same (otherFile) {
       const card = await evaluate(CARD)
       const own = median(read.ownMs)
       const others = median(read.otherMs)
+      const differences = read.ownMs.map((ms, at) => ms - read.otherMs[at]).sort((a, b) => a - b)
+      const apart = median(differences)
+      const quarter = share => differences[Math.min(Math.floor(differences.length * share), differences.length - 1)]
       console.log(`${label}  ${read.particles} particles, ${read.steps} steps on ${card}`)
       const { flight, orbit, debris, sheet, shape, strokes, front, crossing, shifted, deposits } = read.held
       console.log(`  the last step held: the flight ${flight}, in orbit ${orbit}, debris ${debris}, on the sheet ${sheet}, in a shape ${shape}; strokes ${strokes}, in front of the holes ${front}, crossing ${crossing}, their light shifted ${shifted}; light left in a ring ${deposits}`)
@@ -673,7 +842,7 @@ async function same (otherFile) {
           ? `  the other text stands within the nudge: as few floats beyond in every float of a record, and in ${read.recordsBeyond} records beyond against its ${nudged.recordsBeyond}`
           : `  BEYOND THE NUDGE: ${wider.map(slot => `${name(slot.at)} ${slot.beyond} floats against ${slot.nudgeBeyond}`).join('; ')}${read.recordsBeyond > nudged.recordsBeyond ? `; ${read.recordsBeyond} records beyond against its ${nudged.recordsBeyond}` : ''}`)
       }
-      console.log(`  a step, ms by the page's clock: this build ${own.toFixed(3)} (${least(read.ownMs).toFixed(3)}-${most(read.ownMs).toFixed(3)}), the other text ${others.toFixed(3)} (${least(read.otherMs).toFixed(3)}-${most(read.otherMs).toFixed(3)}); this build takes ${(own / others).toFixed(3)} of the other`)
+      console.log(`  a step, ms by the page's clock: this build ${own.toFixed(3)} (${least(read.ownMs).toFixed(3)}-${most(read.ownMs).toFixed(3)}), the other text ${others.toFixed(3)} (${least(read.otherMs).toFixed(3)}-${most(read.otherMs).toFixed(3)}); this build takes ${(own / others).toFixed(3)} of the other, ${(1000 * apart).toFixed(0)} us more by the median of the steps' differences (their middle half ${(1000 * quarter(0.25)).toFixed(0)} to ${(1000 * quarter(0.75)).toFixed(0)})`)
       console.log(`  the other text compiled in ${(read.compileMs / 1000).toFixed(1)} s, beside the page`)
       told.push({ label, same: read.differing === 0, steady: read.unsteady === 0, ratio: own / others, within: nudge ? !!read.nudged && read.slots.every((slot, at) => slot.beyond <= read.nudged.slots[at].beyond) && read.recordsBeyond <= read.nudged.recordsBeyond : within > 0 && read.beyond <= allowed * read.particles * read.steps })
     }
@@ -693,7 +862,7 @@ async function stepNames () {
   const out = path.join(fs.mkdtempSync(path.join(temp, 'step-pair-')), 'step.mjs')
   try {
     await esbuild.build({
-      stdin: { contents: 'export { FIELD_VARYINGS, fieldStepFragmentShaderSource } from \'./src/lib/field_step\'', resolveDir: root, loader: 'ts' },
+      stdin: { contents: 'export { FIELD_VARYINGS, PICTURE_VARYINGS, fieldStepFragmentShaderSource } from \'./src/lib/field_step\'', resolveDir: root, loader: 'ts' },
       bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent'
     })
     return await import(pathToFileURL(out).href)
@@ -827,10 +996,10 @@ async function compile (named) {
   console.log(`VERDICT ${word} over ${rounds} cold compiles of each: ${told.join(', ')}`)
 }
 
-if ((command === 'same' && files.length === 1) || (command === 'compile' && files.length >= 2)) {
+if ((command === 'same' && (files.length === 1 || files.length === 2)) || (command === 'compile' && files.length >= 2)) {
   const release = await takeTurn(`step_pair.mjs ${command}`, undefined, { alone: true })
   try {
-    if (command === 'same') await same(files[0])
+    if (command === 'same') await same(files)
     else await compile(files)
   } finally {
     release()

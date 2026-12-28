@@ -13,6 +13,8 @@ which the change that times that scene next replaces, a new scene a new row; old
 |---|---|---|
 | The defaults, 24 000 particles, at 60 Hz | 313 | 27.12.2026 |
 | The defaults at 200 000, at 60 Hz | 1 809 | 27.12.2026 |
+| The step's two programs by the page's clock on an RTX A4000 (`step_pair.mjs same --rate 60 --draws 10`): the defaults at 24 000 and at 200 000; 200 000 in orbit | 1 040; 1 340; 1 210 | 28.12.2026 |
+| A whole frame of the defaults at 200 000 there (`bench.mjs passes --rate 60 --readback 8`) | 1 905 to 1 946 | 28.12.2026 |
 | All matter in orbit (Orbit Birth 1, Base Speed 0), at 60 Hz: 24 000; 200 000 | 249; 1 547 | 27.12.2026 |
 | A disc of 24 000 in orbit (Orbit Birth 1, Base Speed 0), Collisions 0.6 | 146.1 with the census, two draws a frame; the means 3.1 | 13.12.2026 |
 | The same at 200 000 | 859.8 | 13.12.2026 |
@@ -58,11 +60,19 @@ a build of it, timed by `bench.mjs passes`.
 - **A row picked by a number the compiler is not told costs every particle.** The bodies' table read by a loop's own
   number (`b_row(k, ...)`) keeps the compiler from holding one hole's numbers in registers: with the second hole's text
   out of a lone hole's variant the step round Spin 0.9 takes half the time; at the defaults it reads within the scatter.
-- **The record read and written, not the arithmetic.** The card's work is each particle's record (`FIELD_FLOATS`)
-  read and written, so what a change adds to the record is what it costs the step; a law's arithmetic alone
+- **The record read and written, not the arithmetic.** The card's work is each particle's records (`FIELD_FLOATS`,
+  `PICTURE_FLOATS`) read and written, so what a change adds to a record is what it costs the step; a law's arithmetic alone
   reads within the scatter (**The flight is a particle's own speed**, **A change of the flight pushes everything
   at once**, **Matter on the sheet takes the flight's push in its plane**). A test the whole field shares (the flight's push) asks the step's numbers before any
   particle's own.
+- **Two programs cost what one did** (docs/render.md, "The step is two programs"): on an RTX A4000 they take 110 to 160 µs
+  less than the one program that moved a particle and drew it at 200 000, and some 50 µs more at 24 000. The RTX 3070's rows
+  dated before 28.12.2026 are that one program's.
+- **The images' pull is worked out anew, not kept.** The picture's program needs the body's pull at the frame's end and its
+  rate for the images' world line. Kept in the matter's record, with the line's speed, they are nine floats more a
+  particle: 10 µs dearer at the defaults at 200 000 on an RTX A4000 (the middle half of the differences -20 to 10, the
+  same text against itself -10 to 20) and 30 in orbit, the same bytes drawn. Worked out anew they also leave the
+  matter's record with nothing a view alone reads.
 - **A body plunging into a spin takes its pieces**: each a tenth (`FIELD_PIECE`) of its room, round a spin its
   distance from the horizon (`fieldRoom`), up to `FIELD_STEPS`, 128, a 60 Hz frame (docs/scene/step_motion.md). A group of
   the card's 32 threads waits for its deepest body. A piece's bound is a time, so its pieces go as the frame's
@@ -114,14 +124,15 @@ waits for a shader"), so the step's compile is the browser's wait whenever the p
 | What is compiled | Seconds | Slots, temporaries | Measured |
 |---|---|---|---|
 | The step with every gate on, which no scene runs, `lab.mjs shaders` on the RTX 3070, its processor busy | 894.9 | | 27.12.2026 |
-| Each variant, the frame's step and its past's program, the same (`src/lib/step_gates.ts`): the defaults (0) | 15.3, 5.0 | 4 774, 85; 1 623 | 27.12.2026 |
-| the stream (64) | 17.7, 8.0 | 5 297, 85 | 27.12.2026 |
-| a shape (16) | 17.8, 9.4 | 5 690, 84 | 27.12.2026 |
-| a star system (32) | 23.0, 7.0 | | 27.12.2026 |
-| the sheet (8) | 26.6, 12.0 | 6 557, 88 | 27.12.2026 |
-| a spin (4) | 27.1, 8.8 | 6 494, 108; 2 302 | 27.12.2026 |
-| a growing space (2) | 34.8, 7.2 | 7 943, 114 | 27.12.2026 |
-| a pair (1) | 62.4, 38.7 | | 27.12.2026 |
+| Each variant's two programs (`docs/render.md`, "The step is two programs"), the matter's and the picture's, fxc's seconds alone (`lab.mjs hlsl`, those of one text moving fivefold with the machine's load): the defaults (0) | 1.5; 27.4 | 1 553, 33; 3 208, 74 | 28.12.2026 |
+| the stream (64) | 3.7; 5.3 | 2 068, 49; 3 223, 74 | 28.12.2026 |
+| a shape (16) | 2.6; 7.0 | 2 285, 33; 3 221, 75 | 28.12.2026 |
+| a star system (32) | 4.9; 27.8 | 1 834, 47; 4 237, 101 | 28.12.2026 |
+| the sheet (8) | 3.7; 58.6 | 2 009, 34; 4 490, 79 | 28.12.2026 |
+| a spin (4) | 15.3; 27.3 | 2 220, 42; 4 267, 97 | 28.12.2026 |
+| a growing space (2) | 2.4; 84.7 | 2 445, 40; 5 504, 105 | 28.12.2026 |
+| a pair (1) | 22.4; 10.1 | 4 603, 114; 4 394, 83 | 28.12.2026 |
+| a pair with a spin (5) | 32.9; 25.6 | 6 325, 127; 5 985, 111 | 28.12.2026 |
 | The step among every program at once, `lab.mjs shaders` | 11 to 32, by its load | | the integrated card |
 | A page to its first moving frame, headless, by a fresh profile; by the browser started again on it | 14.2 to 16.4; 1.8 to 2.6 | | the RTX 3070, 27.12.2026 |
 | The film `grs1915_free` (Spin 0.98), the same | 26.5 to 34.1; 3.9 to 4.6 | | the RTX 3070, 27.12.2026 |
@@ -163,8 +174,7 @@ and a loop of a count it knows out again for each pass. Slots are counted offlin
   seventh of the slots, a third of fxc's seconds.
 - **The stream has a gate** (`STEP_STREAM`: Orbital Force, and the passes of a past that run under it alone), a tenth of
   the defaults' slots.
-- **Matter in orbit has no gate**: its gas, its births and a torn star's take 466 slots, some 2 s of the defaults'
-  compile, and a gate of theirs would have the first Accretion Ring, Gas Disc or Tidal Disruption of a browser wait for a
+- **Matter in orbit has no gate**: its gas, its births and a torn star's take 466 slots, and a gate of theirs would have the first Accretion Ring, Gas Disc or Tidal Disruption of a browser wait for a
   variant's compile of 15 s and more where they open at once.
 - **Kerr's law written out once.** A loop over the holes runs to `holes`, a count the compiler is not told, so it
   stays one loop: run to `k < 2`, it is written out twice, up to 2.6 times the compile.

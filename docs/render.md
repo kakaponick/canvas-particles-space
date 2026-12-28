@@ -8,11 +8,12 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
 1. `renderFrame` reads both stores with `getState()`, applies the frame-rate cap (`nextFrameSlot`), derives
    the frame's seconds from the real elapsed time (`frameSeconds`) and hands them and the stores to the scene
    as its `SceneInput`, from which alone `advance(dt, input)` assembles the frame.
-2. `render` steps the field on the card: the step's vertex shader reads each particle's record
-   (`step_record.ts`) from one buffer and transform feedback writes the next into a second. The main thread
-   sends the step's numbers as uniforms and, when the field grows, the newborn alone, which the step first
-   carries through their past (`settle`; docs/scene.md, "The field is born as the stream").
-3. `render` draws the strokes from that buffer as instanced quads (`QUAD_VERTICES`) into a layer cleared each
+2. `render` steps the field on the card by two programs ("The step is two programs" below): the first moves the
+   matter from its record in one buffer to its next in a second, by transform feedback, and the second writes the
+   camera's picture of that move. The main thread sends the step's numbers as uniforms and, when the field grows, the
+   newborn alone, which the step first carries through their past (`settle`; docs/scene.md, "The field is born as the
+   stream").
+3. `render` draws the strokes from the picture's buffer as instanced quads (`QUAD_VERTICES`) into a layer cleared each
    frame, which the fade's one draw adds into the persistent scene FBO of trails (half floats, linear light);
    the orbits' traces, the lattice and the flows go into a layer of lines drawn anew, and while something can
    stand in front of the holes a front FBO and front lines sit beside them. One full-screen composite pass
@@ -111,6 +112,34 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   (`read` in `field_feedback.ts`). The main thread makes a particle only when the field grows
   (`spawnParticle`, sent once, `fieldBorn`, carried through its past by `settle`); after that the step moves
   it, takes it at a horizon, makes it anew and draws its random numbers. What joins the step is in `docs/render_adding.md`.
+- **The step is two programs: the matter's, which knows no camera, and a picture's, one camera's view of what the first
+  did** (`matterStepSource` and `pictureStepSource` of `field_step.ts`; `scripts/laws/gates.mjs` holds that the
+  first's text names no pose and no number of the picture).
+  - **The matter's record** (16 floats, `RECORD_GLSL` of `step_record.ts`): the place and the speed's share, which
+    marks the kind; the kept speed and its alpha; the pulse, a shape's claim, the colour and the age, frames since it
+    was made or a mark below 0 (`GROWN`, and for the one step after why it was made anew: it left, or which hole took
+    it). Then what the step alone knows of the move and tells the pictures (`told`, `rushed`): where a horizon met it,
+    or round a pair that moves or spins its speed in the coordinates and its clock; how much of the frame its pieces ran
+    out before.
+  - **The picture's program reads** that record before the step (its place) and after it, the picture's own last solve of
+    each image's light time (`lightLeft`, the one part of a picture the next step's reads back), the step's numbers as
+    the first had them, and what is the camera's: its pose now and the frame before, the lens, the sheet, the near
+    body's ball. What a body hides from the camera and the Earth's shadow are its; what a body pulls and takes is the
+    first's. **It writes** its record (23 floats, `PICTURE_RECORD_GLSL`): the stroke, the second image's stroke and
+    light, the disc's heat, the light left in a ring, `lightLeft`. It moves nothing, and draws no random number the
+    next step would miss.
+  - **The pull and its rate at the frame's end**, which the images' world line is drawn by, are the picture's to work
+    out again from the numbers the step had, not kept (`docs/step_cost.md`, "What sets it").
+  - **A second view** asks for a picture of its own: another object as `view` in `field_feedback.ts` (two buffers of
+    `PICTURE_STRIDE`, its vertex arrays over the matter's two buffers and its own last picture, its side), drawn by the
+    same compiled program after the matter's draw (`seeOnce`) with its own camera's uniforms, and its first picture
+    told that no light time is kept (`u_afresh` 0: the images are solved afresh, as after a seek with no picture). The
+    matter is stepped once whatever the views. The strokes, the ring's light and the steady trails read the picture
+    `bindPicture` binds; what reads the matter alone (the censuses, `measure()`) needs none.
+  - **Steps nobody sees take the first program alone**: the newborn's past does, all but its last `PAST_SEEN`
+    steps, by the first program's text in a loop (docs/past_cost.md, "The past's own program").
+  - **The first camera's word on the matter is one**: a shape stands before the camera that laid it, so where it faces
+    goes to the step as a number of the shape (`u_shapeEye`), sent from the first view.
 - **The step is its parts, and its gates.** A law a scene may leave off is marked in its part's text by lines of its
   gate (`#if STEP_<GATE>`, `#else`, `#endif`, `step_gates.ts`), which the text's variant resolves before ANGLE reads
   it: around the law's calls, or a function's body that only runs under the gate, which then returns what it gives
@@ -120,9 +149,10 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   part; `main` there picks the loop a particle takes, and the parts' texts are joined in the order of what
   each reads of those before it. A text two shaders read (the step and a census) is one exported text of its
   part. A part past 400 lines (`scripts/step_parts.mjs`) is cut by what its functions do, its text joined
-  where it stood. The shader's globals are the particle's record (`place`, `drift`, `look`, `segment`,
-  `style`, `deposit`, `rushed`) and its random sequence alone: `main` hands a loop a `Stepped`
-  (`step_record.ts`) to fill and passes it on to `rebirth` or `stroke`; a frame's gas reaches the loop as
+  where it stood. The matter's globals are the particle's record (`place`, `drift`, `look`, `age`, `told`,
+  `rushed`) and its random sequence alone, the picture's its own record: `main` hands a loop a `Fate`
+  (`step_record.ts`: why it is made anew, and where) to fill and passes it on to `rebirth`, and the picture's
+  `main` hands what it sees on to `stroke` in a `Stepped`; a frame's gas reaches the loop as
   `Gas`; a function that adds to the stroke's shift is handed it. `stroke` reads the `Stepped` it is handed and writes a local where it adds, which costs fewer slots than writing `did.shift`. A loop returns nothing (a returned struct
   doubled the driver's compile, `docs/step_cost.md`, "The step in parts") and is called in one place,
   `main`: the compiler writes a function out again at each call, and a loop of a count it knows once a pass,
@@ -134,7 +164,7 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   uniform costs a frame's step nothing only where the compiler keeps it a branch: Direct3D's flattens a small one,
   so what it works out runs for every particle, and a value kept for after a loop stays live through it. So what a uniform gates is worked
   out on the main thread (`u_redrawPass`), and what must wait for a loop's end is asked in a branch already taken
-  rarely (`rebirth`). `node scripts/lab.mjs hlsl master . --only field.step` shows such a branch
+  rarely (`rebirth`). `node scripts/lab.mjs hlsl master . --only field.matter,field.picture` shows such a branch
   without the card: ANGLE's HLSL compiled by fxc, the temporaries, divisions and branches kept beside master's.
 - **Motion is frame-rate independent.** The scene keeps one time (a film's own seconds, handed beside it, are the
   camera's lean's: docs/film_rules/player.md, "A step holds two times"): `advance` takes the frame's seconds, `dt`,
@@ -169,13 +199,13 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   refuses the draw (INVALID_OPERATION) and draws nothing, which a still shows only as what is missing.
 - **Every GL resource is created inside `createParticleRenderer`** (its programs by `startRendererPrograms`
   when it is given none), so `webglcontextrestored` rebuilds it all; a new texture, buffer or program belongs
-  there. The field's two buffers grow ×1.5 and keep what they hold (`reserve` in `field_feedback.ts`); the
+  there. The matter's two buffers and a picture's two grow ×1.5 and keep what they hold (`reserve` in `field_feedback.ts`); the
   orbits' rows are refilled with `bufferSubData`. The resolution follows `PIXEL_BUDGET` (4.5 M device pixels)
   with `MAX_PIXEL_RATIO` 2; a resize, coalesced into one rAF, reallocates only GPU targets and keeps the field,
   since world coordinates do not depend on the viewport. The copies a film seeks to (`save` in the renderer)
   are made by it and go with its context; what the renderer carries from frame to frame joins them
   (`docs/film_rules/player.md`, "Every film seeks").
-- **A buffer the card alone writes is hinted `STATIC_COPY`** (the field's two, the trails' cuts and sums, a copy's):
+- **A buffer the card alone writes is hinted `STATIC_COPY`** (the matter's two, a picture's two, the trails' cuts and sums, a copy's):
   under any other hint ANGLE on Vulkan keeps it in the machine's memory, and each step carries the field over the
   bus twice.
 - **The page never waits for a shader.** A cold compile of the composite takes seconds on ANGLE over D3D11,
@@ -220,8 +250,8 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
     film's frame shows every part it sets, but what a body of the shared layers leaves out
     (scene/bodies.md, "Bodies lie in layers by their side of the centre, the farthest first").
   - **The newborn's past has a program of its own** (`pastVariants` of `field_feedback.ts`), started beside the frame's
-    step and smaller than it, so the driver has it first. No first frame waits for it: until it is there the page's
-    past takes the frame's step, the same matter to the compiler's rounding. A film waits for it, as for every program
+    two. No first frame waits for it: until it is there the page's
+    past takes the frame's first program, the same matter to the compiler's rounding. A film waits for it, as for every program
     of its frames, so its bytes never hang on when a compile ended.
   - **A page opened on a film starts its scene's programs once the film is out of the way** (`afterFilm` of
     `film_first.ts`: closed, ended or not opened): compiled beside the film's, for a picture behind it, they held it

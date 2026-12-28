@@ -23,7 +23,10 @@ export const SPACE_PAST_GLSL = `      if (left <= 0.0) {
 #if STEP_STREAM
           u_redrawSpan == 0u &&
 #endif
-          s_burst <= 0.0 && shape_held <= 0.0 && gas_on <= 0.0 && s_expansion == 0.0 && s_flightBefore == s_speed && s_newbornFlight == s_speed;
+#if STEP_SHAPE
+          shape_held <= 0.0 &&
+#endif
+          s_burst <= 0.0 && gas_on <= 0.0 && s_expansion == 0.0 && s_flightBefore == s_speed && s_newbornFlight == s_speed;
         float ownTime = beside ? pairOwnTime(kept, hx, hy, hz, lapse, light) : 0.0;
         vec3 own = beside ? kept - carry * ownTime : kept;
         if (onward) onward = !(at.z <= 0.0 || (at.z > s_farZ && own.z > 0.0)) && !(hasHole && !orbiting && leftAside(at, hole, own));
@@ -48,8 +51,7 @@ export const SPACE_PAST_GLSL = `      if (left <= 0.0) {
         // and the root of the coordinates' clock it is on, which the next step's first round reads
         drift.w = alphaOf(drift.w) + (beside && pairRootOther(kept, carry, hx, hy, hz, lapse, ownTime, light) ? ROOT_WORD : 0.0) + stillHeld;
         pastTaken++;
-        // (a young body's age goes on with it, lightLeft's b)
-        if (lightLeft.y < 0.0) lightLeft.y -= s_frameScale;
+        age = aged(age);
         seed = ${streamGlslBy(STREAMS.chance, 'uint(gl_VertexID)', '(u_tick + pastTaken)')};
         chance();
         rushed = 0.0;
