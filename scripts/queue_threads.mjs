@@ -11,7 +11,7 @@ const BASE = path.join(os.homedir(), '.t3', 'userdata', 'statev2.sqlite')
 const LOOK_MS = 60000
 const SOONER_MS = 10000
 
-const none = { sessions: new Map(), folders: new Map(), parents: new Map(), titles: new Set() }
+const none = { sessions: new Map(), folders: new Map(), parents: new Map(), titles: new Set(), created: new Map() }
 let known = { at: 0, ...none }
 let Base = null
 try {
@@ -28,12 +28,13 @@ function read (root) {
   try {
     const project = base.prepare('select project_id, workspace_root from projection_projects').all().find(one => flat(one.workspace_root) === flat(root))
     if (!project) return none
-    const threads = base.prepare(`select thread_id as id, title, json_extract(payload_json, '$.lineage.parentThreadId') as parent, json_extract(payload_json, '$.worktreePath') as folder,
+    const threads = base.prepare(`select thread_id as id, title, json_extract(payload_json, '$.lineage.parentThreadId') as parent, created_at as created, json_extract(payload_json, '$.worktreePath') as folder,
       (select group_concat(json_extract(p.payload_json, '$.nativeThreadRef.nativeId')) from orchestration_v2_projection_provider_threads p where p.thread_id = t.thread_id) as sessions
       from orchestration_v2_projection_threads t where project_id = ? order by created_at desc`).all(project.project_id)
     const titles = new Map(threads.map(one => [one.id, one.title]))
-    const found = { sessions: new Map(), folders: new Map(), parents: new Map(), titles: new Set(titles.values()) }
-    for (const { title, parent, folder, sessions } of threads) {
+    const found = { sessions: new Map(), folders: new Map(), parents: new Map(), titles: new Set(titles.values()), created: new Map() }
+    for (const { title, parent, folder, sessions, created } of threads) {
+      found.created.set(title, Date.parse(created))
       for (const session of sessions?.split(',') ?? []) found.sessions.set(session, title)
       // The first thread of a worktree is the one it was made for, and comes last here
       if (folder) found.folders.set(flat(folder), title)
@@ -43,7 +44,7 @@ function read (root) {
   } finally { base.close() }
 }
 
-// `sessions` and `folders` name a thread, `titles` are all there are, `parents` the one that sent it. Read again after a minute, sooner where a
+// `sessions` and `folders` name a thread, `titles` are all there are, `created` when each began, `parents` the one that sent it. Read again after a minute, sooner where a
 // session just met is not among them (`missing`)
 export function threadsNow (root, missing = false) {
   if (Base && Date.now() - known.at > (missing ? SOONER_MS : LOOK_MS)) {

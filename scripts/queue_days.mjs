@@ -70,8 +70,12 @@ export function daysNow (now, threadOf, here) {
   for (const one of [...podsLog(0), ...readLog('turns.jsonl').filter(turn => turn.kind !== 'ready')]) {
     const at = Date.parse(one.ended ?? one.given)
     const thread = threadOf(one.session, one.checkout)
-    const { tasks } = of(at)
-    tasks.set(thread, Math.max(at, tasks.get(thread) ?? 0))
+    for (let from = Date.parse(one.began ?? one.taken); ; from = startOf(dayOf(from)) + DAY_MS) {
+      const { tasks } = of(Math.min(from, at))
+      const ends = Math.min(at, startOf(dayOf(Math.min(from, at))) + DAY_MS)
+      tasks.set(thread, Math.max(ends, tasks.get(thread) ?? 0))
+      if (ends === at) break
+    }
   }
   for (const life of livesNow(now).map(lifeTold)) {
     for (let from = life.from; from < (life.to ?? now); from = startOf(dayOf(from)) + DAY_MS) {

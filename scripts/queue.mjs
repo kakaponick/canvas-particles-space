@@ -239,12 +239,15 @@ const NAMES = [
   [/step_pair\.mjs/, 'Сравнение движения частиц до и после правки'], [/bench\.\w+|globe_cost\.mjs|passes$/, 'Замер скорости кадра'],
   [/lab\.mjs/, 'Проверка движения частиц'], [/measure\.mjs/, 'Замер картинки'],
   [/fuzz\.mjs/, 'Проверка на случайных настройках'], [/light\.mjs/, 'Замер яркости'],
-  [/warm_up\.mjs/, 'Подготовка пода'], [/^python/, 'Расчёт'],
-  [/^(nvidia-smi|true|sleep|echo|ls|cat|mkdir|rm|df|free|ps|find|head|tail|du)\b/, 'Служебная команда']
+  [/warm_up\.mjs/, 'Подготовка пода'], [/^nvidia-smi\b/, 'Проверка видеокарты'],
+  [/^(true|sleep|echo)\b/, 'Проверка связи с подом'], [/^(ls|cat|mkdir|rm|df|free|ps|find|head|tail|du)\b/, 'Файлы на поде']
 ]
 const OWN = 'Свой скрипт агента'
 // An agent's own script is told by its file, or a day's third would read alike
-const named = key => NAMES.find(([pattern]) => pattern.test(key))?.[1] ?? (file => file ? `Скрипт ${file}` : OWN)(/([\w.-]+\.(?:[cm]?js|sh|py))\b/.exec(key)?.[1])
+const named = key => {
+  const subject = /\blaws\.mjs\b.*\s--subject\s+([\w,-]+)/.exec(key)?.[1]
+  return subject ? `Проверка законов: ${subject.replaceAll(',', ', ')}` : NAMES.find(([pattern]) => pattern.test(key))?.[1] ?? (file => file ? `${/^python/.test(key) ? 'Расчёт' : 'Скрипт'} ${file}` : OWN)(/([\w.-]+\.(?:[cm]?js|sh|py))\b/.exec(key)?.[1])
+}
 
 const titleOf = (film, checkout) => {
   for (const folder of [checkout?.path, main?.path]) {
@@ -287,10 +290,16 @@ let looked = 0
 let held = { pid: null, after: 0 }
 
 // A command of a pod: its thread, and what it does
+// One with no file to name it is named by its own first words, what a shell does before its work aside
+function wordsOf (line) {
+  const first = line.replace(/^(ba|z)?sh -\w*c /, '').split(/\s*(?:[|;\n]|&&)\s*/).find(part => part && !/^(cd|export|set)\b/.test(part))
+  if (!first) return OWN
+  return named(first) !== OWN ? named(first) : `Команда ${first.length > 32 ? `${first.slice(0, 32).trimEnd()}…` : first}`
+}
 const onPod = (session, folder, words) => {
   const line = (words ?? []).join(' ')
   const { job } = jobOf(READYING, [line], checkoutIn(folder ?? ''))
-  return { thread: threadOf(session, folder), job: job === OWN ? named(line) : job }
+  return { thread: threadOf(session, folder), job: job !== OWN ? job : named(line) !== OWN ? named(line) : wordsOf(line) }
 }
 
 const onTurn = one => ({ thread: threadOf(one.session, one.checkout), job: named(one.what) })
@@ -323,9 +332,9 @@ export async function state ({ whole = false, after = '' } = {}) {
   const [from, seq, known] = after.split('-')
   const past = pastSince(told.now, from === boot ? Number(seq) || 0 : 0, onPod, onTurn)
   // The days behind are told once, and again when they change
-  const { days, parents, ...rest } = told
-  const version = `${days.version}.${Object.keys(parents).length}`
-  return { ...rest, version, ...known === version ? {} : { days: days.all, parents }, seq: past.seq, fresh: from !== boot, past: past.past }
+  const { days, parents, created, ...rest } = told
+  const version = `${days.version}.${Object.keys(created).length}`
+  return { ...rest, version, ...known === version ? {} : { days: days.all, parents, created }, seq: past.seq, fresh: from !== boot, past: past.past }
 }
 async function lookNow (whole) {
   await readCheckouts()
@@ -392,7 +401,7 @@ async function lookNow (whole) {
     // nothing says when it ends
     const over = runs > usual(key)
     const left = over ? median((lengths[key] ?? all).slice(-LONGER).filter(length => length > runs).map(length => length - runs)) : usual(key) - runs
-    running = { id: `${pid} turn`, machine: null, doing: 'draws', thread, job, since, left, usual: usual(key), over: over && runs > 1.5 * usual(key) && runs - usual(key) > 60 }
+    running = { id: `${pid} turn`, machine: null, doing: 'draws', thread, job, since, left, usual: usual(key), most: (lengths[key]?.length ?? 0) > 2 ? [...lengths[key]].sort((a, b) => a - b)[Math.floor(lengths[key].length * 0.9)] : null, over: over && runs > 1.5 * usual(key) && runs - usual(key) > 60 }
   }
   // Behind one whose end nothing tells, no start is told
   let starts = running ? running.left : 0
@@ -417,7 +426,7 @@ async function lookNow (whole) {
     if (agents[thread]?.status !== 'busy') agents[thread] = { ours, status, since, wrote }
   }
   const { version, days } = daysNow(now, threadOf, here)
-  return { now, page: pageStamp(), boot, agents, landed: landedAll(threadOf, here).filter(one => one.at > now - DAY_MS), days: { version, all: days }, parents: Object.fromEntries(threadsNow(main?.path ?? '').parents), commits, machines, running: [...running ? [running] : [], ...onPods], unfetched, queue: [...queue, ...line] }
+  return { now, page: pageStamp(), boot, agents, landed: landedAll(threadOf, here).filter(one => one.at > now - DAY_MS), days: { version, all: days }, parents: Object.fromEntries(threadsNow(main?.path ?? '').parents), created: Object.fromEntries(threadsNow(main?.path ?? '').created), commits, machines, running: [...running ? [running] : [], ...onPods], unfetched, queue: [...queue, ...line] }
 }
 
 const minutes = seconds => seconds < 60 ? 'меньше минуты' : `${Math.round(seconds / 60)} мин`
@@ -445,7 +454,7 @@ async function serve (port) {
   if (process.env.SPACE_QUEUE_AGAIN && process.send) {
     await Promise.all([state(), page()])
     process.send('ready')
-  }
+  } else page().catch(() => {})
   let closing = false
   const server = http.createServer(async (request, response) => {
     // A page that asks each second would hold its connection, and the port, for good

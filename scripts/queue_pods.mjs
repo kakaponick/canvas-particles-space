@@ -188,25 +188,28 @@ function readDay (now) {
   return day.log
 }
 
-// How long commands like this one ran: by their script and its first word, else by the script
+// How long commands like this one ran: the same line, else its script with the same first word. A script's other lines
+// tell nothing of it: the laws of one subject take seconds, all of them a quarter of an hour
 let lengths = null
 const LEAST = 3
 function kindsOf (line) {
   const words = line.split(' ')
   const at = words.findIndex(word => !/^(node|env|bash|sh|python3?|pnpm|npx|exec|-.*|\w+=.*)$/.test(word))
   const script = (words[at] ?? '').split('/').at(-1)
-  return [`${script} ${words[at + 1] ?? ''}`, script]
+  const [first] = words.slice(at + 1)
+  return [`= ${[script, ...words.slice(at + 1)].join(' ')}`, ...first && !first.startsWith('-') ? [`${script} ${first}`] : []]
 }
-// `usual`, seconds, where enough of them ran; `over`: longer by half than nine of ten of them did
+// Seconds, where enough of them ran: `usual`, what half of them took, `most`, what nine of ten did; `over`: longer by half than that
 function usually (line, runs) {
   if (!lengths) {
     lengths = new Map()
-    for (const one of day.log) if (one.code === '0') for (const kind of kindsOf(one.what)) lengths.set(kind, [...lengths.get(kind) ?? [], (Date.parse(one.ended) - Date.parse(one.began)) / 1000])
+    for (const one of podsLog(0)) if (one.code === '0') for (const kind of kindsOf(one.what)) lengths.set(kind, [...lengths.get(kind) ?? [], (Date.parse(one.ended) - Date.parse(one.began)) / 1000])
     for (const those of lengths.values()) those.sort((a, b) => a - b)
   }
   const those = kindsOf(line).map(kind => lengths.get(kind)).find(some => some?.length >= LEAST)
-  if (!those) return { usual: null, over: false }
-  return { usual: those[those.length >> 1], over: runs > 120 && runs > 1.5 * those[Math.floor(those.length * 0.9)] }
+  if (!those) return { usual: null, most: null, over: false }
+  const most = those[Math.floor(those.length * 0.9)]
+  return { usual: those[those.length >> 1], most, over: runs > 120 && runs > 1.5 * most }
 }
 
 // Each command that ended, numbered as it was first seen, so a page asks for what it has not got (`after`)
