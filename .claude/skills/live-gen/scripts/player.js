@@ -18,7 +18,8 @@
 //
 // A stage is { name, T, pre, to }. `to` eases settings from where they stand over T seconds: key: target, key: [from,
 // till, target] in shares of T, or key: { keys: [[second, value, ease?], ...] }. `pre` is set at the stage's start, for
-// what shows nothing yet. With the queue empty the camera glides to rest and the scene lives on by its own laws.
+// what shows nothing yet; `from`, set before it, is what remote.js brings a scene opened out of turn back to, held to no rule of
+// taste. With the queue empty the camera glides to rest and the scene lives on by its own laws.
 import { FILM_SETTING_KEYS } from '/src/lib/simulation_presets.ts'
 
 const KEY = 'live-gen'
@@ -157,7 +158,7 @@ const DARK = [
 ]
 const unseen = settings => { const inert = shut(settings), dark = DARK.filter(([, off]) => off(settings)); return key => inert.has(key) || dark.some(([keys]) => keys.test(key)) }
 let planned = { ...state }
-const after = (stage, start) => ({ ...start, ...stage.pre, ...Object.fromEntries(Object.entries(stage.to).filter(([key]) => key !== 'see').map(([key, v]) => [key, goal(v)])) })
+const after = (stage, start) => ({ ...start, ...stage.from, ...stage.pre, ...Object.fromEntries(Object.entries(stage.to).filter(([key]) => key !== 'see').map(([key, v]) => [key, goal(v)])) })
 for (const stage of e.stages) planned = after(stage, planned)
 
 const add = stage => {
@@ -171,7 +172,7 @@ const add = stage => {
   if (barred) return no(`${barred} is barred: ${e.barred[barred]}`)
   const odd = Object.entries(sets).filter(([key, v]) => HEAT.test(key) && !glows(goal(v)))
   if (odd.length) return no(`no heat glows so, take k(kelvin): ${odd.map(([key, v]) => `${key} ${goal(v)}`)}`)
-  const start = { ...planned, ...stage.pre }
+  const start = { ...planned, ...stage.from, ...stage.pre }
   const swung = Object.keys(stage.to).filter(key => { const flowKey = PHASE.exec(key)?.[1]; return flowKey && (start[flowKey] || goal(stage.to[flowKey] ?? 0)) })
   if (swung.length) return no(`${swung} moved while the flow shows swings all its matter round at once: set it in \`pre\` with the flow at 0`)
   try {
@@ -297,7 +298,7 @@ const run = async () => {
     e.cut = false; e.held = clock() < e.handUntil; e.now = stage.name; e.playing = stage
     if (stage.name) e.told.push(stage.name)
     try {
-      Object.assign(state, stage.pre); save()
+      Object.assign(state, stage.from, stage.pre); save()
       if (!flight || e.held || wasHeld) rest()
       const path = flyTo(stage, state.flowTrace > 0 || goal(stage.to.flowTrace ?? 0) > 0 || mayMerge({ ...state, ...(stage.to.companionSize !== undefined && { companionSize: goal(stage.to.companionSize) }) }))
       const tracks = e.held ? tracksOf(stage, state, STEERED.filter(key => key !== 'blackHoleSize')) : { ...centred(stage), ...tracksOf(stage, state, STEERED), ...path }

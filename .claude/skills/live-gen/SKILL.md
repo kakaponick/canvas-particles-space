@@ -1,6 +1,6 @@
 ---
 name: live-gen
-description: A live show in the browser tab the user has open - one scene of the simulation that the agent keeps evolving, stage after stage, until they say stop, their wishes cut in as they type them. Use when the user asks to drive, keep changing or endlessly generate the simulation on their screen («меняй симуляцию», «живая симуляция», «бесконечно генерируй»).
+description: A live show in the browser tab the user has open - one scene of the simulation that the agent keeps evolving, stage after stage, until they say stop, their wishes cut in as they type them - or a show written whole, its scenes turned by the user from a panel on the page. Use when the user asks to drive, keep changing or endlessly generate the simulation on their screen («меняй симуляцию», «живая симуляция», «бесконечно генерируй»), or to turn a show's scenes by hand («пульт», «переключать сцены руками», «дай пощёлкать сцены»).
 ---
 
 # The live show
@@ -109,6 +109,23 @@ Their word goes first, and the scene answers before you do.
 | «стоп» | Step 5 |
 
 A claim that something is fixed follows a `status()` that shows it.
+
+## The show turned by hand
+
+For a viewer who wants to turn the scenes themselves ("руками", a test of what changed): write the whole show beforehand, as parts of
+two to six stages each, and give it to `scripts/remote.js`, whose head says how. It puts a panel over the page with back, again, next,
+the list of all scenes and a switch that turns them by themselves, and loads the player itself.
+
+- The parts go into a file of the main checkout's `scratch/`, which the page imports with `'?' + Date.now()` behind its path: the dev
+  server does not watch `scratch/`, and without it a corrected file plays as it was. Run the same line again after a correction, and
+  after a landing or a save reloaded the page: the panel comes back at the scene it stood on.
+- Before the viewer gets it, open every scene out of turn (`liveGenRemote.open(i)`) in a tab of your own: done when
+  `liveGenRemote.lines` holds no `REJECTED`. Then end the show in that tab, or the viewer's panel opens at your last scene (tabs share
+  localStorage): `liveGenRemote.close(); liveGen.stop(); localStorage.removeItem('live-gen-remote')`.
+- No queue runs dry here, so step 3 has no tick. What step 4 says holds, and after a wish the panel goes on from its own scene.
+  A taste or a corrected stage goes into the parts file too, or the panel plays the old one when the viewer turns to it.
+- The show ends by the panel's «Закончить показ», or on «стоп» by you: the three calls that ended your test, in the viewer's tab, in
+  place of step 5. `liveGen.stop()` alone leaves the panel standing.
 
 ## 5. Stop
 
