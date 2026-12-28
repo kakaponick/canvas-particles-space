@@ -8,13 +8,16 @@
 // (system_motion.ts, whose steps err by 1e-10), as bodies of no mass on the same list among the same holes; `gap` is how
 // far the card has it from there at the second reading, as a share of its distance from the centre, and `moved` how far
 // the list's bodies moved it from where it would be were they weightless. With `rests` the flight's matter is past the
-// reach of all of them, and `slid` is how far it went in the scene while the holes' centre went `centre`.
+// reach of all of them, and `slid` is how far it went in the scene while the holes' centre went `centre`. `surfaces` tells of
+// each body with a surface of its own, a neutron star in a hole's stead or on its orbit: how near its middle the nearest
+// matter is at the second reading, over that surface, and how much stands within twice as far.
 import { createScene } from '../../src/lib/scene'
 import { createStarSystem, createSystemHoles, stepStarSystem, TAKEN_NONE } from '../../src/lib/system_motion'
 import { readStarSystem, starSystemText, SYSTEM_MOST } from '../../src/lib/star_system'
 import { copyOrbitTuning, createOrbitTuning } from '../../src/lib/orbiters'
 import { FIELD_CLAIM_FLOAT, FIELD_DRIFT_FLOAT, FIELD_FLOATS, FIELD_PLACE_FLOAT, FIELD_SHARE_FLOAT, fieldKind } from '../../src/lib/step_record'
 import { SYSTEM_BODY_FLOATS, SYSTEM_SLOTS } from '../../src/lib/step_system_rows'
+import { steadDepth } from '../../src/lib/hole_stead'
 import { SHADOW_RADII } from '../../src/lib/units'
 import { useParticleStore } from '../../src/store/particle_store'
 
@@ -89,7 +92,27 @@ export function readSystem (gl, { bodies, settings = {}, before = 30, frames = 1
   const at = (told, i, float) => told.records[i * FIELD_FLOATS + float]
   const placeOf = (told, i) => NONE.map((_, c) => (at(told, i, FIELD_PLACE_FLOAT + c) - told.centre[c]) / told.unit)
   const speedOf = (told, i) => NONE.map((_, c) => at(told, i, FIELD_DRIFT_FLOAT + c) / told.light)
-  const told = { frames, bodies: step.systemBodies, error, centre: length(last.centre.map((value, c) => value - first.centre[c])) / last.unit, gone: last.gone.filter(Boolean) }
+  // What takes matter at a surface: its middle from the centre, and that surface, r_s
+  const surfaces = readStarSystem(state.starSystem).flatMap((body, i) => {
+    if (body.face !== 'neutron') return []
+    const k = body.stead === 'second' ? 1 : 0
+    const size = k === 1 ? state.companionSize : 1
+    const row = step.system.bodies.subarray(SYSTEM_BODY_FLOATS * i, SYSTEM_BODY_FLOATS * i + 8)
+    const [at, surface] = body.stead === 'orbit'
+      ? [NONE.map((_, c) => (row[c] + row[4 + c]) / last.unit), row[7] / last.unit]
+      : [holesAt[holesAt.length - 1].slice(3 * k, 3 * k + 3), size / steadDepth(body.radius, size)]
+    let nearest = Infinity
+    let near = 0
+    for (let n = 0; n < last.records.length / FIELD_FLOATS; n++) {
+      const kind = fieldKind(last.records[n * FIELD_FLOATS + FIELD_SHARE_FLOAT], last.records[n * FIELD_FLOATS + FIELD_CLAIM_FLOAT])
+      if (kind !== 'orbit' && kind !== 'flight') continue
+      const away = length(NONE.map((_, c) => (last.records[n * FIELD_FLOATS + FIELD_PLACE_FLOAT + c] - last.centre[c]) / last.unit - at[c])) / surface
+      nearest = Math.min(nearest, away)
+      if (away < 2) near++
+    }
+    return [{ name: body.name, surface, nearest, near }]
+  })
+  const told = { frames, bodies: step.systemBodies, surfaces, error, centre: length(last.centre.map((value, c) => value - first.centre[c])) / last.unit, gone: last.gone.filter(Boolean) }
   const kinds = { orbit: [], flight: [] }
   for (let i = 0; i < first.records.length / FIELD_FLOATS; i++) {
     // One made anew between the two readings has another light of its own

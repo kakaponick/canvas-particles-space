@@ -790,7 +790,6 @@ export interface StretchLaid {
   discGrowth: number
   stretchMain: number
   stretchCompanion: number
-  stretchStar: number
   stretchPlanet: number
   spin: number
   spinTilt: number
@@ -816,7 +815,7 @@ export interface StretchSeen {
 export function layStretch (
   composite: StretchLaid, state: SimulationSettings,
   settings: { expansion: number, expansionRedshift: number, light: number, focal: number }, sights: StretchSeen,
-  shadowShape: ShadowShape, horizon: number, starAt: number, planetAt: number, spin: number, spinTilt: number, spinAxis: number
+  shadowShape: ShadowShape, horizon: number, planetAt: number, spin: number, spinTilt: number, spinAxis: number
 ): void {
   const { holeScale, companionScale, holeSeen, slantX, slantY, seenU, companionHere, companionSlant } = sights
   // Growing space stretches the holes' light as the stars': grownPerPixel's doublings a CSS pixel of the way, here per
@@ -825,15 +824,12 @@ export function layStretch (
   const grown = grownPerPixel(settings.expansion, settings.expansionRedshift, settings.light)
   const holeLine = holeScale > 0 ? settings.focal * Math.sqrt(1 + slantX * slantX + slantY * slantY) / holeScale : 0
   composite.discGrowth = composite.discShare > 0 && composite.traceU > 0 ? grown * composite.traceU * holeLine : 0
-  // Rings, Horizon Grids, a white hole, a neutron star's surface and a planet, which the composite draws at the holes:
+  // Rings, Horizon Grids, a white hole and a planet, which the composite draws at the holes:
   // the straight line from each hole to the camera (the second's on its own slant) times grownPerPixel's doublings a
-  // CSS pixel. For the face of a star or a planet in the main hole's stead, its radius over that line, both in r_s, by
-  // which each place of the face stands nearer or farther than its middle. The line there is 1 / seenU: for a neutron
-  // star while the camera moves with the growth the comoving camera's lighter hole's, else cameraU, as a planet's
-  // always
+  // CSS pixel. For the face of a planet in the main hole's stead, its radius over that line, both in r_s, by
+  // which each place of the face stands nearer or farther than its middle. The line there is 1 / seenU
   composite.stretchMain = grown !== 0 && holeSeen ? grown * holeLine : 0
   composite.stretchCompanion = grown !== 0 && companionHere ? grown * settings.focal * companionSlant / companionScale : 0
-  composite.stretchStar = composite.stretchMain !== 0 ? starAt * SHADOW_RADII * seenU : 0
   composite.stretchPlanet = composite.stretchMain !== 0 ? planetAt * SHADOW_RADII * seenU : 0
   // Spin bends the outline of the shadow and the photon ring, and the light itself round the hole
   composite.kerrRays = Number(drawsKerrRays(state))

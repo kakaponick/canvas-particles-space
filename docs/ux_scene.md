@@ -55,7 +55,7 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   its share of the gap. While it is held the pair turns on, and a frame of the hand's lays it under the
   pointer again. The hand never brings the two nearer than where their shadows touch, where they would begin
   to merge: Distance's slider does.
-- **A planet or a neutron star in the hole's stead is the hole** to the hand: it stands where the hole
+- **A planet or a body of the list in the hole's stead is the hole** to the hand: it stands where the hole
   stands and is picked up, carried, sized and framed as the hole is, by its own rim, not the shadow's under it.
 - **The interface names what stands there** (`stead_words.ts`): the planet, the star, the Earth, the hole. A hint, a
   menu, a button, a said line or a key's words take the name and the reason there is no hole from it, and write

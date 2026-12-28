@@ -50,7 +50,8 @@ export const apart = (a, b) => (Number.isFinite(a) && Number.isFinite(b) ? Math.
 export const shaderTexts = m => ({
   composite: m.webgl_shaders.compositeFragmentShaderSource,
   'composite with the traced disc': m.webgl_shaders.compositeDiscFragmentShaderSource,
-  'composite with the neutron star': m.webgl_shaders.compositeStarFragmentShaderSource,
+  'neutron star': m.neutron_shaders.neutronFragmentShaderSource,
+  'neutron star beams': m.neutron_shaders.beamsFragmentShaderSource,
   'composite with the blast echo': m.webgl_shaders.compositeEchoFragmentShaderSource,
   'echo table': m.blast_echo.echoTableFragmentShaderSource,
   'composite with the moving echo': m.webgl_shaders.compositeMovingEchoFragmentShaderSource,
@@ -586,7 +587,7 @@ export function mirrorRows (m) {
   const { dent, sheetSlow, sheetSpace, sheetDepthAt, spaceScale } = m.space_grid
   const { flightKick, hubbleDrag } = m.base_speed
   const dragged = new Float64Array(3)
-  const { RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, RAY_IMAGE_CHANNELS, rayImageTable, rayImpact, rayImpactSlopes, surfaceDepth, surfaceEdge } = m.ray_image
+  const { RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, RAY_IMAGE_CHANNELS, rayImageTable, rayImpact, rayImpactSlopes } = m.ray_image
   const slopes = new Float64Array(3)
   const { blackBodyLight } = m.black_body
   const { heatColor, heldStill, kerrSeen, shiftLight, shiftTint } = m.shift_light
@@ -841,9 +842,8 @@ export function mirrorRows (m) {
     })
   // The table of a neutron star's field's lean at its surface (fillSurfaceLean), the star 3 r_s deep, at a
   // twist: the untwisted dipole's at 0, its magnetosphere's twisted field otherwise. As the scene holds it, in
-  // doubles, and as the renderer sends it (sendNeutronLean): two 32-bit floats a texel, in the red and green of
-  // the last row of the merger's texture (MERGER_LEAN_ROW), each read at its middle, where a texture filtered
-  // linearly reads the texel itself as one of no filtering does
+  // doubles, and as the renderer sends it (sendNeutron of system_pass.ts): 32-bit floats, two
+  // cells to a vector of u_neutronLean
   let magnetosphere = null
   const leanTables = new Map()
   const leansAt = twist => {
@@ -852,13 +852,7 @@ export function mirrorRows (m) {
       if (twist > 0) fillTwisted(field, magnetosphere ??= decodeMagnetosphere(m.magnetosphere_table.MAGNETOSPHERE_TABLE), 1 / 3, twist)
       else fillDipole(field, 1 / 3)
       const held = fillSurfaceLean(field, new Float64Array(2 * LEAN_CELLS))
-      const { MERGER_LEAN_ROW, MERGER_SAMPLES, MERGER_TEXTURE_ROWS } = m.merger_ring
-      const texels = new Float32Array(MERGER_TEXTURE_ROWS * MERGER_SAMPLES * 4)
-      for (let cell = 0; cell < LEAN_CELLS; cell++) {
-        texels[(MERGER_LEAN_ROW * MERGER_SAMPLES + cell) * 4] = held[2 * cell]
-        texels[(MERGER_LEAN_ROW * MERGER_SAMPLES + cell) * 4 + 1] = held[2 * cell + 1]
-      }
-      leanTables.set(twist, { held, sent: table(MERGER_SAMPLES, MERGER_TEXTURE_ROWS, texels, { channels: 4 }) })
+      leanTables.set(twist, { held, sent: Array.from(new Float32Array(held)) })
     }
     return leanTables.get(twist)
   }
@@ -969,7 +963,7 @@ export function mirrorRows (m) {
   const neutronPlaces = () => {
     const { poleScale, starFrame } = m.star_surface
     const deep = 1 / 3
-    const edge = surfaceEdge(deep)
+    const edge = m.ray_image.raySweep(deep, 1 / (deep * Math.sqrt(1 - deep)), false)
     const rim = 1 / (deep * Math.sqrt(1 - deep))
     const faces = []
     for (const turn of [0.4, 2.1, 4]) {
@@ -2402,41 +2396,6 @@ export function mirrorRows (m) {
       tolerance: 0.00002
     },
     {
-      name: 'neutronSeen',
-      law: 'where on a neutron star the ray through a pixel left its surface: the place whose image is seen there',
-      // The composite halves the angle round the star, reading Ray Image's table between its points (sent as
-      // 32-bit floats); its twin is the image itself, rayImpact, which the table is made of. Each place is a
-      // share of the way round to where the rim's ray leaves the surface, and the pixel the share of the
-      // way to the rim at which rayImpact shows that place
-      sides: [
-        glsl('composite with the neutron star', 'neutronSeen', {
-          run: 'vec2 place = neutronSeen(share);',
-          gives: ['place.x', 'place.y'],
-          uniforms: ({ u, edge }) => ({ u_neutronBend: [u, edge, 0], u_rayImage: rayTable() })
-        }),
-        ts('ray_image.ts', 'rayImpact', ({ psi }) => [Math.sin(psi), Math.cos(psi)])
-      ],
-      // Three stars: one just outside the photon sphere, one 3 r_s across, one far out
-      inputs: [1.1, Math.SQRT2, 3].flatMap(seen => {
-        const u = surfaceDepth(seen)
-        const edge = surfaceEdge(u)
-        const rim = 1 / (u * Math.sqrt(1 - u))
-        return Array.from({ length: 39 }, (_, k) => {
-          const psi = edge * (k + 1) / 40
-          return { share: rayImpact(u, psi) / rim, u, edge, psi }
-        })
-      }),
-      // The sine and cosine of the place. In doubles: the halving stops within a thousandth of a radian of
-      // the place its last read gives, and the table's points read between leave a few ten-thousandths more
-      // (0.0013 at worst), so a halving less, or a table read wrong, shows here. Near the rim the image barely
-      // moves as the place goes round (the rim is the farthest any place is seen), so what the card rounds
-      // moves the place found most there: the table in half floats, five ten-thousandths of each number, left
-      // it 0.0129 off at 0.9997 of the rim on the RTX 3070 (0.0054 in the model of the card), a fiftieth of a
-      // pixel of a star 200 pixels across, and the renderer sends it as 32-bit floats
-      said: 0.002,
-      tolerance: 0.01
-    },
-    {
       name: 'imageShift',
       law: 'where a camera near a hole sees a point\'s two images, and the light each carries: its area over the point\'s, its stretch along the line from the centre taken at the point itself',
       // The step solves each image off Ray Image's table through the camera's own leg of its ray (a secant),
@@ -2679,7 +2638,7 @@ export function mirrorRows (m) {
       // green: the light spans 35 powers of ten from the coldest heat read to the hottest, so a difference of
       // the numbers themselves would be no test below a thousand kelvin
       sides: [
-        glsl('composite with the neutron star', 'blackBodyLight', {
+        glsl('neutron star', 'blackBodyLight', {
           run: 'vec3 light = blackBodyLight(kelvin);',
           gives: ['light.r / light.g', 'light.b / light.g', 'log(light.g)']
         }),
@@ -2793,13 +2752,13 @@ export function mirrorRows (m) {
       // the cosine from the magnetic north pole, the conduction ratio, the star's table of its field's lean
       // (3 r_s deep: untwisted, twisted by 0.5 rad and by 0.94) and the hot spot or none
       sides: [
-        glsl('composite with the neutron star', 'neutronHeat', {
+        glsl('neutron star', 'neutronHeat', {
           run: 'float heat = neutronHeat(c);',
           gives: ['heat'],
           uniforms: input => ({
             u_neutronHeat: [1, input.chi, 1],
             u_neutronSpot: [input.spotInside, input.spotOutside, input.spotHeat],
-            u_mergerTable: leansAt(input.twist).sent
+            u_neutronLean: leansAt(input.twist).sent
           })
         }),
         ts('star_surface.ts', 'surfaceHeat', input => [surfaceHeat(input.c, input.chi, leansAt(input.twist).held, input.spotInside, input.spotOutside, input.spotHeat)])
@@ -2816,18 +2775,18 @@ export function mirrorRows (m) {
       // The place on the face and the way its light leaves, its frame and its numbers as advance hands them,
       // its table of the field's lean as the renderer sends it; the light read as blackBodyLight's is
       sides: [
-        glsl('composite with the neutron star', 'neutronLight', {
-          run: 'vec3 light = neutronLight(vec3(ax, ay, az), mu, lean);',
+        glsl('neutron star', 'neutronLight', {
+          run: 'vec3 light = neutronLight(vec3(ax, ay, az), vec3(0.0, 0.0, 1.0), mu, lean, seen);',
           gives: ['light.r / light.g', 'light.b / light.g', 'log(light.g)'],
           uniforms: input => ({
             u_neutronHeat: [input.kelvin, input.chi, input.scale],
-            u_mergerTable: leansAt(input.twist).sent,
+            u_neutronLean: leansAt(input.twist).sent,
             u_neutronSpot: [input.spotInside, input.spotOutside, input.spotHeat],
             u_neutronFace: [input.speed, input.doppler, input.darkening],
             u_neutronSpin: [input.sx, input.sy, input.sz],
             u_neutronMagnet: [input.mx, input.my, input.mz],
-            u_particleBeam: [input.beam],
-            u_cameraClimb: [input.seen]
+            u_neutronBend: [0, 0, 0, 0],
+            u_bodyLook: [0, 0, input.beam, 0]
           })
         }),
         ts('star_surface.ts', 'surfaceLight', input => {
@@ -2858,7 +2817,7 @@ export function mirrorRows (m) {
       name: 'beamWidth',
       law: 'how wide a pulsar\'s radio beam is a distance out: the last open line of its dipole in the star\'s gravity up to the height the radio leaves at, the straight cone past it',
       sides: [
-        glsl('composite with the neutron star', 'beamWidth', { run: 'float width = beamWidth(r);', gives: ['log(width)'], uniforms: beamSent }),
+        glsl('neutron star beams', 'beamWidth', { run: 'float width = beamWidth(r);', gives: ['log(width)'], uniforms: beamSent }),
         ts('pulsar_beam.ts', 'beamWidth', input => [Math.log(m.pulsar_beam.beamWidth(input.r, beamShapeOf(input)))])
       ],
       // The surface, under and over the height, and far out, over the period's and the depth's ranges
@@ -2871,7 +2830,7 @@ export function mirrorRows (m) {
       name: 'beamTurn',
       law: 'how far round its axis past its pole a pulsar\'s radio beam is seen: the lead of its light over that of the surface under it, less what it trails since the light left',
       sides: [
-        glsl('composite with the neutron star', 'beamTurn', { run: 'float turn = beamTurn(r, toward);', gives: ['turn'], uniforms: input => ({ u_beam: beamSent(input).u_beam, u_beamStar: beamSent(input).u_beamStar }) }),
+        glsl('neutron star beams', 'beamTurn', { run: 'float turn = beamTurn(r, toward);', gives: ['turn'], uniforms: input => ({ u_beam: beamSent(input).u_beam, u_beamStar: beamSent(input).u_beamStar }) }),
         ts('pulsar_beam.ts', 'beamTurn', input => [m.pulsar_beam.beamTurn(input.r, input.toward, input.camera, beamShapeOf(input))])
       ],
       inputs: beamStars.flatMap(star => [1, 6, 130].flatMap(r => [-1, -0.3, 0.2, 0.999].map(toward => ({ ...star, ...BEAM_POSE, r, toward })))),
@@ -2881,10 +2840,10 @@ export function mirrorRows (m) {
       name: 'beamLight',
       law: 'the light a ray of the camera gathers from a pulsar\'s two radio beams, along the null geodesic round the star, the star hiding what lies behind it',
       sides: [
-        glsl('composite with the neutron star', 'beamLight', {
+        glsl('neutron star beams', 'beamLight', {
           run: 'float light = beamLight(vec2(right, up), sine, cosine, blur, vec3(sx, sy, sz), vec3(mx, my, mz));',
           gives: ['pow(max(light, 0.0), 0.45454545)'],
-          uniforms: input => ({ ...beamSent(input), u_neutronBend: [input.depth, 0, 0], u_particleBeam: [input.beam] })
+          uniforms: input => ({ ...beamSent(input), u_beamSight: [input.depth, 0, 0, 0], u_particleBeam: [input.beam] })
         }),
         ts('pulsar_beam.ts', 'beamLight', input => [m.pulsar_beam.beamLight(input.right, input.up, input.sine, input.cosine, input.camera, input.depth, input.reach, input.beam, input.blur,
           [input.sx, input.sy, input.sz], [input.mx, input.my, input.mz], beamShapeOf(input)) ** 0.45454545])

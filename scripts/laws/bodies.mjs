@@ -6,13 +6,18 @@
 // - Not held: what the card does with these numbers (the step's pull by the mass it is handed, the composite's lens,
 //   the star's face) is shader text, which Node does not run.
 import { sweepFrom } from './direct.mjs'
-import { AT_REST, frameOf, sceneOf } from './stand_in.mjs'
+import { cutFunction } from '../mirrors/cut.mjs'
+import { readGlsl } from '../mirrors/glsl_run.mjs'
+import { AT_REST, frameOf, sceneOf, steadStar } from './stand_in.mjs'
 
 export default function bodies ({ law }, m) {
   const { SHADOW_RADII, leastCapture, noReturn } = m.units
-  const { surfaceDepth, surfaceEdge } = m.ray_image
+  const { surfaceDepth } = m.ray_image
+  // The first image of the first body of a frame's list as a neutron star, its face and its beams
+  const faceOf = frame => frame.system.images[0].neutron[0]
+  const beamsOf = frame => frame.system.beams[0]
   const {
-    LEAST_MASS, LEAST_WELL, bodyMass, captureCircle, massCamera, massEinstein, massWell, planetRadius, starRadius, starRim,
+    LEAST_MASS, LEAST_WELL, bodyMass, captureCircle, massCamera, massEinstein, massWell, planetRadius, steadDepth, steadRim,
     stepMass
   } = m.hole_stead
   const { traceSweep, ringRatio, shadowAngle, cameraAt } = m.lens_trace
@@ -70,19 +75,19 @@ export default function bodies ({ law }, m) {
   })
 
   law('A neutron star takes matter at its surface: 3 r_s out where its rim is seen sqrt(2) shadow radii out, and the title\'s dust at the rim', t => {
-    const rim = starRim(Math.SQRT2, 0)
-    t.is('the rim of Star Surface sqrt(2) with no ball drawn, shadow radii', rim, Math.SQRT2)
-    t.within('the radius of its surface, r_s', starRadius(rim) * SHADOW_RADII, 3, 1e-12)
+    const depth = steadDepth(3 / SHADOW_RADII)
+    const rim = steadRim(depth)
+    t.within('the depth of a surface 3 r_s out, r_s over its radius', depth, 1 / 3, 1e-12)
+    t.within('its rim, shadow radii', rim, Math.SQRT2, 1e-12)
     // The surface of no return at Event Horizon 1 round a hole that does not spin, or a surface farther out
-    t.within('the sphere the field is taken at, r_s', noReturn(1, 0, starRadius(rim) * SHADOW_RADII), 3, 1e-12)
-    t.is('the circle on the picture the title\'s dust is taken at, shadow radii', captureCircle(1, 0, rim), Math.SQRT2)
-    // A star that is drawn is as wide as the shadow at least: its surface on the photon sphere
-    t.is('the rim of a drawn star with Star Surface 0', starRim(0, 1), 1)
-    t.within('the radius of that surface, r_s', starRadius(starRim(0, 1)) * SHADOW_RADII, 1.5, 1e-12)
-    // A surface counts from 1, the sheet's rule, and none is no star
-    t.is('the rim of Star Surface 0.5 with no ball', starRim(0.5, 0), 0)
-    t.is('the radius of no star', starRadius(0), 0)
-    t.within('the sphere with no star and no planet, r_s', noReturn(1, 0, starRadius(0) * SHADOW_RADII), leastCapture(0), 1e-12)
+    t.within('the sphere the field is taken at, r_s', noReturn(1, 0, 1 / depth), 3, 1e-12)
+    t.within('the circle on the picture the title\'s dust is taken at, shadow radii', captureCircle(1, 0, rim), Math.SQRT2, 1e-12)
+    // No surface lies inside the photon sphere, whose rim is the shadow's
+    t.within('the depth of a body of no size', steadDepth(0), 2 / 3, 1e-12)
+    t.within('its rim, shadow radii', steadRim(steadDepth(0)), 1, 1e-12)
+    t.within('a body in the stead of a hole of half the mass lies half as deep', steadDepth(3 / SHADOW_RADII, 0.5), 1 / 6, 1e-12)
+    t.is('the rim of none', steadRim(0), 0)
+    t.within('the sphere with no star and no planet, r_s', noReturn(1, 0, 0), leastCapture(0), 1e-12)
     // A planet's surface is its own radius, in space and on the picture
     t.within('the sphere a planet of Planet Surface 1.5 takes at, shadow radii', noReturn(1, 0, planetRadius(1, 1.5) * SHADOW_RADII) / SHADOW_RADII, 1.5, 1e-12)
     t.is('the circle the title\'s dust is taken at', captureCircle(1, planetRadius(1, 1.5), 0), 1.5)
@@ -168,12 +173,11 @@ export default function bodies ({ law }, m) {
     t.is('a second hole\'s ring beside a planet of no mass is the same', beside(0), beside(1))
   })
 
-  law('A neutron star hands the step its surface to take matter at, and the composite the depth its face is bent by and the camera it is seen from', t => {
-    // Star Surface 1.4 on the slider, a rim seen 1.4 shadow radii out: the surface 2.96 r_s out, the radius
-    // whose grazing ray, R / sqrt(1 - r_s / R), is seen there
-    const STAR = { ...STRAIGHT, neutronStar: 1, neutronSurface: 1.4 }
-    const radius = starRadius(1.4)
-    const deep = radius * SHADOW_RADII
+  law('A neutron star hands the step its surface to take matter at, and its face the depth it is bent by and the camera it is seen from', t => {
+    // A rim seen 1.4 shadow radii out: the surface 2.96 r_s out, the radius whose grazing ray, R / sqrt(1 - r_s / R), is seen there
+    const STAR = { ...STRAIGHT, ...steadStar(m, 1.4) }
+    const deep = 1 / surfaceDepth(1.4)
+    const radius = deep / SHADOW_RADII
     t.near('the radius of that surface, r_s', deep, 2.96, 0.005)
     t.within('where the ray that grazes it is seen, shadow radii', deep / Math.sqrt(1 - 1 / deep) / SHADOW_RADII, 1.4, 1e-12)
     const space = frameOf(m, STAR)
@@ -182,30 +186,36 @@ export default function bodies ({ law }, m) {
     t.within('the sphere it takes matter at two seconds on, the same', settled.step.captureRadius / settled.step.holeRadius, radius, 1e-12)
     const hole = frameOf(m, STRAIGHT)
     t.within('the sphere with no star, r_s', hole.step.captureRadius / hole.step.holeRadius * SHADOW_RADII, leastCapture(0), 1e-12)
-    // The surface alone, with no ball drawn, takes matter too
-    const bare = frameOf(m, { ...STRAIGHT, neutronSurface: 1.4 })
-    t.within('the sphere of Star Surface 1.4 with no ball drawn', bare.step.captureRadius / bare.step.holeRadius, radius, 1e-12)
-    // The face: Surface Bend of the depth, and how far round the star the rim's ray leaves it
-    t.is('the depth the composite is handed (u_neutronBend_depth)', space.composite.neutronDepth, surfaceDepth(1.4))
-    t.is('how far round the star its rim shows (u_neutronBend_edge), radians', space.composite.neutronEdge, surfaceEdge(surfaceDepth(1.4)))
-    t.above('degrees round the star its rim shows', space.composite.neutronEdge * 180 / Math.PI, 115)
-    t.is('the depth at Surface Bend 0, a flat ball', frameOf(m, { ...STAR, neutronBend: 0 }).composite.neutronDepth, 0)
-    t.within('the depth at Surface Bend 0.5', frameOf(m, { ...STAR, neutronBend: 0.5 }).composite.neutronDepth, 0.5 * surfaceDepth(1.4), 1e-12)
+    // One that sends no light takes matter too
+    const bare = frameOf(m, { ...STRAIGHT, ...steadStar(m, 1.4, { light: 0 }) })
+    t.within('the sphere of a star of Light 0', bare.step.captureRadius / bare.step.holeRadius, radius, 1e-12)
+    // One in the second hole's stead takes it at a surface of its own, its Radius in the main hole's shadow radii
+    const pair = { ...STRAIGHT, companionSize: 0.5, companionDistance: 8 }
+    const second = frameOf(m, { ...pair, starSystem: m.star_system.starSystemText([{ name: 'B', face: 'neutron', stead: 'second', radius: 0.8 }]) })
+    t.within('the sphere the second hole\'s stead takes matter at, in the main hole\'s shadow radii', second.step.companionCapture / second.step.holeRadius, 0.8, 1e-9)
+    t.above('over what the hole there takes it at', second.step.companionCapture / frameOf(m, pair).step.companionCapture, 1.2)
+    t.is('and the ring it has no more', [second.composite.companionRingBase, second.composite.companionRingFeed].join(), '0,0')
+    t.is('nor the main hole\'s, with a star there', [space.composite.ringBase, space.composite.ringFeed].join(), '0,0')
+    // The face: Surface Bend of the depth
+    const face = faceOf(space)
+    t.within('the depth the face is handed (u_neutronBend_depth)', face.neutronDepth, surfaceDepth(1.4), 1e-12)
+    t.is('the depth at Surface Bend 0, a flat ball', faceOf(frameOf(m, { ...STAR, neutronBend: 0 })).neutronDepth, 0)
+    t.within('the depth at Surface Bend 0.5', faceOf(frameOf(m, { ...STAR, neutronBend: 0.5 })).neutronDepth, 0.5 * surfaceDepth(1.4), 1e-12)
     // From the lens's camera, D = 1 / traceU r_s away, the rim's ray arrives at sine b sqrt(1 - r_s / D) / D, so the
     // rim stands at tan of that angle on the picture, as the shadow does at its own
     const camera = space.composite.traceU
     t.above('1 / the camera\'s distance the lens is handed, r_s', camera, 0)
     const rimSine = 1.4 * SHADOW_RADII * camera * Math.sqrt(1 - camera)
-    t.within('tan of the angle the camera sees the rim at (u_neutronCamera_rim)', space.composite.neutronRim, Math.tan(Math.asin(rimSine)), 1e-12)
-    t.within('the rim\'s impact parameter over the camera\'s distance (u_neutronCamera_reach)', space.composite.neutronReach, 1.4 * SHADOW_RADII * camera, 1e-12)
-    t.within('the rim on the picture over the shadow there', space.composite.neutronRadius / space.composite.horizon, Math.tan(Math.asin(rimSine)) / Math.tan(shadowAngle(camera)), 1e-12)
+    t.within('tan of the angle the camera sees the rim at (u_neutronCamera_rim)', face.neutronRim, Math.tan(Math.asin(rimSine)), 1e-12)
+    t.within('the rim\'s impact parameter over the camera\'s distance (u_neutronCamera_reach)', face.neutronReach, 1.4 * SHADOW_RADII * camera, 1e-12)
+    t.within('the rim on the picture over the shadow there', space.step.focal * face.neutronRim / space.composite.horizon, Math.tan(Math.asin(rimSine)) / Math.tan(shadowAngle(camera)), 1e-9)
     t.is('the mass the step is handed under a star, the whole', space.step.holeMass, 1)
   })
 
-  law('In a growing space a neutron star in the hole\'s stead is seen from the camera that moves with the growth, as the hole is (F41): at Expansion 3 advance hands the step the lighter hole\'s mass, the lens its growth, the face the camera as many of that hole\'s r_s off, its rim where comovingSeen carries the static sine of Star Surface\'s path, the camera\'s g D / s and that sine, and the surface\'s climb by the far clock with its (H R / c)^2; with no growth none of it', t => {
+  law('In a growing space a neutron star in the hole\'s stead is seen from the camera that moves with the growth, as the hole is (F41): at Expansion 3 advance hands the step the lighter hole\'s mass, the lens its growth, the face the camera as many of that hole\'s r_s off, its rim where comovingSeen carries the static sine of its path, the camera\'s g D / s and that sine, and the surface\'s climb by the far clock with its (H R / c)^2; with no growth none of it', t => {
     const { holeWell } = m.units
     const { comovingSeen } = m.lens_trace
-    const STAR = { ...STRAIGHT, neutronStar: 1, neutronSurface: 1.4, neutronHeat: 1e6 }
+    const STAR = { ...STRAIGHT, ...steadStar(m, 1.4), neutronHeat: 1e6 }
     const grown = frameOf(m, { ...STAR, expansion: 3 })
     const lighter = grown.step.holeMass
     const g = grown.step.lensGrowth
@@ -216,19 +226,19 @@ export default function bodies ({ law }, m) {
     const u = grown.composite.traceU
     const s = Math.sqrt(1 - u)
     const sine = 1.4 * SHADOW_RADII * u * s
-    t.within('the rim\'s impact parameter over the camera\'s distance, in that hole\'s r_s', grown.composite.neutronReach, 1.4 * SHADOW_RADII * u, 1e-12)
-    t.within('the static camera\'s sine of the rim\'s path (u_neutronCamera_sine)', grown.composite.neutronSine, sine, 1e-12)
+    t.within('the rim\'s impact parameter over the camera\'s distance, in that hole\'s r_s', faceOf(grown).neutronReach, 1.4 * SHADOW_RADII * u, 1e-12)
+    t.within('the static camera\'s sine of the rim\'s path (u_neutronCamera_sine)', faceOf(grown).neutronSine, sine, 1e-12)
     const seen = comovingSeen(sine, Math.sqrt(1 - sine * sine), u, g)
-    t.within('tan of the angle the comoving camera sees the rim at (u_neutronCamera_rim)', grown.composite.neutronRim, seen.sine / seen.cosine, 1e-12)
-    t.within('the camera\'s g D / s (u_neutronCamera_carry)', grown.composite.neutronCarry, g / (u * s), 1e-12)
+    t.within('tan of the angle the comoving camera sees the rim at (u_neutronCamera_rim)', faceOf(grown).neutronRim, seen.sine / seen.cosine, 1e-12)
+    t.within('the camera\'s g D / s (u_neutronCamera_carry)', faceOf(grown).neutronCarry, g / (u * s), 1e-12)
     const depth = surfaceDepth(1.4)
-    t.within('the surface\'s (H R / c)^2 (u_neutronBend_growth)', grown.composite.neutronGrowth, (g / depth) ** 2, 1e-12)
-    t.within('the pole\'s heat seen from the far clock, by the surface\'s well in the growth', grown.composite.neutronKelvin, 1e6 * Math.sqrt(holeWell(1 / depth, grown.step.holeLift)), 1e-6)
-    t.within('the sphere the step takes matter at, the surface Star Surface puts in that hole\'s r_s, in Size\'s shadow radii', grown.step.captureRadius / grown.step.holeRadius, lighter * starRadius(1.4), 1e-12)
+    t.within('the surface\'s (H R / c)^2 (u_neutronBend_growth)', faceOf(grown).neutronGrowth, (g / depth) ** 2, 1e-12)
+    t.within('the pole\'s heat seen from the far clock, by the surface\'s well in the growth', faceOf(grown).neutronKelvin, 1e6 * Math.sqrt(holeWell(1 / depth, grown.step.holeLift)), 1e-6)
+    t.within('the sphere the step takes matter at, the surface its Radius puts in that hole\'s r_s, in Size\'s shadow radii', grown.step.captureRadius / grown.step.holeRadius, lighter / (depth * SHADOW_RADII), 1e-12)
     const still = frameOf(m, STAR)
     t.is('with no growth: the step\'s mass, the whole', still.step.holeMass, 1)
-    t.is('with no growth: the camera\'s g D / s', still.composite.neutronCarry, 0)
-    t.is('with no growth: the surface\'s (H R / c)^2', still.composite.neutronGrowth, 0)
+    t.is('with no growth: the camera\'s g D / s', faceOf(still).neutronCarry, 0)
+    t.is('with no growth: the surface\'s (H R / c)^2', faceOf(still).neutronGrowth, 0)
   })
 
   // A neutron star's surface (star_surface.ts): its heat under its dipole, its light's climb, its limb and its
@@ -236,7 +246,7 @@ export default function bodies ({ law }, m) {
   const { GREY_LIMB, LEAN_CELLS, dipoleLean, equatorSpeed, inertiaShare, limbLight, poleScale, starFrame, starRedshift, surfaceHeat, surfaceLight } = m.star_surface
   const { blackBodyLight, lightLuma } = m.black_body
   // A star whose rim is seen sqrt(2) shadow radii out, its surface 3 r_s out
-  const DEEP = { ...STRAIGHT, neutronStar: 1, neutronSurface: Math.SQRT2 }
+  const DEEP = { ...STRAIGHT, ...steadStar(m, Math.SQRT2) }
   // The table of the untwisted dipole's lean at the surface of a star `depth` deep (fillSurfaceLean), which the
   // heat reads: (G / F)^2 at every point; flat space's, 1 everywhere, at no depth
   const dipoleLeans = depth => {
@@ -250,11 +260,11 @@ export default function bodies ({ law }, m) {
     t.within('1 + z at R = 3 r_s', starRedshift(1 / 3), 1.2247449, 1e-7)
     t.within('the depth of the surface seen sqrt(2) shadow radii out, r_s / R', surfaceDepth(Math.SQRT2), 1 / 3, 1e-9)
     const frame = frameOf(m, { ...DEEP, neutronHeat: 3000000 })
-    t.within('the pole\'s heat a far camera sees, kelvin (u_neutronHeat_kelvin)', frame.composite.neutronKelvin, 3000000 / 1.2247449, 1e-7)
+    t.within('the pole\'s heat a far camera sees, kelvin (u_neutronHeat_kelvin)', faceOf(frame).neutronKelvin, 3000000 / 1.2247449, 1e-7)
     t.within('what its light is multiplied by: 1 / the luminance of the pole\'s own black body (u_neutronHeat_scale)',
-      frame.composite.neutronScale * lightLuma(blackBodyLight(3000000, { source: '', r: 0, g: 0, b: 0 })), 1, 1e-12)
+      faceOf(frame).neutronScale * lightLuma(blackBodyLight(3000000, { source: '', r: 0, g: 0, b: 0 })), 1, 1e-12)
     // Surface Bend draws that share of the star's gravity on its light: none at 0
-    t.is('the heat handed at Surface Bend 0, kelvin', frameOf(m, { ...DEEP, neutronHeat: 3000000, neutronBend: 0 }).composite.neutronKelvin, 3000000)
+    t.is('the heat handed at Surface Bend 0, kelvin', faceOf(frameOf(m, { ...DEEP, neutronHeat: 3000000, neutronBend: 0 })).neutronKelvin, 3000000)
   })
 
   law('Greenstein and Hartke: the magnetic poles are Cap Contrast times as hot as the equator, and between them as the dipole\'s field stands in the star\'s gravity', t => {
@@ -289,11 +299,11 @@ export default function bodies ({ law }, m) {
       }
     }
     const frame = frameOf(m, { ...DEEP, neutronCaps: 2.5 })
-    t.within('the conduction ratio handed for Cap Contrast 2.5 (u_neutronHeat_chi)', frame.composite.neutronChi, 2.5 ** -4, 1e-12)
+    t.within('the conduction ratio handed for Cap Contrast 2.5 (u_neutronHeat_chi)', faceOf(frame).neutronChi, 2.5 ** -4, 1e-12)
     // Pairs of (G / F)^2 and its step to the next, 0 for the untwisted star
-    const handed = frame.composite.neutronLean.table
+    const handed = faceOf(frame).neutronLean.table
     const points = Array.from({ length: LEAN_CELLS }, (_, k) => handed[2 * k])
-    t.within('the least of the field\'s lean handed, squared (the merger table\'s last row)', Math.min(...points), lean * lean, 1e-9)
+    t.within('the least of the field\'s lean handed, squared (u_neutronLean)', Math.min(...points), lean * lean, 1e-9)
     t.within('the most of it', Math.max(...points), lean * lean, 1e-9)
     t.is('the most a cell of it steps', Math.max(...Array.from({ length: LEAN_CELLS }, (_, k) => Math.abs(handed[2 * k + 1]))), 0)
     // The hot spot sets the heat round the north pole: whole to half its size, gone past it
@@ -304,7 +314,7 @@ export default function bodies ({ law }, m) {
 
   law('The limb: at Limb Darkening 60%, nature\'s, the face sends (2 + 3 mu) / 5 of its middle\'s light, Eddington\'s grey atmosphere', t => {
     for (const mu of [0, 0.25, 0.5, 1]) t.within(`the light at mu = ${mu}`, limbLight(mu, GREY_LIMB), (2 + 3 * mu) / 5, 1e-12)
-    t.is('the darkening the composite is handed at the defaults (u_neutronFace_darkening)', frameOf(m, DEEP).composite.neutronDarkening, GREY_LIMB)
+    t.is('the darkening the face is handed at the defaults (u_neutronFace_darkening)', faceOf(frameOf(m, DEEP)).neutronDarkening, GREY_LIMB)
     // The light a place sends goes by that law alone where its heat is the same: a flat ball, the magnetic
     // axis toward the camera, the places on a ring round it, so the same angle from the pole
     const numbers = {
@@ -345,14 +355,15 @@ export default function bodies ({ law }, m) {
     // than the receding one
     t.within('the two limbs\' light, over the square of the shift', lightLuma(left) / lightLuma(right) / approaching ** 2, 1, 0.002)
     const frame = frameOf(m, { ...DEEP, blackHoleSpin: 0.5 })
-    t.within('the speed advance hands the composite at Black Hole Spin 0.5 (u_neutronFace_speed)', frame.composite.neutronSpeed, speed, 1e-9)
-    t.is('and with no spin', frameOf(m, DEEP).composite.neutronSpeed, 0)
+    t.within('the speed advance hands the face at Black Hole Spin 0.5 (u_neutronFace_speed)', faceOf(frame).neutronSpeed, speed, 1e-9)
+    t.is('and with no spin', faceOf(frameOf(m, DEEP)).neutronSpeed, 0)
   })
 
   law('A neutron star turns about its spin\'s axis, its magnetic pole Magnetic Tilt from it, and its face is nature\'s at the defaults', t => {
     // The camera at rest sees Spin Tilt 80 and Spin Axis 0 as an axis up, leaning 10 degrees toward it
     const frame = frameOf(m, { ...DEEP, ...AT_REST, spinTilt: 80, spinAxis: 0, neutronTilt: 30 }, { frames: 120 })
-    const { neutronSpin: spin, neutronMagnet: magnet } = frame.composite
+    // (the face's own axes run right, down and ahead)
+    const [spin, magnet] = [faceOf(frame).neutronSpin, faceOf(frame).neutronTurn.slice(3)].map(([x, y, z]) => [x, -y, -z])
     const tilt = 80 * Math.PI / 180
     t.within('the spin\'s axis handed, its part up', spin[1], Math.sin(tilt), 1e-9)
     t.within('its part toward the camera', spin[2], Math.cos(tilt), 1e-9)
@@ -367,7 +378,7 @@ export default function bodies ({ law }, m) {
     t.within('a quarter turn the right-handed way about the axis up takes the pole from the right toward the camera\'s far side', out[5], -Math.sin(0.5), 1e-12)
     starFrame(0, 1, 0, 1, 0, 0, 2 * Math.PI, 0.5, out)
     t.near('a whole turn brings it back', Math.hypot(out[3] - start[0], out[4] - start[1], out[5] - start[2]), 0, 1e-12)
-    const plain = frameOf(m, DEEP).composite
+    const plain = faceOf(frameOf(m, DEEP))
     t.is('the Doppler shift, nature\'s (u_neutronFace_doppler)', plain.neutronDoppler, 1)
     t.within('the light the pole\'s own black body is multiplied by at the default heat', plain.neutronScale, poleScale(1e6), 1e-12)
   })
@@ -484,35 +495,65 @@ export default function bodies ({ law }, m) {
     t.below('the widest gap at Radio Beams 1, the screen\'s numbers', widest, 0.01)
   })
 
+  law('A beam is seen as far as the nearest body or shadow in its ray\'s way, and no farther: past a body half way along it the light is what the ray gathers before it, and beside a shadow\'s edge that share of the rest', t => {
+    const text = m.neutron_shaders.beamsFragmentShaderSource
+    const shape = layBeamShape(1, 12, 1, 0.3, 1, createBeamShape())
+    // The ray passes 6 star radii from the star, across a beam that leans toward the camera, so that its two edges stand
+    // at different depths
+    const magnet = [Math.sin(0.9), 0, Math.cos(0.9)]
+    const D = 400
+    const uniforms = {
+      u_beam: [1, shape.lag, shape.height, 60], u_beamEdge: [shape.cos, shape.sin, shape.bend, shape.open], u_beamStar: [shape.well, D],
+      u_beamSight: [0.3, 0, 0, 0], u_particleBeam: [4]
+    }
+    const run = readGlsl(cutFunction(text, 'beamLight').text, { uniforms })
+    // Depths are counted from the camera in star radii, the star's middle D off
+    const lit = (ends, holes = 1e9, shade = 1) => run({ ends, holes, shade, D, sine: 6 / D, cosine: Math.sqrt(1 - (6 / D) ** 2), mx: magnet[0], mz: magnet[2] },
+      'beamEnds = ends; beamHoles = vec2(holes, 1.0e9); beamShades = vec2(shade, 1.0); beamDeep = vec3(D, 0.0, -1.0); float light = beamLight(vec2(1.0, 0.0), sine, cosine, 0.0, vec3(0.0, 1.0, 0.0), vec3(mx, 0.0, mz));', ['light'])[0]
+    const whole = lit(1e9)
+    t.above('the light of the whole ray', whole, 0)
+    // The beam crosses the ray 6 / tan(0.9) before the star's middle
+    const crosses = D - 6 / Math.tan(0.9)
+    t.near('with a body before it', lit(crosses - 3) / whole, 0, 1e-12)
+    t.within('with one behind it', lit(crosses + 3), whole, 1e-9)
+    t.above('with one half way through, the share of it', lit(crosses) / whole, 0.1)
+    t.below('and no more than', lit(crosses) / whole, 0.9)
+    t.within('behind a hole whose shadow takes half the pixel', lit(1e9, crosses - 3, 0.5), 0.5 * whole, 1e-6)
+    t.near('and all of it', lit(1e9, crosses - 3, 0) / whole, 0, 1e-12)
+    t.within('before that hole', lit(1e9, crosses + 3, 0), whole, 1e-6)
+  })
+
   law('Radio Beams 1 draws a beam seen from the side as bright as its colour ten star radii out, whatever its width', t => {
     for (const [period, height] of [[0.0334, 1], [1, 1], [1, 5]]) {
       // The axis across the picture, the camera far off, no gravity on the light and no end to the dust
-      const { composite } = frameOf(m, { ...DEEP, ...AT_REST, blackHoleSize: 0.5, spinTilt: 90, spinAxis: 0, neutronTilt: 90, neutronTurn: 0, neutronBend: 0, neutronBeam: 1, neutronPeriod: period, neutronField: 12, neutronBeamHeight: height, neutronBeamReach: 1100 })
-      const theta = Math.asin(10 / composite.beamCamera)
-      const light = beamLight(1, 0, Math.sin(theta), Math.cos(theta), composite.beamCamera, 0, composite.beamReach, 4, 0, composite.neutronSpin, composite.neutronMagnet, composite.beamShape)
-      t.within(`its middle's light at ${period} s and Emission Height ${height}`, light * composite.beamLight, 1, 0.06)
+      const frame = frameOf(m, { ...DEEP, ...AT_REST, blackHoleSize: 0.5, spinTilt: 90, spinAxis: 0, neutronTilt: 90, neutronTurn: 0, neutronBend: 0, neutronBeam: 1, neutronPeriod: period, neutronField: 12, neutronBeamHeight: height, neutronBeamReach: 1100 })
+      const beams = beamsOf(frame)
+      const [spin, magnet] = [faceOf(frame).neutronSpin, faceOf(frame).neutronTurn.slice(3)].map(([x, y, z]) => [x, -y, -z])
+      const theta = Math.asin(10 / beams.beamCamera)
+      const light = beamLight(1, 0, Math.sin(theta), Math.cos(theta), beams.beamCamera, 0, beams.beamReach, 4, 0, spin, magnet, beams.beamShape)
+      t.within(`its middle's light at ${period} s and Emission Height ${height}`, light * beams.beamLight, 1, 0.06)
     }
-    t.is('and at 0 none is drawn', frameOf(m, { ...DEEP, neutronBeam: 0 }).composite.beamLight, 0)
-    t.is('nor with no star', frameOf(m, { ...STRAIGHT, neutronBeam: 1 }).composite.beamLight, 0)
+    t.is('and at 0 none is drawn', frameOf(m, { ...DEEP, neutronBeam: 0 }).system.beaming, 0)
+    t.is('nor with no star', frameOf(m, { ...STRAIGHT, neutronBeam: 1 }).system.beaming, 0)
   })
 
-  law('A star off the middle of the picture is seen along its own line: its pole stands on the picture where a perspective camera draws it', t => {
-    const { holeFrame, seenAtHole } = m.camera_pose
+  law('A star off the middle of the picture is seen along its own line: its pole stands across that line and up it where a step along the pole moves the direction the camera sees it in', t => {
+    const { onLine } = m.pulsar_beam
     for (const [x, y] of [[0.5, 0.5], [0.2, 0.3], [0.9, 0.95]]) {
-      const { composite, step } = frameOf(m, { ...DEEP, ...AT_REST, cameraYaw: 25, cameraPitch: -20, blackHoleX: x, blackHoleY: y, spinTilt: 60, spinAxis: 20, neutronTilt: 40 })
-      const ahead = [composite.holeX - step.vanishX, composite.holeY - step.vanishY, step.focal]
-      const looks = new Float64Array(9)
-      holeFrame(...ahead, looks)
+      const { system } = frameOf(m, { ...DEEP, ...AT_REST, cameraYaw: 25, cameraPitch: -20, blackHoleX: x, blackHoleY: y, spinTilt: 60, spinAxis: 20, neutronTilt: 40 })
+      const image = system.images[0]
+      const place = Array.from(image.place[0].slice(0, 3))
+      const pole = Array.from(image.neutron[0].neutronTurn.slice(3))
       const seen = new Float64Array(3)
-      seenAtHole(looks, composite.neutronMagnet, seen)
-      // A point a thousandth of the way up the pole from the star's middle, through the camera, on the plane square to
-      // the star's direction
-      const [right, up, toward] = composite.neutronMagnet
-      const at = [ahead[0] + right, ahead[1] - up, ahead[2] - toward]
-      const dot = row => at[0] * looks[row] + at[1] * looks[row + 1] + at[2] * looks[row + 2]
-      const length = Math.hypot(...ahead)
-      t.near(`the pole across the picture, the star at ${x}, ${y}`, seen[0], dot(3) / dot(0) * length, 0.002)
-      t.near('and up it', seen[1], -dot(6) / dot(0) * length, 0.002)
+      onLine(place, pole, 0, seen)
+      const away = Math.hypot(...place)
+      const step = 1e-3 * away
+      const moved = place.map((value, c) => value + step * pole[c])
+      const far = Math.hypot(...moved)
+      const across = new Float64Array(3)
+      onLine(place, moved.map((value, c) => (value / far - place[c] / away) * 1e3), 0, across)
+      t.near(`the pole across the line, the star at ${x}, ${y}`, across[0], seen[0], 0.002)
+      t.near('and up it', across[1], seen[1], 0.002)
       t.within('its length kept', Math.hypot(...seen), 1, 1e-12)
     }
   })
@@ -522,7 +563,7 @@ export default function bodies ({ law }, m) {
     const { planFilm, applyTracks, filmSpeed } = m.film
     // A star spun up on its way, its axis leaning toward a camera that circles it, the film slowed for a while
     const { film, marks } = writeFilm(`
-      film({ size: 'vertical', fps: 30, warmup: 1, settings: { fieldEnabled: false, neutronStar: 1, neutronSurface: 1.6, neutronBeam: 1, neutronPeriod: 0.2, neutronField: 12, neutronTilt: 42,
+      film({ size: 'vertical', fps: 30, warmup: 1, settings: { fieldEnabled: false, starSystem: [{ name: 'Star', face: 'neutron', stead: 'main', radius: 1.35 }], neutronBeam: 1, neutronPeriod: 0.2, neutronField: 12, neutronTilt: 42,
         neutronTurn: 0.4, neutronPhase: 60, spinTilt: 50, spinAxis: 15, cameraYaw: 10, cameraPitch: -8, cameraRoll: 25, cameraLookYaw: 6, cameraLookPitch: -4, blackHoleX: 0.35, blackHoleY: 0.6, blackHoleSize: 5, cameraSpin: 3 } })
       meanwhile(() => { wait(1); to({ neutronTurn: 1.5 }, 2) })
       meanwhile(() => { to({ cameraYaw: 40 }, 4) })
@@ -560,7 +601,7 @@ export default function bodies ({ law }, m) {
     passes.forEach((second, i) => t.near(`pass ${i + 1}, seconds`, second, peaks[i], 1 / plan.fps))
     // A camera rolled about its line to the star turns the picture round it, an observer's place with it
     const place = roll => Object.keys(writeFilm(`
-      film({ size: 'vertical', fps: 30, warmup: 0, settings: { neutronStar: 1, neutronSurface: 1.6, neutronBeam: 1, neutronTilt: 38, spinTilt: 75, blackHoleX: 0.5, blackHoleY: 0.5, blackHoleSize: 3, cameraFloat: 0, cameraRoll: ${roll} } })
+      film({ size: 'vertical', fps: 30, warmup: 0, settings: { starSystem: [{ name: 'Star', face: 'neutron', stead: 'main', radius: 1.35 }], neutronBeam: 1, neutronTilt: 38, spinTilt: 75, blackHoleX: 0.5, blackHoleY: 0.5, blackHoleSize: 3, cameraFloat: 0, cameraRoll: ${roll} } })
       mark(pulsar({ round: 20, away: 12 }).place(0).join(':'))
       wait(1)
     `).marks)[0].split(':').map(Number)

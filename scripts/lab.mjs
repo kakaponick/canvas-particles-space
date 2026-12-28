@@ -513,10 +513,17 @@ const PAIR = { companionSize: 0.4, companionDistance: 2.5, fieldOrbitRadius: 8 }
 const PAIRED = [{ ...COMPANION, closest: 18 }, { ...LIGHT_BODY, closest: 9 }]
 const SYSTEM_SCENES = [
   { name: 'a lone hole, the bodies weightless', bodies: [COMPANION, LIGHT_BODY].map(body => ({ ...body, mass: body.mass * 1e-9 })), weightless: true },
-  { name: 'a lone hole, a companion of half its mass and a planet of a fiftieth', bodies: [COMPANION, LIGHT_BODY] },
+  { name: 'a lone hole, a neutron star of half its mass and a planet of a fiftieth', bodies: [{ ...COMPANION, face: 'neutron' }, LIGHT_BODY] },
   { name: 'a pair, the bodies weightless', bodies: PAIRED.map(body => ({ ...body, mass: body.mass * 1e-9 })), settings: PAIR, nearest: 14, weightless: true },
   { name: 'a pair, the two farther out', bodies: PAIRED, settings: PAIR, nearest: 14 },
   { name: 'no hole, a star and a companion of half its mass', bodies: [{ name: 'Star', mass: 1, radius: 4 }, COMPANION], settings: { blackHoleSize: 0 }, nearest: 30 },
+  // Near enough for much matter to reach it, which is judged by its surface alone: matter that passes so near a heavy body is
+  // thrown about, and a hair of the step's grows to a hundredth of its way
+  { name: 'a neutron star close beside a hole', bodies: [{ ...COMPANION, face: 'neutron', closest: 7, radius: 1.5 }, LIGHT_BODY], settings: { numParticles: 20000 }, surface: true },
+  {
+    name: 'two neutron stars in the stead of a pair\'s holes', settings: { ...PAIR, numParticles: 20000, fieldOrbitRadius: 4 }, nearest: 14,
+    bodies: [...PAIRED, { name: 'First', face: 'neutron', stead: 'main', mass: 0, radius: 1.14 }, { name: 'Second', face: 'neutron', stead: 'second', mass: 0, radius: 0.8 }]
+  },
   { name: 'matter past every reach', bodies: [COMPANION, LIGHT_BODY], settings: { gravityReach: 0.5, fieldOrbit: 0 }, rests: true }
 ]
 // How far off the module the card may have matter, as a share of its distance (the step's own pieces leave it so far with
@@ -524,6 +531,8 @@ const SYSTEM_SCENES = [
 const SYSTEM_GAP = 2e-3
 const SYSTEM_SHARE = 0.1
 const SYSTEM_REST = 5e-3
+// How far inside a neutron star's surface matter may stand, a share of its radius: a piece of its last step
+const SYSTEM_INSIDE = 0.02
 
 // What --cost times: the flight and matter in orbit, few particles and the most
 const COST_SCENES = [
@@ -556,14 +565,19 @@ function tellSystem (scenes) {
     }
     console.log(`  the module's own centre beside the scene's: ${short(scene.sync)} r_s`)
     if (scene.sync > 1e-4) wrong.push(`the module flew another system in ${scene.name}`)
-    let compared = 0
-    for (const kind of ['orbit', 'flight']) {
+    let compared = scene.surface ? 1 : 0
+    for (const kind of scene.surface ? [] : ['orbit', 'flight']) {
       const { count, gap, worst, moved, movedMost, reach } = scene[kind]
       if (count === 0) continue
       compared += count
       console.log(`  ${kind}, ${count} particles within ${short(reach)} r_s: the card off the module by ${gap.toExponential(1)} of their distance (${worst.toExponential(1)} at the most); the bodies moved them by ${moved.toExponential(1)} (${movedMost.toExponential(1)})`)
       if (gap > SYSTEM_GAP) wrong.push(`the card has ${kind} matter ${gap.toExponential(1)} of its distance off in ${scene.name}`)
       if (!scene.weightless && gap > SYSTEM_SHARE * moved) wrong.push(`the card parts ${kind} matter by ${percent(gap / moved)} of what the bodies move it in ${scene.name}`)
+    }
+    for (const { name, surface, nearest, near } of scene.surfaces) {
+      console.log(`  ${name}, its surface ${short(surface)} r_s out: ${near} particles within twice that, the nearest ${short(nearest)} of it from its middle`)
+      if (nearest < 1 - SYSTEM_INSIDE) wrong.push(`matter stands ${percent(1 - nearest)} inside the surface of ${name} in ${scene.name}`)
+      if (!(near > 0) && scene.surface) wrong.push(`no matter came near ${name} in ${scene.name}`)
     }
     if (compared === 0) wrong.push(`no matter was near the centre in ${scene.name}`)
   }

@@ -2,7 +2,7 @@
 // taken away, renamed, sent round another, a field of it moved. Every list it gives reads back as one: names stay each a
 // body's own, no body goes round itself, a passage's phase lies where the passage reaches. The numbers a new body comes
 // with are chosen here, by where an orbit lasts.
-import { NAME_MOST, SYSTEM_FIELDS, SYSTEM_KEYS, SYSTEM_MOST, farthestPhase, type SystemBody, type SystemKey } from '../lib/star_system'
+import { NAME_MOST, SYSTEM_FIELDS, SYSTEM_KEYS, SYSTEM_MOST, farthestPhase, type SystemBody, type SystemKey, type SystemStead } from '../lib/star_system'
 
 type Bodies = readonly SystemBody[]
 
@@ -30,19 +30,25 @@ function fit (key: SystemKey, value: number) {
 export function above (bodies: Bodies, index: number, held: boolean) {
   if (!held && index === 0) return -1
   const { round } = bodies[index]
-  return round === '' ? (held ? -1 : 0) : bodies.findIndex(body => body.name === round)
+  const up = round === '' ? -1 : bodies.findIndex(body => body.name === round)
+  // What goes round one in a hole's stead goes round the center
+  if (up < 0 || inStead(bodies, up, held)) return held ? -1 : 0
+  return up
 }
 
+/** Whether a body stands in the stead of a hole, which has to be there for it: with none it goes on its orbit */
+export const inStead = (bodies: Bodies, index: number, held: boolean) => held && bodies[index].stead !== 'orbit'
+
 export function kindOf (bodies: Bodies, index: number, held: boolean): BodyKind {
-  if (bodies[index].heat > 0) return 'star'
+  if (bodies[index].heat > 0 || bodies[index].face === 'neutron') return 'star'
   const up = above(bodies, index, held)
   return up >= 0 && bodies[up].heat === 0 ? 'moon' : 'planet'
 }
 
 const roundOf = (bodies: Bodies, up: number, held: boolean) =>
-  bodies.map((_, index) => index).filter(index => above(bodies, index, held) === up && (held || index !== 0))
+  bodies.map((_, index) => index).filter(index => above(bodies, index, held) === up && (held || index !== 0) && !inStead(bodies, index, held))
 
-/** The bodies as they stand under what they go round, each with how deep: those of one body from the nearest out, what only passes last */
+/** The bodies as they stand under what they go round, each with how deep: those in a hole's stead first, then those of one body from the nearest out, what only passes last */
 export function treeOf (bodies: Bodies, held: boolean) {
   const rows: { index: number, depth: number }[] = []
   const passes = (index: number) => Number(bodies[index].eccentricity >= 1)
@@ -55,7 +61,10 @@ export function treeOf (bodies: Bodies, held: boolean) {
   if (!held && bodies.length > 0) {
     rows.push({ index: 0, depth: 0 })
     lay(0, 1)
-  } else lay(-1, 1)
+  } else {
+    for (const stead of ['main', 'second']) bodies.forEach((body, index) => { if (body.stead === stead && held) rows.push({ index, depth: 0 }) })
+    lay(-1, 1)
+  }
   return rows
 }
 
@@ -134,7 +143,7 @@ function leastRatio (inner: number, outer: number, middle: number) {
 export function pulledBy (bodies: Bodies, index: number, centre: Centre): number | null {
   const { hole: held, mass, clear } = centre
   const body = bodies[index]
-  if (body.eccentricity >= 1 || (!held && index === 0)) return null
+  if (body.eccentricity >= 1 || (!held && index === 0) || inStead(bodies, index, held)) return null
   const up = above(bodies, index, held)
   if (up < 0 && SLACK * body.closest < clear) return up
   if (farthest(body) > SLACK * holdsTo(bodies, up, centre)) return above(bodies, up, held)
@@ -206,7 +215,7 @@ export function homeOf (bodies: Bodies, kind: BodyKind, opened: number, held: bo
     return own === 'planet' ? opened : own === 'moon' ? above(bodies, opened, held) : null
   }
   // Up from the opened body to the first star
-  for (let up = opened; up >= 0; up = above(bodies, up, held)) if (bodies[up].heat > 0) return up
+  for (let up = opened; up >= 0; up = above(bodies, up, held)) if (kindOf(bodies, up, held) === 'star') return inStead(bodies, up, held) ? centre : up
   return centre
 }
 
@@ -249,12 +258,14 @@ export function duplicate (bodies: Bodies, index: number, centre: Centre): Added
   const up = middle ? 0 : above(bodies, index, held)
   const copy: SystemBody = {
     ...body,
+    // One stands in a hole's place: its copy goes round the center, as heavy as an orbit beside it lasts
+    ...(inStead(bodies, index, held) ? { stead: 'orbit', mass: Math.max(body.mass, 0.3), closest: 7, tilt: FIRST_TILT } : {}),
     name: freeName(bodies, body.name),
     round: up < 0 ? '' : bodies[up].name,
     phase: body.eccentricity < 1 ? angle(body.phase + APART_DEGREES) : body.phase
   }
   copy.closest = copy.eccentricity < 1
-    ? freeOrbit(bodies, up, copy, middle ? (FIRST + 1) * body.radius : body.closest, centre)
+    ? freeOrbit(bodies, up, copy, middle ? (FIRST + 1) * body.radius : copy.closest, centre)
     : rounded(NEXT * body.closest)
   return { bodies: [...bodies.slice(0, index + 1), copy, ...bodies.slice(index + 1)], index: index + 1 }
 }
@@ -290,6 +301,10 @@ export function setField (bodies: Bodies, index: number, key: SystemKey, value: 
     return Math.abs(next.phase) > widest ? { ...next, phase: Math.sign(next.phase) * widest } : next
   })
 }
+
+/** A list with a body in a hole's stead, or back on its orbit; one stands there at a time, so the one it finds there goes to its own */
+export const toStead = (bodies: Bodies, index: number, stead: SystemStead): SystemBody[] =>
+  bodies.map((body, place) => place === index ? { ...body, stead } : stead !== 'orbit' && body.stead === stead ? { ...body, stead: 'orbit' } : body)
 
 /** A list with a body first in it, which stands at the centre where no hole does */
 export const toCentre = (bodies: Bodies, index: number): SystemBody[] => [bodies[index], ...bodies.filter((_, place) => place !== index)]

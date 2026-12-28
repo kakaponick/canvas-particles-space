@@ -53,8 +53,8 @@ A new texture takes its unit as a row of `TEXTURE_UNITS` (`texture_units.ts`), t
 written, a unit no other texture takes, bound once when it is made, so no frame binds one: a texture made anew
 is bound as it is made (the bloom's, when the view's size changes), and a pass that reads one level of a texture
 and draws another sets its base and top level. Of the 32 a context is sure of, none is free; the next
-texture a program reads gets its unit where two tables of one format no pass draws into become one texture (a
-neutron star's lean and the ring's energy, the last row of the merger's table; the Sheet Marks' table, rows below the
+texture a program reads gets its unit where two tables of one format no pass draws into become one texture (the
+ring's energy, the last row of the merger's table; the Sheet Marks' table, rows below the
 pair's clock's).
 A unit holds a texture of each target at once, so a cube map or an array takes the number of a flat texture that
 no program reading it reads too (`CUBE_UNITS`, `ARRAY_UNITS`, `VOLUME_UNITS`). A texture no

@@ -80,7 +80,7 @@ A galaxy on the sheet sits in a shallow dish, since the sheet's dent is a black 
 the hole small (size 3) and its well widened as many times (Well Width), depth 1.2 of the old radii; the core
 a soft oval in the disc's plane wider and taller than the shadow; seen from 76 degrees, so a mass under the
 sheet hangs clear below the disc; the disc's count swept at the framing (2 500). A dish with no throat is a
-star's or a planet's surface (`neutronSurface` alone, or `planet` with `planetSurface`). The third picture of
+star's or a planet's surface (a body of `light` 0 in the hole's `stead`, knobs/star-system.md, or `planet` with `planetSurface`). The third picture of
 `films/fourth_dimension_pop/clips/10_more.js`.
 
 A small black hole beside words, quiet: the field at `baseSpeed` 0 lights only as noise round a small hole.

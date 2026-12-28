@@ -1,5 +1,7 @@
 // A film's track and its value at a second. Apart from the planner (film.ts), which is large, so the page's opening
 // (opening.ts) moves its tracks from the first script without it.
+import { betweenSystems } from './star_system'
+
 export const EASES = ['ease', 'linear', 'in', 'out', 'hold'] as const
 export type Ease = typeof EASES[number]
 
@@ -71,21 +73,39 @@ export function trackRate (track: FilmTrack, time: number) {
   return Math.abs(ahead) < Math.abs(behind) ? ahead : behind
 }
 
+/** The text a track of words holds at a second: the one last switched to, or for a list of bodies the list on its way to the next (betweenSystems). */
+export function trackText (track: FilmTrack, time: number): string {
+  const words = track.words ?? []
+  const now = words[trackValue(track, time)] ?? ''
+  if (track.key !== 'starSystem' || now === '') return now
+  const { times, values, eases, every } = track
+  const last = times.length - 1
+  if (every !== undefined && time > times[last]) time = times[last] - every + (time - times[last]) % every
+  if (time <= times[0] || time >= times[last]) return now
+  const next = keyAfter(times, time)
+  if (eases[next] === 'hold' || values[next] === values[next - 1]) return now
+  return betweenSystems(now, words[values[next]], easeShare((time - times[next - 1]) / Math.max(times[next] - times[next - 1], 1e-9), eases[next])) ?? now
+}
+
+// The first key at or after a time between the first and the last: films of an hour carry tracks of hundreds of thousands of keys
+function keyAfter (times: readonly number[], time: number) {
+  let low = 1
+  let high = times.length - 1
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (times[middle] < time) low = middle + 1
+    else high = middle
+  }
+  return low
+}
+
 export function trackValue (track: FilmTrack, time: number) {
   const { times, values, eases, every } = track
   const last = times.length - 1
   if (every !== undefined && time > times[last]) time = times[last] - every + (time - times[last]) % every
   if (time <= times[0]) return values[0]
   if (time >= times[last]) return values[last]
-  // The first key at or after the time: films of an hour carry tracks of hundreds of thousands of keys
-  let low = 1
-  let high = last
-  while (low < high) {
-    const middle = (low + high) >> 1
-    if (times[middle] < time) low = middle + 1
-    else high = middle
-  }
-  const next = low
+  const next = keyAfter(times, time)
   if (track.toggle) return time < times[next] ? values[next - 1] : values[next]
   const span = times[next] - times[next - 1]
   const along = span > 0 ? (time - times[next - 1]) / span : 1

@@ -104,20 +104,24 @@ export interface SimulationSettingSpec {
   real?: number | 'none'
   // The settings this one needs to act: while any entry of the list fails, changing it changes nothing. An
   // entry is a key that must be on (true, a number other than 0, text that is not empty), '!key' for one
-  // that must be off, 'key<1' for a number that must stand below that, or 'a|b' for either (readGate)
+  // that must be off, 'key<1' for a number that must stand below that, 'starSystem=neutron' for a list of bodies one of which has
+  // that face, or 'a|b' for either (readGate)
   gate?: readonly string[]
 }
 
-// One key of a gate's entry and what opens it: on, or off, or a number under `below`
+// One key of a gate's entry and what opens it: on, or off, or a number under `below`, or a list of bodies with a `face`
 export interface GatePart {
   key: string
   on: boolean
   below?: number
+  face?: string
 }
 
 // A gate's entry as the keys either of which opens it
 export function readGate (entry: string): GatePart[] {
   return entry.split('|').map(name => {
+    const [list, face] = name.split('=')
+    if (face !== undefined) return { key: list, on: true, face }
     const [key, below] = name.split('<')
     if (below !== undefined) return { key, on: true, below: Number(below) }
     return key.startsWith('!') ? { key: key.slice(1), on: false } : { key, on: true }
@@ -715,8 +719,8 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, none; 0.998, nature's: as far as infalling matter spins a hole up (Thorne)
     blackHoleSpin: spoken(spec('Spin', 0, 0.998, 0.002, plain(3), 'How fast the hole turns; 0 = not at all', { default: 0, gate: ['blackHoleSize'] }), 'Black Hole Spin'),
     // Ends: 0° and 180°, its own range: the axis at the camera and turned over
-    spinTilt: spec('Spin Tilt', 0, 180, 1, deg(0), '0° = axis at you · 90° = seen side-on', { default: 80, gate: ['blackHoleSpin|gridHorizon|neutronStar|donor|spinAxisLine'] }),
-    spinAxis: spec('Spin Axis', -180, 180, 1, deg(0), 'Axis direction on screen; 0° = up', { default: 0, gate: ['blackHoleSpin|gridHorizon|neutronStar|donor|spinAxisLine'] }),
+    spinTilt: spec('Spin Tilt', 0, 180, 1, deg(0), '0° = axis at you · 90° = seen side-on', { default: 80, gate: ['blackHoleSpin|gridHorizon|starSystem=neutron|donor|spinAxisLine'] }),
+    spinAxis: spec('Spin Axis', -180, 180, 1, deg(0), 'Axis direction on screen; 0° = up', { default: 0, gate: ['blackHoleSpin|gridHorizon|starSystem=neutron|donor|spinAxisLine'] }),
     // Ends: 0, none: space is not carried round; 5.2, the frame rate: at the fastest spin (0.998) space round the
     // default hole turns half a turn in a 60 Hz frame at 0.539 r_s, the nearest a horizon takes (leastCapture
     // and noReturn in units.ts), where Kerr's omega is 0.924 radians for each r_s / c, past which what it
@@ -783,60 +787,55 @@ export const SIMULATION_SETTING_SPECS = {
     threeDFrontWaves: spoken(spec('Front Waves', 0, 1, 0.01, share(0), 'Matter front moves what is in front too', { default: 0, real: 1, gate: ['blast'] }), 'Front Layer Waves')
   }),
   ...within('neutron-star', {
-    // Ends: 0, none; 2, where the picture stops: its face burns white (to 4: under a fifth of the change below)
-    neutronStar: spoken(spec('Neutron Star', 0, 2, 0.01, share(0), 'Star in place of the hole; 0 = none', { default: 0, gate: ['blackHoleSize'] }), 'Neutron Star'),
     // Ends: 1 000 K and 10^7 K, nature's: a star cooled for the universe's age and past a newborn one; above
     // 10^5 K the colour is one blue white, which Neutron Star brightens
-    neutronHeat: curved(spoken(spec('Pole Heat', 1000, 10000000, 1000, kelvin(0), 'Heat at its magnetic poles', { default: 1000000, gate: ['neutronStar'] }), 'Neutron Star Pole Heat'), 3),
+    neutronHeat: curved(spoken(spec('Pole Heat', 1000, 10000000, 1000, kelvin(0), 'Heat at its magnetic poles', { default: 1000000, gate: ['starSystem=neutron'] }), 'Neutron Star Pole Heat'), 3),
     // Ends: 1, its own range: poles no hotter than the equator; 10, where the picture stops (to 19 moves
     // nothing)
-    neutronCaps: spoken(spec('Cap Contrast', 1, 10, 0.05, times(2), 'Poles over equator in heat; 1 = even', { default: 2, gate: ['neutronStar'] }), 'Neutron Star Cap Contrast'),
+    neutronCaps: spoken(spec('Cap Contrast', 1, 10, 0.05, times(2), 'Poles over equator in heat; 1 = even', { default: 2, gate: ['starSystem=neutron'] }), 'Neutron Star Cap Contrast'),
     // Ends: 0° and 180°, its own range: the magnetic axis on the spin's and turned over
-    neutronTilt: spoken(spec('Magnetic Tilt', 0, 180, 1, deg(0), 'Magnetic axis from the spin axis', { default: 30, gate: ['neutronStar'] }), 'Neutron Star Magnetic Tilt'),
+    neutronTilt: spoken(spec('Magnetic Tilt', 0, 180, 1, deg(0), 'Magnetic axis from the spin axis', { default: 30, gate: ['starSystem=neutron'] }), 'Neutron Star Magnetic Tilt'),
     // Ends: 0, none; 3·10^7 K, nature's, an accreting pulsar's hot spot, where the picture has long stopped:
     // above 10^5 K the spot is one blue white
-    neutronSpot: curved(spoken(spec('Hot Spot', 0, 30000000, 10000, kelvin(0), 'Heat of a spot at its north pole; 0 = none', { default: 0, gate: ['neutronStar'] }), 'Neutron Star Hot Spot'), 3),
+    neutronSpot: curved(spoken(spec('Hot Spot', 0, 30000000, 10000, kelvin(0), 'Heat of a spot at its north pole; 0 = none', { default: 0, gate: ['starSystem=neutron'] }), 'Neutron Star Hot Spot'), 3),
     // Ends: 0.2°, past nature's least, the polar cap of the slowest pulsars (sqrt(R Ω / c) at 12 s, 0.26°);
     // 90°, its own range: a hemisphere
-    neutronSpotSize: spoken(spec('Spot Size', 0.2, 90, 0.1, deg(1), 'The hot spot\'s radius round the pole', { default: 12, gate: ['neutronStar', 'neutronSpot'] }), 'Neutron Star Spot Size'),
+    neutronSpotSize: spoken(spec('Spot Size', 0.2, 90, 0.1, deg(1), 'The hot spot\'s radius round the pole', { default: 12, gate: ['starSystem=neutron', 'neutronSpot'] }), 'Neutron Star Spot Size'),
     // Ends: 10^8 G and 10^16 G, nature's: a millisecond pulsar's field and past the strongest magnetar's
     // (10^15)
-    neutronField: said(spoken(spec('Dipole Field', 8, 16, 0.1, gauss, 'Field at its magnetic poles', { default: 14, gate: ['neutronStar', 'neutronLoopLight|neutronBeam', 'neutronTwist|neutronBeam'] }), 'Neutron Star Dipole Field'), gaussSaid),
-    // Its top is nature's: the largest twist a static field of any star Star Surface makes holds, the
-    // shallowest's, 1.127 rad at Star Surface 6 (magnetosphere.ts); past a star's own largest no static field
+    neutronField: said(spoken(spec('Dipole Field', 8, 16, 0.1, gauss, 'Field at its magnetic poles', { default: 14, gate: ['starSystem=neutron', 'neutronLoopLight|neutronBeam', 'neutronTwist|neutronBeam'] }), 'Neutron Star Dipole Field'), gaussSaid),
+    // Its top is nature's: the largest twist a static field of any star holds, the
+    // shallowest's, 1.127 rad at a radius of 15 Schwarzschild radii (magnetosphere.ts); past a star's own largest no static field
     // exists, its magnetosphere opens, and the field is drawn at that largest
     // Ends: 0, none: an untwisted field; 1.13, nature's, as the comment above says
-    neutronTwist: spoken(spec('Field Twist', 0, 1.13, 0.01, rad(2), 'Twist of its most twisted loop; 0 = none', { default: 0, real: 0, gate: ['neutronStar'] }), 'Neutron Star Field Twist'),
+    neutronTwist: spoken(spec('Field Twist', 0, 1.13, 0.01, rad(2), 'Twist of its most twisted loop; 0 = none', { default: 0, real: 0, gate: ['starSystem=neutron'] }), 'Neutron Star Field Twist'),
     // Ends: 0, none; 3, where the picture stops: the loops burn white (to 6: under a level)
-    neutronLoopLight: spoken(spec('Loop Light', 0, 3, 0.01, times(2), 'Twisted loops\' faint light; 0 = none', { default: 0, real: 'none', gate: ['neutronStar', 'neutronTwist'] }), 'Neutron Star Loop Light'),
+    neutronLoopLight: spoken(spec('Loop Light', 0, 3, 0.01, times(2), 'Twisted loops\' faint light; 0 = none', { default: 0, real: 'none', gate: ['starSystem=neutron', 'neutronTwist'] }), 'Neutron Star Loop Light'),
     // Ends: 2 px, where the picture stops (to 0.5 moves nothing); 4 000 px, where the picture stops: a bell
     // wider than a 4K frame's long side (3 840 px) lights it evenly
-    neutronLoopWidth: curved(spoken(spec('Loop Width', 2, 4000, 0.5, px(1), 'Width of the loops\' light', { default: 16, gate: ['neutronStar', 'neutronTwist', 'neutronLoopLight'] }), 'Neutron Star Loop Width'), 3),
+    neutronLoopWidth: curved(spoken(spec('Loop Width', 2, 4000, 0.5, px(1), 'Width of the loops\' light', { default: 16, gate: ['starSystem=neutron', 'neutronTwist', 'neutronLoopLight'] }), 'Neutron Star Loop Width'), 3),
     // Ends: ±30, the frame rate: half a turn in a 60 Hz frame (a pulsar's hundreds of turns no frame shows)
-    neutronTurn: curved(spoken(spec('Star Turn', -HALF_TURN_A_FRAME, HALF_TURN_A_FRAME, 0.01, perSecond(2), 'Turns a second about its axis; sign: way', { default: 0.2, gate: ['neutronStar'] }), 'Neutron Star Turn'), 3),
+    neutronTurn: curved(spoken(spec('Star Turn', -HALF_TURN_A_FRAME, HALF_TURN_A_FRAME, 0.01, perSecond(2), 'Turns a second about its axis; sign: way', { default: 0.2, gate: ['starSystem=neutron'] }), 'Neutron Star Turn'), 3),
     // Ends: ±180°, its own range: a whole turn round
-    neutronPhase: spoken(spec('Star Phase', -180, 180, 1, deg(0), 'Its turn\'s start; Star Turn adds to it', { default: 0, gate: ['neutronStar'] }), 'Neutron Star Phase'),
+    neutronPhase: spoken(spec('Star Phase', -180, 180, 1, deg(0), 'Its turn\'s start; Star Turn adds to it', { default: 0, gate: ['starSystem=neutron'] }), 'Neutron Star Phase'),
     // Ends: 0, none; 4, where the beams' picture stops: they burn white out to the edge of a frame at Size 4, and more
     // light only thickens the white
-    neutronBeam: curved(spoken(spec('Radio Beams', 0, 4, 0.01, times(2), 'Beams from its magnetic poles; 0 = none', { default: 0, real: 'none', gate: ['neutronStar'] }), 'Neutron Star Radio Beams'), 2),
+    neutronBeam: curved(spoken(spec('Radio Beams', 0, 4, 0.01, times(2), 'Beams from its magnetic poles; 0 = none', { default: 0, real: 'none', gate: ['starSystem=neutron'] }), 'Neutron Star Radio Beams'), 2),
     // Ends: nature's, 0.0014 s, the fastest pulsar known (PSR J1748-2446ad, 716 turns a second), and 76 s, the slowest
     // (PSR J0901-4046)
-    neutronPeriod: curved(spoken(spec('Pulsar Period', 0.0014, 76, 0.0001, seconds(4), 'The longer its turn, the narrower beams', { default: 1, gate: ['neutronStar', 'neutronBeam'] }), 'Neutron Star Pulsar Period'), 8),
+    neutronPeriod: curved(spoken(spec('Pulsar Period', 0.0014, 76, 0.0001, seconds(4), 'The longer its turn, the narrower beams', { default: 1, gate: ['starSystem=neutron', 'neutronBeam'] }), 'Neutron Star Pulsar Period'), 8),
     // Ends: 0, the surface itself; 10, where the picture stops: past it a beam opens further only beyond where the radio
     // leaves, 280 star radii out at a period of a second, and a fast pulsar's is held where its last open line runs level
-    neutronBeamHeight: curved(spoken(spec('Emission Height', 0, 10, 0.05, times(2), 'Where the radio leaves; 1 = as measured', { default: 1, real: 1, gate: ['neutronStar', 'neutronBeam'] }), 'Neutron Star Emission Height'), 2),
+    neutronBeamHeight: curved(spoken(spec('Emission Height', 0, 10, 0.05, times(2), 'Where the radio leaves; 1 = as measured', { default: 1, real: 1, gate: ['starSystem=neutron', 'neutronBeam'] }), 'Neutron Star Emission Height'), 2),
     // Ends: 1, the shadow's rim: a glow on the poles; 1 100, where the picture stops: past the corner of the frame at
     // the smallest hole
-    neutronBeamReach: curved(spoken(spec('Beam Reach', 1, FRAME_REACH, 1, radii(0), 'How far out the beams are seen, radii', { default: 60, gate: ['neutronStar', 'neutronBeam'] }), 'Neutron Star Beam Reach'), 3),
-    neutronBend: spoken(spec('Surface Bend', 0, 1, 0.01, share(0), 'Its gravity bends, reddens its light', { default: 1, real: 1, gate: ['neutronStar'] }), 'Neutron Star Surface Bend'),
-    neutronShade: spoken(spec('Limb Darkening', 0, 1, 0.01, share(0), 'Dimmer toward the rim; 60% = real', { default: 0.6, real: 0.6, gate: ['neutronStar'] }), 'Neutron Star Limb Darkening'),
+    neutronBeamReach: curved(spoken(spec('Beam Reach', 1, FRAME_REACH, 1, radii(0), 'How far out the beams are seen, radii', { default: 60, gate: ['starSystem=neutron', 'neutronBeam'] }), 'Neutron Star Beam Reach'), 3),
+    neutronBend: spoken(spec('Surface Bend', 0, 1, 0.01, share(0), 'Its gravity bends, reddens its light', { default: 1, real: 1, gate: ['starSystem=neutron'] }), 'Neutron Star Surface Bend'),
+    neutronShade: spoken(spec('Limb Darkening', 0, 1, 0.01, share(0), 'Dimmer toward the rim; 60% = real', { default: 0.6, real: 0.6, gate: ['starSystem=neutron'] }), 'Neutron Star Limb Darkening'),
     // Ends: 0, none: the surface's turn shifts none of its light; 12, where the picture stops: the shift is the
     // Doppler factor to this power, so the side turning away has gone black and the side coming on white, and
     // 24 moves the frame 17% as much as the default to 12 does (1080p stills, spin 0.5)
-    neutronDoppler: spoken(spec('Turn Doppler', 0, 12, 0.05, times(2), 'Shift by its spin\'s turn; 1 = real', { default: 1, real: 1, gate: ['neutronStar', 'blackHoleSpin|companionSize'] }), 'Neutron Star Turn Doppler'),
-    // Ends: 0, a hole; 1 100, where the picture stops: past the corner of a 16:9 frame at the smallest hole
-    // (1 020 radii at Size 0.1) the star's face holds the whole frame
-    neutronSurface: curved(spoken(spec('Star Surface', 0, FRAME_REACH, 0.05, radii(2), 'Star in place of the hole, radii; 0 = hole', { default: 0, gate: ['blackHoleSize'] }), 'Star Surface'), 4)
+    neutronDoppler: spoken(spec('Turn Doppler', 0, 12, 0.05, times(2), 'Shift by its spin\'s turn; 1 = real', { default: 1, real: 1, gate: ['starSystem=neutron', 'blackHoleSpin|companionSize'] }), 'Neutron Star Turn Doppler')
   }),
   ...within('planet', {
     // Ends: 0, none; 2, where the picture stops: the map burns toward white (to 4: a fifth of the change below)
@@ -1248,7 +1247,7 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, the gas still; 60, the frame rate: a radian in a 60 Hz frame, past which its eddies jump
     donorFlow: curved(spoken(spec('Gas Pace', 0, 60, 0.05, radPerSecond(2), 'The disc\'s turn at its inner edge', { default: 2, gate: ['donor'] }), 'Neighbour Gas Pace'), 3),
     // Ends: 0, none; 4, where the picture stops: the curtains burn white
-    donorFall: curved(spoken(spec('Polar Fall', 0, 4, 0.01, times(2), 'Gas dropping on the magnetic poles', { default: 1, gate: ['donor', 'neutronStar'] }), 'Neighbour Polar Fall'), 2)
+    donorFall: curved(spoken(spec('Polar Fall', 0, 4, 0.01, times(2), 'Gas dropping on the magnetic poles', { default: 1, gate: ['donor', 'starSystem=neutron'] }), 'Neighbour Polar Fall'), 2)
   }),
   ...within('flows', {
     ...FLOW_SPECS,
@@ -2131,12 +2130,12 @@ export const SIMULATION_SETTING_SPECS = {
     // 203 px from its middle, and the card draws barbs this long in no time its clock can tell (bench.mjs passes;
     // docs/frame_cost.md)
     dragRingHead: curved(spoken(spec('Ring Head', 0, 2400, 0.5, px(1), 'Arrowhead on each arc; 0 = none', { default: 7, gate: ['dragRings', 'blackHoleSize'] }), 'Drag Ring Head'), 4),
-    fieldLines: curved(spec('Field Lines', 0, 4, 0.05, times(2), 'A star\'s magnetic field\'s lines; 0 = none', { default: 0, gate: ['neutronStar', 'blackHoleSize'] }), 2),
-    fieldLineFeet: spoken(spec('Line Shells', 1, 4, 1, count, 'How many shells of loops are drawn', { default: 2, gate: ['fieldLines|neutronLoopLight', 'neutronStar', 'blackHoleSize'] }), 'Field Line Shells'),
-    fieldLineCount: spoken(spec('Line Count', 1, 12, 1, count, 'Loops round the axis in each shell', { default: 4, gate: ['fieldLines|neutronLoopLight', 'neutronStar', 'blackHoleSize'] }), 'Field Line Count'),
-    fieldLineLength: curved(spoken(spec('Line Length', 1, 200, 0.5, radii(1), 'How far out the outermost loop reaches', { default: 12, gate: ['fieldLines|neutronLoopLight', 'neutronStar', 'blackHoleSize'] }), 'Field Line Length'), 2),
-    fieldLineWidth: curved(spoken(spec('Line Width', 0.25, 12, 0.05, px(2), 'Width of the field lines\' stroke', { default: 1.4, gate: ['fieldLines', 'neutronStar', 'blackHoleSize'] }), 'Field Line Width'), 2),
-    fieldLineDash: curved(spoken(spec('Line Dash', 0, 4, 0.01, radii(2), 'Its dash and gap, in radii; 0 = solid', { default: 0, gate: ['fieldLines', 'neutronStar', 'blackHoleSize'] }), 'Field Line Dash'), 2)
+    fieldLines: curved(spec('Field Lines', 0, 4, 0.05, times(2), 'A star\'s magnetic field\'s lines; 0 = none', { default: 0, gate: ['starSystem=neutron', 'blackHoleSize'] }), 2),
+    fieldLineFeet: spoken(spec('Line Shells', 1, 4, 1, count, 'How many shells of loops are drawn', { default: 2, gate: ['fieldLines|neutronLoopLight', 'starSystem=neutron', 'blackHoleSize'] }), 'Field Line Shells'),
+    fieldLineCount: spoken(spec('Line Count', 1, 12, 1, count, 'Loops round the axis in each shell', { default: 4, gate: ['fieldLines|neutronLoopLight', 'starSystem=neutron', 'blackHoleSize'] }), 'Field Line Count'),
+    fieldLineLength: curved(spoken(spec('Line Length', 1, 200, 0.5, radii(1), 'How far out the outermost loop reaches', { default: 12, gate: ['fieldLines|neutronLoopLight', 'starSystem=neutron', 'blackHoleSize'] }), 'Field Line Length'), 2),
+    fieldLineWidth: curved(spoken(spec('Line Width', 0.25, 12, 0.05, px(2), 'Width of the field lines\' stroke', { default: 1.4, gate: ['fieldLines', 'starSystem=neutron', 'blackHoleSize'] }), 'Field Line Width'), 2),
+    fieldLineDash: curved(spoken(spec('Line Dash', 0, 4, 0.01, radii(2), 'Its dash and gap, in radii; 0 = solid', { default: 0, gate: ['fieldLines', 'starSystem=neutron', 'blackHoleSize'] }), 'Field Line Dash'), 2)
   }),
   ...within('stars', {
     // Ends: 0, none; 29, ten times its white point (2.87..2.91, the default scene)
@@ -2561,7 +2560,7 @@ export const SIMULATION_COLOR_SPECS = {
     whiteHoleColor: color('White Hole Color', '#fff4e6', 'Light of a white hole\'s surface', 'White Hole Surface Color', ['whiteHole', 'blackHoleSize'])
   }),
   ...tinted('neutron-star', {
-    neutronBeamColor: color('Beam Color', '#8fc6ff', 'Color its radio beams are drawn in', 'Neutron Star Beam Color', ['neutronStar', 'neutronBeam'])
+    neutronBeamColor: color('Beam Color', '#8fc6ff', 'Color its radio beams are drawn in', 'Neutron Star Beam Color', ['starSystem=neutron', 'neutronBeam'])
   }),
   ...tinted('planet', {
     planetHazeColor: color('Air Color', '#8fb8ff', 'Color of the air at the planet\'s rim', 'Planet Air Color', ['planet', 'blackHoleSize', 'planetHaze'])
@@ -2603,7 +2602,7 @@ export const SIMULATION_COLOR_SPECS = {
     lightPathStraightColor: color('Straight Path Color', '#ffffff', 'Color of its straight twin', undefined, ['lightPathStraight', 'blackHoleSize']),
     spinAxisColor: color('Spin Axis Color', '#ffffff', 'Color of the spin\'s axis and turn arrow', undefined, ['spinAxisLine', 'blackHoleSize']),
     dragRingColor: color('Drag Ring Color', '#6fc3ff', 'Color of the frame-dragging rings', undefined, ['dragRings', 'blackHoleSize']),
-    fieldLineColor: color('Field Line Color', '#c79bff', 'Color of a star\'s magnetic field\'s lines', undefined, ['fieldLines', 'neutronStar', 'blackHoleSize'])
+    fieldLineColor: color('Field Line Color', '#c79bff', 'Color of a star\'s magnetic field\'s lines', undefined, ['fieldLines', 'starSystem=neutron', 'blackHoleSize'])
   }),
   ...tinted('stars', {
     starsColorWarm: color('Warm Tint', '#ffd19e', 'Color of the warmest background stars', 'Star Warm Tint', ['starsBrightness', '!starTelescope', 'skyLight']),

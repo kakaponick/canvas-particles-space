@@ -67,6 +67,8 @@ const glows = color => { const c = rgb(color); return GLOWS.some(p => Math.hypot
 // A flow's whole look for `pre`, unlit: what is not given is a thin disc's
 const flow = (letter, { kelvin = 6500, ...look } = {}) => Object.fromEntries([['flow' + letter, 0],
   ...Object.entries({ Count: 30000, From: 9, To: 1.3, Spread: 3, Swirl: 0.6, Life: 26, Trail: 1.6, Color: k(kelvin), Size: 1.2, Thick: 0.02, Tilt: 0, Arms: 0, Bell: 0, Falloff: 1.5, ...look }).map(([key, v]) => ['flow' + letter + key, v])])
+// A star in the hole's place, as Star System's list: its radius in shadow radii, its light 0 to 1
+const star = (radius, light = 1) => JSON.stringify([{ name: 'Star', face: 'neutron', stead: 'main', radius, light }])
 const cam = (see, cameraPitch, cameraSpin, cameraRoll = 0) => ({ see, cameraPitch, cameraSpin, cameraRoll })
 
 const LOST = 10 * 60 * 1000
@@ -77,7 +79,7 @@ const from = old ?? saved
 // The stage cut off is played again, or what it was to leave behind (a star gone, a shadow back) never comes: after a
 // reload from its start (the settings saved are its start's), taken from a running player from where the scene stands
 const broken = from?.playing?.name ? [old ? { ...from.playing, pre: {} } : from.playing] : []
-const e = { stages: [], told: [], barred: {}, handUntil: 0, ...(from && { stages: [...broken, ...from.stages], told: from.told.filter(name => name !== broken[0]?.name), barred: from.barred, handUntil: old?.handUntil ?? 0 }), now: null, idle: 0, log: [], errors: [], shots: [], k, flow, cam }
+const e = { stages: [], told: [], barred: {}, handUntil: 0, ...(from && { stages: [...broken, ...from.stages], told: from.told.filter(name => name !== broken[0]?.name), barred: from.barred, handUntil: old?.handUntil ?? 0 }), now: null, idle: 0, log: [], errors: [], shots: [], k, flow, cam, star }
 let state = old || !saved ? read() : { ...read(), ...saved.state }
 const save = () => localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), state, playing: e.playing, stages: e.stages, told: e.told, barred: e.barred }))
 
@@ -144,12 +146,14 @@ const tracksOf = (stage, start, but) => Object.fromEntries(Object.entries(stage.
   return [key, [[0, start[key]], ...(a > 0 ? [[a * stage.T, start[key]]] : []), [b * stage.T, target]]]
 }))
 const shut = settings => new Set(s.film.check({ duration: 1, warmup: 0, settings }).inert.map(x => x.key))
+const bodies = now => typeof now.starSystem === 'string' ? JSON.parse(now.starSystem || '[]') : now.starSystem ?? []
 // What a gate does not tell: these show nothing while the brightness over them is 0
 const DARK = [
   [/^orbit[A-Z]/, now => !now.orbitBrightness || !now.orbitCount],
   [/^(field[A-Z]|numParticles|baseSpeed|trailIntensity|gravityStrength|gravityInertia|orbitReach|lightEnergy)/, now => !now.fieldEnabled || !now.lightEnergy],
   [/^star(Density|Cell|sSize)/, now => !now.starsBrightness],
-  [/^neutron[A-Z]/, now => !now.neutronStar]
+  [/^neutron[A-Z]/, now => !bodies(now).some(body => body.face === 'neutron' && body.light !== 0)],
+  [/^starSystem$/, now => !bodies(now).some(body => body.light !== 0)]
 ]
 const unseen = settings => { const inert = shut(settings), dark = DARK.filter(([, off]) => off(settings)); return key => inert.has(key) || dark.some(([keys]) => keys.test(key)) }
 let planned = { ...state }

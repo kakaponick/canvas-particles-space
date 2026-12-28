@@ -70,20 +70,25 @@ to: { starsBrightness: 6, starsSize: 2.2, ...cam(2.2, 10, 9, -8) }
 
 ## A star in the hole's stead
 
+`star(radius, light)` is the list with one star in the hole's place, its radius in shadow radii; between two of them the
+size and the light glide. To or from any other list (the empty one, a preset's) it switches at the stage's end, a cut: a
+star enters by `star(0.58, 0)` in `pre`, a dark ball the size of the shadow, as the Sun does, and leaves through it, as
+the last look here does. The looks after the Sun need the star there.
+
 ```js
 // Sun: a star the size it is in the sky of its planets
-pre: { neutronSurface: 1, neutronHeat: 4500, neutronTurn: 0.05, neutronBend: 0, neutronTwist: 0, neutronSpot: 0 },
-to: { neutronStar: [0, 0.4, 1], neutronSurface: 4, neutronHeat: 5800, lensingFormed: 0, ringFormed: 0, ...cam(10, -25, 8, 6) }
+pre: { starSystem: star(0.58, 0), neutronHeat: 4500, neutronTurn: 0.05, neutronBend: 0, neutronTwist: 0, neutronSpot: 0 },
+to: { starSystem: star(3.8), neutronHeat: 5800, lensingFormed: 0, ringFormed: 0, ...cam(10, -25, 8, 6) }
 
 // Magnetic loops: its field standing over it in arches. Away: fieldLines: 0
 pre: { fieldLineCount: 9, fieldLineFeet: 2, fieldLineLength: 26, fieldLineColor: '#ffe6c4', neutronTilt: 40 },
 to: { fieldLines: 0.8, ...cam(13, -10, 9, 8) }
 
 // Red giant: the star swollen and cooled
-to: { neutronSurface: 9, neutronHeat: 3000, ...cam(17, -30, 8, -6) }
+to: { starSystem: star(8.8), neutronHeat: 3000, ...cam(17, -30, 8, -6) }
 
 // Star gone under the horizon: the star shrinks, dims and leaves a shadow
-to: { neutronSurface: { keys: [[0, 9], [4, 1.1], [4.1, 0, 'hold']] }, neutronStar: [0.5, 0.8, 0], lensingFormed: [0.4, 1, 1], ringFormed: [0.5, 1, 1], ...cam(6, -50, 9, 6) }
+to: { starSystem: { keys: [[0, star(8.8)], [4, star(0.8)], [6, star(0.58, 0)], [6.1, '', 'hold']] }, lensingFormed: [0.4, 1, 1], ringFormed: [0.5, 1, 1], ...cam(6, -50, 9, 6) }
 ```
 
 ## Far wider than the hole

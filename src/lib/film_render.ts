@@ -36,6 +36,7 @@ import { createPastPace, followPast, pastWords, type PastPace } from './past_pac
 import { note } from './plan_notes'
 import { fieldOf, glErrors, tilesTold, watchFilm, watchTiles, type TileNumbers } from './film_watch'
 import type { FilmPart } from './picture_numbers'
+import { hasFace } from './star_system'
 
 // A film waits for its faces: a title in a fallback face would be a different video
 const FONT_WAIT_MS = 8000
@@ -351,9 +352,9 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
       for (const place of new Set(valuesOf('earthPlace').map(Math.round))) earths.push(await readEarth(place, measure))
     }
     // A twisted star's magnetosphere too, for a film whose star is ever twisted (magnetosphere_load.ts)
-    const twisted = (key: 'neutronStar' | 'neutronTwist') => plan.settings[key] > 0 ||
-      plan.tracks.some(track => track.key === key && track.target === 'settings' && track.values.some(value => value > 0))
-    if (twisted('neutronStar') && twisted('neutronTwist')) magnetosphere = await readMagnetosphereTable()
+    const starred = [plan.settings.starSystem, ...plan.tracks.filter(track => track.key === 'starSystem').flatMap(track => track.words ?? [])].some(list => hasFace(list, 'neutron'))
+    const twisted = plan.settings.neutronTwist > 0 || plan.tracks.some(track => track.key === 'neutronTwist' && track.target === 'settings' && track.values.some(value => value > 0))
+    if (starred && twisted) magnetosphere = await readMagnetosphereTable()
     // The surrogate of the hole two leave too, for a film that ever has a second hole (remnant_load.ts), so its
     // merger is kicked alike at every render
     const paired = plan.settings.companionSize > 0 ||

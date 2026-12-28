@@ -10,8 +10,8 @@ camera"), straight on through `gridRings` alone.
 
 Keys: the sheet `gridSheet`, `gridDepth`; rings and spokes `gridRings`, `gridSpokes`,
 `gridRingSpacing`; lines `gridLine`, `gridLineNear`, `gridClearing`, `gridClearingEdge`; reach `gridSpan`,
-`gridFade`; the well's shape `gridWellShape`, `gridLift`, `gridWellWidth`, `neutronSurface`,
-`gridWell2Bottom`; through the lens `gridLensed` (its riders too); the throat's light `gridThroatGlow`, `gridThroatCurve`,
+`gridFade`; the well's shape `gridWellShape`, `gridLift`, `gridWellWidth`, the `radius` of a body in the hole's place
+(star-system.md), at which the well closes in a round bottom, `gridWell2Bottom`; through the lens `gridLensed` (its riders too); the throat's light `gridThroatGlow`, `gridThroatCurve`,
 `gridLight`, `gridLightReach`, `gridLightColor`; waves `gridWaveLift`, `gridWaveOrbit`.
 
 - The sheet is the main hole's equator (the plane matter, the flows and the orbiting stars follow), its well's

@@ -3,8 +3,7 @@
 // once, when the program is built, so a frame binds no unit to another texture (G18). Every unit any module
 // takes is a row here, and tsc refuses a number used twice (TextureUnitsUsedOnce below). WebGL2 gives at least
 // 32 units to a context and 16 samplers to a shader: the numbers go to 31, and no one program reads more than
-// 16 of them. A unit no row takes is free: none is. More come free where two textures become one, as a neutron
-// star's lean, the photon ring's light and the Sheet Marks' table did. A texture made anew is bound as it is made: the
+// 16 of them. A unit no row takes is free: none is. More come free where two textures become one, as the photon ring's light and the Sheet Marks' table did. A texture made anew is bound as it is made: the
 // bloom's when the view's size changes.
 //
 // A texture the field's step or a line program reads is sent before the step, not in the composite pass
@@ -55,8 +54,8 @@ export const TEXTURE_UNITS = {
   shapeCensus: 17,
   shapeRows: 18,
   shapeTally: 19,
-  // What a hole's rays add to the straight projection of matter near it (ray_image.ts), which the step and
-  // the line programs read, and the composite for a neutron star's face
+  // What a hole's rays add to the straight projection of matter near it (ray_image.ts), which the step, the
+  // line programs and a star system's bodies read
   rayImage: 20,
   // The means of the gas of matter in orbit, which the step's collisions and pressure read, and the census
   // they are worked out from (field_feedback.ts)
@@ -77,8 +76,7 @@ export const TEXTURE_UNITS = {
   fresh: 26,
   freshFront: 27,
   // The wave of the hole two leave as it left, sampled in time on the sheet's plane (merger_ring.ts), which
-  // every program that reads the sheet's waves reads (SHEET_GLSL); and in its last row how far a neutron star's
-  // field leans from the normal at its surface (star_surface.ts), which the composite's star reads for its heat, and the
+  // every program that reads the sheet's waves reads (SHEET_GLSL); and in its last row the
   // light the orbiting stars and the flows leave round the photon ring (ring_energy.ts), which the composite's ring reads
   mergerTable: 28,
   // The blast's light round a pair, traced when the pair's shape changes (echoTable in blast_echo.ts), which
@@ -156,6 +154,10 @@ export const ARRAY_UNITS = {
   bodyLayers: TEXTURE_UNITS.fresh,
   // The maps of a supernova's knots (supernova_pass.ts), which their own program alone reads
   supernovaKnots: TEXTURE_UNITS.freshFront,
+  // The depth of a star system's bodies, which its strokes and lines are tested against, and the side of the centre each is
+  // on (system_pass.ts), which the program of a neutron star's beams alone reads
+  systemDepth: TEXTURE_UNITS.discMap,
+  systemSide: TEXTURE_UNITS.lines,
   // A near star's picture before a telescope's beam is laid over it (sun_pass.ts), which the beam's program alone reads
   sunPlate: TEXTURE_UNITS.frame,
   // Its field's lines, every second place of each in one, and the light of the strands drawn along them, which its own

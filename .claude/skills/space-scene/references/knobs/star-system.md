@@ -12,7 +12,8 @@ with a warm-up of 0, and a film that is to open on its list's phases has none ei
 
 A body is written as the fields that differ from their defaults (describe's entry for `starSystem` gives each one's
 range and meaning): what it is (`name`, `mass`, `radius`), its orbit (`round`, `closest`, `eccentricity`, `tilt`, `node`,
-`turn`, `phase`), its look (`heat`, `color`, `light`).
+`turn`, `phase`), its look (`heat`, `color`, `light`, `face`), and `stead`, for one that stands in a hole's place and not
+on an orbit.
 
 - **Dry-run the list before you draw it**: node on `.claude/skills/space-scene/scripts/system.mjs` with the film's file or
   a preset's name tells what becomes of every body, with no picture; with --at 0,4,8, where each stands on the frame at
@@ -22,6 +23,12 @@ range and meaning): what it is (`name`, `mass`, `radius`), its orbit (`round`, `
   pixel at 1080p.
 - **A star is a body with `heat`**, the one light the others are seen by: a list with none shows its bodies by
   `systemFill` alone, near black.
+- **A `face` of `neutron` draws a neutron star** by the `neutron` keys (neutron-star.md): its colour and the light it
+  throws on the others go by `neutronHeat`, and its `heat` is not read.
+- **A `stead` of `main` or `second` puts a body in the main or the second hole's place**: the hole's mass, spin and place
+  are then the body's, its `radius` is where its surface takes matter in place of the horizon, no nearer than 0.58
+  (× `companionSize` in `second`), and its `mass` and orbit are not read. One body a stead; with no hole there (`blackHoleSize`, `companionSize` 0) it goes
+  on its orbit as any other.
 - **Light falls with the square of the distance**, and a star's grows with its heat: a world five times as far out as the
   nearest one is near black, and a star at 9000 K is burnt white. The body's `light` brings each back: 6 and 0.16 in the
   presets.
@@ -84,10 +91,10 @@ the other side (`blackHoleX`, `blackHoleY`, by the passage's `turn`), and end th
 
 ## Along a film
 
-A track of `starSystem` switches from list to list at its keys, in one frame. Lists that differ only in `heat`, `color`,
-`light` or a name repaint the bodies where they fly; any other difference, or a hole that comes or goes, lays every body
-anew from its `phase`, which the viewer reads as a cut, so put it on one. A look that glides is many short keys, which a
-film script's loop writes. What all of them do together glides on tracks of its own: `systemSpeed` to 0 stops them where
+A track of `starSystem` whose two lists differ in `light` or `heat` alone, or in the `radius` of a body in a hole's place,
+moves them from key to key as numbers move, by the key's ease (a hold switches, and so does a `heat` that starts or ends
+at 0: a star lights up or goes out by its `light`). Two that differ in `color` or a name too switch at the key and repaint the bodies where they fly; any other difference, or a hole that comes or goes, lays
+every body anew from its `phase`, which the viewer reads as a cut, so put it on one. What all of them do together glides on tracks of its own: `systemSpeed` to 0 stops them where
 they stand, `systemBrightness` to 0 puts the stars out.
 
 ## What it costs and leaves out
@@ -138,7 +145,7 @@ of its own:
   "to": { "event": "closest", "of": ["black hole", "Star"], "after": 4.5 } }] }
 ```
 
-A star swapped for a cooler one at second 6, its world flying on:
+A star that cools through six seconds, its world flying on:
 
 ```json
 { "duration": 12, "warmup": 0, "settings": {

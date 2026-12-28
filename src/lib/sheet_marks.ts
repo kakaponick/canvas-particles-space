@@ -34,6 +34,7 @@ import { resonantField, starFrame } from './star_surface'
 import { surfaceDepth } from './ray_image'
 import { blackBodyLight } from './black_body'
 import type { StepSettings } from './particle_simulation'
+import { bodyInStead } from './star_system'
 
 // A line's points, and the row layout of the table the renderer uploads, a texel a point: its place on the plane (x
 // along the plane's first direction, y along its second), depth below the hole's own (lines in the sheet's space; a
@@ -638,7 +639,7 @@ export function layDipoleLoop (table: Float32Array, row: number, lightRow: numbe
 }
 
 export function marksFieldShown (state: SimulationSettings) {
-  return state.neutronStar > 0 && (state.fieldLines > 0 || (state.neutronLoopLight > 0 && state.neutronTwist > 0))
+  return bodyInStead(state.starSystem, 'main')?.face === 'neutron' && (state.fieldLines > 0 || (state.neutronLoopLight > 0 && state.neutronTwist > 0))
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -960,12 +961,12 @@ export function layMarksView (
     marksView.axisY = -Math.sin(ownTilt) * Math.cos(ownAxis)
     marksView.axisZ = -Math.cos(ownTilt)
   }
-  marksView.body = Math.max(state.neutronStar > 0 ? Math.max(state.neutronSurface, 1) : 1, planetAt)
+  marksView.body = Math.max(starSeen, 1, planetAt)
   marksView.dt = dt
   // As the composite's face makes them (starFrame), from the same axis and a meridian that stood toward the scene's
   // right, so the loops stand on the caps the face draws. The light's colour: a black body at the pole's heat as the
   // screen shows it, its brightest channel full
-  if (state.neutronStar > 0) {
+  if (starSeen > 0) {
     let toward = Math.cos(ownTilt)
     let right = -Math.sin(ownTilt) * Math.sin(ownAxis)
     let up = Math.sin(ownTilt) * Math.cos(ownAxis)

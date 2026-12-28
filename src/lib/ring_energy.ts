@@ -115,7 +115,7 @@ export interface RingCamera {
 
 export function layRing (
   composite: RingLaid, state: SimulationSettings, ringEnergy: RingEnergy, camera: RingCamera, cameraClimb: number,
-  ringPower: number, ringFed: boolean, pixelRatio: number, cameraZoom: number
+  ringPower: number, ringFed: boolean, pixelRatio: number, cameraZoom: number, surfaced: boolean, secondSurfaced: boolean
 ): void {
   const { roll, spin, spinTilt, spinAxis, companionSpin, companionSpinTilt, companionSpinAxis } = camera
   composite.ring = !state.ringEnabled ? 0 : state.ringBrightness * ringPower
@@ -162,6 +162,10 @@ export function layRing (
   composite.companionRingBase = ringBase
   composite.ringFeed = ringFed ? state.ringFeed : 0
   composite.companionRingFeed = ringFed ? state.ringFeed * state.companionRingFeed : 0
+  // A body in a hole's stead has its surface at the photon sphere or outside it (steadDepth of hole_stead.ts): it stops the rays that
+  // would wind round there, so there is no ring
+  if (surfaced) composite.ringBase = composite.ringFeed = 0
+  if (secondSurfaced) composite.companionRingBase = composite.companionRingFeed = 0
   // The line's width in shadow radii, at the camera's zoom
   const ringLine = state.ringWidth + state.ringWidthMin / Math.max(composite.horizon * cameraZoom * pixelRatio, 1)
   composite.ringReach = RING_REACH + RING_FADES * Math.max(Math.max(state.ringGlowCore, state.ringGlowSkirt) - RING_GLOW_HELD, 0) +

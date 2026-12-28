@@ -24,6 +24,7 @@
 import type { SimulationSettings } from './simulation_presets'
 import { starFrame } from './star_surface'
 import { DEGREE, SHADOW_RADII } from './units'
+import { bodyInStead } from './star_system'
 
 /** Even radii, from the first point in to PATH_IN of its distance, the stream's angle is kept at */
 export const PATH_POINTS = 16
@@ -130,7 +131,7 @@ export const DONOR_LOOK = [
   'donor', 'donorHeat', 'donorHeated', 'donorSpots', 'donorStream', 'donorDisc', 'donorDiscHeat', 'donorDiscThick', 'donorDiscLumps'
 ] as const
 type DonorKey = typeof DONOR_LOOK[number] | 'donorApart' | 'donorMass' | 'donorTurn' | 'donorDiscSize' | 'donorDiscInner' | 'donorFall' | 'donorFlow'
-export type DonorSettings = Pick<SimulationSettings, DonorKey | 'neutronStar' | 'lensingFormed'> & { lensingEnabled: boolean }
+export type DonorSettings = Pick<SimulationSettings, DonorKey | 'starSystem' | 'lensingFormed'> & { lensingEnabled: boolean }
 
 // What a frame hands the pass: the pair's shape, its look, and how it lies before the camera
 export interface DonorLaid {
@@ -170,12 +171,12 @@ const heading = new Float64Array(6)
 
 /**
  * Lays the pair for the frame's pass (a stage of advance, scene.ts). `axisX`, `axisY`, `axisZ`: the spin's axis, which
- * the two go round; `pose`: the camera's; `horizon`: the hole's radius, CSS pixels; `magnet`: a neutron star's north
- * pole
+ * the two go round; `pose`: the camera's; `horizon`: the hole's radius, CSS pixels; `starTurn`: how a neutron star
+ * there is turned (starFrame), its north magnetic pole
  */
 export function layDonor (
   laid: DonorLaid, own: { donorFlown: number }, state: DonorSettings, axisX: number, axisY: number, axisZ: number, pose: ArrayLike<number>,
-  magnet: ArrayLike<number>, horizon: number, scale: number, dt: number
+  starTurn: ArrayLike<number>, horizon: number, scale: number, dt: number
 ) {
   laid.on = state.donor > 0 && horizon > 0 && scale > 0 ? 1 : 0
   if (laid.on === 0) return
@@ -194,7 +195,7 @@ export function layDonor (
   // The gas goes round inside the first point, and the inner edge inside the outer one
   laid.outer = state.donorDiscSize * frame.first
   laid.inner = Math.min(state.donorDiscInner / state.donorApart, 0.8 * laid.outer)
-  laid.fall = state.neutronStar > 0 ? state.donorFall : 0
+  laid.fall = bodyInStead(state.starSystem, 'main')?.face === 'neutron' ? state.donorFall : 0
   // The neighbour stands Neighbour Place round from the meridian a neutron star's own turn is counted from
   starFrame(axisX, axisY, axisZ, pose[0], -pose[3], -pose[6], state.donorTurn * DEGREE, 0, heading)
   for (let i = 0; i < 3; i++) turn[i] = heading[i]
@@ -204,5 +205,5 @@ export function layDonor (
   turn[6] = axisX
   turn[7] = axisY
   turn[8] = axisZ
-  for (let i = 0; i < 3; i++) laid.magnet[i] = magnet[i]
+  for (let i = 0; i < 3; i++) laid.magnet[i] = starTurn[3 + i]
 }

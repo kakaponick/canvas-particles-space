@@ -6,6 +6,10 @@
 //
 // While a system is drawn every stroke and line of a scene with no hole goes to the layers in front, which the composite
 // lays over the bodies.
+//
+// A neutron star's radio beams are laid into the bodies' layer once every body is drawn: each pixel's light up to the nearest body
+// or shadow in its ray's way, so a beam passes before one body and behind another (beamsFragmentShaderSource). Where a pixel holds
+// no body they join the side of the centre most of their light there comes from, the beams of several stars all the near one.
 // Simplifications, taken as recommended (the operator's standing word of 09.12.2026, 26.12.2026):
 // 1. The trails are parted by the bodies as they are laid, not after. It leaves out the afterglow of a trail before a
 //    body where the body has only just come to stand, and that of one behind it where it has only just been; with Ray
@@ -22,12 +26,17 @@
 //    camera's rays for each point of the lattice.
 
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
-import { getUniform, put2, put3, put4, rowUniforms, setUniform2f } from './gl_uniforms'
-import { SYSTEM_IMAGES, SYSTEM_NEAR, type SystemFrame } from './system_light'
+import { getUniform, put2, put3, put4, rowUniforms, setUniform1f, setUniform2f, setUniform3f } from './gl_uniforms'
+import { MOTION_ROWS } from './camera_motion'
+import { FACE_NEUTRON, SYSTEM_IMAGES, SYSTEM_NEAR, type SystemFrame } from './system_light'
+import { NEUTRON_ROWS, LEAN_VECTORS, beamsFragmentShaderSource, neutronFragmentShaderSource } from './neutron_shaders'
+import { BEAM_ROWS, beamPixel } from './pulsar_beam'
+import type { NeutronLaid } from './star_surface'
 import { SYSTEM_BODY_ROWS, systemBodyFragmentShaderSource, systemBodyVertexShaderSource, systemWipeFragmentShaderSource } from './system_shaders'
 import { ORDER_ROWS, QUAD_VERTEX_COUNT, fadeVertexShaderSource, particleFragmentShaderSource, particleOrderedVertexShaderSource } from './stroke_shaders'
-import { TEXTURE_UNITS } from './texture_units'
+import { ARRAY_UNITS, TEXTURE_UNITS } from './texture_units'
 import { SHADOW_RADII } from './units'
+import { STEAD_MAIN, STEAD_SECOND } from './system_motion'
 import type { StepSettings } from './particle_simulation'
 
 const NAMES = ['body', 'wipe', 'stroke'] as const
@@ -46,6 +55,21 @@ export function startSystemPrograms (gl: WebGL2RenderingContext): SystemPrograms
     })
   }
 }
+
+/** Hands the program of a neutron star's face to the driver: the bodies' own lattice, a face of its own */
+const startNeutronProgram = (gl: WebGL2RenderingContext) => startProgram(gl, systemBodyVertexShaderSource, neutronFragmentShaderSource, {})
+/** Hands the program of the neutron stars' radio beams to the driver */
+const startBeamsProgram = (gl: WebGL2RenderingContext) => startProgram(gl, fadeVertexShaderSource, beamsFragmentShaderSource, { a_position: ATTRIBUTE_LOCATIONS.position })
+
+// What every program of a body's face is sent, its tables pointed at
+function faceUniforms (gl: WebGL2RenderingContext, program: WebGLProgram) {
+  gl.useProgram(program)
+  gl.uniform1i(gl.getUniformLocation(program, 'u_behindShape'), TEXTURE_UNITS.shadowShape)
+  gl.uniform1i(gl.getUniformLocation(program, 'u_rayImage'), TEXTURE_UNITS.rayImage)
+  gl.uniform1i(gl.getUniformLocation(program, 'u_lightTime'), TEXTURE_UNITS.lightTime)
+  return { ...rowUniforms(gl, program, SYSTEM_BODY_ROWS), resolution: getUniform(gl, program, 'u_resolution') }
+}
+type FaceUniforms = ReturnType<typeof faceUniforms>
 
 // How finely a body is cut, by its size on the picture, pixels: half planes round it and points along each. The finest
 // draws the ring of a body behind the hole with corners under a tenth of a pixel off it at 1080p
@@ -80,8 +104,7 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
   }
   const { body, wipe, stroke } = programs
   const u = {
-    ...rowUniforms(gl, body, SYSTEM_BODY_ROWS),
-    resolution: getUniform(gl, body, 'u_resolution'),
+    ...faceUniforms(gl, body),
     turn: gl.getUniformLocation(body, 'u_bodyTurn'),
     others: gl.getUniformLocation(body, 'u_bodyOthers'),
     shine: gl.getUniformLocation(body, 'u_bodyShine'),
@@ -89,10 +112,25 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
     count: gl.getUniformLocation(body, 'u_bodyCount'),
     shades: gl.getUniformLocation(body, 'u_bodyShades')
   }
-  gl.useProgram(body)
-  gl.uniform1i(gl.getUniformLocation(body, 'u_behindShape'), TEXTURE_UNITS.shadowShape)
-  gl.uniform1i(gl.getUniformLocation(body, 'u_rayImage'), TEXTURE_UNITS.rayImage)
-  gl.uniform1i(gl.getUniformLocation(body, 'u_lightTime'), TEXTURE_UNITS.lightTime)
+  // A neutron star's, once a frame has shown one and the driver has its program
+  let neutron: ReturnType<typeof neutronUniforms> | null = null
+  function neutronUniforms (program: WebGLProgram) {
+    return {
+      program, ...faceUniforms(gl, program), ...rowUniforms(gl, program, NEUTRON_ROWS),
+      spin: getUniform(gl, program, 'u_neutronSpin'), magnet: getUniform(gl, program, 'u_neutronMagnet'), lean: gl.getUniformLocation(program, 'u_neutronLean')
+    }
+  }
+  // Their radio beams, once a frame has shown any and the driver has their program
+  let beams: ReturnType<typeof beamsUniforms> | null = null
+  function beamsUniforms (program: WebGLProgram) {
+    const seen = faceUniforms(gl, program)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_systemDepth'), ARRAY_UNITS.systemDepth)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_systemSide'), ARRAY_UNITS.systemSide)
+    return {
+      program, ...seen, ...rowUniforms(gl, program, BEAM_ROWS), ...rowUniforms(gl, program, MOTION_ROWS), beaming: getUniform(gl, program, 'u_particleBeam'),
+      color: getUniform(gl, program, 'u_beamColor'), spin: getUniform(gl, program, 'u_neutronSpin'), magnet: getUniform(gl, program, 'u_neutronMagnet')
+    }
+  }
   gl.useProgram(wipe)
   gl.uniform1i(gl.getUniformLocation(wipe, 'u_systemLayer'), TEXTURE_UNITS.systemLayer)
 
@@ -126,12 +164,25 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
   gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-  const depth = gl.createRenderbuffer()
-  const framed = (textures: (WebGLTexture | null)[]) => {
+  // Its depth, which the beams read, and the side of the centre each body is on (u_systemSide), made by the first frame with beams
+  const arrayed = (unit: number) => {
+    const texture = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE0 + unit)
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture)
+    for (const name of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.NEAREST)
+    for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, name, gl.CLAMP_TO_EDGE)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+    return texture
+  }
+  const depth = arrayed(ARRAY_UNITS.systemDepth)
+  let side: WebGLTexture | null = null
+  let sidedBuffer: WebGLFramebuffer | null = null
+  let beamsBuffer: WebGLFramebuffer | null = null
+  const framed = (textures: (WebGLTexture | null)[], deep = true) => {
     const framebuffer = gl.createFramebuffer()
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
     textures.forEach((texture, k) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + k, gl.TEXTURE_2D, texture, 0))
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, depth)
+    if (deep) gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, depth, 0, 0)
     gl.drawBuffers(textures.map((_, k) => gl.COLOR_ATTACHMENT0 + k))
     return framebuffer
   }
@@ -149,10 +200,10 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
     height = high
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.systemLayer)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null)
+    gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.systemDepth)
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.DEPTH24_STENCIL8, width, height, 1, 0, gl.DEPTH_STENCIL, gl.UNSIGNED_INT_24_8, null)
+    if (side) sizeSide()
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-    gl.bindRenderbuffer(gl.RENDERBUFFER, depth)
-    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, width, height)
-    gl.bindRenderbuffer(gl.RENDERBUFFER, null)
     if (!bodiesBuffer) {
       bodiesBuffer = framed([layer])
       strokesBuffer = framed([layers.fresh, layers.freshFront])
@@ -163,39 +214,40 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
     return true
   }
 
+  function sizeSide () {
+    gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.systemSide)
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RG8, width, height, 1, 0, gl.RG, gl.UNSIGNED_BYTE, null)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+  }
+  function makeSide () {
+    if (side) return
+    side = arrayed(ARRAY_UNITS.systemSide)
+    sizeSide()
+    beamsBuffer = framed([layer], false)
+    sidedBuffer = framed([layer])
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, side, 0, 0)
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
+  }
+
   const dark = new Float32Array(4)
   const farthest = new Float32Array([1])
   const none = new Int32Array(1)
 
-  // The bodies as the frame lays them, the second images first, being behind all, then the primaries, farthest first.
-  // Leaves the depth of what is nearest, blending as it found it and the screen bound
-  function draw (frame: SystemFrame, step: StepSettings, spins: ArrayLike<number>, view: SystemView) {
+  const leanSent = new Float32Array(4 * LEAN_VECTORS)
+  // What the table the neutron stars' program holds was filled for (StarLean)
+  let leanDepth = NaN
+  let leanTwist = NaN
+  let leanTabled = NaN
+
+  // What the camera and the holes are to every face, sent to a program as the frame first draws by it
+  function sendSeen (u: FaceUniforms, frame: SystemFrame, step: StepSettings, spins: ArrayLike<number>, view: SystemView) {
     const { ratio, zoom } = view
     const scale = ratio * zoom
     const x = view.zoomX * ratio
     const y = view.zoomY * ratio
-    gl.bindFramebuffer(gl.FRAMEBUFFER, bodiesBuffer)
-    gl.viewport(0, 0, width, height)
-    gl.enable(gl.DEPTH_TEST)
-    gl.depthFunc(gl.LEQUAL)
-    gl.depthMask(true)
-    gl.clearBufferfv(gl.COLOR, 0, dark)
-    gl.clearBufferfv(gl.DEPTH, 0, farthest)
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-    gl.useProgram(body)
-    gl.bindVertexArray(lattice)
     setUniform2f(gl, u.resolution, width, height)
-    const { unit } = frame
     put4(gl, u.bodyEye,
       'vanish.x', x + (step.vanishX * ratio - x) * zoom, 'vanish.y', y + (step.vanishY * ratio - y) * zoom, 'focal', step.focal * scale, 'rayImage', step.rayImage)
-    const main = step.holeSeen > 0
-    const second = step.companionSeen > 0
-    put4(gl, u.bodyMain,
-      'centre.x', main ? x + (step.holeX * ratio - x) * zoom : 0, 'centre.y', main ? y + (step.holeY * ratio - y) * zoom : 0,
-      'radius', main ? step.holeSeen * scale : 0, 'away', main ? step.holeFront / unit : 0)
-    put4(gl, u.bodySecond,
-      'centre.x', second ? x + (step.companionX * ratio - x) * zoom : 0, 'centre.y', second ? y + (step.companionY * ratio - y) * zoom : 0,
-      'radius', second ? step.companionSeen * scale : 0, 'away', second ? step.companionFront / unit : 0)
     put4(gl, u.bodyMainSpin, 'axis.x', spins[0], 'axis.y', spins[1], 'axis.z', spins[2], 'chi', spins[3])
     put4(gl, u.bodySecondSpin, 'axis.x', spins[4], 'axis.y', spins[5], 'axis.z', spins[6], 'chi', spins[7])
     put4(gl, u.bodyLens, 'mass', step.lensMass, 'growth', step.lensGrowth, 'shared', frame.shared, 'near', SYSTEM_NEAR * frame.shared)
@@ -204,11 +256,81 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
     put4(gl, u.bodySecondBent,
       'middle', step.companionBentMiddle, 'level', step.companionBentLevel, 'slope', step.companionBentSlope, 'curve', step.companionBentCurve)
     put2(gl, u.bodyBentRoom, 'main', step.bentRoom, 'second', step.companionBentRoom)
+  }
+
+  // The holes whose rays show body `i`: a body in a hole's stead is seen by the other's alone, its own bend being its face's
+  function sendHoles (u: FaceUniforms, stead: number, frame: SystemFrame, step: StepSettings, view: SystemView) {
+    const { ratio, zoom } = view
+    const scale = ratio * zoom
+    const x = view.zoomX * ratio
+    const y = view.zoomY * ratio
+    const main = step.holeSeen > 0 && stead !== STEAD_MAIN
+    const second = step.companionSeen > 0 && stead !== STEAD_SECOND
+    put4(gl, u.bodyMain,
+      'centre.x', main ? x + (step.holeX * ratio - x) * zoom : 0, 'centre.y', main ? y + (step.holeY * ratio - y) * zoom : 0,
+      'radius', main ? step.holeSeen * scale : 0, 'away', main ? step.holeFront / frame.unit : 0)
+    put4(gl, u.bodySecond,
+      'centre.x', second ? x + (step.companionX * ratio - x) * zoom : 0, 'centre.y', second ? y + (step.companionY * ratio - y) * zoom : 0,
+      'radius', second ? step.companionSeen * scale : 0, 'away', second ? step.companionFront / frame.unit : 0)
+  }
+
+  // A neutron star's own numbers (star_surface.ts)
+  function sendNeutron (u: NonNullable<typeof neutron>, face: NeutronLaid) {
+    put3(gl, u.neutronHeat, 'kelvin', face.neutronKelvin, 'chi', face.neutronChi, 'scale', face.neutronScale)
+    put3(gl, u.neutronSpot, 'inside', face.neutronSpotInside, 'outside', face.neutronSpotOutside, 'heat', face.neutronSpotHeat)
+    put3(gl, u.neutronFace, 'speed', face.neutronSpeed, 'doppler', face.neutronDoppler, 'darkening', face.neutronDarkening)
+    put4(gl, u.neutronBend, 'depth', face.neutronDepth, 'growth', face.neutronGrowth, 'stretch', face.neutronStretch, 'near', face.neutronNear)
+    put4(gl, u.neutronCamera, 'reach', face.neutronReach, 'rim', face.neutronRim, 'carry', face.neutronCarry, 'sine', face.neutronSine)
+    setUniform3f(gl, u.spin, face.neutronSpin[0], face.neutronSpin[1], face.neutronSpin[2])
+    setUniform3f(gl, u.magnet, face.neutronTurn[3], face.neutronTurn[4], face.neutronTurn[5])
+    const lean = face.neutronLean
+    if (lean.depth === leanDepth && lean.twist === leanTwist && lean.tabled === leanTabled) return
+    leanDepth = lean.depth
+    leanTwist = lean.twist
+    leanTabled = lean.tabled
+    leanSent.set(lean.table)
+    gl.uniform4fv(u.lean, leanSent)
+  }
+
+  // The bodies as the frame lays them, the second images first, being behind all, then the primaries, farthest first.
+  // Leaves the depth of what is nearest, blending as it found it and the screen bound
+  function draw (frame: SystemFrame, step: StepSettings, spins: ArrayLike<number>, view: SystemView) {
+    const scale = view.ratio * view.zoom
+    const beaming = beams !== null && frame.beaming > 0
+    if (beaming) makeSide()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, beaming ? sidedBuffer : bodiesBuffer)
+    gl.viewport(0, 0, width, height)
+    gl.enable(gl.DEPTH_TEST)
+    gl.depthFunc(gl.LEQUAL)
+    gl.depthMask(true)
+    gl.clearBufferfv(gl.COLOR, 0, dark)
+    if (beaming) gl.clearBufferfv(gl.COLOR, 1, dark)
+    gl.clearBufferfv(gl.DEPTH, 0, farthest)
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    gl.bindVertexArray(lattice)
+    gl.useProgram(body)
+    sendSeen(u, frame, step, spins, view)
     gl.uniform1i(u.count, frame.shown)
+    let using = body
+    let neutronSeen = false
     for (let m = SYSTEM_IMAGES - 1; m >= 0; m--) {
       const image = frame.images[m]
       for (let k = 0; k < image.count; k++) {
         const i = image.order[k]
+        const own = frame.faces[i] === FACE_NEUTRON ? neutron : null
+        // (one whose program the driver still compiles is left out: ready)
+        if (!own && frame.faces[i] === FACE_NEUTRON) continue
+        const v: FaceUniforms = own ?? u
+        const program = own ? own.program : body
+        if (program !== using) {
+          gl.useProgram(program)
+          using = program
+        }
+        if (own && !neutronSeen) {
+          sendSeen(own, frame, step, spins, view)
+          neutronSeen = true
+        }
+        sendHoles(v, frame.steads[i], frame, step, view)
         const place = image.place[i]
         const speed = image.speed[i]
         const motion = image.motion[i]
@@ -216,34 +338,74 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
         const well = image.well[i]
         const ground = frame.ground[i]
         const face = frame.face[i]
-        put4(gl, u.bodyAt, 'place.x', place[0], 'place.y', place[1], 'place.z', place[2], 'radius', place[3])
-        put4(gl, u.bodyGoes, 'speed.x', speed[0], 'speed.y', speed[1], 'speed.z', speed[2], 'delay', speed[3])
-        put4(gl, u.bodyMotion, 'own.x', motion[0], 'own.y', motion[1], 'own.z', motion[2], 'shift', motion[3])
-        put4(gl, u.bodyObserver, 'turn.x', observer[0], 'turn.y', observer[1], 'turn.z', observer[2], 'doppler', observer[3])
-        put3(gl, u.bodyWell, 'deep', well[0], 'reach', well[1], 'surface', well[2])
-        put4(gl, u.bodyGround, 'colour.r', ground[0], 'colour.g', ground[1], 'colour.b', ground[2], 'heat', ground[3])
-        put4(gl, u.bodyFace, 'light', face[0], 'seed', face[1], 'moon', face[2], 'wet', face[3])
-        put4(gl, u.bodyLook, 'fill', frame.fill, 'detail', frame.detail, 'beam', step.particleBeam, 'behind', image.behind[i])
-        gl.uniform3fv(u.turn, image.turned[i])
-        if (ground[3] > 0) {
-          gl.uniform4fv(u.spots, frame.spots[i])
-        } else {
-          gl.uniform4fv(u.others, image.others[i])
-          gl.uniform2fv(u.shine, image.shine[i])
-          gl.uniform1i(u.shades, image.shades[i])
+        put4(gl, v.bodyAt, 'place.x', place[0], 'place.y', place[1], 'place.z', place[2], 'radius', place[3])
+        put4(gl, v.bodyGoes, 'speed.x', speed[0], 'speed.y', speed[1], 'speed.z', speed[2], 'delay', speed[3])
+        put4(gl, v.bodyMotion, 'own.x', motion[0], 'own.y', motion[1], 'own.z', motion[2], 'shift', motion[3])
+        put4(gl, v.bodyObserver, 'turn.x', observer[0], 'turn.y', observer[1], 'turn.z', observer[2], 'doppler', observer[3])
+        put3(gl, v.bodyWell, 'deep', well[0], 'reach', well[1], 'surface', well[2])
+        put4(gl, v.bodyGround, 'colour.r', ground[0], 'colour.g', ground[1], 'colour.b', ground[2], 'heat', ground[3])
+        put4(gl, v.bodyFace, 'light', face[0], 'seed', face[1], 'moon', face[2], 'wet', face[3])
+        put4(gl, v.bodyLook, 'fill', frame.fill, 'detail', frame.detail, 'beam', step.particleBeam, 'behind', image.behind[i])
+        if (own) sendNeutron(own, image.neutron[i])
+        else {
+          gl.uniform3fv(u.turn, image.turned[i])
+          if (ground[3] > 0) {
+            gl.uniform4fv(u.spots, frame.spots[i])
+          } else {
+            gl.uniform4fv(u.others, image.others[i])
+            gl.uniform2fv(u.shine, image.shine[i])
+            gl.uniform1i(u.shades, image.shades[i])
+          }
         }
         let cut = 0
         while (cut < LATTICE_SIZES.length && image.size[i] * scale > LATTICE_SIZES[cut]) cut++
         const [around, along] = LATTICES[cut]
-        put3(gl, u.bodyLattice, 'around', around, 'along', along, 'second', m)
+        put4(gl, v.bodyLattice, 'around', around, 'along', along, 'second', m, 'stead', frame.steads[i] < 0 ? 1 : 0)
         gl.drawElements(gl.TRIANGLES, 6 * around * along, gl.UNSIGNED_SHORT, 2 * starts[cut])
       }
     }
     gl.bindVertexArray(null)
-    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.depthMask(false)
     gl.disable(gl.DEPTH_TEST)
+    if (beaming) drawBeams(frame, step, spins, view)
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  }
+
+  // The radio beams of each neutron star of the first image, over the whole picture, each added to the bodies' layer
+  function drawBeams (frame: SystemFrame, step: StepSettings, spins: ArrayLike<number>, view: SystemView) {
+    if (!beams) return
+    const image = frame.images[0]
+    gl.bindFramebuffer(gl.FRAMEBUFFER, beamsBuffer)
+    gl.blendFunc(gl.ONE, gl.ONE)
+    gl.useProgram(beams.program)
+    sendSeen(beams, frame, step, spins, view)
+    setUniform1f(gl, beams.beaming, step.particleBeam)
+    put4(gl, beams.cameraMotion, 'way.x', frame.motion[0], 'way.y', frame.motion[1], 'way.z', frame.motion[2], 'rest', frame.motion[3])
+    setUniform3f(gl, beams.color, frame.beamColor[0], frame.beamColor[1], frame.beamColor[2])
+    // Beams of several stars add where they cross, so all of them join one side: before the centre
+    const parts = frame.beaming > 1 ? 0 : 1
+    put4(gl, beams.beamParts, 'way.x', parts * frame.parts[0], 'way.y', parts * frame.parts[1], 'way.z', parts * frame.parts[2], 'past', parts > 0 ? frame.parts[3] : 1)
+    put2(gl, beams.beamNear, 'near', SYSTEM_NEAR * frame.shared, 'round', frame.round)
+    for (let k = 0; k < image.count; k++) {
+      const i = image.order[k]
+      const laid = frame.beams[i]
+      if (frame.faces[i] !== FACE_NEUTRON || !(laid.beamLight > 0)) continue
+      const { beamShape: shape } = laid
+      const face = image.neutron[i]
+      const place = image.place[i]
+      sendHoles(beams, frame.steads[i], frame, step, view)
+      put4(gl, beams.beam, 'light', laid.beamLight, 'lag', shape.lag, 'height', shape.height, 'reach', laid.beamReach)
+      put4(gl, beams.beamEdge, 'cos', shape.cos, 'sin', shape.sin, 'bend', shape.bend, 'open', shape.open)
+      put2(gl, beams.beamStar, 'well', shape.well, 'camera', laid.beamCamera)
+      put4(gl, beams.beamSight,
+        'depth', face.neutronDepth, 'carry', face.neutronCarry, 'climb', step.cameraClimb, 'pixel', beamPixel(laid.beamCamera, step.focal * view.ratio * view.zoom))
+      put4(gl, beams.beamAt,
+        'place.x', place[0], 'place.y', place[1], 'place.z', place[2], 'radius', Math.sqrt(place[0] * place[0] + place[1] * place[1] + place[2] * place[2]) / laid.beamCamera)
+      setUniform3f(gl, beams.spin, face.neutronSpin[0], face.neutronSpin[1], face.neutronSpin[2])
+      setUniform3f(gl, beams.magnet, face.neutronTurn[3], face.neutronTurn[4], face.neutronTurn[5])
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+    }
   }
 
   // Marks the pixels that were a body's as the last frame left the layer ("held": it drew a system), before this one's
@@ -279,15 +441,18 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, l
 
   function dispose () {
     for (const name of NAMES) gl.deleteProgram(programs[name])
-    for (const framebuffer of [bodiesBuffer, strokesBuffer, linesBuffer, trailsBuffer]) gl.deleteFramebuffer(framebuffer)
-    gl.deleteTexture(layer)
-    gl.deleteRenderbuffer(depth)
+    if (neutron) gl.deleteProgram(neutron.program)
+    if (beams) gl.deleteProgram(beams.program)
+    for (const framebuffer of [bodiesBuffer, strokesBuffer, linesBuffer, trailsBuffer, sidedBuffer, beamsBuffer]) gl.deleteFramebuffer(framebuffer)
+    for (const texture of [layer, depth, side]) gl.deleteTexture(texture)
     gl.deleteBuffer(corners)
     gl.deleteVertexArray(lattice)
   }
 
   return {
     stroke, resize, draw, markHeld, wipeTrails, dispose,
+    setNeutron: (program: WebGLProgram) => { neutron = neutronUniforms(program) },
+    setBeams: (program: WebGLProgram) => { beams = beamsUniforms(program) },
     strokes: () => strokesBuffer,
     lines: () => linesBuffer
   }
@@ -300,6 +465,12 @@ export function createSystemHand (gl: WebGL2RenderingContext, parallel: KHR_para
   let builds: SystemPrograms | null = null
   let pass: SystemPass | null = null
   let failed = false
+  // The programs of a neutron star's face and of its beams: each started by the first frame that shows one
+  const looks = {
+    neutron: { start: startNeutronProgram, build: null as ProgramBuild | null, stands: false, failed: false },
+    beams: { start: startBeamsProgram, build: null as ProgramBuild | null, stands: false, failed: false }
+  }
+  type Look = typeof looks.neutron
   let shown = false
   // What the bodies last drawn bend the sky by (SystemFrame.lens)
   let lens: Float32Array | null = null
@@ -309,10 +480,44 @@ export function createSystemHand (gl: WebGL2RenderingContext, parallel: KHR_para
   function start () {
     if (!builds && !pass && !failed) builds = startSystemPrograms(gl)
   }
+  function startLook (look: Look) {
+    if (!look.build && !look.stands && !look.failed) look.build = look.start(gl)
+  }
+  // Whether a look a frame shows is the driver's to finish no more; false while it still compiles
+  function lookDone (look: Look, whole: boolean) {
+    if (look.stands || look.failed) return true
+    const started = !look.build
+    startLook(look)
+    return whole || (!started && programDone(gl, look.build, parallel))
+  }
+  function finishLook (look: Look, set: (program: WebGLProgram) => void) {
+    if (!look.build) return
+    const program = finishProgram(gl, look.build)
+    look.build = null
+    if (program) {
+      set(program)
+      look.stands = true
+    } else look.failed = true
+  }
+
+  // Whether the programs of the faces a frame shows beside a star's and a world's are the driver's to finish; false while it
+  // still compiles one
+  function facesDone (frame: SystemFrame, whole: boolean) {
+    let shows = false
+    for (let i = 0; i < frame.shown; i++) if (frame.faces[i] === FACE_NEUTRON) shows = true
+    const faced = !shows || lookDone(looks.neutron, whole)
+    return (!(frame.beaming > 0) || lookDone(looks.beams, whole)) && faced
+  }
+  function finishFaces () {
+    if (!pass) return
+    finishLook(looks.neutron, pass.setNeutron)
+    finishLook(looks.beams, pass.setBeams)
+  }
 
   function waiting () {
     let left = 0
     if (builds) for (const name of NAMES) if (!programDone(gl, builds[name], parallel)) left++
+    for (const look of [looks.neutron, looks.beams]) if (look.build && !programDone(gl, look.build, parallel)) left++
     return left
   }
 
@@ -321,18 +526,23 @@ export function createSystemHand (gl: WebGL2RenderingContext, parallel: KHR_para
     get shown () { return shown },
     get lens () { return lens },
     start,
+    startNeutron: () => startLook(looks.neutron),
+    startBeams: () => startLook(looks.beams),
     waiting,
     /** Whether a system can be drawn: true where there is none; false while the driver still compiles its programs, so it is left out of the frame */
     ready (frame: SystemFrame, whole: boolean) {
       if (!(frame.shown > 0) || failed) return true
-      if (pass) return true
-      const started = !builds
-      start()
-      if (!builds || (!whole && (started || waiting() > 0))) return false
-      pass = createSystemPass(gl, builds, layers)
-      builds = null
-      failed = !pass
-      return true
+      const faces = facesDone(frame, whole)
+      if (!pass) {
+        const started = !builds
+        start()
+        if (!builds || (!whole && (started || !faces || waiting() > 0))) return false
+        pass = createSystemPass(gl, builds, layers)
+        builds = null
+        failed = !pass
+      }
+      if (faces) finishFaces()
+      return faces
     },
     /** Whether a frame's bodies are drawn: there are any, and the programs stand */
     draws (frame: SystemFrame) { return pass !== null && frame.shown > 0 },
@@ -357,6 +567,7 @@ export function createSystemHand (gl: WebGL2RenderingContext, parallel: KHR_para
     dispose () {
       pass?.dispose()
       if (builds) for (const name of NAMES) dropProgram(gl, builds[name])
+      for (const look of [looks.neutron, looks.beams]) if (look.build) dropProgram(gl, look.build)
     }
   }
 }

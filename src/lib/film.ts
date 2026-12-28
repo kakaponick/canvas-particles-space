@@ -13,7 +13,7 @@ import { LONGEST_FILM } from './simulation_specs'
 import { einsteinRadius } from './lens_trace'
 import { readShapeSpec, shapePictures } from './shape_spec'
 import { colorToCss, cssToColor } from './scene_color'
-import { EASES, trackValue, type Ease, type FilmTrack } from './film_track'
+import { EASES, trackValue, trackText, type Ease, type FilmTrack } from './film_track'
 import { TITLE_DRAWN_KEYS, TITLE_FONT_KEYS } from './title_life'
 import { TITLE_FONTS, type TitleFontKey } from './title_sprite'
 import { captionKeys, captionLetters, parseCaption, strangeLetters, type CaptionRun } from './caption_text'
@@ -27,6 +27,7 @@ import {
 import { note, type PlanNote } from './plan_notes'
 import { namesEvents, settleEvents, withoutHung, type FilmEvent } from './film_events'
 import { systemWords } from './system_words'
+import { hasFace, readStarSystem } from './star_system'
 import { HOLE_SPRING, gateKeysOf, inertThroughout, needsOf, type Inert } from './setting_gates'
 import { noteDescent } from './film_descent'
 import { SUN_KELVIN } from './units'
@@ -1878,7 +1879,7 @@ function readPlan (source: Patch, events: FilmEvent[]): FilmPlan {
       const track = tracks.find(one => one.target === 'settings' && one.key === key)
       if (!track) return (settings as unknown as Record<string, unknown>)[key]
       const value = trackValue(track, time)
-      return track.words ? track.words[value] ?? '' : track.toggle ? value === 1 : track.color ? colorToCss(value) : value
+      return track.words ? trackText(track, time) : track.toggle ? value === 1 : track.color ? colorToCss(value) : value
     }
   }), null)
   const powersGraphics = powersParts ? attempt(() => readGraphics(powersParts.graphics, length, notes, attempt, 'powers.graphics'), []) : []
@@ -2121,13 +2122,13 @@ function noteSeam (plan: FilmPlan, own: Patch) {
     ['companionSize', ever('companionSize', value => value > 0), 'the second black hole circles'],
     ['orbitCount', ever('orbitCount', value => value > 0), 'the orbiting stars go round'],
     ['gridHorizon', ever('gridHorizon', value => value > 0) && ever('gridHorizonPace', value => value > 0), 'the horizon grid turns'],
-    ['neutronStar', ever('neutronStar', value => value > 0) && ever('neutronTurn', value => value !== 0), 'the neutron star turns'],
     ['nebula', ever('nebula', value => value > 0) && ever('nebulaDrift', value => value !== 0), 'the clouds drift']
   ]
   for (const [key, on, what] of turning) if (on) notes.push(note('loop', key, `loop: ${key} ${most(key)}: ${what} ${clock}`))
   const systems = [settings.starSystem, ...plan.tracks.filter(track => track.key === 'starSystem').flatMap(track => track.words ?? [])]
   const flying = systems.find(list => list !== '')
-  if (flying !== undefined && ever('systemSpeed', value => value !== 0)) notes.push(note('loop', 'starSystem', `loop: starSystem ${systemWords(flying)}: its bodies go round ${clock}`))
+  if (systems.some(list => hasFace(list, 'neutron')) && ever('neutronTurn', value => value !== 0)) notes.push(note('loop', 'neutronTurn', `loop: neutronTurn ${most('neutronTurn')}: the neutron star turns ${clock}`))
+  if (flying !== undefined && readStarSystem(flying).some(body => body.stead === 'orbit') && ever('systemSpeed', value => value !== 0)) notes.push(note('loop', 'starSystem', `loop: starSystem ${systemWords(flying)}: its bodies go round ${clock}`))
   // A shape's particles circle their places on that clock too; at one pace a whole number of turns comes round
   if (ever('shape', value => value > 0) && ever('shapeStir', value => value > 0) && ever('shapeStirRate', value => value > 0)) {
     const rate = settings.shapeStirRate
@@ -2285,7 +2286,7 @@ export function applyTracks (plan: FilmPlan, time: number, width = plan.width, h
   const settings = plan.settings as unknown as Record<string, number | boolean | string>
   for (const track of plan.tracks) {
     const value = trackValue(track, time)
-    if (track.words) settings[track.key] = track.words[value] ?? ''
+    if (track.words) settings[track.key] = trackText(track, time)
     else if (track.choice) settings[track.key] = value
     else if (track.toggle) settings[track.key] = value === 1
     else settings[track.key] = track.color ? colorToCss(value) : value
@@ -2390,7 +2391,9 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              (shapeA, shapeB) takes its text and switches at its second, and shapeMorph moves
                              between the two; a choice (titleEntrance, titleExit) takes its option's name,
                              the title's words (titleText) their text and a star system (starSystem) its
-                             list of bodies, and switch at their seconds.
+                             list of bodies, and switch at their seconds; between two lists of the same
+                             bodies on the same orbits their light, their heat and the size of one in a
+                             hole's place move as numbers do, unless the key is "hold".
                              What plays out in time is a track too, each read off its own number.
                              "blast": the Blast Clock, seconds since a star exploded at the black hole, 0 =
                              none: [[14, 0], [44, 30, "linear"]] plays thirty seconds of it from second 14: the

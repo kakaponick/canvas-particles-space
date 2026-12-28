@@ -14,8 +14,9 @@ import { kerrHeld } from './kerr_orbit'
 import type { StepSettings } from './particle_simulation'
 import type { Orbiters } from './orbiters'
 import type { Pair } from './companion'
-import { TAKEN_BODY, TAKEN_NONE, type StarSystem } from './system_motion'
-import { readStarSystem } from './star_system'
+import { steadDepth } from './hole_stead'
+import { STEAD_SECOND, TAKEN_BODY, TAKEN_NONE, type StarSystem, type SystemHoles } from './system_motion'
+import { readStarSystem, type SystemStead } from './star_system'
 import {
   FIELD_CLAIM_FLOAT, FIELD_DRIFT_FLOAT, FIELD_FLOATS, FIELD_KINDS, FIELD_PLACE_FLOAT, FIELD_RUSHED_FLOAT, FIELD_SHARE_FLOAT, fieldKind, type FieldKind
 } from './step_record'
@@ -142,6 +143,9 @@ export interface SystemBodyMeasure {
   speed: number
   // What took it: a hole ('black hole', 'second black hole') or the name of the body it touched; null while it is there
   taken: string | null
+  // The hole in whose place it stands, whose place, mass and speed it then has, its radius that of its surface: 'main', 'second',
+  // or 'orbit' for one on an orbit of its own
+  stead: SystemStead
 }
 
 export interface SystemMeasure {
@@ -409,14 +413,25 @@ function measureStars (orbiters: Orbiters, step: StepSettings): StarMeasure[] {
 }
 
 // The star system as its last step left it (system_motion.ts)
-function measureSystem (system: StarSystem): SystemMeasure | null {
+function measureSystem (system: StarSystem, holes: SystemHoles): SystemMeasure | null {
   if (system.count === 0) return null
   const list = readStarSystem(system.written)
   const three = (at: ArrayLike<number>, o = 0): [number, number, number] => [at[o], at[o + 1], at[o + 2]]
   const centre = three(system.centre)
+  const { masses } = holes
+  const mainSpeed = Math.hypot(...three(system.pulls.mainSpeed))
   const bodies = list.map((body, i): SystemBodyMeasure => {
-    const [x, y, z] = three(system.place, 3 * i)
     const by = system.taken[i]
+    if (by < 0) {
+      const k = by === STEAD_SECOND ? 1 : 0
+      const size = k === 1 ? masses[1] / masses[0] : 1
+      const [x, y, z] = three(holes.places, 3 * k)
+      return {
+        name: body.name, mass: masses[k], radius: size / steadDepth(body.radius, size), place: [centre[0] + x, centre[1] + y, centre[2] + z], distance: Math.hypot(x, y, z),
+        speed: k === 0 ? mainSpeed : mainSpeed * masses[0] / masses[1], taken: null, stead: k === 0 ? 'main' : 'second'
+      }
+    }
+    const [x, y, z] = three(system.place, 3 * i)
     return {
       name: body.name,
       mass: system.mass[i],
@@ -424,7 +439,8 @@ function measureSystem (system: StarSystem): SystemMeasure | null {
       place: [centre[0] + x, centre[1] + y, centre[2] + z],
       distance: Math.hypot(x, y, z),
       speed: Math.hypot(...three(system.speed, 3 * i)),
-      taken: by === TAKEN_NONE ? null : by >= TAKEN_BODY ? list[by - TAKEN_BODY].name : by === 1 ? 'black hole' : 'second black hole'
+      taken: by === TAKEN_NONE ? null : by >= TAKEN_BODY ? list[by - TAKEN_BODY].name : by === 1 ? 'black hole' : 'second black hole',
+      stead: 'orbit'
     }
   })
   return { centre, centreSpeed: Math.hypot(...three(system.centreMoving)), bodies }
@@ -561,7 +577,7 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
  */
 export function measureScene (
   time: number, laid: World, step: StepSettings, pair: Pair, orbiters: Orbiters, steps: number, records: Float32Array,
-  from = NEAREST_BIN, to = FARTHEST_BIN, lens: LensMeasure = NO_LENS, pulsar: PulsarMeasure = NO_PULSAR, system: StarSystem | null = null
+  from = NEAREST_BIN, to = FARTHEST_BIN, lens: LensMeasure = NO_LENS, pulsar: PulsarMeasure = NO_PULSAR, system: { flown: StarSystem, holes: SystemHoles } | null = null
 ): SceneMeasure {
   const world: WorldMeasure = { shadow: laid.shadow, rs: laid.rs, gm: laid.gm, light: laid.light }
   return {
@@ -572,7 +588,7 @@ export function measureScene (
     // A hole alone keeps the spin the last pair would have left, which is no spin of anything
     pair: { size: pair.companion, gap: pair.gap, floor: pair.floor / SHADOW_RADII, phase: pair.phase, omega: pair.omega, since: pair.since, merged: pair.merged, growth: pair.growth, spin: pair.companion > 0 ? pair.spin : 0 },
     stars: measureStars(orbiters, step),
-    system: system && measureSystem(system),
+    system: system && measureSystem(system.flown, system.holes),
     field: measureField(step, world, steps, records, from, to)
   }
 }

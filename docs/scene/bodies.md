@@ -1,6 +1,6 @@
 # The bodies drawn by passes of their own, and what stands at the centre
 
-A supernova and the dust its flash lights, a neighbour star and its gas, a star seen near, the Earth from a spacecraft, a galaxy and a star cluster: any number of them in one frame. `src/lib/bodies.ts` lists them, a row each; `src/lib/body_layer.ts` says what a pass answers (`BodyPass`) and holds the layers; `src/lib/composite_layers.ts` lays those over the scene. The **centre** is where the hole or what stands in its stead is. A star system's bodies are another path ([system_light.md](system_light.md)).
+A supernova and the dust its flash lights, a neighbour star and its gas, a star seen near, the Earth from a spacecraft, a galaxy and a star cluster: any number of them in one frame. `src/lib/bodies.ts` lists them, a row each; `src/lib/body_layer.ts` says what a pass answers (`BodyPass`) and holds the layers; `src/lib/composite_layers.ts` lays those over the scene. The **centre** is where the hole or what stands in its stead is. A star system's bodies, a pulsar's radio beams among them, are another path ([system_light.md](system_light.md)).
 
 ## Bodies lie in layers by their side of the centre, the farthest first
 

@@ -15,7 +15,7 @@
 // (docs/scene.md).
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
-import { frameOf, sceneOf } from './stand_in.mjs'
+import { frameOf, sceneOf, steadStar } from './stand_in.mjs'
 import { RECORD, stepModel } from './step_model.mjs'
 
 export default function flight ({ law }, m) {
@@ -529,16 +529,14 @@ export default function flight ({ law }, m) {
     }
   })
 
-  // What the composite draws at the holes (photon rings, Horizon Grids, a white hole, a neutron star's surface, a
-  // planet) takes the same stretch over the straight line from its hole to the camera (u_holeStretch,
+  // What the composite draws at the holes (photon rings, Horizon Grids, a white hole, a planet), and a neutron star's face there, takes the same stretch over the straight line from its hole to the camera (u_holeStretch,
   // composite_bodies.ts): grownPerPixel x the hole's distance in CSS pixels; for the face of a star or a planet in the
-  // hole's stead also its radius over that distance, by which each place of the face stands nearer or farther. The
+  // hole's stead (neutron_shaders.ts) also its radius over that distance, by which each place of the face stands nearer or farther. The
   // shader's text adds it to every shift drawn there; the programs need the card
   law('Growing space reddens the photon rings, the Horizon Grid, a white hole, a neutron star\'s surface and a planet by the flight\'s law: the composite\'s stretch from the main hole is grownPerPixel times the straight line from it to the camera within 1e-9 at Expansion 0.15 and -1, a neutron star\'s and a planet\'s radius over that line is each body\'s radius times the camera\'s u its face is drawn from, all of it 0 at Expansion 0, and the bodies\' text adds the stretch to the shift of the rings, the grids, the white hole, the star\'s face and the planet', t => {
     const { grownPerPixel } = m.shift_light
-    const { CRITICAL_IMPACT, SHADOW_RADII } = m.units
-    const { starRadius, starRim } = m.hole_stead
-    const BODIES = { neutronStar: 1, neutronSurface: 1.4, planet: 1, planetSurface: 3 }
+    const { SHADOW_RADII } = m.units
+    const BODIES = { planet: 1, planetSurface: 3 }
     for (const expansion of [0.15, -1]) {
       const frame = frameOf(m, { expansion, ...BODIES })
       const { composite, step: own } = frame
@@ -548,14 +546,17 @@ export default function flight ({ law }, m) {
       t.above(`Expansion ${expansion}: the hole drawn, its distance in CSS pixels`, away, 0)
       t.within(`Expansion ${expansion}: the main hole's doublings against grownPerPixel's times its ${away.toPrecision(4)} CSS pixels`,
         composite.stretchMain, grownPerPixel(own.expansion, own.expansionRedshift, own.light) * away, 1e-9)
-      // cameraU is 1 / camera distance: neutronReach = the rim's impact parameter / that distance
-      const rim = starRim(BODIES.neutronSurface, BODIES.neutronStar)
-      const cameraU = composite.neutronReach / (rim * CRITICAL_IMPACT)
-      t.within(`Expansion ${expansion}: the star's radius over the camera's distance`, composite.stretchStar, starRadius(rim) * SHADOW_RADII * cameraU, 1e-9)
-      t.within(`Expansion ${expansion}: the planet's`, composite.stretchPlanet, BODIES.planetSurface * SHADOW_RADII * cameraU, 1e-9)
+      // 1 / the camera's distance: a star's rim's impact parameter over it, by that parameter
+      const star = frameOf(m, { expansion, ...steadStar(m, 1.4) })
+      const face = star.system.images[0].neutron[0]
+      const depth = m.ray_image.surfaceDepth(1.4)
+      const cameraU = face.neutronReach * depth * Math.sqrt(1 - depth)
+      t.within(`Expansion ${expansion}: the doublings of a star's middle there`, face.neutronStretch, composite.stretchMain, 1e-6)
+      t.within(`Expansion ${expansion}: the star's radius over the camera's distance`, face.neutronNear, cameraU / depth, 1e-9)
+      t.within(`Expansion ${expansion}: the planet's`, composite.stretchPlanet, BODIES.planetSurface * SHADOW_RADII * frameOf(m, {}).composite.traceU, 1e-9)
     }
     const { composite } = frameOf(m, { expansion: 0, ...BODIES })
-    for (const key of ['stretchMain', 'stretchCompanion', 'stretchStar', 'stretchPlanet']) t.is(`Expansion 0: ${key}`, composite[key], 0)
+    for (const key of ['stretchMain', 'stretchCompanion', 'stretchPlanet']) t.is(`Expansion 0: ${key}`, composite[key], 0)
     const text = m.composite_shader.compositeFragmentShaderSource
     // Each ring hands its shift to ringLight, which adds its Doppler's
     t.is('the main ring\'s shift takes the main hole\'s stretch', text.includes('u_ringSide, u_ringDoppler, u_cameraClimb + seenTone + u_holeStretch_main,'), true)
@@ -564,7 +565,7 @@ export default function flight ({ law }, m) {
     t.is('the second hole\'s ring takes the second\'s', text.includes('u_companionRing_doppler,\n          u_cameraClimb + seenTone + u_holeStretch_companion,'), true)
     t.is('the second hole\'s grid takes it', text.includes('float shift = u_cameraClimb + seenTone + u_holeStretch_companion;'), true)
     t.is('the white hole\'s light', text.includes('shiftLight(u_cameraClimb + seenTone + u_holeStretch_main, u_particleBeam)'), true)
-    t.is('the star\'s face, by its place', text.includes('float k = u_holeStretch_star;'), true)
+    t.is('the star\'s face, by its place', m.neutron_shaders.neutronFragmentShaderSource.includes('float k = u_neutronBend_near;'), true)
     t.is('the planet\'s, by its place', text.includes('float k = u_holeStretch_planet;'), true)
   })
 }

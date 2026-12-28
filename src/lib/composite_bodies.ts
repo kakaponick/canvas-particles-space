@@ -1,23 +1,15 @@
 // The composite pass's bodies: what stands at the holes and is drawn over the bent sky. The shadows, the
 // Horizon Grid (a white hole's light over it is the show's, whiteHoleLight of composite_show.ts), the photon
-// rings, the traced disc, and a neutron star in the main hole's stead (a planet there is the show's,
+// rings and the traced disc (a planet in the main hole's stead is the show's,
 // composite_planet.ts). composite_shader.ts joins
 // these into the pass's fragment shader; the laws are in
 // docs/scene.md ("The lens", "The traced disc", "A second black hole")
 
 import { RING_BINS } from './ring_energy'
 import { DISC_GLSL } from './disc_glsl'
-import { RAY_IMAGE_ROWS, RAY_IMAGE_SIDE } from './ray_image'
-import { CAMERA_LEG_GLSL } from './behind_glsl'
-import { LEAN_CELLS } from './star_surface'
-import { MERGER_LEAN_ROW, MERGER_RING_FROM, MERGER_SAMPLES, MERGER_TEXTURE_ROWS } from './merger_ring'
+import { MERGER_RING_FROM, MERGER_RING_ROW, MERGER_SAMPLES, MERGER_TEXTURE_ROWS } from './merger_ring'
 import { LEAST_CLIMB } from './units'
 import type { UniformRows } from './uniform_rows'
-
-// The halvings that find the place of a neutron star's surface a pixel shows (neutronSeen): a bound the
-// frame's time holds, each one a read of Ray Image's table for every pixel of the star. Ten leave the place
-// within a thousandth of the part of the star that is seen
-const NEUTRON_HALVINGS = 10
 
 // The traced disc's packed uniforms, declared in the program built for it alone (TRACED_DISC)
 export const DISC_ROWS = {
@@ -73,9 +65,9 @@ export const BODIES_ROWS = {
   ringGlowShape: ['reach.x', 'reach.y', 'share.x', 'share.y'],
   // Growing space's stretch of what is drawn at the holes (E9; all 0 with no growth): the doublings of the straight
   // line from the main hole to the camera and of the line from the second (grownPerPixel of shift_light.ts times
-  // each), and the radius of a neutron star and of a planet in the main hole's stead over the camera's distance from
+  // each), and the radius of a planet in the main hole's stead over the camera's distance from
   // its middle, by which a place of its face stands nearer the camera than the middle or farther
-  holeStretch: ['main', 'companion', 'star', 'planet'],
+  holeStretch: ['main', 'companion', 'planet'],
   // A second black hole: its shadow's radius (0 = none) and its Einstein ring's, on the plane square to its
   // direction (u_companionAhead), where a static camera where the scene's stands sees them
   companion: ['radius', 'einstein'],
@@ -87,184 +79,6 @@ export const BODIES_ROWS = {
   // which crosses round the main hole alone)
   companionRing: ['doppler', 'side', 'feed', 'base']
 } as const satisfies UniformRows
-
-// A neutron star's packed uniforms, declared in the programs built for it alone (NEUTRON_STAR)
-export const NEUTRON_ROWS = {
-  // A neutron star in the hole's stead: brightness (0 = none), its radius
-  neutron: ['light', 'radius'],
-  // The heat of its surface (star_surface.ts): its pole's as a far camera sees it in kelvin, the ratio of the
-  // crust's conduction across the field to along it, what its light is multiplied by (1 / the luminance of
-  // the pole's own black body). How far its field leans from the normal is a table, the last row of the merger's texture (u_mergerTable)
-  neutronHeat: ['kelvin', 'chi', 'scale'],
-  // Its hot spot round the magnetic north pole: the cosines of the angles out to which it is whole and past
-  // which it is gone, its share of the pole's fourth power of heat (0 = none)
-  neutronSpot: ['inside', 'outside', 'heat'],
-  // Its face: how fast its equator moves, a share of light's speed, the Doppler shift as a multiple of
-  // nature's, how much its limb darkens
-  neutronFace: ['speed', 'doppler', 'darkening'],
-  // The neutron star's own gravity on the light of its face: Schwarzschild radii in its radius (0 = a flat
-  // ball), how far round it the rim's ray leaves its surface, in radians, and while the camera moves with the growth
-  // (F41) (H R / c)^2 at the drawn surface, 0 else
-  neutronBend: ['depth', 'edge', 'growth'],
-  // The camera the face is seen from: the rim's impact parameter over the camera's distance, tan of the angle
-  // from the star's middle the camera sees the rim at, and while it moves with the growth (F41) its g D / s (0 for
-  // a static camera) and the sine a static camera there sees the rim's path at
-  neutronCamera: ['reach', 'rim', 'carry', 'sine'],
-} as const satisfies UniformRows
-
-// A neutron star in the hole's stead, in the programs built for it alone (NEUTRON_STAR): a scene with no star
-// runs a pass that carries none of its code, since a branch the scene never takes still cost the pass
-// (docs/frame_cost.md)
-export const NEUTRON_GLSL = `#ifdef NEUTRON_STAR
-  // Where on a neutron star the ray to a far camera left its surface: the sine and cosine of the angle
-  // round the star's middle from the line to the camera, for a ray whose impact parameter is "share" of the
-  // rim's, which a far camera sees that share of the way from the middle to the rim. The star's own gravity bends the light of its face (u_neutronBend_depth: Schwarzschild radii in
-  // its radius): the ray seen b from the middle left the sphere where a point of it is seen b from the
-  // centre, b(R, psi), the law Ray Image draws matter by, read from its table (ray_image.ts: what the lens
-  // adds to R sin(psi), as a multiple of the weak field's, the primary image's block of its rows), so matter
-  // that lands on the star is drawn where its surface is. The rim's ray grazes the surface
-  // u_neutronBend_edge round the star, past the quarter turn a flat ball ends at, and from the middle to
-  // there b only grows, so the angle is found by halving
-  vec2 neutronSeen (float share) {
-    float u = u_neutronBend_depth;
-    float seen = share / (u * sqrt(1.0 - u));
-    float row = (sqrt(u) * RAY_LAST + 0.5) / RAY_ROWS;
-    float low = 0.0;
-    float high = u_neutronBend_edge;
-    for (int i = 0; i < NEUTRON_HALVINGS; i++) {
-      float psi = 0.5 * (low + high);
-      float straight = sin(psi) / u;
-      // 1 - cos(psi), which near the middle is the small difference of two near numbers
-      float halfSine = sin(0.5 * psi);
-      float turn = 2.0 * halfSine * halfSine;
-      float lens = 2.0 * turn * turn / u;
-      float adds = texture2D(u_rayImage, vec2((psi / PI * RAY_LAST + 0.5) / RAY_SIDE, row)).r * lens / max(2.0 * (straight + sqrt(straight * straight + lens)), 0.000001);
-      if (straight + adds < seen) low = psi;
-      else high = psi;
-    }
-    float psi = 0.5 * (low + high);
-    return vec2(sin(psi), cos(psi));
-  }
-
-${CAMERA_LEG_GLSL}
-
-  // Where on a neutron star the ray through a pixel "d" of the way from its middle to its rim on the picture
-  // left its surface, seen from where the camera stands: x and y the sine and cosine of the angle round the
-  // star's middle from the line to the camera, z the sine of the angle the light leaves the surface at. The
-  // camera is a static one u_neutronCamera_reach rim-rays' impact parameters off: it sees the ray of impact
-  // parameter b at an angle whose sine is b sqrt(1 - r_s / D) / D, and tan of that angle lies on the picture,
-  // u_neutronCamera_rim at the rim, so b over the rim's is the pixel's sine over the rim's. A far camera sees
-  // the place neutronSeen finds, a flat ball's asin(b / b_rim) at Surface Bend 0; this camera sees the ray
-  // before it has swept the last of that, what it sweeps from the camera out to where it leaves (cameraLeg,
-  // the flat ball's asin(b / D)), and so less of the star, a camera on the star's rim nothing past it.
-  // A camera that moves with the growth (u_neutronCamera_carry, its g D / s, above 0; comovingRay of lens_trace.ts)
-  // sees at theta the path a static camera there sees at the sine t / sqrt(t^2 + (1 + carry sqrt(1 + t^2))^2), t =
-  // tan(theta): s sin(theta) over the length of (s sin(theta), g D + s cos(theta)). That path is Schwarzschild's of
-  // b', the static camera's sine of it b' s / D, so its b' over the rim's is that sine over the rim's (u_neutronCamera_sine)
-  vec3 neutronPlace (float d) {
-    float rim = u_neutronCamera_rim;
-    float share = min(d * sqrt((1.0 + rim * rim) / (1.0 + d * d * rim * rim)), 1.0);
-    if (u_neutronCamera_carry > 0.0) {
-      float t = d * rim;
-      float along = 1.0 + u_neutronCamera_carry * sqrt(1.0 + t * t);
-      share = min(t * inversesqrt(t * t + along * along) / u_neutronCamera_sine, 1.0);
-    }
-    vec2 far = vec2(share, sqrt(max(1.0 - share * share, 0.0)));
-    float leg = asin(min(share * u_neutronCamera_reach, 1.0));
-    if (u_neutronBend_depth > 0.0) {
-      // The ray in the drawn star's Schwarzschild radii, the camera as many of its rims off
-      float u = u_neutronBend_depth;
-      float b = 1.0 / (u * sqrt(1.0 - u));
-      far = neutronSeen(share);
-      leg = cameraLeg(max(share * b, 0.000001), b / max(u_neutronCamera_reach, 0.000001));
-    }
-    float c = cos(leg);
-    float s = sin(leg);
-    // In a growing space (u_neutronBend_growth, (H R / c)^2 at the surface, above 0) the observer at rest on the
-    // surface sees the path of b' leave at the sine of b' sqrt(f) / (R sqrt(1 - (H b' / c)^2)), f = 1 - r_s / R - (H R /
-    // c)^2 (Kottler's b = b' / sqrt(1 - (H b' / c)^2)): with w = 1 - r_s / R, x = b' over the rim's, x sqrt((w - (H R /
-    // c)^2) / (w - (H R / c)^2 x^2)), 1 at the rim, x at no growth
-    float leaves = share;
-    if (u_neutronBend_growth > 0.0) {
-      float w = 1.0 - u_neutronBend_depth - u_neutronBend_growth;
-      leaves = share * sqrt(max(w, 0.0) / max(w + u_neutronBend_growth * (1.0 - share * share), 0.000001));
-    }
-    return vec3(far.x * c - far.y * s, far.y * c + far.x * s, leaves);
-  }
-
-  // (T / T_pole)^4 at a place of a neutron star's surface whose cosine from the magnetic north pole is c
-  // (surfaceHeat in star_surface.ts): heat leaves the crust along the field, so the surface is as hot as the
-  // field stands upright there (Greenstein and Hartke). The field leans from the normal by tan theta / 2 in
-  // flat space, the dipole's, and by sqrt(lean) times that as the star's gravity and a magnetar's twist have
-  // it: its table (fillSurfaceLean in magnetosphere.ts), the last row of the merger's texture (u_mergerTable,
-  // MERGER_LEAN_ROW in merger_ring.ts), holds the lean in even cells of |c|, a texel each from the row's start,
-  // its lean at its start and the step to its end in red and green, read at the texel's middle so no filtering
-  // moves it (surfaceLean). The hot spot, where it is on, sets the heat round the north pole
-  float neutronHeat (float c) {
-    float c2 = c * c;
-    float x = min(abs(c), 1.0) * LEAN_CELLS;
-    float cell = min(floor(x), LEAN_CELLS - 1.0);
-    vec2 lean = texture2D(u_mergerTable, vec2((cell + 0.5) / LEAN_TABLE_WIDTH, (LEAN_TABLE_ROW + 0.5) / LEAN_TABLE_HEIGHT)).rg;
-    float along = 4.0 * c2 / (4.0 * c2 + (lean.x + (x - cell) * lean.y) * (1.0 - c2));
-    float heat = along + u_neutronHeat_chi * (1.0 - along);
-    if (u_neutronSpot_heat > 0.0) heat = mix(heat, u_neutronSpot_heat, smoothstep(u_neutronSpot_outside, u_neutronSpot_inside, c));
-    return heat;
-  }
-
-  // The light a place of a neutron star's surface sends the camera, made linear (surfaceLight in
-  // star_surface.ts): "at" the place, a unit vector from the star's middle (right, up, toward the camera),
-  // mu the cosine of the angle its light leaves the surface at, lean the sine of that angle over the sine of
-  // the place's angle from the line to the camera. The surface is a black body at its heat, seen redder by
-  // the climb out of the star's well (in u_neutronHeat_kelvin) and shifted by the turn's Doppler, the light's
-  // way along the turn's being lean times its way toward the camera; its limb darkens as an atmosphere's, by
-  // the angle in the surface's own frame. Growing space stretches it over the straight line from the place to the
-  // camera (E9, stretched of step_light.ts): the hole's doublings times that line over the camera's distance from
-  // the middle, D sqrt(1 - 2 k at.z + k^2) over D for k the star's radius over D, the stars' simplification, its
-  // three facts over starLight in line_shaders.ts; nothing with no growth
-  vec3 neutronLight (vec3 at, float mu, float lean) {
-    float kelvin = u_neutronHeat_kelvin * sqrt(sqrt(neutronHeat(dot(at, u_neutronMagnet))));
-    float shift = 1.0;
-    if (u_neutronFace_speed > 0.0) {
-      vec3 v = u_neutronFace_speed * cross(u_neutronSpin, at);
-      shift = pow(sqrt(max(1.0 - dot(v, v), 0.0)) / (1.0 - lean * v.z), u_neutronFace_doppler);
-    }
-    float limb = 1.0 - u_neutronFace_darkening * (1.0 - clamp(shift * mu, 0.0, 1.0));
-    float seen = log2(max(shift, 0.000001)) + u_cameraClimb + seenTone;
-    if (u_holeStretch_main != 0.0) {
-      float k = u_holeStretch_star;
-      seen += u_holeStretch_main * sqrt(max(1.0 - 2.0 * k * at.z + k * k, 0.0));
-    }
-    return shiftedHeat(kelvin, seen, u_particleBeam) * (limb * u_neutronHeat_scale);
-  }
-
-  // A neutron star drawn in the hole's stead (Neutron Star above 0), "fromHole" from its middle: a ball of the
-  // radius its rim is seen at, each pixel the light of the place of the surface whose ray reaches the camera
-  // there (neutronPlace, as the star's own gravity bends it and as far off as the camera stands), as hot as
-  // its field makes it, turning about the star's spin's axis (neutronLight), over the light behind it
-  vec3 neutronStar (vec3 color, vec2 fromHole, float px) {
-    float d = length(fromHole) / u_neutron_radius;
-    if (d >= 1.0) return color;
-    float edge = 2.0 * px / u_neutron_radius;
-    // The place, on the pixel's side of the middle; the cosine of the angle the light leaves the surface at is
-    // sqrt(1 - (b / b_rim)^2) whether the light is bent or not, and its way along the surface toward the
-    // camera that sine over the place's
-    vec3 place = neutronPlace(d);
-    vec2 side = vec2(fromHole.x, -fromHole.y) / max(length(fromHole), 0.000001);
-    vec3 at = vec3(side * place.x, place.y);
-    float lean = place.z / max(place.x, 0.000001);
-    float mu = sqrt(max(1.0 - place.z * place.z, 0.0));
-    // Neutron Star's brightness is a share of the screen's numbers, its light that share to the gamma
-    return mix(color, neutronLight(at, mu, lean) * pow(u_neutron_light, SCREEN_GAMMA), smoothstep(1.0, 1.0 - edge, d));
-  }
-#endif`.replace('NEUTRON_HALVINGS', String(NEUTRON_HALVINGS))
-  .replace(/RAY_LAST/g, `${RAY_IMAGE_SIDE - 1}.0`)
-  .replace(/RAY_SIDE/g, `${RAY_IMAGE_SIDE}.0`)
-  .replace(/RAY_ROWS/g, `${RAY_IMAGE_ROWS}.0`)
-  .replace(/LEAN_CELLS/g, `${LEAN_CELLS}.0`)
-  .replace(/LEAN_TABLE_WIDTH/g, `${MERGER_SAMPLES}.0`)
-  .replace(/LEAN_TABLE_ROW/g, `${MERGER_LEAN_ROW}.0`)
-  .replace(/LEAN_TABLE_HEIGHT/g, `${MERGER_TEXTURE_ROWS}.0`)
-
 
 // The traced disc's light, in the program built for it alone (TRACED_DISC)
 export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
@@ -382,6 +196,11 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
       float b2 = 4.0 * b * b;
       climb = rising * sqrt(max(1.0 - b2 * v * v + 2.0 * b2 * v * v * v, 0.0)) / max(1.0 - 2.0 * v, vec3(1e-4));
     }
+    // The share of the pixel whose rays end on the surface of a body in the hole's stead: past it they cross nothing. A ray meets it
+    // where it passes the hole nearer than the one that grazes it, on its way in, so what it crosses farther out on that way
+    // stands before the body, and all the rest behind
+    float stopped = 0.0;
+    if (u_discSurface > 0.0) stopped = clamp((u_discSurface / sqrt(1.0 - 1.0 / u_discSurface) - aim) / max(fwidth(aim), 0.000001) + 0.5, 0.0, 1.0);
     vec3 light = vec3(0.0);
     float through = 1.0;
     float x0 = sqrt(2.0 * u_discOrbit_last);
@@ -393,6 +212,7 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
       vec3 at = i == 0 ? at0 : (i == 1 ? at1 : at2);
       vec2 onMap = 0.5 + vec2(dot(at, u_discX), dot(at, u_discY)) * u_disc_mapScale;
       vec4 matter = texture2D(u_discMap, vec2((float(i) + onMap.x) / float(DISC_CROSSINGS), onMap.y));
+      if (stopped > 0.0 && !(climb[i] > 0.0 && radii[i] > 2.0 * u_discSurface)) there[i] *= 1.0 - stopped;
       if (there[i] > 0.0 && abs(onMap.x - 0.5) < 0.5 && abs(onMap.y - 0.5) < 0.5 && matter.a > 0.0) {
         float r = radii[i];
         // The doublings of g there, and growing space's stretch over the straight line's time from the crossing to
@@ -409,11 +229,11 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
           float heat = u_discLook_heat * discHeat(0.5 * r, SHADOW_RADII, u_discOrbit_last, u_discOrbit_peak);
           vec3 hot = heatColor(u_discLook_kelvin * exp2(heat + shift)) * u_discLook_scale;
           float flows = dot(screenLight(matter.rgb), LUMA);
-          light += through * hot * (flows * exp2(4.0 * heat) * shiftLight(shift, u_particleBeam) * shared);
+          light += through * there[i] * hot * (flows * exp2(4.0 * heat) * shiftLight(shift, u_particleBeam) * shared);
         } else {
-          light += through * screenLight(shiftTint(matter.rgb, shift * u_discLook_tint, u_ringApproaching, u_ringReceding)) * (shiftLight(shift, u_particleBeam) * shared);
+          light += through * there[i] * screenLight(shiftTint(matter.rgb, shift * u_discLook_tint, u_ringApproaching, u_ringReceding)) * (shiftLight(shift, u_particleBeam) * shared);
         }
-        through *= 1.0 - matter.a * u_disc_hide * u_disc_share;
+        through *= 1.0 - there[i] * matter.a * u_disc_hide * u_disc_share;
       }
     }
     return vec4(light, through);
@@ -508,7 +328,7 @@ export const HORIZON_GLSL = `  // The ray through a point of a shadow, offset fr
     float at = turn * ${RING_BINS}.0 - 0.5;
     float bin = floor(at);
     float texel = mod(bin, ${RING_BINS}.0) + ${MERGER_RING_FROM}.5;
-    vec2 held = texture2D(u_mergerTable, vec2(texel / ${MERGER_SAMPLES}.0, ${((MERGER_LEAN_ROW + 0.5) / MERGER_TEXTURE_ROWS).toFixed(4)})).rg;
+    vec2 held = texture2D(u_mergerTable, vec2(texel / ${MERGER_SAMPLES}.0, ${((MERGER_RING_ROW + 0.5) / MERGER_TEXTURE_ROWS).toFixed(4)})).rg;
     return held.x + (at - bin) * held.y;
   }
 

@@ -109,7 +109,6 @@ const OPEN = {
   spinAxisTurn: 1,
   dragRings: 1,
   fieldLines: 1,
-  neutronStar: 1,
   neutronLoopLight: 1,
   neutronBeam: 1,
   whiteHole: 1,
@@ -135,6 +134,11 @@ const OPEN = {
   expansion: 1,
   threeDImage: 1,
   threeDFrontDepth: 0.5
+}
+
+// The list that opens a gate by a face of its bodies ('starSystem=neutron')
+const FACED = {
+  neutron: '[{"name":"Star","face":"neutron","stead":"main","radius":1.14}]'
 }
 
 // What else an opened key needs to be seen: a title lit by the light front waits for a blast, so the title
@@ -335,17 +339,18 @@ const shutValue = key => key in TOGGLES ? false : (key in SHAPES || key in SYSTE
 const openEntry = entry => {
   const parts = readGate(entry)
   const first = parts[0]
+  if (first.face !== undefined) return { [first.key]: FACED[first.face] }
   if (first.below !== undefined) return { [first.key]: lowValue(first) }
   return first.on ? { ...OPEN_WITH[first.key], [first.key]: openValue(first.key) } : { [first.key]: shutValue(first.key) }
 }
-const shutEntry = entry => Object.fromEntries(readGate(entry).map(({ key, on, below }) => [key, below ?? (on ? shutValue(key) : openValue(key))]))
+const shutEntry = entry => Object.fromEntries(readGate(entry).map(({ key, on, below, face }) => [key, face !== undefined ? defaults[key] : below ?? (on ? shutValue(key) : openValue(key))]))
 // A gate's entries with those of each setting it needs on, which hold it back as well
 const wholeGate = (gate, asked, known = new Set()) => {
   for (const entry of gate) {
     if (known.has(entry) || readGate(entry).some(part => asked.includes(part.key))) continue
     known.add(entry)
     const [first, ...others] = readGate(entry)
-    if (others.length === 0 && first.on && first.below === undefined) wholeGate(factsOf(first.key)?.gate ?? [], [...asked, first.key], known)
+    if (others.length === 0 && first.on && first.below === undefined && first.face === undefined) wholeGate(factsOf(first.key)?.gate ?? [], [...asked, first.key], known)
   }
   return [...known]
 }

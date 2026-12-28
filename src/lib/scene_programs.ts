@@ -13,6 +13,7 @@ import { compositeVariant, type FilmPrograms, type ProgramPart } from './particl
 import { marksFieldShown } from './sheet_marks'
 import { STEP_NONE, stepGatesOf } from './step_gates'
 import { createSupernovaFrame, hazeShown, sampleSupernova, threadsShown } from './supernova'
+import { bodyInStead, hasFace, starSystemText } from './star_system'
 import type { SimulationSettings } from './simulation_presets'
 
 export type Settings = Readonly<Record<string, unknown>>
@@ -27,6 +28,17 @@ const OFF_MIDDLE = 0.4
 // Degrees the camera's head may turn from the hole, each way and with the hand's sway, and the hole still stand before it
 const LOOKED_ASIDE = 30
 
+// What a star system's list turns on: a body in it, and a neutron star, beside the hole's place in it
+const LIST = 1
+const NEUTRON = 2
+const NEUTRON_STEAD = 4
+const listOpens = (written: string) => written === '' ? 0
+  : LIST + (hasFace(written, 'neutron') ? NEUTRON : 0) + (bodyInStead(written, 'main')?.face === 'neutron' ? NEUTRON_STEAD : 0)
+// A list that turns on as much, for the rules shared with the scene
+const LISTS = Array.from({ length: LIST + NEUTRON + NEUTRON_STEAD + 1 }, (_, opens) => opens === 0 ? '' : starSystemText([
+  { name: 'A', face: opens & NEUTRON_STEAD ? 'neutron' : 'plain', stead: opens & NEUTRON_STEAD ? 'main' : 'orbit' }, { name: 'B', face: opens & NEUTRON ? 'neutron' : 'plain' }
+]))
+
 // Expansion's answer where space shrinks: on, as where it grows, and the hole may go out of sight
 const SHRINKS = 2
 
@@ -36,7 +48,7 @@ const SHRINKS = 2
  */
 export const OPENERS: Readonly<Record<string, (value: unknown) => boolean | number>> = {
   ...Object.fromEntries([
-    'blackHoleSize', 'blackHoleFormed', 'lensingEnabled', 'lensingFormed', 'cameraFall', 'planet', 'neutronStar', 'neutronTwist', 'neutronLoopLight', 'companionSize',
+    'blackHoleSize', 'blackHoleFormed', 'lensingEnabled', 'lensingFormed', 'cameraFall', 'planet', 'neutronTwist', 'neutronLoopLight', 'neutronBeam', 'companionSize',
     'blackHoleSpin', 'blast', 'star', 'supernova', 'dustVolume', 'dustDims', 'dustStarlight', 'dustCore', 'donor', 'sun', 'earth', 'galaxy', 'cluster', 'nebula',
     'flowTrace', 'gridRide', 'gridFrontPhotons', 'gridPhotonCount', 'gridBeams', 'gridFrontField', 'gridFrontFieldLine', 'lightPath', 'lightPathStraight',
     'spinAxisLine', 'dragRings', 'fieldLines', 'orbitCount', 'shape', 'shapeShare', 'cameraMoveIn', 'fieldEnabled', 'gridHorizon'
@@ -48,8 +60,8 @@ export const OPENERS: Readonly<Record<string, (value: unknown) => boolean | numb
   cameraFloat: wide,
   blackHoleX: atEdge,
   blackHoleY: atEdge,
-  // A star system's list, empty for none (stepGatesOf)
-  starSystem: value => value !== '',
+  // A star system's list, 0 for none (stepGatesOf), else 1 and a bit more for what its bodies need of their own (LISTS)
+  starSystem: value => listOpens(String(value ?? '')),
   orbitalStrength: value => Number(value) !== 0,
   ...Object.fromEntries(FLOW_KEYS.flatMap(keys => [
     [keys.brightness, on], [keys.count, (value: unknown) => Number(value) >= 1], [keys.tilt, none], [keys.face, none], [keys.pair, (value: unknown) => Number(value) <= -1]
@@ -57,7 +69,7 @@ export const OPENERS: Readonly<Record<string, (value: unknown) => boolean | numb
 }
 export const KEYS = Object.keys(OPENERS)
 
-export const answerOf = (key: string, value: unknown) => String(Number(OPENERS[key](value)))
+export const answerOf = (key: string, value: unknown) => Number(OPENERS[key](value)).toString(36)
 /** What a frame's settings turn on, a digit a key of OPENERS, 0 for off */
 export const opensOf = (settings: Settings) => {
   let opens = ''
@@ -90,12 +102,12 @@ const EITHER = [false, true]
 
 // Adds what frames that turn on `opens`, their blast `blast` (blastOpens), are drawn with
 export function addPrograms (opens: string, blast: string, parts: Set<ProgramPart>, variants: Set<number>, steps: Set<number>) {
-  const answers = Object.fromEntries(KEYS.map((key, index) => [key, Number(opens[index])]))
+  const answers = Object.fromEntries(KEYS.map((key, index) => [key, parseInt(opens[index], 36)]))
   const is = (key: string) => answers[key] > 0
   // The settings as this choice sees them, 1 where one is on and a list by a word: what the rules shared with the scene
   // are asked by
   const state = {
-    ...Object.fromEntries(KEYS.map(key => [key, is(key) ? 1 : 0])), starSystem: is('starSystem') ? 'bodies' : ''
+    ...Object.fromEntries(KEYS.map(key => [key, is(key) ? 1 : 0])), starSystem: LISTS[answers.starSystem]
   } as unknown as SimulationSettings
   const add = (part: ProgramPart, taken: boolean) => { if (taken) parts.add(part) }
 
@@ -105,6 +117,8 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
   add('galaxy', is('galaxy'))
   add('cluster', is('cluster'))
   add('system', is('starSystem'))
+  add('neutron', (answers.starSystem & NEUTRON) > 0)
+  add('pulsar', (answers.starSystem & NEUTRON) > 0 && is('neutronBeam'))
   add('photons', is('gridFrontPhotons') && is('gridPhotonCount'))
   add('beams', is('gridBeams'))
   add('fieldRing', is('gridFrontField') && is('gridFrontFieldLine'))
@@ -146,7 +160,7 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
     add('sun', is('sun'))
     add('earth', is('earth'))
   }
-  // The neutron star and the traced disc are drawn while the camera sees the hole, and a blast, a neighbour's gas and a
+  // The traced disc is drawn while the camera sees the hole, and a blast, a neighbour's gas and a
   // near star, laid into the layers, while it sees the centre the hole rests at. The settings alone do not tell where a
   // second hole's orbit, or the pull of a star system's bodies, has carried the hole from the centre by a frame: either
   // may then stand behind the camera without the other. A camera that looks or moves past them has both behind it, and
@@ -167,7 +181,7 @@ export function addPrograms (opens: string, blast: string, parts: Set<ProgramPar
         for (const moves of holeSeen && centreSeen ? moving : [false]) {
           // A planet lighter than the hole takes the lens's mass, and the disc's flows stay strokes then
           for (const traced of holeSeen && disc ? is('planet') ? EITHER : [true] : [false]) {
-            const variant = compositeVariant(is('starTelescope'), falls, layered, traced, holeSeen && hole && is('neutronStar'), lit, moves, kerr)
+            const variant = compositeVariant(is('starTelescope'), falls, layered, traced, lit, moves, kerr)
             // 0 is every renderer's own
             if (variant > 0) variants.add(variant)
           }

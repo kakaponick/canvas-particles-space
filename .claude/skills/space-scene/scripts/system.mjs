@@ -131,7 +131,8 @@ async function fly (m, plan) {
     system.bodies.forEach((body, index) => {
       const one = told.get(body.name) ?? told.set(body.name, { near: Infinity, nearest: 0, far: 0, turned: 0, along: null, there: 0, inside: 0, small: Infinity, big: 0, end: '' }).get(body.name)
       one.passes = list[index].eccentricity >= 1
-      one.round = list[index].round || (holds() ? 'the centre' : index === 0 ? '' : system.bodies[0].name)
+      one.stead = body.stead
+      one.round = body.stead !== 'orbit' ? '' : list[index].round || (holds() ? 'the centre' : index === 0 ? '' : system.bodies[0].name)
       if (body.taken) {
         one.end ||= `taken by ${body.taken} at ${time.toFixed(1)} s`
         one.along = null
@@ -165,7 +166,7 @@ async function fly (m, plan) {
   console.log(`${duration} s${plan.warmup > 0 ? `, after ${plan.warmup} s of warm-up` : ''}`)
   for (const [name, one] of told) {
     const turns = one.turned / (2 * Math.PI)
-    const orbit = one.round === '' ? 'at the centre' : one.passes ? `passes ${one.round}, nearest at ${one.nearest.toFixed(1)} s, ${one.near.toFixed(2)} radii off` : `round ${one.round}, ${one.near.toFixed(2)} to ${one.far.toFixed(2)} radii${turns >= 0.5 ? `, a turn in ${(one.there / FPS / turns).toFixed(1)} s` : ''}`
+    const orbit = one.stead !== 'orbit' ? `in the ${one.stead === 'main' ? 'hole' : 'second hole'}'s place` : one.round === '' ? 'at the centre' : one.passes ? `passes ${one.round}, nearest at ${one.nearest.toFixed(1)} s, ${one.near.toFixed(2)} radii off` : `round ${one.round}, ${one.near.toFixed(2)} to ${one.far.toFixed(2)} radii${turns >= 0.5 ? `, a turn in ${(one.there / FPS / turns).toFixed(1)} s` : ''}`
     const frame = one.inside === 0 ? 'never in the frame' : `in the frame ${Math.round(100 * one.inside / one.there)}% of the time, its radius ${(100 * one.small).toFixed(1)}% to ${(100 * one.big).toFixed(1)}% of the short side`
     console.log(`  ${name}: ${orbit}; ${frame}${one.end ? `; ${one.end}` : ''}`)
   }

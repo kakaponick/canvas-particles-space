@@ -11,8 +11,8 @@ accretion disc. One key draws it all, `donor`; a said look, so a tracer is one s
 | The gas on its way | `donorStream`, `donorFall`, `donorFlow` |
 | The disc | `donorDisc`, `donorDiscSize`, `donorDiscInner`, `donorDiscHeat`, `donorDiscThick`, `donorDiscLumps` |
 
-- **The body in the middle is another pane's**: a neutron star takes `neutronStar` 1 (neutron-star.md), a hole nothing. Set
-  `donorDiscInner` by it: 1.5 to 2.25 times `neutronSurface` for a neutron star, since the polar curtains fill the gap
+- **The body in the middle is another pane's**: a neutron star is a body of `starSystem` in the hole's place (neutron-star.md), a hole nothing. Set
+  `donorDiscInner` by it: 1.8 to 2.7 times the `radius` of a neutron star, since the polar curtains fill the gap
   between the two; 1.15 for a hole with no spin. The curtains stand where the star's field leans: at `neutronTilt` 0 or
   180 there are none.
 - **`spinTilt` frames the disc**: 0 faces it to the camera, 90 lays it edge on; 60 to 75 shows the disc whole, and `donorTurn`

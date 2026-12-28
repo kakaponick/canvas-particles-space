@@ -1,11 +1,11 @@
 # Sheet Marks: the path of light, the spin's axis, the drag's rings, the field's lines
 
 Need a hole: with none there is no sheet to lay them on. The sheet's lines need not show (`gridSheet` 0 keeps
-its surface and pose). The turn arrow and the rings need `blackHoleSpin` above 0; the field's lines a star
-(`neutronStar`), whose dipole they are.
+its surface and pose). The turn arrow and the rings need `blackHoleSpin` above 0; the field's lines a neutron
+star in the hole's place (neutron-star.md), whose dipole they are.
 
 They ride the camera, the well, the tilt and the body; a line behind the body hides inside its outline (the
-shadow, or `neutronSurface`), one nearer the camera passes in front.
+shadow, or a star's rim), one nearer the camera passes in front.
 
 Keys: the path `lightPath`, `lightPathRun`, `lightPathSourceX`, `lightPathSourceY`, `lightPathObserverX`,
 `lightPathObserverY`, `lightPathSide`, `lightPathWidth`, `lightPathArrow`,

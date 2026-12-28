@@ -7,7 +7,7 @@ import type { ParticleState } from '../store/particle_store'
 import { FLOW_KEYS } from './flows'
 import type { SettingsCategoryId, SimulationSliderKey, SimulationSwitchKey, SimulationSystemKey } from './simulation_specs'
 import { bodyMass } from './hole_stead'
-import { starSystemText } from './star_system'
+import { SYSTEM_MOST, bodyInStead, hasFace, readStarSystem, starSystemText, writeStarSystem, type SystemBody, type SystemFace } from './star_system'
 
 // One category of settings: a row of its family's menu in the bar (deck/bar.tsx) and the SettingsSection of the
 // same id that it shows. The ids are SETTINGS_CATEGORY_IDS (simulation_specs.ts), which every spec names its
@@ -32,7 +32,7 @@ export interface SettingsCategory {
   // the others in `also`: its switch takes them all out and brings back those that stood. `with` is what the
   // effect cannot draw without, set as the switch brings it in where it holds it back. Only a category that
   // is never off (the hole, the camera) and one that is no on and off (a neutral grade, a paused scene) has none
-  turn?: SimulationSwitchKey | CategoryStrength | CategoryList
+  turn?: SimulationSwitchKey | CategoryStrength | CategoryList | CategoryFace
 }
 
 export interface CategoryStrength {
@@ -46,6 +46,39 @@ export interface CategoryStrength {
 export interface CategoryList {
   list: SimulationSystemKey
   on: (state: ParticleState) => string
+}
+
+// A category that is the look of the list's bodies with one face: its switch takes them out of the list and brings them back, or
+// puts in the first (withFace)
+export interface CategoryFace {
+  face: SystemFace
+}
+
+// The first body of a face, by what the category's name says it is: a neutron star with its rim at 1.4 of its hole's shadow
+const FACED: Partial<Record<SystemFace, Partial<SystemBody>>> = { neutron: { name: 'Neutron Star', radius: 1.14, mass: 0.5 } }
+
+/**
+ * The list with a body of the face `face` put in: in the black hole's place where one is and nothing of the list or a planet stands
+ * there, at the center where there is none and the list is empty, else round the center past the others; the same where it is full
+ */
+export function withFace (state: ParticleState, face: SystemFace) {
+  const bodies = readStarSystem(state.starSystem)
+  const own = FACED[face]
+  if (!own || bodies.length >= SYSTEM_MOST) return state.starSystem
+  const stands = state.blackHoleSize > 0 && !(state.planet > 0) && !bodyInStead(state.starSystem, 'main')
+  let { name } = own as { name: string }
+  for (let count = 2; bodies.some(body => body.name === name); count++) name = `${own.name} ${count}`
+  const farthest = Math.max(0, ...bodies.filter(body => body.stead === 'orbit').map(({ closest, eccentricity }) => eccentricity < 1 ? closest * (1 + eccentricity) / (1 - eccentricity) : closest))
+  const orbit = Math.min(Math.max(1.6 * farthest, state.companionSize > 0 ? 3 * state.companionDistance : 0, 7), 1000)
+  const alone = bodies.length === 0 && !(state.blackHoleSize > 0)
+  return starSystemText([...readStarSystem(state.starSystem), { ...own, name, face, ...(stands ? { stead: 'main' } : alone ? { mass: 1 } : { radius: 0.6, closest: +orbit.toFixed(1), tilt: 60 }) }])
+}
+
+/** The list without the bodies of a face; what went round one goes round the center */
+export function withoutFace (written: string, face: SystemFace) {
+  const bodies = readStarSystem(written)
+  const gone = new Set(bodies.filter(body => body.face === face).map(body => body.name))
+  return writeStarSystem(bodies.filter(body => !gone.has(body.name)).map(body => gone.has(body.round) ? { ...body, round: '' } : body))
 }
 
 // The system the switch starts with, on orbits that last: round the hole a star with a world of its own and a world close
@@ -78,7 +111,7 @@ const starterOf = (state: ParticleState) => !(state.blackHoleSize > 0 && bodyMas
 // moves round it, what plays out there on a clock a film moves, the diagrams of space drawn round it, the sky
 // behind, and the image as a whole. A category
 // is one thing of the scene with one state of its own: a setting sits in the category of the thing it
-// changes, and a thing that is on or off by itself (a star in the hole's stead, the light on the sheet) is a
+// changes, and a thing that is on or off by itself (the look of the neutron stars, the light on the sheet) is a
 // category, not a group of another's (CLAUDE.md, UX)
 export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = [
   [
@@ -93,7 +126,7 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
   ],
   [
     { id: 'black-hole', title: 'Black Hole', icon: Eclipse, help: 'The hole, its spin, its pull and its place' },
-    { id: 'neutron-star', title: 'Neutron Star', icon: Atom, help: 'A hot, magnetised star in place of the hole', on: state => state.neutronStar > 0 || state.neutronSurface > 0, turn: { key: 'neutronStar', on: 1, also: ['neutronSurface'] } },
+    { id: 'neutron-star', title: 'Neutron Star', icon: Atom, help: 'The look of the system\'s neutron stars', on: state => hasFace(state.starSystem, 'neutron'), turn: { face: 'neutron' } },
     { id: 'planet', title: 'Planet', icon: Earth, help: 'A mapped world in place of the hole', on: state => state.planet > 0, turn: { key: 'planet', on: 1 } },
     { id: 'earth', title: 'Earth', icon: Satellite, help: 'The real Earth: it pulls, hides, shades', on: state => state.earth > 0, turn: { key: 'earth', on: 1 } },
     { id: 'sun', title: 'Sun', icon: SunDim, help: 'A star seen near: the Sun, or a red giant', on: state => state.sun > 0, turn: { key: 'sun', on: 1 } },
@@ -135,7 +168,7 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
       title: 'Sheet Marks',
       icon: DraftingCompass,
       help: 'Light\'s path, axis, rings, field lines',
-      on: state => state.lightPath > 0 || state.lightPathStraight > 0 || state.spinAxisLine > 0 || state.dragRings > 0 || (state.fieldLines > 0 && state.neutronStar > 0),
+      on: state => state.lightPath > 0 || state.lightPathStraight > 0 || state.spinAxisLine > 0 || state.dragRings > 0 || (state.fieldLines > 0 && hasFace(state.starSystem, 'neutron')),
       turn: { key: 'lightPath', on: 1, also: ['lightPathStraight', 'spinAxisLine', 'dragRings', 'fieldLines'] }
     }
   ],

@@ -20,10 +20,10 @@ film({
     // Low over the sheet, 66 degrees off its up, the star a little above the frame's middle
     cameraYaw: 0, cameraPitch: -66, cameraMoveUp: -0.4, cameraFloat: 0,
     fieldEnabled: false, lensingEnabled: false, ringEnabled: false,
-    // The neutron star drawn in the hole's stead, its surface 1.4 shadow radii out, as a typical one of three
+    // The neutron star drawn in the hole's stead, its radius 1.14 of its shadow's, as a typical one of three
     // Schwarzschild radii is seen. Spin Tilt 0: its axis square to the sheet, its equator; the drawn axis, its turn and
     // the drag's rings come from that spin
-    blackHoleSize: 8.4, neutronStar: 1, neutronSurface: 1.4, blackHoleSpin: 0.9, spinTilt: 0,
+    blackHoleSize: 8.4, starSystem: [{ name: 'Star', face: 'neutron', stead: 'main', radius: 1.14 }], blackHoleSpin: 0.9, spinTilt: 0,
     // The textbook's rubber sheet seen at 66 degrees, its well drawn 2.5 times wider than the real one, whose wall
     // stands vertical round a compact star, a narrow tube. 4 radii deep, lifted 62% of the way: the star rests on the
     // round bottom of a star's well (no throat: inside its surface the sheet closes); a deeper well lifted further

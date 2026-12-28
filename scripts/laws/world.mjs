@@ -5,7 +5,7 @@
 // radii of the well's throat a film's track moves, whose pace 1 is the world's light over the throat.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { readGlsl } from '../mirrors/glsl_run.mjs'
-import { AT_REST, frameOf, sceneOf } from './stand_in.mjs'
+import { AT_REST, frameOf, sceneOf, steadStar } from './stand_in.mjs'
 
 export default function world ({ law }, m) {
   const { LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII } = m.units
@@ -363,7 +363,7 @@ export default function world ({ law }, m) {
   law('The interface names what the scene draws at the hole\'s place and why no hole is there, and says its place moves something only where something stands by it', t => {
     const { fullNameOf, nameOf, placeMoves, steadOf, turnWords, whyNoHole } = m.stead_words
     const empty = {
-      blackHoleSize: 0, blackHoleFormed: 1, whiteHole: 0, planet: 0, neutronStar: 0, earth: 0, earthPlace: 0, sun: 0, blast: 0, star: 0, galaxy: 0, cluster: 0, starSystem: '',
+      blackHoleSize: 0, blackHoleFormed: 1, whiteHole: 0, planet: 0, earth: 0, earthPlace: 0, sun: 0, blast: 0, star: 0, galaxy: 0, cluster: 0, starSystem: '',
       orbitCount: 0, flowA: 0, flowB: 0, flowC: 0, gridSheet: 0, gridLattice: 0, gridSky: 0, fieldEnabled: true, fieldAtHole: 0, skyCenter: 0
     }
     const hole = { ...empty, blackHoleSize: 8 }
@@ -372,7 +372,7 @@ export default function world ({ law }, m) {
       ['a hole', hole, 'hole|hole|black hole|circle the hole||true'],
       ['a white hole', { ...hole, whiteHole: 1 }, 'hole|hole|white hole|circle the hole||true'],
       ['a planet in its stead', { ...hole, planet: 1 }, 'planet|planet|planet|circle the planet|a planet is in its place|true'],
-      ['a neutron star', { ...hole, neutronStar: 1 }, 'star|star|neutron star|circle the star|a neutron star is in its place|true'],
+      ['a neutron star', { ...hole, ...steadStar(m, 1.4) }, 'body|star|neutron star|circle the star|a neutron star is in its place|true'],
       ['the whole Earth', { ...empty, earth: 1 }, '|Earth|Earth|circle the Earth|the Earth is in its place|false'],
       ['a place of the Earth, over a hole\'s size', { ...hole, earth: 1, earthPlace: 2 }, '|Earth|Earth|look round|the Earth is in its place|false'],
       ['a near star', { ...empty, sun: 1 }, '|star|star|circle the star|raise Black Hole Size|true'],

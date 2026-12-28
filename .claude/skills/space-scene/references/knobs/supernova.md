@@ -57,7 +57,7 @@ echo.
   (`starRadiusStart` + `starRadiusGrowth`)) / ((`blast` - 0.025) / 10) ^ `supernovaGrowth`. The opaque ball is 0.74 of that
   radius until `blast` 1.9 and 0.6 by 2.35, so it keeps its size only where the radius gains a quarter between the two
   (`films/dead_stars/clips/03_collapse.js`).
-- The star a blast leaves, coming out in the middle of its gas: `neutronStar` above 0, `supernovaKick` 0,
+- The star a blast leaves, coming out in the middle of its gas: a neutron star in the hole's place (neutron-star.md), `supernovaKick` 0,
   `supernovaLopsided` 0.3 or less, `neutronHeat` 12000 (a bluer star over the orange gas reads lilac) and `lensingEnabled`
   false (the lens of a star drawn this large lays arcs round the ball). It comes out from `blast` 2.25 to 2.45: give that a
   third of a second of film or more. With the hole off the frame's middle the ball is seen shifted from its own centre: take
@@ -72,7 +72,7 @@ echo.
   `supernovaHazeColor` #6aaadc (the wind's bubble shines in it; the haze itself is off).
 - The giant's radius is (`starRadiusStart` + `starRadiusGrowth` × `star`) short sides at the depth of the hole; a
   hole off the frame's middle stands nearer or farther by `cameraPitch`, and the giant looks larger or smaller by it.
-- What the blast leaves (`blackHoleFormed` 1, or `neutronStar`) hides behind the giant and the fireball only where they
+- What the blast leaves (`blackHoleFormed` 1, or a neutron star) hides behind the giant and the fireball only where they
   are the larger. The default giant is 0.014 short sides within a shadow of 0.08, so the hole shows from the start and
   the fireball covers it from 0.4 s until it goes clear, at 2.3. Set `starRadiusStart` above `blackHoleSize` / 100, or hold
   `blackHoleFormed` 0 until the fireball covers it.

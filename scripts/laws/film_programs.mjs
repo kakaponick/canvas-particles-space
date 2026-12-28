@@ -46,15 +46,20 @@ export default function filmPrograms ({ law }, m) {
   // The scenes a film may be made of: the defaults, each preset, and films that turn an effect on on the way
   const half = (key, on) => ({ [key]: [[0, 0], [1, 0], [1.2, on]] })
   const STAR = [{ name: 'Star', mass: 0.3, radius: 0.8, closest: 13, heat: 5800 }]
+  // A neutron star in the hole's stead
+  const DEAD_BODY = { name: 'Dead', face: 'neutron', stead: 'main', radius: 1.35 }
+  const DEAD = { starSystem: [DEAD_BODY] }
   // The Blast Clock from before the blast past the age at which the reverse shock is through the ejecta: every part of a
   // supernova comes on, the haze goes out again
   const AGES = { blast: [[0, 0], [2, 16]] }
   // A neutron star far out on a pair's orbit and a star seen near at the pair's centre
-  const APART = { neutronStar: 1, sun: 1, companionSize: 1, companionDistance: 60 }
+  const APART = { ...DEAD, sun: 1, companionSize: 1, companionDistance: 60 }
   const FILMS = [
     ['the defaults', filmOf()],
     ...['Nature', 'Schwarzschild', 'Kerr', 'White Hole', ...m.preset_scenes.SCENE_PRESETS.map(preset => preset.name)].map(name => [`the preset ${name}`, filmOf({}, undefined, name)]),
-    ['a neutron star half way', filmOf({}, half('neutronStar', 1))],
+    ['a neutron star half way', filmOf({}, { starSystem: [[0, []], [1, []], [1.2, [DEAD_BODY]]] })],
+    ['its beams half way', filmOf(DEAD, half('neutronBeam', 1))],
+    ['a neutron star beside a hole', filmOf({ starSystem: [{ name: 'Far', face: 'neutron', closest: 13, mass: 0.3, radius: 0.5 }] })],
     ['a neighbour star half way', filmOf({}, half('donor', 1))],
     ['a star seen near half way', filmOf({}, half('sun', 1))],
     ['the Earth half way', filmOf({}, half('earth', 1))],
@@ -78,21 +83,21 @@ export default function filmPrograms ({ law }, m) {
     ['a star system seen by a falling camera', filmOf({ starSystem: STAR, cameraFall: 4 })],
     // The heavy body holds the hole behind the camera, then swings it out before it
     ['a neutron star a heavy body carries past the camera, under a telescope\'s sky', filmOf({
-      starTelescope: 1, neutronStar: 1, blackHoleSize: 6, starSystem: [{ name: 'Heavy', mass: 100, radius: 0.5, closest: 30, tilt: 90, phase: 0, heat: 5800 }]
+      starTelescope: 1, blackHoleSize: 6, starSystem: [DEAD_BODY, { name: 'Heavy', mass: 100, radius: 0.5, closest: 30, tilt: 90, phase: 0, heat: 5800 }]
     })],
     // Space that shrinks past its horizon shows no hole, and what stands at the centre all the same
-    ['a neutron star fed by a neighbour in a space that shrinks', filmOf({ neutronStar: 1, donor: 1, expansion: -2 })],
-    ['a neutron star behind a star seen near in a space that shrinks faster', filmOf({ neutronStar: 1, sun: 1, expansion: -8 })],
-    ['a neutron star in a supernova in a space that shrinks', filmOf({ neutronStar: 1, supernova: 1, blast: 2, expansion: -2 })],
-    ['a neutron star fed by a neighbour in a space that shrinks, under a telescope\'s sky', filmOf({ starTelescope: 1, neutronStar: 1, donor: 1, expansion: -2 })],
-    ['a neutron star fed by a neighbour as space begins to shrink half way', filmOf({ neutronStar: 1, donor: 1 }, half('expansion', -8))],
+    ['a neutron star fed by a neighbour in a space that shrinks', filmOf({ ...DEAD, donor: 1, expansion: -2 })],
+    ['a neutron star behind a star seen near in a space that shrinks faster', filmOf({ ...DEAD, sun: 1, expansion: -8 })],
+    ['a neutron star in a supernova in a space that shrinks', filmOf({ ...DEAD, supernova: 1, blast: 2, expansion: -2 })],
+    ['a neutron star fed by a neighbour in a space that shrinks, under a telescope\'s sky', filmOf({ starTelescope: 1, ...DEAD, donor: 1, expansion: -2 })],
+    ['a neutron star fed by a neighbour as space begins to shrink half way', filmOf({ ...DEAD, donor: 1 }, half('expansion', -8))],
     // A second hole, or a heavy body, carries the first off the centre: either may stand before the camera without the other
     ['a neutron star a second hole carries past the camera, a star seen near between the two', filmOf(APART)],
     ['the same under a telescope\'s sky', filmOf({ ...APART, starTelescope: 1 })],
     ['a neutron star before a camera that has the star between the two behind it', filmOf({ ...APART, cameraYaw: 90, cameraLookYaw: 100 })],
     ['the same with a telescope\'s sky', filmOf({ ...APART, cameraYaw: 90, cameraLookYaw: 100, starTelescope: 1 })],
     // A hole that has not formed is none
-    ['a neutron star whose hole forms half way', filmOf({ neutronStar: 1, starTelescope: 1, sun: 1, blackHoleFormed: 0 }, half('blackHoleFormed', 1))]
+    ['a neutron star whose hole forms half way', filmOf({ ...DEAD, starTelescope: 1, sun: 1, blackHoleFormed: 0 }, half('blackHoleFormed', 1))]
   ]
 
   law('Every program a frame of a film is drawn with is built before its first frame: for the defaults, every preset and a film that turns an effect on half way, no frame hands the driver a program', FILMS, (t, [what, source]) => {
@@ -121,18 +126,17 @@ export default function filmPrograms ({ law }, m) {
     t.is('and the second one of the first', programsLacking(settled, born), true)
   })
 
-  // 34 lays the neutron star over the layers, 32 the layers alone, 2 the star alone; 0, neither, every scene has
-  law('A film waits for the neutron star\'s variant of the composite and for the one without it only where the hole can go out of sight: a space that shrinks hides the hole alone, one that grows hides nothing, a camera that looks aside hides both at once, and a second hole parts them', [
-    ['a hole at rest', {}, '34'],
-    ['a space that shrinks', { expansion: -2 }, '32, 34'],
-    ['a space that grows', { expansion: 2 }, '34'],
-    ['a camera that looks aside', { cameraLookYaw: 100 }, '34'],
-    // (and each with Kerr's rays, 128: the hole two leave spins)
-    ['a second hole', { companionSize: 1 }, '128, 130, 160, 162'],
-    ['a hole that has not formed', { blackHoleFormed: 0 }, '32']
-  ], (t, [what, settings, variants]) => {
-    const programs = filmPrograms(planFilm(filmOf({ neutronStar: 1, sun: 1, ...settings })))
-    t.is(`${what}: variants of the composite`, text([...programs.variants].sort((a, b) => a - b)), variants)
+  // 33 would lay the disc over the layers, which no variant does; 32 the layers alone, 1 the disc; 0, neither, every scene has
+  law('A film waits for the traced disc\'s variant of the composite where the hole is in sight, and a neutron star asks for no variant: its face and its beams are programs of the star system\'s own', t => {
+    const variants = settings => text([...filmPrograms(planFilm(filmOf(settings))).variants].sort((a, b) => a - b))
+    t.is('a neutron star\'s', variants(DEAD), 'none')
+    t.is('with its beams', variants({ ...DEAD, neutronBeam: 1 }), 'none')
+    t.is('beside a near star', variants({ ...DEAD, neutronBeam: 1, sun: 1 }), '32')
+    const parts = settings => text(partsOf(filmPrograms(planFilm(filmOf(settings)))).filter(name => ['system', 'neutron', 'pulsar'].includes(name)))
+    t.is('its parts', parts(DEAD), 'system, neutron')
+    t.is('with its beams', parts({ ...DEAD, neutronBeam: 1 }), 'system, neutron, pulsar')
+    t.is('a star\'s of the same list, the beams asked for', parts({ starSystem: STAR, neutronBeam: 1 }), 'system')
+    t.is('no list, the beams asked for', parts({ neutronBeam: 1 }), 'none')
   })
 
   law('A film waits for what its tracks and the viewer\'s settings open and no more: an effect on by a track names its programs alone, one the viewer turns on over the film joins them, and one the viewer turns off leaves them', t => {

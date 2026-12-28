@@ -319,7 +319,7 @@ node scripts/bench.mjs passes dist --rate 60 --seconds 2 --readback 8 --readback
 frame. The composite that reads its layers takes some 370 µs.
 
 ```
-node scripts/bench.mjs passes --rate 60 --seconds 3 --readback 8 --readback-passes "neighbour star,composite" --set '{"fieldEnabled":false,"ringEnabled":false,"neutronStar":1,"neutronSurface":1.6,"donor":1,"donorDiscInner":3.6,"spinTilt":62,"donorApart":23}'
+node scripts/bench.mjs passes --rate 60 --seconds 3 --readback 8 --readback-passes "neighbour star,composite" --set '{"fieldEnabled":false,"ringEnabled":false,"starSystem":[{"name":"Star","face":"neutron","stead":"main","radius":1.35}],"donor":1,"donorDiscInner":3.6,"spinTilt":62,"donorApart":23}'
 ```
 
 | **Now**, µs a frame | The march |
@@ -408,6 +408,20 @@ from `closest` 4 out by 0.5 and from `phase` -170 on by 24 degrees.
 | A whole step by the page's clock, µs | 525 | 709 | 1 048 | 2 193 |
 | The bodies' draws, of the composite | | 0.05 | 0.22 to 0.28 | 0.29 |
 | The two draws that mark and take the trails, of the composite | | | 0.06 | |
+
+A neutron star at `blackHoleSize` 4 with no field, the same card, 28.12.2026: its face is under 10 µs, and its radio beams
+(`neutronBeam` 0.8) are a march at every pixel, a draw a star:
+
+```
+node scripts/bench.mjs passes --rate 60 --seconds 3 --readback 8 --readback-passes "composite,system neutron,system beams" --set '{"fieldEnabled":false,"blackHoleSize":4,"spinTilt":75,"neutronTilt":45,"neutronField":12,"neutronBeam":0.8,"neutronPeriod":1,"starSystem":[{"name":"Star","face":"neutron","stead":"main","radius":1.35}]}'
+```
+
+| **Now**, µs a frame | The beams | A whole step by the page's clock |
+|---|---|---|
+| No beams | none | 823 |
+| `neutronPeriod` 1 | 822 | 1 076 |
+| 0.0334, the Crab's | 935 | 1 190 |
+| 0.0014 with `neutronField` 9, every step of the march taken | 3 298 | 3 789 |
 
 What the composite pays to bend the sky past their masses is in `docs/composite_cost.md`, what `advance` pays in
 `docs/advance_cost.md`.

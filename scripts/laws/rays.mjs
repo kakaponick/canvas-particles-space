@@ -12,7 +12,7 @@ export default function rays ({ law, waiting }, m) {
   const { CRITICAL_IMPACT } = m.units
   const { traceSweep, ringRatio, shadowSeen, cameraAt, comovingSweep, comovingShadow, comovingSeen, comovingRay, comovingCamera, comovingImage, comovingBack, comovingPast, growthHorizon, pastHorizon, sliceLead } = m.lens_trace
   const { comovingLightTime } = m.light_time
-  const { rayImpact, weakDelta, secondRatio, rayImageTable, surfaceDepth, surfaceEdge, RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, RAY_IMAGE_CHANNELS } = m.ray_image
+  const { rayImpact, weakDelta, secondRatio, rayImageTable, surfaceDepth, RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, RAY_IMAGE_CHANNELS } = m.ray_image
   const { discRay, discRadius } = m.disc_trace
   const { createRandom, nextRandom } = m.random
 
@@ -1978,14 +1978,17 @@ export default function rays ({ law, waiting }, m) {
     t.above('the least of a pixel among them that is lit', least, 0.85)
   })
 
+  // How far round a ball the rim's ray leaves it, by the card's own text (faceTurn of system_shaders.ts)
+  const turnRun = readGlsl(cutFunction(m.neutron_shaders.neutronFragmentShaderSource, 'faceTurn').text)
+  const surfaceEdge = u => turnRun({ leaves: 1, up: 0, deep: Math.max(u, 1e-9) }, 'float turn = faceTurn(leaves, up, deep);', ['turn'])[0]
   law('A neutron star whose rim is seen sqrt(2) shadow radii out lies 3 r_s deep, and its face is seen 119 degrees round, 74% of it', t => {
     // The rim is the ray that grazes the surface: b = R / sqrt(1 - r_s / R), here in shadow radii
     for (const seen of [1, 1.2, Math.SQRT2, 2, 6]) {
       const u = surfaceDepth(seen)
-      t.within(`the grazing ray of the surface Star Surface ${seen.toFixed(2)} gives, in shadow radii`, 1 / (u * Math.sqrt(1 - u)) / CRITICAL_IMPACT, seen, 1e-12)
+      t.within(`the grazing ray of the surface a rim seen ${seen.toFixed(2)} out gives, in shadow radii`, 1 / (u * Math.sqrt(1 - u)) / CRITICAL_IMPACT, seen, 1e-12)
     }
     const u = surfaceDepth(Math.SQRT2)
-    t.within('r_s / R at Star Surface sqrt(2)', u, 1 / 3, 1e-12)
+    t.within('r_s / R where the rim is seen sqrt(2) out', u, 1 / 3, 1e-12)
     // How far round the star the rim's ray leaves its surface: where the ray followed directly with the rim's b comes
     // nearest the star, at R
     const rim = 1 / (u * Math.sqrt(1 - u))
@@ -2003,15 +2006,15 @@ export default function rays ({ law, waiting }, m) {
     t.near('where its poles are seen, as a share of the rim', rayImpact(u, 0.5 * Math.PI) / rim, 0.9433, 0.0005)
     t.near('the same from the ray followed directly', impactThrough(u, 0.5 * Math.PI) / rim, 0.9433, 0.0005)
     // A ball that bends no light ends at a quarter turn; a star within 1.76 r_s shows all of itself
-    t.is('degrees a flat ball shows', surfaceEdge(0) / DEGREE, 90)
-    t.is('degrees a star 1.7 r_s deep shows', surfaceEdge(1 / 1.7) / DEGREE, 180)
+    t.near('degrees a flat ball shows', surfaceEdge(0) / DEGREE, 90, 1e-3)
+    t.above('degrees a star 1.7 r_s deep shows', surfaceEdge(1 / 1.7) / DEGREE, 180)
     t.below('degrees a star 1.8 r_s deep shows', surfaceEdge(1 / 1.8) / DEGREE, 180)
   })
 
-  // The composite's neutron star (neutronPlace of NEUTRON_GLSL) for a camera D r_s off: the place round the star a
+  // A neutron star's face (neutronPlace of NEUTRON_GLSL) for a camera D r_s off: the place round the star a
   // pixel d of the way from its middle to its rim shows, against the ray followed directly from that camera, at the
   // angle whose tan is d times the rim's, to the surface
-  const placeRun = readGlsl(cutFunction(m.webgl_shaders.compositeStarFragmentShaderSource, 'neutronPlace').text, { ...CARD, uniforms: imageTable })
+  const placeRun = readGlsl(cutFunction(m.neutron_shaders.neutronFragmentShaderSource, 'neutronPlace').text, CARD)
   const starCamera = (D, seen) => {
     const uCamera = 1 / D
     const rimSine = seen * CRITICAL_IMPACT * uCamera * Math.sqrt(1 - uCamera)
@@ -2050,22 +2053,22 @@ export default function rays ({ law, waiting }, m) {
     return phi
   }
 
-  law('A neutron star seen from a camera near it shows less of itself: each pixel of its face shows the place the ray followed directly from the camera meets the surface, within 0.004 radians, and its rim the farthest place within 0.01, as near as the halving for a far camera finds it there (the mirror neutronSeen), from 12, 33 and 100 r_s; at Star Surface 1.4 from 33 r_s, 70% of it', t => {
+  law('A neutron star seen from a camera near it shows less of itself: each pixel of its face shows the place the ray followed directly from the camera meets the surface, within 0.004 radians, and its rim the farthest place within 0.01, from 12, 33 and 100 r_s; one whose rim is seen 1.4 shadow radii out from 33 r_s, 70% of it', t => {
     for (const D of [12, 33, 100]) {
       for (const seen of [1.1, 1.4, 2]) {
         const u = surfaceDepth(seen)
         const camera = starCamera(D, seen)
-        const uniforms = { u_neutronBend: [u, surfaceEdge(u), 0], u_neutronCamera: [camera.reach, camera.rim, 0, 0] }
+        const uniforms = { u_neutronBend: [u, 0, 0, 0], u_neutronCamera: [camera.reach, camera.rim, 0, 0] }
         for (const d of [0.1, 0.3, 0.5, 0.7, 0.9, 0.97]) {
           const [x, y] = placeRun({ d }, 'vec3 place = neutronPlace(d);', ['place.x', 'place.y'], uniforms)
           const direct = meetsSurface(camera.uCamera, Math.atan(d * camera.rim), u)
-          t.near(`radians round a star at Star Surface ${seen} a pixel ${d} of the way to its rim shows, from ${D} r_s`, Math.atan2(x, y), direct, 0.004)
+          t.near(`radians round a star of the rim ${seen} a pixel ${d} of the way to its rim shows, from ${D} r_s`, Math.atan2(x, y), direct, 0.004)
         }
         const [x, y] = placeRun({ d: 1 }, 'vec3 place = neutronPlace(d);', ['place.x', 'place.y'], uniforms)
         const edge = grazes(camera.uCamera, Math.atan(camera.rim))
-        t.near(`radians round a star at Star Surface ${seen} its rim shows, from ${D} r_s`, Math.atan2(x, y), edge, 0.01)
+        t.near(`radians round a star of the rim ${seen} its rim shows, from ${D} r_s`, Math.atan2(x, y), edge, 0.01)
         if (D === 33 && seen === 1.4) {
-          t.near('the share of the star at Star Surface 1.4 seen from 33 r_s, against the grazing ray', 0.5 * (1 - y), 0.5 * (1 - Math.cos(edge)), 0.005)
+          t.near('the share of the star of the rim 1.4 seen from 33 r_s, against the grazing ray', 0.5 * (1 - y), 0.5 * (1 - Math.cos(edge)), 0.005)
           t.near('the share the grazing ray followed directly from 33 r_s shows', 0.5 * (1 - Math.cos(edge)), 0.70, 0.005)
         }
       }
@@ -2076,13 +2079,45 @@ export default function rays ({ law, waiting }, m) {
       const R = 1.4 * CRITICAL_IMPACT
       const rimTan = Math.tan(Math.asin(R / D))
       for (const d of [0.2, 0.6, 0.9, 0.99]) {
-        const [x, y] = placeRun({ d }, 'vec3 place = neutronPlace(d);', ['place.x', 'place.y'], { u_neutronBend: [0, 0, 0], u_neutronCamera: [R / D, rimTan, 0, 0] })
+        const [x, y] = placeRun({ d }, 'vec3 place = neutronPlace(d);', ['place.x', 'place.y'], { u_neutronBend: [0, 0, 0, 0], u_neutronCamera: [R / D, rimTan, 0, 0] })
         const theta = Math.atan(d * rimTan)
         const s = D * Math.cos(theta) - Math.sqrt(R * R - (D * Math.sin(theta)) ** 2)
         const place = Math.atan2(s * Math.sin(theta), D - s * Math.cos(theta))
         t.near(`radians round a flat ball a pixel ${d} of the way to its rim shows, from ${D} r_s`, Math.atan2(x, y), place, 0.0005)
       }
     }
+  })
+
+  law('Of the crossings of the disc\'s plane by a ray that ends on a star, those the traced disc keeps are those the ray makes before it meets the surface: farther out than it, on the ray\'s way in', t => {
+    const discRun = readGlsl(cutFunction(m.webgl_shaders.compositeDiscFragmentShaderSource, 'discRadii').text)
+    const surface = 2.96
+    const u = 1 / 30
+    const rim = surface / Math.sqrt(1 - 1 / surface)
+    let kept = 0
+    let hidden = 0
+    let wrong = 0
+    for (const share of [0.15, 0.4, 0.7, 0.9, 0.98]) {
+      const sine = share * rim * u * Math.sqrt(1 - u)
+      const theta = Math.asin(sine)
+      // Where the ray followed directly meets the surface, radians from the camera
+      const ends = meetsSurface(u, theta, 1 / surface)
+      for (let phi0 = 0.2; phi0 < Math.PI; phi0 += 0.3) {
+        const told = discRun({ slope: Math.tan(theta / 2), u, phi0 }, 'float b; vec3 there; vec3 rising; vec3 radii = discRadii(slope, u, phi0, b, there, rising);',
+          ['radii.x', 'radii.y', 'radii.z', 'there.x', 'there.y', 'there.z', 'rising.x', 'rising.y', 'rising.z'])
+        for (let i = 0; i < 3; i++) {
+          if (!(told[3 + i] > 0)) continue
+          const keeps = told[6 + i] > 0 && told[i] > surface
+          if (keeps !== (phi0 + i * Math.PI < ends)) wrong++
+          if (keeps) kept++
+          else hidden++
+        }
+      }
+    }
+    t.above('crossings kept', kept, 10)
+    t.above('crossings hidden by the star', hidden, 10)
+    t.is('of all of them, those told wrong', wrong, 0)
+    const rule = m.webgl_shaders.compositeDiscFragmentShaderSource.includes('!(climb[i] > 0.0 && radii[i] > 2.0 * u_discSurface)')
+    t.is('the composite keeps them by that rule', rule, true)
   })
 
   const CAMERA = 1 / 30
@@ -2398,7 +2433,7 @@ export default function rays ({ law, waiting }, m) {
   // and the surface's (H R / c)^2) against Kottler's null geodesic followed directly from the comoving observer to the
   // surface, and the sine of the angle its light leaves the surface at by the observer at rest there, sqrt(f(R)) L / (R
   // E), E and L the ray's own
-  law('A camera that moves with the growth sees a neutron star\'s face where its rays followed directly meet the surface: at Expansion 1.2, 10 and 128 round a star in the default hole\'s stead (Size 8%), r_s worked out from the shadow Size draws, Star Surface 1.1, 1.4 and 2, each pixel of the face shows the place the comoving observer\'s ray meets the surface at within 0.004 radians, its light leaving there at the sine the observer at rest on the surface counts within 0.002, and a ray a thousandth inside the rim\'s angle meets the surface while one a thousandth outside passes it, as a card rounds it', t => {
+  law('A camera that moves with the growth sees a neutron star\'s face where its rays followed directly meet the surface: at Expansion 1.2, 10 and 128 round a star in the default hole\'s stead (Size 8%), r_s worked out from the shadow Size draws, the rim seen 1.1, 1.4 and 2 shadow radii out, each pixel of the face shows the place the comoving observer\'s ray meets the surface at within 0.004 radians, its light leaving there at the sine the observer at rest on the surface counts within 0.002, and a ray a thousandth inside the rim\'s angle meets the surface while one a thousandth outside passes it, as a card rounds it', t => {
     const u0 = cameraOf(8)
     for (const expansion of [1.2, 10, 128]) {
       const { u, g } = comovingCamera(u0, expansion * crossingOf(8))
@@ -2408,11 +2443,11 @@ export default function rays ({ law, waiting }, m) {
         const depth = surfaceDepth(seen)
         const R = 1 / depth
         const f = 1 - depth - g * g * R * R
-        t.above(`Expansion ${expansion}, Star Surface ${seen}: the surface inside the growth's horizon, f there`, f, 0)
+        t.above(`Expansion ${expansion}, the rim ${seen}: the surface inside the growth's horizon, f there`, f, 0)
         const sine = Math.min(seen * CRITICAL_IMPACT * u * s, 0.999)
         const rimSeen = comovingSeen(sine, Math.sqrt(1 - sine * sine), u, g)
         const rim = rimSeen.sine / rimSeen.cosine
-        const uniforms = { u_neutronBend: [depth, surfaceEdge(depth), (g * R) ** 2], u_neutronCamera: [seen * CRITICAL_IMPACT * u, rim, g / (u * s), sine] }
+        const uniforms = { u_neutronBend: [depth, (g * R) ** 2, 0, 0], u_neutronCamera: [seen * CRITICAL_IMPACT * u, rim, g / (u * s), sine] }
         // Where the ray seen at theta first stands R from the star's middle; one that misses runs to 1e9 r_s
         const meets = theta => comovingFollowed(theta, D, g, (next, before, measure) => measure ? { miss: next[0] - R, rate: next[1] } :
           next[0] <= R ? { share: (before[0] - R) / (before[0] - next[0]) } : null)
@@ -2423,19 +2458,19 @@ export default function rays ({ law, waiting }, m) {
           const [x, y, z] = placeRun({ d }, 'vec3 place = neutronPlace(d);', ['place.x', 'place.y', 'place.z'], uniforms)
           const end = meets(theta)
           if (!end || !(end[0] <= R * (1 + 1e-9))) {
-            t.is(`Expansion ${expansion}, Star Surface ${seen}: the ray ${d} of the way to the rim meets the surface`, false, true)
+            t.is(`Expansion ${expansion}, the rim ${seen}: the ray ${d} of the way to the rim meets the surface`, false, true)
             continue
           }
           worstPlace = Math.max(worstPlace, Math.abs(Math.atan2(x, y) - end[2]))
           const leaving = Math.sqrt(f) * D * Math.sin(theta) / (R * (s + g * D * Math.cos(theta)))
           worstLeaving = Math.max(worstLeaving, Math.abs(z - leaving))
         }
-        t.below(`Expansion ${expansion}, the camera ${D.toFixed(1)} r_s off, Star Surface ${seen}: radians the face's places stand off the rays'`, worstPlace, 0.004)
-        t.below(`Expansion ${expansion}, Star Surface ${seen}: the sine the light leaves the surface at, off the observer at rest's`, worstLeaving, 0.002)
+        t.below(`Expansion ${expansion}, the camera ${D.toFixed(1)} r_s off, the rim ${seen}: radians the face's places stand off the rays'`, worstPlace, 0.004)
+        t.below(`Expansion ${expansion}, the rim ${seen}: the sine the light leaves the surface at, off the observer at rest's`, worstLeaving, 0.002)
         const inside = meets(Math.atan(0.999 * rim))
         const outside = meets(Math.atan(1.001 * rim))
-        t.is(`Expansion ${expansion}, Star Surface ${seen}: a ray a thousandth inside the rim's angle meets the surface`, Boolean(inside) && inside[0] <= R * (1 + 1e-9), true)
-        t.is(`Expansion ${expansion}, Star Surface ${seen}: a ray a thousandth outside it passes`, Boolean(outside) && outside[0] > R, true)
+        t.is(`Expansion ${expansion}, the rim ${seen}: a ray a thousandth inside the rim's angle meets the surface`, Boolean(inside) && inside[0] <= R * (1 + 1e-9), true)
+        t.is(`Expansion ${expansion}, the rim ${seen}: a ray a thousandth outside it passes`, Boolean(outside) && outside[0] > R, true)
       }
     }
   })

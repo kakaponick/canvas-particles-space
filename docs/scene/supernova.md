@@ -108,8 +108,7 @@ middle, which the composite reads through a share of the holes' lens, and what l
   together.
   In a fall into the hole neither the supernova nor its dust is drawn.
 
-Changes with it: the composite's variants 32, 34, 36 and 38 (`SUPERNOVA_VARIANT`: alone, with a neutron star, with the
-echo, with both).
+Changes with it: the composite's variants 32 and 36 (`SUPERNOVA_VARIANT`: alone, with the echo).
 
 Checked: `scripts/laws/supernova.mjs`, the far layer's bend against a ray followed directly; `scripts/photo_match.mjs`
 and by eye, the Supernova Remnant preset beside Webb's Cassiopeia A and the Crab of the `space-scene` skill's

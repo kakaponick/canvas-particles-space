@@ -48,7 +48,7 @@ const LINES = {
   real: 'В природе звезда сжимается в дыру за тысячные доли секунды.\nЗдесь сжатие вела рука.'
 }
 
-// The share of the surface seen at a Star Surface, from 33 Schwarzschild radii: the grazing ray followed from the
+// The share of the surface seen at a rim that wide, in shadow radii, from 33 Schwarzschild radii: the grazing ray followed from the
 // camera (u'' + u = 1.5 u^2) to where it comes nearest, 0.5 (1 - cos of how far round it has swept); 1.03 shows 99.9%,
 // the last speck straight behind
 const SEEN = [
@@ -69,6 +69,11 @@ const seen = surface => {
 // not draw: no lit frame goes further in
 const SURFACE = 1.4
 const SQUEEZED = 1.03
+// The star's row at a true radius, in shadow radii, and the rim its own gravity shows: 1.4 at 1.139, 1.03 at 0.676
+const FOUND_AT = 1.139
+const SQUEEZED_AT = 0.676
+const star = (radius, light = 1) => [{ name: 'Star', face: 'neutron', stead: 'main', radius, light }]
+const rim = radius => radius / Math.sqrt(1 - 1 / (2.598 * radius))
 // Black Hole Size sets the camera's distance (231 / size Schwarzschild radii on a 16:9 frame): 62 as found, 33 at the
 // portrait (the rim 32% of the frame's height from its middle), 77 at the end
 const ZOOM = 3.25
@@ -105,7 +110,7 @@ film({
     // magnetic axis is 52 degrees off the spin's, the spin's 52 off the line to the camera: once a turn the spot
     // crosses mid-face with the other pole straight behind, and half a turn on it is 104 degrees round, behind a plain
     // ball's limb, inside the bent star's 113
-    neutronStar: 1, neutronSurface: SURFACE, neutronHeat: 1000000, neutronCaps: 4.5, neutronTilt: 52,
+    starSystem: star(FOUND_AT), neutronHeat: 1000000, neutronCaps: 4.5, neutronTilt: 52,
     neutronSpot: 5000000, neutronSpotSize: 16, neutronTurn: 0, spinTilt: 52, spinAxis: 0,
     // A plain ball until the turn
     neutronBend: 0, lensingFormed: 0,
@@ -173,14 +178,14 @@ shot('its own gravity bends its light, and the spot stays', () => {
 })
 
 shot('the same mass squeezed: the far side opens', () => {
-  meanwhile(() => { to({ neutronSurface: SQUEEZED }, SQUEEZE_TAKES) })
+  meanwhile(() => { to({ starSystem: star(SQUEEZED_AT) }, SQUEEZE_TAKES) })
   wait(0.3)
   say('squeeze', 4.2)
   wait(4.6)
   const from = now()
   caption('в кадре *{#{share:0}%} поверхности', WHOLE + 0.6 - from, {
     at: [0.5, 0.925], font: 'noto', size: 0.036, plate: 'auto', fade: 0.5, accent: '#ffffff',
-    values: { share: s => 100 * seen(SURFACE + (SQUEEZED - SURFACE) * smooth(Math.min(1, (from + s - SQUEEZE) / SQUEEZE_TAKES))) }
+    values: { share: s => 100 * seen(rim(FOUND_AT + (SQUEEZED_AT - FOUND_AT) * smooth(Math.min(1, (from + s - SQUEEZE) / SQUEEZE_TAKES)))) }
   })
   until(WHOLE)
 })
@@ -200,14 +205,14 @@ shot('its light goes out', () => {
   // The halo goes with the star, and the sky comes out as it goes, staying points
   meanwhile(() => { to({ bloom: 0 }, HOLE - OUT) })
   meanwhile(() => { to({ starsBrightness: 3 }, 4) })
-  // The rim comes in to the shadow's once the face is under 3% of its light: the dark disc is the hole's, and no lit
-  // frame stands inside 1.03
-  meanwhile(() => { wait(1.55); to({ neutronSurface: 1 }, HOLE - OUT - 1.55) })
-  to({ neutronStar: 0 }, HOLE - OUT, u => 1 - (1 - u) ** 3)
+  // The rim comes in to the shadow's once the face is dark: the dark disc is the hole's, and no lit frame stands
+  // inside 1.03
+  to({ starSystem: star(SQUEEZED_AT, 0) }, 1.55, 'out')
+  to({ starSystem: star(0.58, 0) }, HOLE - OUT - 1.55)
 })
 
 shot('a hole stands where the star did', () => {
-  set({ neutronSurface: 0 })
+  set({ starSystem: '' })
   meanwhile(() => { to({ cameraYaw: 3 }, END - HOLE) })
   wait(0.5)
   meanwhile(() => { to({ blackHoleSize: LEFT }, 12) })

@@ -43,7 +43,6 @@ import { RING_BINS } from './ring_energy'
 import { SHADOW_SAMPLES, type ShadowShape } from './kerr_shadow'
 import { RAY_IMAGE_ROWS, RAY_IMAGE_SIDE, rayImageTable } from './ray_image'
 import { LIGHT_TIME_COLUMNS, LIGHT_TIME_HEIGHT, lightTimeTable } from './light_time'
-import { LEAN_CELLS, type StarLean } from './star_surface'
 import { ARRAY_UNITS, CUBE_UNITS, TEXTURE_UNITS, VOLUME_UNITS } from './texture_units'
 import { GAS_PARTS, GAS_TEXELS, gasTable } from './gas_light'
 import { LAID, LEFT, NEVER, createBodyCamera, createBodyLayers, type BodyPass } from './body_layer'
@@ -52,13 +51,12 @@ import { NEBULA_LAID } from './nebula'
 import { NEBULA_GAIN } from './composite_sky'
 import { createScreenPass, type SmaaTables } from './screen_pass'
 import type { EarthPainter } from './earth_painter'
-import type { SystemFrame } from './system_light'
+import { FACE_NEUTRON, type SystemFrame } from './system_light'
 import { createSteadyTrails } from './steady_trails'
 import { createSystemHand, sendStrokeOrder, strokeOrderUniforms, systemNear, type SystemView } from './system_pass'
 import { createNebulaCube, createNebulaMaps, startNebulaPrograms, type NebulaMaps, type NebulaPrograms } from './nebula_map'
 import { MOTION_EYE_ROWS, MOTION_ROWS, motionPlace, sendMotion } from './camera_motion'
-import { cameraPose, holeFrame, POSE_SLOTS, seenAtHole, seenSpin } from './camera_pose'
-import type { BeamLaid } from './pulsar_beam'
+import { cameraPose, holeFrame, POSE_SLOTS, seenSpin } from './camera_pose'
 import {
   getUniform, getUniforms, put2, put3, put4, rowUniforms, setUniform1f, setUniform2f, setUniform3f, setUniform4f,
   type CachedUniform, type RowUniforms, type PackedUniform
@@ -83,7 +81,7 @@ import {
 import { CLOCK_SPAN, CLOCK_TABLE, CLOCK_TEXTURE_ROWS, clockTableRows } from './pair_clock'
 import { CRITICAL_IMPACT, REFERENCE_FPS, SHADOW_RADII } from './units'
 import { SCREEN_GAMMA, grownPerPixel, shiftLight } from './shift_light'
-import { MERGER_LEAN_ROW, MERGER_RING_FROM, MERGER_ROWS, MERGER_SAMPLES, MERGER_TEXTURE_ROWS } from './merger_ring'
+import { MERGER_RING_FROM, MERGER_RING_ROW, MERGER_ROWS, MERGER_SAMPLES, MERGER_TEXTURE_ROWS } from './merger_ring'
 import { copyMedium, createFrontField, createLightMedium, sameField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, FRONT_FIELD_ROWS, type FrontField } from './light_front'
 import { createPhotonDrawer, createPhotonTables, startPhotonProgram, type PhotonDrawer, type PhotonSettings } from './photon_program'
 import { createBeamTrace, type BeamSettings } from './beams'
@@ -177,7 +175,7 @@ export const COMPOSITE_COPIES = [
   ...COMPOSITE_SENT, 'lensingFormed', 'discKelvin', 'gridHorizonCells', 'gridHorizonLine', 'gridHorizonHaze',
   'gridHorizonHazeFrom', 'gridHorizonHazeTo', 'gridHorizonCellsAround', 'gridHorizonShift', 'gridHorizonCompanion',
   'threeDFrontWaves', 'ringWidthMin', 'ringOffset', 'ringSoftness', 'ringGlowCore',
-  'ringGlowSkirt', 'ringGlowCoreShare', 'ringGlowSkirtShare', 'neutronStar', 'planetNight', 'planetHaze',
+  'ringGlowSkirt', 'ringGlowCoreShare', 'ringGlowSkirtShare', 'planetNight', 'planetHaze',
   'echoHoldThin', 'echoHoldThick', 'echoSwell', 'echoSwellMin', 'echoReach', 'lightCrossTime', 'lightPower',
   'echoPower', 'dustShock', 'dustBlowTime', 'dustShockOffset', 'dustShockSharpness', 'dustShockTint', 'dustLayers',
   'dustFineness', 'dustRoughness', 'dustEdge', 'dustContrast', 'dustGrain', 'dustGrainSize', 'remnantEmberAt',
@@ -218,12 +216,12 @@ export function copyFrameSettings (frame: FrameInput, state: FrameCopied) {
  * name, with how many programs it is made of (scripts/laws/film_programs.mjs holds the counts); the bodies' are their rows'
  * (bodies.ts). `flows` is the flows' strokes with the pass that times and cuts them, `disc` their
  * strokes on the traced disc's map, which takes that pass too;`echoTable` a still pair's table and `echoSheet` a moving one's, both its passes and its light front's two;
- * `system` a star system's passes, with the field's strokes under its bodies' depth.
+ * `system` a star system's passes, with the field's strokes under its bodies' depth, `neutron` the face of its neutron stars, `pulsar` their radio beams.
  * Which of them a frame takes is frameParts, and which a film's frames may, film_programs.ts.
  */
 export const PROGRAM_PARTS = {
   nebula: 2, ...BODY_PARTS, flows: 2, disc: 1, echoTable: 1, echoSheet: 4,
-  photons: 1, beams: 1, fieldRing: 1, marks: 1, orbitFramed: 1, system: 3
+  photons: 1, beams: 1, fieldRing: 1, marks: 1, orbitFramed: 1, system: 3, neutron: 1, pulsar: 1
 } as const
 export type ProgramPart = keyof typeof PROGRAM_PARTS
 const PART_NAMES = Object.keys(PROGRAM_PARTS) as ProgramPart[]
@@ -243,13 +241,12 @@ export interface FilmPrograms {
 
 /**
  * The composite's variants but those with a telescope's sky, in the order the page's defaults first draw them: the echo
- * (the opening's blast lights the dust), the traced disc and the star, then those of more parts, those with the echo
- * first; and with Kerr's rays beside nothing, each other part by itself and the most at once. A lab, which has no film,
+ * (the opening's blast lights the dust), the traced disc, then those of more parts; and with Kerr's rays beside nothing, each other part by itself and the most at once. A lab, which has no film,
  * has them all built
  */
 export const VARIANT_ORDER: readonly number[] = [
-  4, SUPERNOVA_VARIANT + 4, SUPERNOVA_VARIANT, SUPERNOVA_VARIANT + 2, SUPERNOVA_VARIANT + 6, 1, 2, 5, 6, 7, 3, 12, 13, 14, 15, FALLING_VARIANT,
-  ...[0, 4, SUPERNOVA_VARIANT + 6, 1, 2, 7, 12, 15].map(parts => SPUN_VARIANT + parts)
+  4, SUPERNOVA_VARIANT + 4, SUPERNOVA_VARIANT, 1, 5, 12, 13, FALLING_VARIANT,
+  ...[0, 4, SUPERNOVA_VARIANT + 4, 1, 5, 12, 13].map(parts => SPUN_VARIANT + parts)
 ]
 
 // The bodies drawn by passes of their own, their parts beside their bits
@@ -282,23 +279,25 @@ function frameParts (frame: FrameInput): number {
   if (frame.orbitCount > 0 && frame.orbitFramed) sum |= PART.orbitFramed
   // A falling camera's frame takes them too, though its picture shows no body (system_pass.ts)
   if (frame.system.shown > 0) sum |= PART.system
+  for (let i = 0; i < frame.system.shown; i++) if (frame.system.faces[i] === FACE_NEUTRON) sum |= PART.neutron
+  if (frame.system.beaming > 0) sum |= PART.pulsar
   return sum
 }
 
 /**
  * The variant of the composite a frame wants, by what it shows: a telescope's sky, a camera falling into the hole, the
- * layers the bodies drawn by passes of their own lie in, the traced disc, the neutron star,
+ * layers the bodies drawn by passes of their own lie in, the traced disc,
  * the echo and its pair in motion, and Kerr's rays (`kerr`). The one home of which stand together: a frame asks it (composite) and so does a
  * film's list (film_programs.ts). A falling camera's stands alone, and beside the layers there is no traced disc and no
  * moving pair: wanted, they would be waited for in every frame
  */
-export function compositeVariant (telescope: boolean, falls: boolean, layers: boolean, disc: boolean, star: boolean, echo: boolean, moving: boolean, kerr: boolean): number {
-  const parts = (star ? 2 : 0) + (echo ? 4 : 0)
+export function compositeVariant (telescope: boolean, falls: boolean, layers: boolean, disc: boolean, echo: boolean, moving: boolean, kerr: boolean): number {
+  const parts = echo ? 4 : 0
   return (telescope ? TELESCOPE_VARIANT : 0) + (kerr && !falls ? SPUN_VARIANT : 0) + (falls ? FALLING_VARIANT : layers ? SUPERNOVA_VARIANT + parts : parts + (disc ? 1 : 0) + (echo && moving ? 8 : 0))
 }
 
 // Every length here is in CSS pixels; the renderer scales to device pixels
-export interface CompositeSettings extends Record<CompositeCopy, number>, BeamLaid {
+export interface CompositeSettings extends Record<CompositeCopy, number> {
   time: number
   holeX: number
   holeY: number
@@ -327,6 +326,8 @@ export interface CompositeSettings extends Record<CompositeCopy, number>, BeamLa
   // spin of the equator's disc with that edge (disc_heat.ts)
   discShare: number
   discHide: number
+  // The surface of a body of the list in the main hole's stead, r_s (0: none), which ends a ray that meets it
+  discSurface: number
   discDoppler: number
   discTint: number
   discHeat: number
@@ -349,10 +350,9 @@ export interface CompositeSettings extends Record<CompositeCopy, number>, BeamLa
   discGrowth: number
   // Growing space's stretch of what the composite draws at the holes (E9; all 0 with no growth): the doublings of the
   // straight line from the main hole to the camera and of that from the second (grownPerPixel of shift_light.ts times
-  // each), and a neutron star's and a planet's radius in the main hole's stead over the camera's distance from it
+  // each), and a planet's radius in the main hole's stead over the camera's distance from it
   stretchMain: number
   stretchCompanion: number
-  stretchStar: number
   stretchPlanet: number
   // The hole's spin (a/M, 0 = none), the angle between its axis and the line to the camera and the turn
   // of the axis on the screen from up, radians; the outline of its shadow (kerr_shadow.ts)
@@ -423,44 +423,6 @@ export interface CompositeSettings extends Record<CompositeCopy, number>, BeamLa
   ringFeed: number
   // How far from the hole the ring and its glow are drawn, in shadow radii
   ringReach: number
-  // A neutron star in the hole's stead, of brightness neutronStar (0: none): how deep in its well its surface
-  // lies as its face is drawn (Schwarzschild radii in its radius, 0: a flat
-  // ball), and how far round it the rim's ray leaves the surface, in radians (ray_image.ts)
-  neutronDepth: number
-  neutronEdge: number
-  // While the camera moves with the growth (F41), (H R / c)^2 at the drawn surface, 0 else
-  neutronGrowth: number
-  // The camera it is seen from: the rim's impact parameter over the camera's distance, tan of the angle the
-  // camera sees the rim at from its middle, and the rim's radius on the picture, px at the focal length; while
-  // the camera moves with the growth (F41) its g D / s, 0 for a static camera, and the sine a static camera there
-  // sees the rim's path at
-  neutronReach: number
-  neutronRim: number
-  neutronCarry: number
-  neutronSine: number
-  neutronRadius: number
-  // Its frame in the camera's own axes (right, up, toward it): its spin's axis and its magnetic north pole, which
-  // has turned with it (star_surface.ts, starFrame); the renderer hands both on as the camera looks at the star
-  // (seenAtHole)
-  neutronSpin: Float64Array
-  neutronMagnet: Float64Array
-  // Its surface's heat: the pole's as a far camera sees it (kelvin), the crust's conduction across the field
-  // over along it, the table of how far its field leans from the normal (star_surface.ts), what its light is
-  // multiplied by
-  neutronKelvin: number
-  neutronChi: number
-  neutronLean: StarLean
-  neutronScale: number
-  // Its hot spot: the cosines out to which it is whole and past which it is gone, its share of the pole's
-  // fourth power of heat (0: none)
-  neutronSpotInside: number
-  neutronSpotOutside: number
-  neutronSpotHeat: number
-  // How fast its equator moves (a share of light's speed), the Doppler shift's multiple of nature's, how much
-  // its limb darkens
-  neutronSpeed: number
-  neutronDoppler: number
-  neutronDarkening: number
   // A planet in the hole's stead (planet_map.ts): its light (0: none) and its radius in shadow radii; the turn
   // from a direction seen from the camera (right, up, toward it) to one on its map's world (x at 0 degrees east
   // on the equator, z north), row by row; its sun seen from the camera; the map's u at the place facing the
@@ -1306,21 +1268,19 @@ export function createParticleRenderer (
   }
   own.fieldMedium.strength = NaN
   // What the card was last sent of a table the scene hands over with a version (the holes' shadow outlines, the
-  // merger's table, a neutron star's lean) and which lay of each flow's path the lines' table holds
+  // merger's table) and which lay of each flow's path the lines' table holds
   // (FlowSettings.pathMade; -1: none since the texture was made). A copy put back forgets them, and each is sent
   // again from the scene's copy: in another stretch of the film one version may stand for another table
   const sent = {
     shadow: -1,
     companionShape: -1,
     merger: -1,
-    lean: -1,
     paths: [-1, -1, -1]
   }
   function forgetSent () {
     sent.shadow = -1
     sent.companionShape = -1
     sent.merger = -1
-    sent.lean = -1
     sent.paths.fill(-1)
   }
   // The photons', the beams' and the field ring's tables, three blocks of one texture on its unit (PhotonTables),
@@ -1361,7 +1321,7 @@ export function createParticleRenderer (
   const orbitCutUniforms = orbitUniformsOf(orbitCutProgram)
   // The composite's plain uniforms but the settings it reads as they are (COMPOSITE_SENT, TITLE_SENT)
   const COMPOSITE_UNIFORMS = [
-    'background', 'trailScale', 'resolution', 'pixelRatio', 'time', 'hole', 'holeAhead', 'holeRight', 'holeDown', 'companionAhead', 'companionRight', 'companionDown', 'horizon', 'einstein', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
+    'background', 'trailScale', 'resolution', 'pixelRatio', 'time', 'hole', 'holeAhead', 'holeRight', 'holeDown', 'companionAhead', 'companionRight', 'companionDown', 'horizon', 'einstein', 'discX', 'discY', 'discAxis', 'discSurface', 'whiteHole', 'whiteColor', 'ring',
     'ringDoppler', 'ringSide', 'cameraClimb', 'ringPhase', 'ringField', 'ringBase', 'ringFeed', 'ringColor', 'ringApproaching', 'ringReceding',
     'center', 'starGlow', 'starRadius', 'sourcePower', 'glareRadius', 'exposure',
     'lightRadius', 'lightWidth', 'lightPowerNow', 'lightSpeed', 'echoPowerNow',
@@ -1372,7 +1332,7 @@ export function createParticleRenderer (
     'titleGrain', 'titleBurn', 'titleFall', 'dustShockNow', 'dustDrift',
     'titleWinkRest', 'starFlareRate',
     'web', 'webHole', 'webColor', 'plasma', 'plasmaColor', 'plasmaHot', 'gridCell', 'orbits', 'galaxy', 'nebula', 'nebulaHydrogen', 'nebulaOxygen', 'nebulaStarlight', 'gridPull', 'gridColor',
-    'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutronSpin', 'neutronMagnet', 'beamColor',
+    'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber',
     'planetX', 'planetY', 'planetZ', 'planetHazeColor',
     'cameraZoom', 'zoomCenter', 'shake', 'letterbox', 'system'
   ] as const
@@ -1460,7 +1420,6 @@ export function createParticleRenderer (
     gl.uniform1i(gl.getUniformLocation(program, 'u_frontLines'), TEXTURE_UNITS.frontLines)
     gl.uniform1i(gl.getUniformLocation(program, 'u_discMap'), TEXTURE_UNITS.discMap)
     gl.uniform1i(gl.getUniformLocation(program, 'u_planetMap'), TEXTURE_UNITS.planetMap)
-    gl.uniform1i(gl.getUniformLocation(program, 'u_rayImage'), TEXTURE_UNITS.rayImage)
     gl.uniform1i(gl.getUniformLocation(program, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
     gl.uniform1i(gl.getUniformLocation(program, 'u_echoTable'), TEXTURE_UNITS.echoTable)
     gl.uniform1i(gl.getUniformLocation(program, 'u_echoSheetTable'), TEXTURE_UNITS.echoSheet)
@@ -1473,30 +1432,30 @@ export function createParticleRenderer (
   }
   bindCompositeTextures(compositeProgram)
 
-  // The composite pass with the traced disc, with a neutron star, with a blast's light echo and with any of them
+  // The composite pass with the traced disc, with a blast's light echo and with both
   // together: each a program of its own so that every other frame runs the pass without them, built the first
   // time it is needed, its uniforms keeping their own last values. A variant is the sum of its parts: 1 the
-  // disc, 2 the star, 4 the echo, 8 the echo's pair moving or spinning, which only a variant with the echo
+  // disc, 4 the echo, 8 the echo's pair moving or spinning, which only a variant with the echo
   // takes; 0 is compositeProgram. The first frame that wants one starts it (a film's are started before its
   // first frame, those its frames want: waiting); on the page a part turned on is left out of the frame until the
   // driver has its variant (variantComposite). FALLING_VARIANT stands apart, wanted alone
   // The parts a variant keeps, most first, when the one wanted does not build or is not compiled yet
-  // A supernova's part (SUPERNOVA_VARIANT), which a neighbour star's layers take too, is built beside the neutron star,
-  // the echo and both: a traced disc or a pair's motion asked for with it is left out
-  const VARIANT_FALLBACK = [FALLING_VARIANT, SUPERNOVA_VARIANT + 6, SUPERNOVA_VARIANT + 4, SUPERNOVA_VARIANT + 2, SUPERNOVA_VARIANT, 15, 13, 14, 12, 7, 5, 6, 3, 4, 1, 2] as const
+  // A supernova's part (SUPERNOVA_VARIANT), which a neighbour star's layers take too, is built beside
+  // the echo: a traced disc or a pair's motion asked for with it is left out
+  const VARIANT_FALLBACK = [FALLING_VARIANT, SUPERNOVA_VARIANT + 4, SUPERNOVA_VARIANT, 13, 12, 5, 4, 1] as const
   // Beside a telescope's sky a supernova is what the frame is of: it is kept over the sky's own look
   const TELESCOPE_FALLBACK = [
-    ...VARIANT_FALLBACK.slice(0, 5).map(parts => TELESCOPE_VARIANT + parts), ...VARIANT_FALLBACK.slice(1, 5),
-    ...VARIANT_FALLBACK.slice(5).map(parts => TELESCOPE_VARIANT + parts), TELESCOPE_VARIANT, ...VARIANT_FALLBACK
+    ...VARIANT_FALLBACK.slice(0, 3).map(parts => TELESCOPE_VARIANT + parts), ...VARIANT_FALLBACK.slice(1, 3),
+    ...VARIANT_FALLBACK.slice(3).map(parts => TELESCOPE_VARIANT + parts), TELESCOPE_VARIANT, ...VARIANT_FALLBACK
   ]
   // Round a spinning hole Kerr's rays are kept first (SPUN_VARIANT), so its lens never turns back to a still hole's while
   // another part's variant compiles, then they alone
   const SPUN_FALLBACK = [...TELESCOPE_FALLBACK.filter(parts => (parts & FALLING_VARIANT) === 0).map(parts => SPUN_VARIANT + parts), SPUN_VARIANT, ...TELESCOPE_FALLBACK]
   // The variants there are: VARIANT_ORDER's, and each of them, and none, with the sky a telescope photographs
   // (TELESCOPE_VARIANT) and with Kerr's rays (SPUN_VARIANT). A film's render starts those its frames show (expect), and the page the one a frame wants
-  const VARIANTS = SPUN_VARIANT + TELESCOPE_VARIANT + SUPERNOVA_VARIANT + 7
+  const VARIANTS = SPUN_VARIANT + TELESCOPE_VARIANT + SUPERNOVA_VARIANT + 5
   // A variant there is: every sum of the parts but the moving pair's without the echo
-  const partsStand = (variant: number) => (variant >= SUPERNOVA_VARIANT && (variant & 25) === 0) || (variant > 0 && variant <= FALLING_VARIANT && ((variant & 8) === 0 || (variant & 4) > 0))
+  const partsStand = (variant: number) => (variant >= SUPERNOVA_VARIANT && (variant & 27) === 0) || (variant > 0 && variant <= FALLING_VARIANT && (variant & 2) === 0 && ((variant & 8) === 0 || (variant & 4) > 0))
   const variantStands = (variant: number) => {
     const parts = variant & ~(SPUN_VARIANT | TELESCOPE_VARIANT)
     return variant > 0 && (parts === 0 || partsStand(parts)) && !(variant >= SPUN_VARIANT && parts === FALLING_VARIANT)
@@ -1882,7 +1841,9 @@ export function createParticleRenderer (
     fieldRing: () => {},
     marks: startMarks,
     orbitFramed: startOrbitFramed,
-    system: () => system.start()
+    system: () => system.start(),
+    neutron: () => system.startNeutron(),
+    pulsar: () => system.startBeams()
   }
   // How many programs a frame drawn whole may take that the driver still compiles, every one of them started
   // first: those a film's frames take (expect), and with no film every one an effect builds on first use, the small
@@ -2090,9 +2051,8 @@ export function createParticleRenderer (
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, FRONT_FIELD_RADII, FRONT_FIELD_ROWS, 0, gl.RED, gl.FLOAT, null)
   // Ray Image's table (ray_image.ts): a texel stands in until matter is first drawn where a hole's rays show
   // it, so the samplers always read a whole texture; then 32-bit floats, three a point, read between the
-  // table's points (OES_texture_float_linear): in half floats a neutron star's face near its rim, where the
-  // image barely moves as the place goes round, was found 0.013 off its place on the RTX 3070 (the mirror
-  // neutronSeen). Its sums (some 28 ms, once a page) are done before the first frame, so the frame in which a
+  // table's points (OES_texture_float_linear): half floats put a place seen near a body's rim, where the
+  // image barely moves as the place goes round, 0.013 of a radian off it. Its sums (some 28 ms, once a page) are done before the first frame, so the frame in which a
   // hole first bends matter does not wait for them: by the scene while the driver compiles (build in
   // scene.ts), and here only for a renderer made without that wait (a film's render, a restored context)
   const rayTexture = createLinearTexture(TEXTURE_UNITS.rayImage)
@@ -2109,17 +2069,12 @@ export function createParticleRenderer (
   // The merger's wave as it left (merger_ring.ts): a texel a sample of four harmonics of the angle, the sky's
   // rows and the sheet's, read at their middles with no filtering (the shaders join four samples by a cubic),
   // as 32-bit floats; sent when its version moves, before the field's step, whose riders go with the sheet's
-  // waves. Its last row (MERGER_LEAN_ROW) holds how far a neutron star's field leans from the normal at its
-  // surface (star_surface.ts), which the composite's star reads, so the two take one unit: a texel a cell of the
-  // cosine from its magnetic pole, the lean at its start and the step to its end in its red and green, read at
-  // its middle with no filtering, as 32-bit floats, since its untwisted lean is the closed form's to the float.
-  // The lean is sent when the star's table changes (its version), the frame's copy of it in `leanSent`. The light left
-  // round the photon ring stands beside it, a texel a bin from MERGER_RING_FROM on, sent when it changes (sendRing)
+  // waves. In its last row (MERGER_RING_ROW) stands the light left round the photon ring, a texel a bin from
+  // MERGER_RING_FROM on, sent when it changes (sendRing), so the two take one unit
   const mergerTexture = createLinearTexture(TEXTURE_UNITS.mergerTable)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, MERGER_SAMPLES, MERGER_TEXTURE_ROWS, 0, gl.RGBA, gl.FLOAT, null)
-  const leanSent = new Float32Array(4 * LEAN_CELLS)
   const ringTexels = new Float32Array(4 * RING_BINS)
   // What the eye sees of the light of the nebula's gas at each shift (gas_light.ts), as 32-bit floats read between their
   // points: made and sent by the first frame of a falling camera that shows a nebula
@@ -2277,7 +2232,13 @@ export function createParticleRenderer (
   function drawSystem (frame: FrameInput, stepped: boolean) {
     systemLaid = true
     if (!system.ready(frame.system, whole > 0)) leftOut++
-    if (frame.system.shown > 0) layHoleSpins(frame.step)
+    if (frame.system.shown > 0) {
+      layHoleSpins(frame.step)
+      // The bodies read these tables in a frame that steps nothing too, a film's first
+      sendShadows(frame.composite)
+      sendRayImage(frame.step.rayImage > 0)
+      sendLightTime(frame.step.frontAway > 0)
+    }
     // The trails in front of the holes, which its first frame marks, get their size
     if (stepped && !frontScene.own.lit && system.draws(frame.system)) openLayer(frontScene)
     systemView.width = width
@@ -3308,7 +3269,7 @@ export function createParticleRenderer (
   }
 
   // Ray Image's table, sent the first time a step draws matter where the holes' rays show it, before the
-  // field's step, which reads it in a frame that is not shown too, or a neutron star's face is drawn bent
+  // field's step, which reads it in a frame that is not shown too
   function sendRayImage (wanted: boolean) {
     if (raySent || !wanted) return
     raySent = true
@@ -3326,27 +3287,11 @@ export function createParticleRenderer (
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 
-  // A neutron star's table of its field's lean at its surface, sent when it changed: its twist or its depth
-  // moved, or its magnetosphere's table came: a cell's two numbers into the red and green of its texel of the
-  // merger's table's last row (its blue and alpha 0)
-  function sendNeutronLean (lean: StarLean) {
-    if (lean.version === sent.lean) return
-    sent.lean = lean.version
-    for (let cell = 0; cell < LEAN_CELLS; cell++) {
-      leanSent[4 * cell] = lean.table[2 * cell]
-      leanSent[4 * cell + 1] = lean.table[2 * cell + 1]
-    }
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.mergerTable)
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, MERGER_LEAN_ROW, LEAN_CELLS, 1, gl.RGBA, gl.FLOAT, leanSent)
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-  }
-
   // The sky's camera (composite_lens.ts), which the lens sees through: its centre, moved from the middle of the
   // screen toward the field's vanishing point by Sky Centre, and its focal length, half the long side, CSS pixels
   const skyCamera = new Float64Array(3)
-  // The frame a hole is seen in (holeFrame) and a star's axis in it, scratch of the composite's
+  // The frame a hole is seen in (holeFrame), scratch of the composite's
   const holeLooks = new Float64Array(9)
-  const starLooks = new Float64Array(3)
   function placeSky (settings: CompositeSettings) {
     const middleX = 0.5 * width / ratio
     const middleY = 0.5 * height / ratio
@@ -3714,7 +3659,7 @@ export function createParticleRenderer (
   function partsAtHole (c: CompositeSettings, count: number) {
     if (count === 0 || c.fallU > 0 || !(c.horizon > 0 || c.companionRadius > 0)) return false
     if (c.discShare > 0 || c.planet > 0 || (c.echo > 0 && c.echoPair > 0 && c.echoTraced > 0 && c.echoMoving > 0)) return false
-    const wanted = compositeVariant(c.starTelescope > 0.5, false, true, false, c.neutronStar > 0 && c.horizon > 0, c.echo > 0, false, c.kerrRays > 0)
+    const wanted = compositeVariant(c.starTelescope > 0.5, false, true, false, c.echo > 0, false, c.kerrRays > 0)
     const stands = variantComposite(wanted, true)
     if (!stands && !variantFailed[wanted]) leftOut++
     return stands !== null
@@ -3744,7 +3689,7 @@ export function createParticleRenderer (
   // `kneed`: whether the composite takes the film's knee; a finished frame's is the finish's, after its bloom and grade
   // and `target` what it draws into, which it finds bound
   function composite (settings: CompositeSettings, title: TitleSettings, background: readonly [number, number, number], kneed: boolean, target: WebGLFramebuffer | null) {
-    // The program with the traced disc while the disc is traced, and with the neutron star while one is drawn
+    // The program with the traced disc while the disc is traced
     // (a part whose program does not build is left out); the size of the frame is set here for it, and skipped
     // for the plain one, which resize has told
     const telescope = settings.starTelescope > 0.5
@@ -3752,7 +3697,7 @@ export function createParticleRenderer (
     // a blast's gas and its sky come in one frame and not a part at a time
     const layered = layers.shown
     const wanted = compositeVariant(telescope, settings.fallU > 0, layered || bodiesDue, settings.discShare > 0,
-      settings.neutronStar > 0 && settings.horizon > 0, settings.echo > 0, own.echoMovingOn > 0, settings.kerrRays > 0)
+      settings.echo > 0, own.echoMovingOn > 0, settings.kerrRays > 0)
     const drawable = layered || !bodiesDue ? wanted : wanted - SUPERNOVA_VARIANT
     if (import.meta.env?.DEV && whole > 0 && expected && wanted > 0 && !expected.variants.includes(wanted)) tellMissed(`the composite's variant ${wanted}`)
     // Where its program does not build, or on the page is still compiling, the most of its parts that has one:
@@ -3875,6 +3820,7 @@ export function createParticleRenderer (
       'doppler', settings.discDoppler,
       'mapScale', 0.5 / (Math.max(settings.discReach, 0.01) * CRITICAL_IMPACT))
     if (settings.discShare > 0) {
+      setUniform1f(gl, u.discSurface, settings.discSurface)
       put4(gl, u.discLook, 'tint', settings.discTint, 'heat', settings.discHeat, 'kelvin', settings.discKelvin, 'scale', settings.discHeatScale)
       put4(gl, u.discOrbit, 'last', settings.discLast, 'peak', settings.discPeak, 'spin', settings.discSpin, 'growth', settings.discGrowth)
       const { discCarried: carried, discBeside: beside, discSeen: turn } = settings
@@ -3892,10 +3838,9 @@ export function createParticleRenderer (
       'line', 0.5 * settings.gridHorizonLine * ratio)
     // The share of its light the grid gives way is the show's White Hole, handed to the grid as a number of its own
     put2(gl, u.horizonGrowth, 'growth', settings.horizonGrowth, 'given', settings.whiteHole)
-    put4(gl, u.holeStretch,
+    put3(gl, u.holeStretch,
       'main', settings.stretchMain,
       'companion', settings.stretchCompanion,
-      'star', settings.stretchStar,
       'planet', settings.stretchPlanet)
     if (settings.horizonGrid > 0) {
       const cellsPerRadian = settings.gridHorizonCells / Math.PI
@@ -3943,19 +3888,6 @@ export function createParticleRenderer (
       'share.x', settings.ringGlowCoreShare,
       'share.y', settings.ringGlowSkirtShare)
     setUniform3f(gl, u.ringColor, settings.ringColor.r, settings.ringColor.g, settings.ringColor.b)
-    put2(gl, u.neutron,
-      'light', settings.horizon > 0 ? settings.neutronStar : 0,
-      'radius', settings.neutronRadius * ratio)
-    if (settings.neutronStar > 0) {
-      put3(gl, u.neutronHeat, 'kelvin', settings.neutronKelvin, 'chi', settings.neutronChi, 'scale', settings.neutronScale)
-      sendNeutronLean(settings.neutronLean)
-      put3(gl, u.neutronSpot, 'inside', settings.neutronSpotInside, 'outside', settings.neutronSpotOutside, 'heat', settings.neutronSpotHeat)
-      put3(gl, u.neutronFace, 'speed', settings.neutronSpeed, 'doppler', settings.neutronDoppler, 'darkening', settings.neutronDarkening)
-      // Its face bent by its own gravity reads Ray Image's table, sent the first time either needs it
-      put3(gl, u.neutronBend, 'depth', settings.neutronDepth, 'edge', settings.neutronEdge, 'growth', settings.neutronGrowth)
-      put4(gl, u.neutronCamera, 'reach', settings.neutronReach, 'rim', settings.neutronRim, 'carry', settings.neutronCarry, 'sine', settings.neutronSine)
-      sendRayImage(settings.neutronDepth > 0)
-    }
     // The planet stands where the hole is drawn, as large as the hole is drawn: none while there is no hole
     put4(gl, u.planet,
       'light', settings.horizon > 0 ? settings.planet : 0,
@@ -4058,20 +3990,6 @@ export function createParticleRenderer (
     // The main hole's direction through that camera, and the right and down square to it (composite_lens.ts),
     // and the second hole's while there is one
     sendHoleFrame(gl, u.holeAhead, u.holeRight, u.holeDown, settings.holeX - skyCentreX, settings.holeY - skyCentreY, skyFocal, holeLooks)
-    // A neutron star's axis and its magnetic pole as the camera looks at the star, and its radio beams (pulsar_beam.ts)
-    if (settings.neutronStar > 0) {
-      seenAtHole(holeLooks, settings.neutronSpin, starLooks)
-      setUniform3f(gl, u.neutronSpin, starLooks[0], starLooks[1], starLooks[2])
-      seenAtHole(holeLooks, settings.neutronMagnet, starLooks)
-      setUniform3f(gl, u.neutronMagnet, starLooks[0], starLooks[1], starLooks[2])
-    }
-    const beam = settings.beamShape
-    put4(gl, u.beam, 'light', settings.beamLight, 'lag', beam.lag, 'height', beam.height, 'reach', settings.beamReach)
-    if (settings.beamLight > 0) {
-      put4(gl, u.beamEdge, 'cos', beam.cos, 'sin', beam.sin, 'bend', beam.bend, 'open', beam.open)
-      put2(gl, u.beamStar, 'well', beam.well, 'camera', settings.beamCamera)
-      setUniform3f(gl, u.beamColor, settings.beamColor.r, settings.beamColor.g, settings.beamColor.b)
-    }
     if (settings.companionRadius > 0) {
       sendHoleFrame(gl, u.companionAhead, u.companionRight, u.companionDown, settings.companionX - skyCentreX, settings.companionY - skyCentreY, skyFocal, holeLooks)
     }
@@ -4305,7 +4223,7 @@ export function createParticleRenderer (
       ringTexels[4 * bin + 1] = (own.ringSent[(bin + 1) % RING_BINS] - own.ringSent[bin]) / 255
     }
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.mergerTable)
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, MERGER_RING_FROM, MERGER_LEAN_ROW, RING_BINS, 1, gl.RGBA, gl.FLOAT, ringTexels)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, MERGER_RING_FROM, MERGER_RING_ROW, RING_BINS, 1, gl.RGBA, gl.FLOAT, ringTexels)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 

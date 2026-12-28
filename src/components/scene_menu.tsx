@@ -4,10 +4,12 @@ import { markUsed, sayOverScene, sceneHand, useScenePointerStore, type ViewSide 
 import { useParticleStore } from '../store/particle_store'
 import { activePresetOf, usePresetStore } from '../store/preset_store'
 import { recordAs } from '../store/setting_history'
+import { askBody } from '../store/system_open'
 import { copySetupLink } from '../store/setup_share'
 import { toggleControls, useWorkspace, type CardId } from '../store/workspace_store'
 import { cameraAtHome } from '../lib/camera_keys'
 import { isDescending } from '../lib/descent_camera'
+import { bodyInStead } from '../lib/star_system'
 import { placeMoves, placedOf, steadOf, type Stead } from '../lib/stead_words'
 import { readView, viewText } from '../lib/view_clip'
 import { enterDescent, hasHole, leaveDescent, lookInDescent, playDescent, setFreeFall } from '../store/descent_hand'
@@ -76,7 +78,7 @@ const frameHole = () => {
 
 // The card that holds what stands at the hole's place
 const STEAD_CARDS: Record<Exclude<Stead, ''>, { name: string, card: CardId }> = {
-  hole: { name: 'Black Hole', card: 'black-hole' }, planet: { name: 'Planet', card: 'planet' }, star: { name: 'Neutron Star', card: 'neutron-star' }
+  hole: { name: 'Black Hole', card: 'black-hole' }, planet: { name: 'Planet', card: 'planet' }, body: { name: 'Star System', card: 'star-system' }
 }
 
 // The scene's own menu: what a right-click on the scene opens, and Shift+F10 on the focused scene (the
@@ -189,7 +191,11 @@ function SceneMenu () {
     action()
     if (refocus) sceneCanvas()?.focus({ preventScroll: true })
   }
-  const open = (card: CardId) => done(() => useWorkspace.getState().show(card, Math.max(menu.x, EDGE)), false)
+  const open = (card: CardId) => done(() => {
+    // The Star System card opens on the row of the body that stands there
+    if (card === 'star-system') askBody(bodyInStead(useParticleStore.getState().starSystem, 'main')?.name ?? '')
+    useWorkspace.getState().show(card, Math.max(menu.x, EDGE))
+  }, false)
   const down: Item[] = enterable ? [{ label: 'Go down into the hole', icon: <ArrowDownToDot />, keys: 'G', run: done(enterDescent) }] : []
   const frame: Item[] = stead ? [{ label: `Frame the ${name}`, icon: <Focus />, keys: 'F', run: done(frameHole) }] : []
   const target: Run = descending

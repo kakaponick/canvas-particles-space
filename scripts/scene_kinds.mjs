@@ -80,7 +80,7 @@ const SHOW = {
   'a star cluster as the sky\'s telescope shows it: its stars, the dust they light and the glow of the rest, drawn into the bodies\' layer': ['star_cluster_shaders.ts', 'star_cluster_pass.ts'],
   'a planet in the hole\'s stead: its map\'s turn and its ball in the composite': ['planet_turn.ts', 'composite_planet.ts'],
   'the particles\' trails without the camera\'s own motion in them, drawn anew while it moves': ['steady_shaders.ts', 'steady_trails.ts'],
-  'a star system\'s bodies as they are drawn: their faces, the passes that draw them and lay the strokes and the lines under their depth, their part of the composite': ['system_shaders.ts', 'system_pass.ts'],
+  'a star system\'s bodies as they are drawn: their faces, the passes that draw them and lay the strokes and the lines under their depth, their part of the composite': ['system_shaders.ts', 'neutron_shaders.ts', 'system_pass.ts'],
   'the film look: the shake, the letterbox, the bloom and the grade a frame lays, and their passes': ['film_look.ts', 'grade.ts', 'composite_film.ts', 'finish_shaders.ts'],
   'the finished picture put on the screen: a finer one brought down, its steps smoothed (SMAA)': ['screen_shaders.ts', 'screen_pass.ts']
 }

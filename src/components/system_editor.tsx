@@ -3,20 +3,22 @@ import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import { cn, rgbToHex } from '../lib/utils'
 import { blackBodyLight } from '../lib/black_body'
 import { bodyMass } from '../lib/hole_stead'
+import { useOpenBody } from '../store/system_open'
 import { sceneHooks } from '../lib/scene_hooks'
 import { entryText, typedValue } from '../lib/setting_entry'
 import { inUnit, unitNote } from '../lib/simulation_specs'
 import {
-  NAME_MOST, SYSTEM_FIELDS, SYSTEM_KEYS, SYSTEM_MOST, readStarSystem, sameOrbits, writeStarSystem, type SystemBody, type SystemKey, type SystemNumber, type SystemNumberKey
+  NAME_MOST, SYSTEM_FIELDS, SYSTEM_KEYS, SYSTEM_MOST, bodyInStead, readStarSystem, sameOrbits, writeStarSystem, type SystemBody, type SystemKey, type SystemNumber, type SystemNumberKey, type SystemStead
 } from '../lib/star_system'
 import { TAKEN_BODY } from '../lib/system_motion'
-import { fieldName, fieldText } from '../lib/system_words'
+import { faceName, fieldName, fieldText, standsWords } from '../lib/system_words'
+import { fullNameOf, steadOf } from '../lib/stead_words'
 import { useFilmStore } from '../store/film_store'
 import { useParticleStore, type ParticleState } from '../store/particle_store'
 import { sayOverScene } from '../store/scene_pointer_store'
 import { sealStep } from '../store/setting_history'
 import {
-  above, add, duplicate, homeOf, isFull, kindOf, pulledBy, rename, roundable, setField, takeAway, toCentre, treeOf, widestPhase, type Added, type BodyKind, type Centre
+  above, add, duplicate, homeOf, inStead, isFull, kindOf, pulledBy, rename, roundable, setField, takeAway, toCentre, toStead, treeOf, widestPhase, type Added, type BodyKind, type Centre
 } from '../store/system_edits'
 import { holdSystem, letSystemGo, restartSystem } from '../store/system_hold'
 import { bringsBack } from '../store/undo_words'
@@ -53,7 +55,7 @@ const centreClear = (state: ParticleState) => state.companionSize > 0 ? 3 * stat
 // Its name after "the"; empty where nothing holds them, and the list's first body is the center
 const centreName = (state: ParticleState) => !holdsHole(state)
   ? ''
-  : state.planet > 0 ? 'planet at the center' : state.neutronStar > 0 || state.neutronSurface > 0 ? 'neutron star' : state.companionSize > 0 ? 'two black holes' : 'black hole'
+  : state.planet > 0 ? 'planet at the center' : state.companionSize > 0 ? 'two black holes' : steadOf(state) === 'body' ? fullNameOf(state) : 'black hole'
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 // ---- The writes ----
@@ -81,6 +83,13 @@ function moveField (index: number, key: SystemKey, value: string | number) {
   const next = setField(bodies, index, key, value)
   if (!sameOrbits(bodies, next)) holdSystem(pressed)
   write(next, `${index} ${key}`)
+}
+
+// A stead holds one body: the one that takes it sends the one there back to its orbit
+function choose (index: number, key: 'face' | 'stead', value: string) {
+  const bodies = readStarSystem(useParticleStore.getState().starSystem)
+  if (!bodies[index]) return
+  change(key === 'stead' ? toStead(bodies, index, value as SystemStead) : setField(bodies, index, key, value))
 }
 
 // ---- The list ----
@@ -131,6 +140,8 @@ interface BodyRowProps {
   color: string
   // What it goes round, after "round"; empty for what stands at the centre
   round: string
+  // Where one in a hole's place stands, in a line; empty for the others
+  stands: string
   closest: string
   passes: boolean
   // What it fell into, by name; empty while it flies
@@ -145,12 +156,12 @@ interface BodyRowProps {
 
 // A body of the list: a disc in its color, or in its heat's, as large as its kind is, its name under what it goes
 // round, and how near it comes to that. One that fell into another is a hollow disc and says into what
-const BodyRow = memo(function BodyRow ({ index, name, kind, depth, level, color, round, closest, passes, into, film, opened, stop, onOpen }: BodyRowProps) {
+const BodyRow = memo(function BodyRow ({ index, name, kind, depth, level, color, round, stands, closest, passes, into, film, opened, stop, onOpen }: BodyRowProps) {
   // A name that says the kind itself ("Star 1") is not told it again
-  const called = name.toLowerCase().startsWith(kind) ? name : `${name}, a ${kind},`
+  const called = name.toLowerCase().startsWith(kind) || name.toLowerCase().includes(faceName('neutron')) ? name : `${name}, a ${kind},`
   const says = into !== ''
     ? `${called} fell into ${into}${film ? ' before this second of the film' : ': Restart puts it back'}`
-    : round === '' ? `${called} is at the center` : `${called} ${passes ? 'passes' : 'goes round'} ${round}, ${closest} at its closest`
+    : stands !== '' ? `${called} stands ${stands}` : round === '' ? `${called} is at the center` : `${called} ${passes ? 'passes' : 'goes round'} ${round}, ${closest} at its closest`
   const Fold = opened ? ChevronDown : ChevronRight
   return (
     <li role="none">
@@ -181,7 +192,7 @@ const BodyRow = memo(function BodyRow ({ index, name, kind, depth, level, color,
           </span>
           <span className={cn('min-w-[3rem] flex-1 truncate text-label', opened ? 'font-medium' : into !== '' && 'text-ink-3')}>{name}</span>
           {into === ''
-            ? <span className={cn('shrink-0 font-mono text-data tabular-nums', opened ? 'text-carbon' : 'text-ink-2')}>{round === '' ? 'center' : `${passes ? 'passes at' : 'at'} ${closest}`}</span>
+            ? <span className={cn('shrink-0 font-mono text-data tabular-nums', opened ? 'text-carbon' : 'text-ink-2')}>{stands !== '' ? stands : round === '' ? 'center' : `${passes ? 'passes at' : 'at'} ${closest}`}</span>
             : <span className={cn('min-w-0 truncate text-micro', opened ? 'text-carbon' : 'text-ink-3')}>{`fell into ${into}`}</span>}
         </span>
         <span aria-hidden="true" className={cn('flex items-center justify-center', opened ? 'text-carbon' : 'text-ink-3')}><Fold className="h-3.5 w-3.5" /></span>
@@ -236,6 +247,13 @@ const OWN: ReadonlySet<SystemKey> = new Set<SystemKey>(['name', 'mass', 'radius'
 function idleOf (state: ParticleState, index: number, key: SystemKey) {
   const body = readStarSystem(state.starSystem)[index]
   if (!body) return undefined
+  if (body.face === 'neutron' && (key === 'heat' || key === 'color')) return 'a neutron star glows by its Pole Heat, in the Neutron Star card'
+  if (body.stead !== 'orbit') {
+    const [size, hole] = body.stead === 'main' ? [state.blackHoleSize, 'black hole'] : [state.blackHoleSize > 0 ? state.companionSize : 0, 'second black hole']
+    if (!(size > 0)) {
+      if (key === 'stead') return `there is no ${hole}, so it goes on its orbit. Raise ${body.stead === 'main' ? 'Black Hole Size' : 'the second hole\'s Size'} for it to stand there`
+    } else if (key === 'mass' || ORBIT.has(key)) return `it stands in place of the ${hole}, whose mass and place it has. Choose its orbit in Stands to use this`
+  }
   if (key === 'color' && body.heat > 0) return 'a star takes its color from Temperature. Color is used at 0 K only'
   if (ORBIT.has(key) && index === 0 && !holdsHole(state)) {
     return holdsNothing(state)
@@ -340,6 +358,30 @@ const RoundRow = memo(function RoundRow ({ index, part }: { index: number, part:
   )
 })
 
+// What a body is one of, by the names the list gives them (SystemChoice)
+const ChoiceRow = memo(function ChoiceRow ({ index, part }: { index: number, part: 'face' | 'stead' }) {
+  const { label, hint, options } = SYSTEM_FIELDS[part]
+  const value = useField(index, part)
+  const name = useField(index, 'name')
+  const idle = useIdle(index, part)
+  const names = options as Readonly<Record<string, string>>
+  const items = Object.keys(names).map(key => ({ label: capital(names[key]), checked: key === value, onSelect: () => choose(index, part, key) }))
+  return (
+    <SettingsRow label={label} spokenLabel={fieldName(name, part)} help={hint} part={part} idle={idle}>
+      {() => (
+        <PopMenu
+          label={`${fieldName(name, part)}: ${names[value]}`}
+          items={items}
+          className="h-full w-auto max-w-[10rem] justify-end gap-1 rounded-none px-1 text-ink max-md:h-full max-md:w-auto"
+        >
+          <span data-row-value="" className="row-value truncate font-mono text-data font-medium">{names[value]}</span>
+          <ChevronDown aria-hidden="true" className="h-3 w-3 shrink-0 text-ink-3" />
+        </PopMenu>
+      )}
+    </SettingsRow>
+  )
+})
+
 // The body's name, set on Enter or as the focus leaves; Escape puts it back. Another body's name is refused in the
 // place of the row's own, where a slider says what it takes
 const NameRow = memo(function NameRow ({ index, part }: { index: number, part: 'name' }) {
@@ -402,6 +444,7 @@ function FieldRow ({ index, part }: { index: number, part: SystemKey }) {
   if (part === 'name') return <NameRow index={index} part={part} />
   if (part === 'round') return <RoundRow index={index} part={part} />
   if (part === 'color') return <ColorRow index={index} part={part} />
+  if (part === 'face' || part === 'stead') return <ChoiceRow index={index} part={part} />
   return <NumberRow index={index} part={part} />
 }
 
@@ -443,6 +486,8 @@ function SystemEditor ({ shown }: { shown: boolean }) {
   const held = centre !== ''
   const middle: Centre = { hole: held, mass, clear }
   const film = useFilmStore(state => state.open)
+  const neutronHeat = useParticleStore(state => state.neutronHeat)
+  const central = held && bodyInStead(written, 'main') !== null
   const taken = useTaken(written, shown, film)
   const [open, setOpen] = useState<Opened | null>(null)
   const opened = placeOf(bodies, open)
@@ -500,6 +545,19 @@ function SystemEditor ({ shown }: { shown: boolean }) {
     if (at !== index) showFields(index)
   }, [showFields])
 
+  // A body another card leads to is opened here
+  const { name: asked, asked: times } = useOpenBody()
+  const answered = useRef(0)
+  useEffect(() => {
+    if (times === answered.current || !shown) return
+    answered.current = times
+    const index = list.current.bodies.findIndex(body => body.name === asked)
+    if (index < 0) return
+    setStop(index)
+    setOpen({ name: asked, index, count: list.current.bodies.length })
+    showFields(index)
+  }, [asked, times, shown, showFields])
+
   const take = ({ bodies: next, index }: Added) => {
     change(next)
     setOpen({ name: next[index].name, index, count: next.length })
@@ -546,7 +604,7 @@ function SystemEditor ({ shown }: { shown: boolean }) {
   // What took a body: a hole (1 the main one, 2 the second), or a body it touched
   const intoOf = (index: number) => {
     const by = taken[index] ?? 0
-    return by === 0 ? '' : by >= TAKEN_BODY ? bodies[by - TAKEN_BODY]?.name ?? '' : by === 1 ? `the ${centre}` : 'the second black hole'
+    return by <= 0 ? '' : by >= TAKEN_BODY ? bodies[by - TAKEN_BODY]?.name ?? '' : by === 1 ? `the ${centre}` : 'the second black hole'
   }
 
   // The arrows go up and down the tree, left to what a body goes round and right to the first that goes round it; Home
@@ -611,7 +669,7 @@ function SystemEditor ({ shown }: { shown: boolean }) {
         : (
           <ul role="tree" aria-label={held ? `Bodies round the ${centre}` : 'Bodies'} onKeyDown={handleKeys} onFocus={event => setStop(Number((event.target as HTMLElement).dataset.body ?? -1))}>
             {/* What the first of them go round, where that is no body of the list */}
-            {held && (
+            {held && !central && (
               <li role="none" aria-hidden="true" className="row">
                 <span />
                 <span className="flex min-w-0 items-center gap-2 border-b border-rule px-0.5">
@@ -630,9 +688,10 @@ function SystemEditor ({ shown }: { shown: boolean }) {
                   name={body.name}
                   kind={kindOf(bodies, index, held)}
                   depth={depth}
-                  level={held ? depth : depth + 1}
-                  color={body.heat > 0 ? heatColor(body.heat) : body.color}
+                  level={held && !central ? Math.max(depth, 1) : depth + 1}
+                  color={body.face === 'neutron' ? heatColor(neutronHeat) : body.heat > 0 ? heatColor(body.heat) : body.color}
                   round={nameOf(index)}
+                  stands={inStead(bodies, index, held) ? standsWords(body) : ''}
                   closest={fieldText('closest', body.closest)}
                   passes={body.eccentricity >= 1}
                   into={intoOf(index)}

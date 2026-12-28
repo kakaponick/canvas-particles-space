@@ -19,9 +19,7 @@
 // hole, each in its own Schwarzschild radius. The step and the line shaders read it (imageShift in BEHIND_GLSL,
 // behind_glsl.ts) and move a stroke's end along the line on the picture from the hole's centre through its straight
 // projection. For a camera at a distance D of its own: past the camera a ray sweeps on round the hole until it leaves
-// (cameraLeg), so its b is the far camera's of that sweep and the image's together, which a secant solves. A neutron
-// star's face is drawn by the same table (neutronSeen, composite_bodies.ts): on a sphere of one radius the pixel b from
-// its middle shows the place psi round it where b(R, psi) is b, out to the rim's ray (surfaceDepth, surfaceEdge).
+// (cameraLeg), so its b is the far camera's of that sweep and the image's together, which a secant solves.
 //
 // The second image's ray reaches the point the other way round the hole, sweeping 2 pi - psi: it stands on the far side
 // of the hole's centre, b2 = b(r, 2 pi - psi) from it, outside the shadow's edge for a point from 1.61 r_s out (nearer,
@@ -242,18 +240,6 @@ export function secondRatio (u: number, psi: number) {
 export function surfaceDepth (seen: number) {
   const x = 1 / Math.max(seen, 1)
   return x / (3 * Math.cos(Math.acos(-x) / 3))
-}
-
-/**
- * Radians round a star from the camera's direction that its surface is seen, for a surface `u` = r_s / R deep
- * (surfaceDepth): where the grazing ray, the rim's, leaves it. A quarter turn for a ball that bends no light (0), a
- * third of a turn at R = 3 r_s, the whole star (a half turn) from R = 1.76 r_s in. Nearer the photon sphere the rays
- * wind round the star and show it again: held at the half turn the table ends at.
- */
-export function surfaceEdge (u: number) {
-  if (!(u > 0)) return 0.5 * Math.PI
-  if (u >= 2 / 3) return Math.PI
-  return Math.min(raySweep(u, 1 / (u * Math.sqrt(1 - u)), false), Math.PI)
 }
 
 const slopes = new Float64Array(3)

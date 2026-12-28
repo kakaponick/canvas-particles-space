@@ -11,10 +11,9 @@ The operator alone adds a piece. What a task meets on its way goes where CLAUDE.
 
 | Piece | After | What it gives |
 |---|---|---|
-| 2.2 A neutron star is a row of the list | | A neutron star beside a hole, and two of them |
-| 2.3 A planet is a row of the list | 2.2 | A mapped planet beside its star and lit by it |
-| 2.4 The neighbour is a row of the list | 2.2 | Its mass pulls the field, the stars and its own gas |
-| 2.5 The near Sun is a row of the list | 2.2 | Its face and its corona on any star of the list |
+| 2.3 A planet is a row of the list | | A mapped planet beside its star and lit by it |
+| 2.4 The neighbour is a row of the list | | Its mass pulls the field, the stars and its own gas |
+| 2.5 The near Sun is a row of the list | | Its face and its corona on any star of the list |
 | 2.6 The real Earth is a row of the list | 2.3, 2.5 | The Moon and the Sun past the Earth's edge in one frame |
 | 3.1 The step keeps the matter, a second program draws it | | Matter that knows no camera |
 | 3.2 A render stops and goes on | 3.1 | A render that breaks off loses nothing |
@@ -46,32 +45,16 @@ A piece is one task for one agent in a worktree of its own.
 
 ## 2. Every body is a row of the list
 
-A planet, a neutron star, the neighbour, the near Sun and the Earth from a spacecraft each hold their place and mass in
+A planet, the neighbour, the near Sun and the Earth from a spacecraft each hold their place and mass in
 settings of their own and are drawn on a path of their own. The last three, a blast, a galaxy and a cluster share layers
 and stand in one frame (`docs/scene/bodies.md`), but a blast, the near Sun and the Earth in one place, the centre; beside
-any of them the planet, the traced disc and a moving pair's echo are left out (`compositeVariant`, `NO_PLANET`). The star
-and the planet are drawn over a nearer second hole. The list moves sixteen bodies, lets them pull and lays them by depth,
-so each becomes a row of it.
+any of them the planet, the traced disc and a moving pair's echo are left out (`compositeVariant`, `NO_PLANET`). The
+planet is drawn over a nearer second hole. The list moves sixteen bodies, lets them pull and lays them by depth,
+so each becomes a row of it, on its orbit or in a hole's stead, with a face of its own
+(`docs/scene/star_system.md`, "A body stands on its orbit or in a hole's stead, and wears a face").
 
 Decided: a row says a body's place and mass, and the settings that said them go in the same piece; the settings of its
-look stay the scene's, one look of a kind. How the panel leads from such a body to its row is settled in 2.2, by
-`docs/ux.md`.
-
-### 2.2 A neutron star is a row of the list
-
-- **Now.** `layStead` (`hole_stead.ts`) lays it in the main hole's place alone; its face is a variant of the composite
-  (`NEUTRON_STAR`, `star_surface.ts`).
-- **Target.** Two fields join `SYSTEM_FIELDS`. Where a body stands: on its orbit, or in the main or the second hole's stead,
-  whose whole metric it then carries with its surface in the horizon's place. And what its face is: a star or a world as
-  now, or a neutron star, drawn by the list's own pass.
-- **Way.** To prove: the star's face on the list's lattice, bent by its hole's table, against the composite's, at the
-  defaults and from close by. Its beams are gas to the shared layers
-  (`docs/scene/bodies.md`), its loops lines. What the interface
-  calls the thing at the centre (`stead_words.ts`) and the handle on its axis go into the list with it, from here on for
-  every kind.
-- **Done when.** A neutron star beside a hole, and two neutron stars: each pulls, bends light, takes matter at its surface
-  and is hidden by what stands before it (`lab.mjs system`, stills from four sides). The laws of its face hold unchanged.
-  The composite has no variant of it, and `neutronSurface` is the row's Radius.
+look stay the scene's, one look of a kind. How the panel leads from such a body to its row stands in `docs/ux.md`.
 
 ### 2.3 A planet is a row of the list
 

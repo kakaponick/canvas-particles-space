@@ -17,8 +17,7 @@ import { ECHO_MOVING_ROWS, ECHO_MOVING_GLSL, ECHO_MOVING_READ_GLSL } from './bla
 import { FILM_ROWS, FILM_UNIFORMS, FILM_SENT, FRINGE_GLSL, FRINGED_GLSL, KNEE_GLSL, HASH_GLSL, FILM_MAIN } from './composite_film'
 import { GRID_ROWS, GRID_GLSL, GRID_MAIN } from './composite_grid'
 import { SKY_ROWS, SKY_UNIFORMS, SKY_SENT, WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GLSL, NEBULA_GLSL, SKY_GLSL, STARS_GLSL, SKY_MAIN, SKY_LIT_MAIN, SKY_FAR_MAIN } from './composite_sky'
-import { BODIES_ROWS, DISC_ROWS, NEUTRON_ROWS, NEUTRON_GLSL, DISC_LIGHT_GLSL, HORIZON_GLSL, OVAL_MAIN, BODIES_MAIN, DISC_MAIN } from './composite_bodies'
-import { BEAM_ROWS, PULSAR_GLSL, PULSAR_UNIFORMS } from './pulsar_beam'
+import { BODIES_ROWS, DISC_ROWS, DISC_LIGHT_GLSL, HORIZON_GLSL, OVAL_MAIN, BODIES_MAIN, DISC_MAIN } from './composite_bodies'
 import { PLANET_ROWS, PLANET_SENT, PLANET_UNIFORMS, PLANET_GLSL } from './composite_planet'
 import { FALL_ROWS, FALL_GLOBALS, FALL_GLSL, fallMain } from './falling_camera'
 import { FALL_SPUN_GLSL, FALL_SPUN_ROWS } from './falling_spin'
@@ -63,7 +62,7 @@ const LAYER_ROWS = {
 // Every packed uniform of the pass: each part's table is declared where its part's plain uniforms are, and
 // the renderer makes its uniforms from this one (rowUniforms in particle_renderer.ts)
 export const COMPOSITE_ROWS = {
-  ...LAYER_ROWS, ...MOTION_ROWS, ...MOTION_EYE_ROWS, ...LAYERS_ROWS, ...LENS_ROWS, ...FALL_ROWS, ...FALL_SPUN_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...NEUTRON_ROWS, ...BEAM_ROWS, ...ECHO_ROWS, ...ECHO_MOVING_ROWS, ...PLANET_ROWS, ...SHOW_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
+  ...LAYER_ROWS, ...MOTION_ROWS, ...MOTION_EYE_ROWS, ...LAYERS_ROWS, ...LENS_ROWS, ...FALL_ROWS, ...FALL_SPUN_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...ECHO_ROWS, ...ECHO_MOVING_ROWS, ...PLANET_ROWS, ...SHOW_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
 }
 
 // The settings the pass reads as they are, by the store's keys: each is a float of its own, u_<key>, declared
@@ -132,6 +131,7 @@ ${declareRows(DISC_ROWS)}
   uniform vec3 u_discX;          // the equator's two directions and the axis the disc turns about (anticlockwise seen from its tip), in the camera's right, down and ahead
   uniform vec3 u_discY;
   uniform vec3 u_discAxis;
+  uniform float u_discSurface;   // the surface of a body in the main hole's stead, Schwarzschild radii (0: none)
   uniform sampler2D u_discMap;   // the flows of the equator seen from straight above it, out to the map's reach each way
 #endif
 ${declareRows(BODIES_ROWS)}
@@ -139,13 +139,6 @@ ${declareRows(ECHO_ROWS)}
 ${declareRows(ECHO_MOVING_ROWS)}
   uniform float u_ring;          // photon ring brightness
   uniform vec3 u_ringColor;      // the ring's colour, and what its approaching and receding sides turn toward
-#ifdef NEUTRON_STAR
-${declareRows(NEUTRON_ROWS)}
-${PULSAR_UNIFORMS}
-  uniform vec3 u_neutronSpin;    // a neutron star's spin's axis and its magnetic north pole, right, up and toward the camera as the camera looks at the star (holeFrame in camera_pose.ts)
-  uniform vec3 u_neutronMagnet;
-  uniform sampler2D u_rayImage;  // what a hole's rays add to a point's straight projection, as a multiple of the weak field's, with its slopes, and under it its second image's (ray_image.ts): two blocks of rows of sqrt(r_s / r), each of the angle round the hole from 0 to pi
-#endif
 #ifdef BLAST_ECHO
   uniform sampler2D u_echoTable; // the blast's light round a pair (blast_echo.ts): how much later than its distance at c it reaches a place, a row a distance from the blast, each of the angle round the axis from the second hole
 #endif
@@ -159,7 +152,7 @@ ${PLANET_UNIFORMS}
   uniform float u_ringDoppler;   // contrast between the approaching and the receding side
   uniform float u_ringSide;      // direction of the approaching side, radians
   uniform float u_cameraClimb;   // the doublings all light reaches the camera bluer by for its own climb out of the holes' wells (climbSeen of shift_light.ts), which every shift drawn here adds
-  uniform sampler2D u_mergerTable; // in its last row (MERGER_LEAN_ROW, merger_ring.ts), a texel a cell, what the cell starts at and the step to its end in red and green: how far a neutron star's field leans from the normal at its surface (star_surface.ts), a cell of the cosine from its magnetic pole; and from MERGER_RING_FROM on the light left around the ring by the orbiting stars and the flows, a bin a direction (ringFedAt)
+  uniform sampler2D u_mergerTable; // in its last row (MERGER_RING_ROW, merger_ring.ts), a texel a bin from MERGER_RING_FROM on, the light the orbiting stars and the flows leave round the photon ring (ring_energy.ts), which its feed reads
   uniform sampler2D u_ringLight;  // light the particle field left there, a bin a direction, neither spread nor saturated; round the main hole in the first row, round the second in the second
   uniform float u_ringField;      // 1 while the field's light is kept
   uniform float u_ringPhase;     // radians the energy pattern has turned
@@ -276,7 +269,6 @@ ${SPACE_NOISE_GLSL}
 
 ${PLASMA_GLSL}
 
-${NEUTRON_GLSL}
 
 ${PLANET_GLSL}
 
@@ -335,8 +327,6 @@ ${SYSTEM_LENS_GLSL}
 ${CAMERA_WAVE_GLSL}
 
 ${MOTION_GLSL}
-
-${PULSAR_GLSL}
 
 #ifdef FALLING
 ${FALL_GLSL}
@@ -497,13 +487,6 @@ ${DISC_MAIN}
     // and leave it alone; the matter front, which passes between the holes and the camera too, slides it by
     // Front Waves of what it slides the rest. The camera's own lens splits its colours and its
     // exposure scales it as they do the rest, and the film below acts on it
-#ifdef NEUTRON_STAR
-    // (its face's own light under the frame's exposure, which what it is laid over has taken already)
-    float exposed = max(u_exposure, 0.0001);
-    if (u_neutron_light > 0.0) color = neutronStar(color / exposed, seenFromHole(frag + mainMoved), px) * exposed;
-    // A pulsar's radio beams, before the star and behind it, where it hides them
-    if (u_beam_light > 0.0) color += pulsarBeams(frag, px) * u_exposure;
-#endif
 #ifndef NO_PLANET
     if (u_planet_light > 0.0) color = planetBody(color / max(u_exposure, 0.0001), seenFromHole(frag + mainMoved), px) * max(u_exposure, 0.0001);
 #endif
@@ -531,11 +514,6 @@ ${FILM_MAIN}
 // The composite pass with the traced disc (disc_glsl.ts, discLight): a program of its own, used only while
 // the disc is traced, so the pass every other scene runs carries none of its code and none of its registers
 export const compositeDiscFragmentShaderSource = '#define TRACED_DISC\n' + compositeFragmentShaderSource
-// The same with a neutron star in the hole's stead (neutronStar in composite_bodies.ts), and with both: the
-// star's code stands only in these, since a branch a scene with no star never took still cost its pass (on
-// ANGLE's D3D11, some 70 microseconds of 2600 at 1920×1080: docs/frame_cost.md)
-export const compositeStarFragmentShaderSource = '#define NEUTRON_STAR\n' + compositeFragmentShaderSource
-export const compositeDiscStarFragmentShaderSource = '#define TRACED_DISC\n#define NEUTRON_STAR\n' + compositeFragmentShaderSource
 // The same with a blast's light echo on a sheet of dust (echoGrain in blast_echo.ts, F11, echoKerrGrain round a
 // spinning hole, F15, and echoPairGrain round a pair, F13), used while a blast's light, its echo or its struck
 // dust is out: the ray a pixel follows to the dust stands only in these
@@ -567,13 +545,8 @@ export const SPUN_VARIANT = 128
 // composite_sky.ts): the card's guess, from the pixels beside, is wrong beside the dark
 export const compositeFallingFragmentShaderSource = MODERN_FRAGMENT + '#define FALLING\n' + compositeFragmentShaderSource
 
-// The composite's text for a variant, the sum of its parts: 1 the traced disc, 2 the neutron star, 4 the echo,
-// 8 the echo's pair moving or spinning, which only a variant with the echo takes.
-// A simplification (the operator's standing word, 09.12.2026, taken 23.12.2026): the one with every part, a disc traced
-// round a neutron star beside a second hole that moves while a blast's echo is out, reads the 16 samplers a shader may
-// without a planet's map, so a planet asked for in that star's place is left out and the star shows (NO_PLANET). It
-// stops holding there alone: with any of the four parts off the planet is drawn. Drawing it there takes a pass of its
-// own over the frame, or its map laid into a texture the variant reads already
+// The composite's text for a variant, the sum of its parts: 1 the traced disc, 4 the echo, 8 the echo's pair moving or
+// spinning, which only a variant with the echo takes
 export function compositeVariantSource (variant: number): string {
   if (variant >= SPUN_VARIANT) {
     const rest = compositeVariantSource(variant - SPUN_VARIANT)
@@ -583,6 +556,5 @@ export function compositeVariantSource (variant: number): string {
   if (variant >= TELESCOPE_VARIANT) return MODERN_FRAGMENT + '#define TELESCOPE\n' + compositeVariantSource(variant - TELESCOPE_VARIANT).replace(MODERN_FRAGMENT, '')
   if (variant === FALLING_VARIANT) return compositeFallingFragmentShaderSource
   if (variant >= SUPERNOVA_VARIANT) return MODERN_FRAGMENT + '#define SUPERNOVA\n#define NO_PLANET\n' + compositeVariantSource(variant - SUPERNOVA_VARIANT).replace('#define NO_PLANET\n', '')
-  return (variant === 15 ? '#define NO_PLANET\n' : '') + (variant & 1 ? '#define TRACED_DISC\n' : '') + (variant & 2 ? '#define NEUTRON_STAR\n' : '') +
-    (variant & 4 ? '#define BLAST_ECHO\n' : '') + (variant & 8 ? '#define ECHO_MOVING\n' : '') + compositeFragmentShaderSource
+  return (variant & 1 ? '#define TRACED_DISC\n' : '') + (variant & 4 ? '#define BLAST_ECHO\n' : '') + (variant & 8 ? '#define ECHO_MOVING\n' : '') + compositeFragmentShaderSource
 }

@@ -4,7 +4,7 @@
 // the browser has saved are never touched. Where a track comes back to its setting's default, the page lands it on its
 // own value instead, so a viewer who changed that setting gets theirs; at its end the film hands the scene back whole.
 import plan from 'virtual:opening'
-import { easeShare, trackValue, type FilmTrack } from './film_track'
+import { easeShare, trackValue, trackText, type FilmTrack } from './film_track'
 import { colorToCss } from './scene_color'
 import type { ParticleState } from '../store/particle_store'
 
@@ -69,7 +69,7 @@ export function createOpening (): Opening {
       const track = film.tracks[index]
       const last = track.times.length - 1
       let value: unknown = trackValue(track, time)
-      if (track.words) value = track.words[value as number] ?? ''
+      if (track.words) value = trackText(track, time)
       else if (track.choice) value = value as number
       else if (track.toggle) value = value === 1
       else if (track.color) {

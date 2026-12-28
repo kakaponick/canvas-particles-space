@@ -1,4 +1,5 @@
-import type { SettingsCategory } from '../lib/settings_categories'
+import { withFace, withoutFace, type SettingsCategory } from '../lib/settings_categories'
+import { hasFace } from '../lib/star_system'
 import { useParticleStore, type ParticleState } from './particle_store'
 import { usePresetStore } from './preset_store'
 
@@ -19,7 +20,7 @@ export function turnedOn (category: SettingsCategory, state: ParticleState): boo
   if (!turn) return null
   // A category of several strengths is on while it draws, whichever of them draws it
   if (typeof turn === 'string') return state[turn]
-  return on ? on(state) : 'list' in turn ? state[turn.list] !== '' : state[turn.key] > 0
+  return on ? on(state) : 'list' in turn ? state[turn.list] !== '' : 'face' in turn ? hasFace(state.starSystem, turn.face) : state[turn.key] > 0
 }
 
 /** Flips a category's switch: a switch of the scene's own to its other side, its strengths or its list to nothing or back */
@@ -38,6 +39,20 @@ export function flipCategory (category: SettingsCategory) {
     if (standing === '') stoodAt.delete(list)
     else stoodAt.set(list, standing)
     useParticleStore.setState({ [list]: next } as Partial<ParticleState>)
+    return
+  }
+  if ('face' in turn) {
+    // The list as it stood comes back where nothing has moved it since; else the first body of the face joins it
+    const { face } = turn
+    const { starSystem } = state
+    const stood = stoodAt.get(`with ${face}`)
+    const before = stoodAt.get(`less ${face}`)
+    if (hasFace(starSystem, face)) {
+      const less = withoutFace(starSystem, face)
+      stoodAt.set(`with ${face}`, starSystem)
+      stoodAt.set(`less ${face}`, less)
+      useParticleStore.setState({ starSystem: less })
+    } else useParticleStore.setState({ starSystem: typeof stood === 'string' && before === starSystem ? stood : withFace(state, face) })
     return
   }
   const keys = [turn.key, ...(turn.also ?? [])]

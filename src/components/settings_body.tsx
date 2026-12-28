@@ -4,6 +4,7 @@ import { HAND, HAND_PACE, useWorkspace } from '../store/workspace_store'
 import { PALETTE_ROW } from '../store/setting_changes'
 import { FLOW_KEYS } from '../lib/flows'
 import { PLAIN_SETTING_NAMES } from '../lib/simulation_specs'
+import { FacedBodies } from './controls/faced_bodies'
 import BackgroundControl from './controls/background_control'
 import ColorPalette from './controls/color_palette'
 import SettingSlider from './controls/setting_slider'
@@ -329,10 +330,9 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="neutron-star">
-          {/* A star in the hole's stead: its light, its surface, the heat of its crust under its dipole and its
-            turn; its radio beams; its dipole's loops; then how its light leaves it */}
-          <SettingSlider field="neutronStar" />
-          <SettingSlider field="neutronSurface" />
+          {/* The look of the list's neutron stars, one for all: which they are, each leading to its row; the heat of the crust under
+            the dipole and the turn; the radio beams; the dipole's loops; then how the light leaves the surface */}
+          <FacedBodies face="neutron" />
           <SettingSlider field="neutronHeat" />
           <SettingSlider field="neutronCaps" />
           <SettingSlider field="neutronTilt" />

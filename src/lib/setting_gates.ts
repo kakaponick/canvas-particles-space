@@ -6,6 +6,7 @@ import {
   PLAIN_SETTING_GATES, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SYSTEM_SPECS, SIMULATION_TEXT_SPECS, readGate,
   type GatePart, type SimulationSystemSpec
 } from './simulation_specs'
+import { hasFace } from './star_system'
 
 // The specs by any key, straight from their tables: the panel's rows read their gates here too
 // (setting_inert.ts), and the agent API's readers (agent_values.ts) stay out of the page's first script
@@ -34,8 +35,8 @@ export const isOn = (value: unknown) => value !== 0 && value !== false && value 
 type Read = (key: string) => unknown
 
 // Whether a value stands where a part of an entry asks it to
-export const partStands = ({ on, below }: GatePart, value: unknown) =>
-  below === undefined ? isOn(value) === on : typeof value === 'number' && value < below
+export const partStands = ({ on, below, face }: GatePart, value: unknown) =>
+  face !== undefined ? typeof value === 'string' && hasFace(value, face) : below === undefined ? isOn(value) === on : typeof value === 'number' && value < below
 
 // Whether a part opens its entry. A setting held back itself draws the same at every value, so it is as good as off and as
 // low: it opens nothing that needs it on (the ring's width, with a ring and no hole to have it), and all that needs it off
@@ -50,13 +51,13 @@ const partOpen = (part: GatePart, read: Read, asked: readonly string[]) => {
 const entryOpen = (entry: string, read: Read, asked: readonly string[]) => readGate(entry).some(part => partOpen(part, read, asked))
 
 export const becauseOf = (entry: string) =>
-  `needs ${readGate(entry).map(({ key, on, below }) => below !== undefined ? `${key} below ${below}` : on ? key : `${key} off`).join(' or ')}`
+  `needs ${readGate(entry).map(({ key, on, below, face }) => face !== undefined ? `a body of ${key} with "face": "${face}"` : below !== undefined ? `${key} below ${below}` : on ? key : `${key} off`).join(' or ')}`
 
 // What a shut entry waits for: the entry, and in the place of a setting it needs that is on and held back, what that one
 // waits for
 function rootOf (entry: string, read: Read, asked: readonly string[]): string {
-  const roots = readGate(entry).map(({ key, on, below }, index) =>
-    (on && below === undefined && isOn(read(key)) ? shutBy(key, read, asked) : null) ?? entry.split('|')[index])
+  const roots = readGate(entry).map(({ key, on, below, face }, index) =>
+    (on && below === undefined && face === undefined && isOn(read(key)) ? shutBy(key, read, asked) : null) ?? entry.split('|')[index])
   return [...new Set(roots.flatMap(root => root.split('|')))].join('|')
 }
 

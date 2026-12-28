@@ -20,7 +20,7 @@ film({
     // The camera low over the sheet, 66 degrees off its up, the star a little above the frame's middle
     cameraYaw: 0, cameraPitch: -66, cameraMoveUp: -0.4, cameraFloat: 0,
     fieldEnabled: false, lensingEnabled: false, ringEnabled: false,
-    blackHoleSize: 8.4, neutronStar: 1, neutronSurface: 1.4, blackHoleSpin: 0.9, spinTilt: 0,
+    blackHoleSize: 8.4, starSystem: [{ name: 'Star', face: 'neutron', stead: 'main', radius: 1.14 }], blackHoleSpin: 0.9, spinTilt: 0,
     gridSheet: 0.4, gridColor: '#8fb0ff', gridRings: 0, gridCell: 6, gridSpan: 0.8, gridFade: 0.6,
     gridDepth: 4, gridLift: 0.62, gridWellWidth: 2.5, gridClearing: 1.4, gridClearingEdge: 1.45,
     gridThroatGlow: 2.5, gridThroatCurve: 1, gridLight: 3, gridLightReach: 3, gridLightColor: '#8fc6ff',

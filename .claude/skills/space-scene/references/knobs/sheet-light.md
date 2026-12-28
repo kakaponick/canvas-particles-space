@@ -31,7 +31,7 @@ sheet-marks.md's `lightPath`) `gridFrontStrength`, `gridFrontField`, `gridFrontF
   channel (`gridFrontColor` #00ff00, `gridPhotonColor` #ff0000, `gridFrontGhostColor` #0000ff, `gridColor`
   grey, `gridFrontLead` 0) and reads each by its excess over the channels it does not use.
 - A hole moved after the flash leaves the flash where it went off; with `fieldAtHole` 1 `blackHoleX` moves the
-  whole picture, sheet and flash with it. A star (`neutronSurface` 1 or more) takes the light that meets it.
+  whole picture, sheet and flash with it. A star in the hole's place takes the light that meets it.
 - The textbook's strong field: `gridFrontStrength` 4 in a `gridFrontField` of 3 radii lags the front by about
   the zone's radius; more strength moves it back only a little, since the slowing gathers near the middle. The
   drawings' key frame: `gridFrontFieldEven` 1, strength about 12, zone 3.5, flash 8 radii off. Above 1 it is

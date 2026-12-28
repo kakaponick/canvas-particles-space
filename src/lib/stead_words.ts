@@ -1,23 +1,30 @@
 // What stands at the main hole's place, as the interface names it: a hint, a menu, a button and a handle say what the
 // viewer sees there, and none of them names a hole where a planet, a star or the Earth stands, or nothing does
 import type { SimulationSettings } from './simulation_presets'
+import { bodyInStead, type SystemBody } from './star_system'
 
-// What the hand takes hold of there, as the scene draws it: the hole, or a planet or a neutron star in its stead; ''
-// where there is none of them to take
-export type Stead = 'hole' | 'planet' | 'star' | ''
+// What the hand takes hold of there, as the scene draws it: the hole, or a planet or a body of the list in its stead (its row
+// says where it stands: Stands of star_system.ts); '' where there is none of them to take
+export type Stead = 'hole' | 'planet' | 'body' | ''
+
+// The body of the list in the main hole's stead, and what it is called: by its face, or by its heat
+const bodyOf = (state: Pick<SimulationSettings, 'starSystem'>) => bodyInStead(state.starSystem, 'main')
+const kindOf = (body: SystemBody) => body.face === 'neutron' || body.heat > 0 ? 'star' : 'planet'
 
 type Standing = Pick<SimulationSettings,
-  'blackHoleSize' | 'blackHoleFormed' | 'whiteHole' | 'planet' | 'neutronStar' | 'earth' | 'sun' | 'blast' | 'star' | 'galaxy' | 'cluster' | 'starSystem'>
+  'blackHoleSize' | 'blackHoleFormed' | 'whiteHole' | 'planet' | 'earth' | 'sun' | 'blast' | 'star' | 'galaxy' | 'cluster' | 'starSystem'>
 type Circled = Standing & Pick<SimulationSettings, 'earthPlace'>
 
 /** The real Earth takes the hole's stead whatever its size (layStead of hole_stead.ts), and before Formed there is none */
-export const steadOf = ({ blackHoleSize, blackHoleFormed, planet, neutronStar, earth }: Standing): Stead =>
-  blackHoleSize <= 0 || blackHoleFormed <= 0 || earth > 0 ? '' : planet > 0 ? 'planet' : neutronStar > 0 ? 'star' : 'hole'
+export const steadOf = (state: Standing): Stead =>
+  state.blackHoleSize <= 0 || state.blackHoleFormed <= 0 || state.earth > 0 ? '' : state.planet > 0 ? 'planet' : bodyOf(state) ? 'body' : 'hole'
 
 /** What stands there, to go after "the": what the hand cannot take too; '' where nothing does */
 export function nameOf (state: Standing) {
   if (state.earth > 0) return 'Earth'
-  if (steadOf(state) || state.sun > 0) return steadOf(state) || 'star'
+  const stead = steadOf(state)
+  if (stead === 'body') return kindOf(bodyOf(state)!)
+  if (stead || state.sun > 0) return stead || 'star'
   if (state.blast > 0) return 'blast'
   if (state.star > 0) return 'star'
   return state.galaxy > 0 ? 'galaxy' : state.cluster > 0 ? 'cluster' : state.starSystem !== '' ? 'star system' : ''
@@ -29,7 +36,7 @@ export const placedOf = (state: Standing) => nameOf(state) || 'scene'
 /** The same where a line says no more than its name */
 export function fullNameOf (state: Standing) {
   const name = placedOf(state)
-  return name === 'hole' ? state.whiteHole > 0.5 ? 'white hole' : 'black hole' : steadOf(state) === 'star' ? 'neutron star' : name
+  return name === 'hole' ? state.whiteHole > 0.5 ? 'white hole' : 'black hole' : steadOf(state) === 'body' && bodyOf(state)!.face === 'neutron' ? 'neutron star' : name
 }
 
 export const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)

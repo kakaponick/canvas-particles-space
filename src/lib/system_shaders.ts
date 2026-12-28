@@ -77,8 +77,9 @@ export const SYSTEM_BODY_ROWS = {
   bodyMainBent: ['middle', 'level', 'slope', 'curve'],
   bodySecondBent: ['middle', 'level', 'slope', 'curve'],
   bodyBentRoom: ['main', 'second'],
-  // The lattice: half planes round the ball and points along each; 1 while the second image is drawn
-  bodyLattice: ['around', 'along', 'second'],
+  // The lattice: half planes round the ball and points along each; 1 while the second image is drawn; 1 for a body in a
+  // hole's stead, handed where its light left it
+  bodyLattice: ['around', 'along', 'second', 'stead'],
   // Its face: Light times Brightness, a seed, 1 for one that goes round another world, how wet it looks
   bodyFace: ['light', 'seed', 'moon', 'wet'],
   // Its ground's colour as light, a world's, and its heat (0: a world)
@@ -129,6 +130,33 @@ ${MOTION_LIGHT_GLSL}${ORDER_GLSL}
     return outward * (dot(offset, outward) * (sqrt(max(1.0 - size / max(away, size * 1.01), 0.0)) - 1.0));
   }
 
+  // A body no hole's rays move: the cone of the camera's rays that meet it, each point of the lattice a ray, so a pixel has its
+  // own ray whole and the camera may come as near as the surface. A point of the ball is the camera's own place from its middle,
+  // which every ray passes through; its depth is where the ray meets the ball
+  void straightCone (vec3 centre, float radius, vec3 eye) {
+    float away = length(centre);
+    vec3 along = centre / away;
+    vec3 first = normalize(cross(along, abs(along.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
+    vec3 aside = cross(along, first);
+    int row = int(u_bodyLattice_along) + 1;
+    float turn = 6.2831853 * float(gl_VertexID / row) / u_bodyLattice_around;
+    // A round of straight sides holds the whole of a circle as much smaller
+    float wide = asin(min(radius / away, 1.0)) / cos(3.14159265 / u_bodyLattice_around) + 2.0 * RIM / eye.z;
+    float angle = min(wide, 1.55) * float(gl_VertexID % row) / u_bodyLattice_along;
+    vec3 ray = along * cos(angle) + (first * cos(turn) + aside * sin(turn)) * sin(angle);
+    // One that never comes to the picture is held at its side, as far out as no frame reaches
+    ray.z = max(ray.z, 0.05);
+    vec3 to = ray / ray.z;
+    ray = normalize(ray);
+    float near = dot(centre, ray);
+    float under = max(radius * radius - max(away * away - near * near, 0.0), 0.0);
+    v_local = -centre / radius;
+    v_way = -to;
+    v_seen = vec2(u_bodyMotion_shift + u_bodyObserver_doppler * (motionShift(u_bodyMotion_own, -ray) + framed(u_bodyObserver_turn, -ray)), 1.0);
+    v_main = v_second = vec4(0.0, 0.0, 0.0, -1.0);
+    gl_Position = vec4((eye.xy + eye.z * to.xy) / u_resolution * 2.0 - 1.0, rayOrder((near - sqrt(under)) * ray.z, u_bodyLens_near), 1.0);
+  }
+
   void main () {
     imageMass = u_bodyLens_mass > 0.0 ? u_bodyLens_mass : 1.0;
     imageGrowth = u_bodyLens_growth;
@@ -146,6 +174,10 @@ ${MOTION_LIGHT_GLSL}${ORDER_GLSL}
     vec4 kerr = ofMain ? vec4(u_bodyMainSpin_axis, u_bodyMainSpin_chi) : vec4(u_bodySecondSpin_axis, u_bodySecondSpin_chi);
     imageKerr = imageGrowth == 0.0 && hole.z > 0.0 ? kerr : vec4(0.0);
     vec3 centre = leftAt(hole, eye, other);
+    if (one.z <= 0.0 && two.z <= 0.0) {
+      straightCone(centre, radius, eye);
+      return;
+    }
     vec3 holeAt = vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w);
     bool bent = hole.z > 0.0 && image > 0.0;
 
@@ -294,29 +326,24 @@ const SYSTEM_FACE_GLSL = `  // How far round the ball from the middle of its see
   }
 `
 
-export const systemBodyFragmentShaderSource = `#version 300 es
+/** What the fragment shader of a body's face begins with, whatever the face: what it is handed, and the light's laws */
+export const BODY_FACE_GLSL = `#version 300 es
   precision highp float;
   precision highp int;
 ${declareRows(SYSTEM_BODY_ROWS)}
-  uniform vec3 u_bodyTurn[3];                   // where the body's own three directions point, the second its axis
-  uniform vec4 u_bodyOthers[${SYSTEM_MOST}];    // the other bodies as a world sees them: the place from its middle, the radius
-  uniform vec2 u_bodyShine[${SYSTEM_MOST}];     // what each star throws on it at a distance of 1, over a black body's light (0: no star), and the heat it is seen there at
-  uniform vec4 u_bodySpots[${SYSTEM_SPOTS}];    // a star's spots: the way to each on the star, its radius
-  uniform int u_bodyCount;
-  uniform int u_bodyShades;                     // a bit for each body that may stand before a star
   in vec3 v_local;
   in vec3 v_way;
   in vec2 v_seen;
   in vec4 v_main;
   in vec4 v_second;
-  out vec4 light;   // its light, below 0 for one that stands behind what is drawn at the centre, and the pixel's share it covers
+  layout(location = 0) out vec4 light;   // its light, below 0 for one that stands behind what is drawn at the centre, and the pixel's share it covers
+  layout(location = 1) out vec4 parted;  // that share while it stands behind, and the share, for the beams of a neutron star
 
   const float LEAST = 0.75;   // the least a body is drawn wide, pixels of its radius
   const float MOST = 60000.0; // what a half float holds
   const float HOLDS = ${HOLDS};   // the share of a pixel from which it is the body's
 
-${SHIFT_GLSL}
-${SYSTEM_SKY_GLSL}${SYSTEM_FACE_GLSL}
+${SHIFT_GLSL}${SYSTEM_FACE_GLSL}
   // The way light goes past who stands still as one who moves at v, a share of light's speed, sees it go (aberration)
   vec3 carriedWay (vec3 way, vec3 v) {
     float vv = min(dot(v, v), 0.98);
@@ -325,6 +352,72 @@ ${SYSTEM_SKY_GLSL}${SYSTEM_FACE_GLSL}
     return normalize(way / gamma - v + v * (gamma / (gamma + 1.0) * dot(way, v)));
   }
 
+  // The share of a pixel a hole's shadow leaves of what stands behind the hole: from its middle, the shadow's radius
+  // that way, how far behind
+  float besideShadow (vec4 hole) {
+    if (hole.w <= 0.0) return 1.0;
+    return clamp(length(hole.xy) - hole.z + 0.5, 0.0, 1.0);
+  }
+
+  // How fast the body goes by who stands still beside it, a share of light's: one in a hole's stead is handed no speed,
+  // since where it stood is known
+  vec3 bodyGoes () {
+    return u_bodyLattice_stead > 0.5 ? u_bodyMotion_own * inversesqrt(1.0 + dot(u_bodyMotion_own, u_bodyMotion_own)) : u_bodyGoes_speed;
+  }
+`
+
+/** main of every face, to the pixels it is not in: the way its light goes ("way"), how far off its middle the pixel's ray passes it, over its radius ("aside", "rim"), the pixel's share it covers ("cover") and the light spread thin ("share") */
+export const BODY_EDGE_MAIN = `    vec3 way = normalize(v_way);
+    float toward = dot(v_local, way);
+    // How far off the ball's middle this pixel's ray passes it, and how fast that changes across the picture
+    vec3 aside = v_local - way * toward;
+    vec3 ex = dFdx(aside);
+    vec3 ey = dFdy(aside);
+    float xx = dot(ex, ex);
+    float xy = dot(ex, ey);
+    float yy = dot(ey, ey);
+    float spread = sqrt(max(0.25 * (xx - yy) * (xx - yy) + xy * xy, 0.0));
+    float most = 0.5 * (xx + yy) + spread;
+    float least = max(0.5 * (xx + yy) - spread, 0.0);
+    float share = v_seen.y;
+    // Thinner than a pixel one way or both: drawn that wide, its light spread over it
+    if (most * LEAST * LEAST > 1.0) {
+      vec2 turn = abs(xy) > 0.0000001 * most ? normalize(vec2(xy, most - xx)) : (xx >= yy ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
+      vec3 thin = (ex * turn.x + ey * turn.y) * inversesqrt(most);
+      float first = 1.0 / (LEAST * sqrt(most));
+      float second = min(1.0 / (LEAST * sqrt(max(least, 0.0000001))), 1.0);
+      float on = dot(aside, thin);
+      aside = (aside - thin * on) * second + thin * (on * first);
+      share *= first * second;
+    }
+    float rim = length(aside);
+    float edge = length(vec2(dFdx(rim), dFdy(rim)));
+    float cover = clamp((1.0 - rim) / max(edge, 0.000001) + 0.5, 0.0, 1.0);
+    if (u_bodyEye_rayImage < 1.0) cover *= mix(besideShadow(v_main) * besideShadow(v_second), 1.0, u_bodyEye_rayImage);
+    if (toward < 0.0 || cover <= 0.0) discard;
+`
+
+/** main of every face, from the light "sent" there to the layer */
+export const BODY_SENT_MAIN = `    sent = min(sent * u_bodyFace_light, vec3(MOST)) * share;
+    // The edge of a face brighter than white: the composite's knee would show a pixel it half covers as white as one it
+    // covers whole, a stair. It is lit so that the knee's picture of it, not its light, goes as the share it covers
+    sent *= cover / (1.0 + dot(sent, LUMA) * (1.0 - cover));
+    cover *= share;
+    light = vec4(u_bodyLook_behind > 0.5 ? -(sent + 0.00001 * cover) : sent, cover);
+    parted = vec4(u_bodyLook_behind > 0.5 ? cover : 0.0, cover, 0.0, cover);
+    // A pixel under half covered stays open to what stands behind, and one over it does not: the strokes keep no share
+    gl_FragDepth = cover < HOLDS ? 1.0 : gl_FragCoord.z;
+`
+
+export const systemBodyFragmentShaderSource = BODY_FACE_GLSL + `
+  uniform vec3 u_bodyTurn[3];                   // where the body's own three directions point, the second its axis
+  uniform vec4 u_bodyOthers[${SYSTEM_MOST}];    // the other bodies as a world sees them: the place from its middle, the radius
+  uniform vec2 u_bodyShine[${SYSTEM_MOST}];     // what each star throws on it at a distance of 1, over a black body's light (0: no star), and the heat it is seen there at
+  uniform vec4 u_bodySpots[${SYSTEM_SPOTS}];    // a star's spots: the way to each on the star, its radius
+  uniform int u_bodyCount;
+  uniform int u_bodyShades;                     // a bit for each body that may stand before a star
+
+${SYSTEM_SKY_GLSL}
   // Three numbers from 0 to 1 for a cell of space, the same on every card (Jarzynski and Olano's pcg3d)
   vec3 cellOf (ivec3 cell) {
     uvec3 v = uvec3(cell + 65536) * 1664525u + 1013904223u;
@@ -515,50 +608,15 @@ ${SYSTEM_SKY_GLSL}${SYSTEM_FACE_GLSL}
     return sum;
   }
 
-  // The share of a pixel a hole's shadow leaves of what stands behind the hole: from its middle, the shadow's radius
-  // that way, how far behind
-  float besideShadow (vec4 hole) {
-    if (hole.w <= 0.0) return 1.0;
-    return clamp(length(hole.xy) - hole.z + 0.5, 0.0, 1.0);
-  }
-
   void main () {
-    vec3 way = normalize(v_way);
-    float toward = dot(v_local, way);
-    // How far off the ball's middle this pixel's ray passes it, and how fast that changes across the picture
-    vec3 aside = v_local - way * toward;
-    vec3 ex = dFdx(aside);
-    vec3 ey = dFdy(aside);
-    float xx = dot(ex, ex);
-    float xy = dot(ex, ey);
-    float yy = dot(ey, ey);
-    float spread = sqrt(max(0.25 * (xx - yy) * (xx - yy) + xy * xy, 0.0));
-    float most = 0.5 * (xx + yy) + spread;
-    float least = max(0.5 * (xx + yy) - spread, 0.0);
-    float share = v_seen.y;
-    // Thinner than a pixel one way or both: drawn that wide, its light spread over it
-    if (most * LEAST * LEAST > 1.0) {
-      vec2 turn = abs(xy) > 0.0000001 * most ? normalize(vec2(xy, most - xx)) : (xx >= yy ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
-      vec3 thin = (ex * turn.x + ey * turn.y) * inversesqrt(most);
-      float first = 1.0 / (LEAST * sqrt(most));
-      float second = min(1.0 / (LEAST * sqrt(max(least, 0.0000001))), 1.0);
-      float on = dot(aside, thin);
-      aside = (aside - thin * on) * second + thin * (on * first);
-      share *= first * second;
-    }
-    float rim = length(aside);
-    float edge = length(vec2(dFdx(rim), dFdy(rim)));
-    float cover = clamp((1.0 - rim) / max(edge, 0.000001) + 0.5, 0.0, 1.0);
-    if (u_bodyEye_rayImage < 1.0) cover *= mix(besideShadow(v_main) * besideShadow(v_second), 1.0, u_bodyEye_rayImage);
-    if (toward < 0.0 || cover <= 0.0) discard;
-
+${BODY_EDGE_MAIN}
     // Where on it the ray left its ground: how far from the zenith, and so how far round the ball (faceTurn)
     float leaves = min(rim, 1.0) * u_bodyWell_reach;
     float up = sqrt(max(1.0 - leaves * leaves, 0.0));
     float turn = u_bodyWell_deep > 0.0 ? faceTurn(leaves, up, u_bodyWell_deep) : asin(leaves);
     vec3 normal = aside * (sin(turn) / max(rim, 0.000001)) + way * cos(turn);
     // As it is turned in its own frame: the way its light leaves there is the one it goes past who moves with it
-    vec3 own = carriedWay(way, u_bodyGoes_speed);
+    vec3 own = carriedWay(way, bodyGoes());
     vec3 both = way + own;
     normal += own * (2.0 * dot(way, normal)) - both * (dot(both, normal) / (1.0 + dot(way, own)));
     float pixel = min(sqrt(most), 1.0 / LEAST) * u_bodyWell_reach * inversesqrt(1.0 - u_bodyWell_deep);
@@ -573,15 +631,7 @@ ${SYSTEM_SKY_GLSL}${SYSTEM_FACE_GLSL}
       slope = normalize(normal - (slope - normal * dot(slope, normal)));
       sent = ground * litBy(normal, slope, v_seen.x);
     }
-    sent = min(sent * u_bodyFace_light, vec3(MOST)) * share;
-    // The edge of a face brighter than white: the composite's knee would show a pixel it half covers as white as one it
-    // covers whole, a stair. It is lit so that the knee's picture of it, not its light, goes as the share it covers
-    sent *= cover / (1.0 + dot(sent, LUMA) * (1.0 - cover));
-    cover *= share;
-    light = vec4(u_bodyLook_behind > 0.5 ? -(sent + 0.00001 * cover) : sent, cover);
-    // A pixel under half covered stays open to what stands behind, and one over it does not: the strokes keep no share
-    gl_FragDepth = cover < HOLDS ? 1.0 : gl_FragCoord.z;
-  }
+${BODY_SENT_MAIN}  }
 `
 
 /** Draws the pixels that are a body's: to mark them by the stencil, or to take what the trails hold there (system_pass.ts) */

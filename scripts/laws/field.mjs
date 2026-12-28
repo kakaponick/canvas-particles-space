@@ -4,7 +4,7 @@
 // - the twisted field against the solver its table was made by (scripts/magnetosphere/solve.mjs), at a depth and a
 //   twist off the table's nodes
 // - lengths in the star's radii unless a line says otherwise
-import { frameOf, sceneOf } from './stand_in.mjs'
+import { frameOf, sceneOf, steadStar } from './stand_in.mjs'
 import { createFamily, mostTwisted } from '../magnetosphere/build.mjs'
 import { gauss, lineAt, lineTwist, tlk } from '../magnetosphere/solve.mjs'
 
@@ -284,13 +284,15 @@ export default function field ({ law }, m) {
     t.above('the most the twist moves that angle from the untwisted dipole\'s, radians', mostTurned, 0.05)
   })
 
+  // How far the field of the first body of a frame's list leans at its surface
+  const leanOf = frame => frame.system.images[0].neutron[0].neutronLean
   law('At Field Twist 0 a star\'s caps are as hot as the dipole in its gravity leaves them, as before; a twisted star\'s heat waits for the magnetosphere\'s table and is then its twisted field\'s', t => {
     const { LEAN_CELLS, surfaceHeat } = m.star_surface
     const { surfaceDepth } = m.ray_image
-    const STAR = { neutronStar: 1, neutronSurface: 1.6, blackHoleSpin: 0, neutronCaps: 2.5 }
+    const STAR = { ...steadStar(m, 1.6), blackHoleSpin: 0, neutronCaps: 2.5 }
     const deep = surfaceDepth(1.6)
     const lean = dipoleLean(deep)
-    const untwisted = frameOf(m, STAR).composite.neutronLean
+    const untwisted = leanOf(frameOf(m, STAR))
     const points = Array.from({ length: LEAN_CELLS }, (_, k) => untwisted.table[2 * k])
     t.is('the least of the lean handed at Field Twist 0, (G / F)^2', Math.min(...points), lean * lean)
     t.is('the most of it', Math.max(...points), lean * lean)
@@ -306,19 +308,19 @@ export default function field ({ law }, m) {
     // nearer upright than the dipole's on the magnetic equator
     const { scene, input } = sceneOf(m, { ...STAR, neutronTwist: 0.5 })
     scene.advance(1 / 60, input)
-    const waiting = Float64Array.from(scene.frame.composite.neutronLean.table)
+    const waiting = Float64Array.from(leanOf(scene.frame).table)
     t.is('the cells of a twisted star\'s lean that are not the dipole\'s before the table comes', waiting.filter((value, i) => i % 2 === 0 ? value !== lean * lean : value !== 0).length, 0)
     const before = scene.save()
     scene.setMagnetosphere(magnetosphere)
     scene.advance(1 / 60, input)
-    const twisted = Float64Array.from(scene.frame.composite.neutronLean.table)
+    const twisted = Float64Array.from(leanOf(scene.frame).table)
     M.fillTwisted(field, magnetosphere, deep, 0.5)
     const own = M.fillSurfaceLean(field, new Float64Array(2 * LEAN_CELLS))
     t.is('after, the cells that are not the twisted field\'s of the table', twisted.filter((value, i) => value !== own[i]).length, 0)
     t.below('its lean on the magnetic equator, a share of the dipole\'s', twisted[0] / (lean * lean), 1)
     t.is('a copy of the scene keeps no table of its own', before !== null && scene.load(before), true)
     scene.advance(1 / 60, input)
-    t.is('after a seek back to a frame from before it came, the cells not the twisted field\'s', scene.frame.composite.neutronLean.table.filter((value, i) => value !== own[i]).length, 0)
+    t.is('after a seek back to a frame from before it came, the cells not the twisted field\'s', leanOf(scene.frame).table.filter((value, i) => value !== own[i]).length, 0)
   })
 
   law('Field Twist past the largest twist a star holds draws its largest: no static field holds more', t => {
@@ -331,7 +333,7 @@ export default function field ({ law }, m) {
   })
 
   law('A twisted star\'s loops wait for the magnetosphere\'s table, which the page and a film hand over, and are drawn from it', t => {
-    const STAR = { neutronStar: 1, neutronSurface: 1.6, blackHoleSpin: 0, fieldLines: 1, fieldLineFeet: 2, neutronTwist: 0.5 }
+    const STAR = { ...steadStar(m, 1.6), blackHoleSpin: 0, fieldLines: 1, fieldLineFeet: 2, neutronTwist: 0.5 }
     const { scene, input } = sceneOf(m, STAR)
     scene.advance(1 / 60, input)
     t.is('the draws of a twisted star\'s field before the table comes', scene.frame.marks.count, 0)
@@ -357,13 +359,13 @@ export default function field ({ law }, m) {
   })
 
   law('Field Lines draws a neutron star\'s dipole, about a magnetic axis Magnetic Tilt from the spin\'s axis Sheet Marks draw', t => {
-    const STAR = { neutronStar: 1, neutronSurface: 1.6, blackHoleSpin: 0, fieldLines: 1, fieldLineFeet: 2, spinAxisLine: 1, neutronTilt: 40 }
+    const STAR = { ...steadStar(m, 1.6), blackHoleSpin: 0, fieldLines: 1, fieldLineFeet: 2, spinAxisLine: 1, neutronTilt: 40 }
     const marks = frameOf(m, STAR).marks
     t.is('the draws of the field, a shell each, beside the axis\'s two halves', marks.count, 4)
     const loop = marks.draws[2]
     const cosine = loop.frame[6] * marks.axisX + loop.frame[7] * marks.axisY + loop.frame[8] * marks.axisZ
     t.within('the cosine of the dipole\'s north pole from the spin\'s axis, in the sheet\'s frame', cosine, Math.cos(40 * Math.PI / 180), 1e-6)
     t.is('the loops a shell holds, Line Count', loop.copies, 4)
-    t.is('the draws of a hole with no star: the axis alone', frameOf(m, { ...STAR, neutronStar: 0 }).marks.count, 2)
+    t.is('the draws of a hole with no star: the axis alone', frameOf(m, { ...STAR, starSystem: '' }).marks.count, 2)
   })
 }

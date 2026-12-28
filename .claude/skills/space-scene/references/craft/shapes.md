@@ -125,7 +125,7 @@
 - A man-made thing (a spacecraft, a clock, a telescope) is a prop, modelled, lit and turned by its script
   (craft/props.md). What a script models badly (a planet's surface, a landscape) is a generated picture cut
   out on a clear ground. What the simulation is about is drawn by its code: a neutron star is
-  `neutronStar` with `neutronSurface` (knobs/neutron-star.md), whose well the sheet follows too; a body the
+  a body of `starSystem` (knobs/neutron-star.md), whose well the sheet follows in a hole's place alone; a body the
   scene has no code for yet gets its code before the film, at the operator's word. The ai-service makes a
   picture: `POST https://r.xn--c6t.net/service/v1/images` with `{ prompt, model: "chatgpt", aspect: "1:1" }`,
   then `GET /v1/jobs/<id>` until `done`, `GET /v1/jobs/<id>/result` and the image's `url` (run the script
@@ -187,7 +187,7 @@ the edges. `films/infographic_style/infographic_style.js` puts every rule below 
   shot needs it, and keep a picture over the frame clear of the path's head: shapes lie over the scene's
   marks.
 - **The body is there from the first frame.** A body drawn over a black hole is drawn before the fade lifts,
-  or the bare shadow shows where the star should be. A neutron star the scene draws (`neutronStar`) covers
+  or the bare shadow shows where the star should be. A neutron star the scene draws covers
   the shadow from the first frame; its sheet's clearing and bowl: knobs/neutron-star.md.
 - **Words come with what they name and ride with it.** A label takes the place of what it names (`{ sheet }`,
   `{ hole }`, `at: 'hole'`, `{ light: 0 }` the source, `{ light: 1 }` the observer, `{ axis: radii }`), with

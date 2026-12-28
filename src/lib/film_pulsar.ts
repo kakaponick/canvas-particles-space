@@ -4,16 +4,16 @@
 // camera, so `measure().pulsar` of a scene stepped as far says the same (scripts/laws/bodies.mjs).
 import { applyTracks, filmSpeed, type FilmPlan } from './film'
 import { cameraPose, holeFrame, pivotOf, POSE_SLOTS, seenAtHole } from './camera_pose'
-import { starRim } from './hole_stead'
+import { steadDepth, steadRim } from './hole_stead'
 import { cameraAt, shadowSeen } from './lens_trace'
 import { beamShare, beamTurn, createBeamShape, layBeamShape } from './pulsar_beam'
-import { surfaceDepth } from './ray_image'
+import { bodyInStead } from './star_system'
 import { starFrame } from './star_surface'
 import { CRITICAL_IMPACT, DEGREE, REFERENCE_FPS } from './units'
 
 // A script that moves one of these at a second pulsar() has already read past is told so
 export const PULSAR_KEYS = [
-  'speed', 'neutronStar', 'neutronSurface', 'neutronBend', 'neutronTilt', 'neutronTurn', 'neutronPhase', 'neutronField', 'neutronPeriod',
+  'speed', 'starSystem', 'neutronBend', 'neutronTilt', 'neutronTurn', 'neutronPhase', 'neutronField', 'neutronPeriod',
   'neutronBeamHeight', 'spinTilt', 'spinAxis', 'blackHoleSize', 'blackHoleFormed', 'blackHoleX', 'blackHoleY', 'blackHoleDepth', 'farZ',
   'threeDNearest', 'cameraYaw', 'cameraPitch', 'cameraRoll', 'cameraLookYaw', 'cameraLookPitch', 'cameraSpin', 'cameraMoveRight', 'cameraMoveUp', 'cameraMoveIn'
 ] as const
@@ -105,11 +105,13 @@ export function readPulsar (planOf: () => FilmPlan, observer: PulsarObserver): P
     const { width, height } = own
     const focal = Math.max(width, height) / 2
     const shadow = state.blackHoleSize / 100 * Math.min(width, height) * state.blackHoleFormed
-    const rim = starRim(state.neutronSurface, state.neutronStar)
+    // The star in the main hole's place, whose place on the picture no orbit moves
+    const star = bodyInStead(state.starSystem, 'main')
+    const well = star?.face === 'neutron' ? steadDepth(star.radius) : 0
+    const rim = steadRim(well)
     out.share = 0
     out.ahead = 0
     if (!(shadow > 0) || !(rim > 0)) return out
-    const well = surfaceDepth(rim)
     layBeamShape(state.neutronPeriod, state.neutronField, state.neutronBeamHeight, well, state.neutronTurn, shape)
     // The hole through the camera, in units of the pivot's depth over the focal length: CSS pixels there
     const pivot = pivotOf(state)

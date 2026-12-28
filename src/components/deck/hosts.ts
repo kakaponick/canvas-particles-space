@@ -1,4 +1,5 @@
 import { SIMULATION_SETTING_SPECS, readGate, type GatePart } from '../../lib/simulation_specs'
+import { faceName } from '../../lib/system_words'
 import { categoryOf } from '../../store/setting_changes'
 import { useWorkspace } from '../../store/workspace_store'
 
@@ -151,7 +152,8 @@ export function nameOfSetting (key: string) {
 }
 
 // Where a part of a gate's entry must stand, as its row writes it: 'on', 'off', 'below 100%'
-export const standOf = ({ key, on, below }: GatePart) => {
+export const standOf = ({ key, on, below, face }: GatePart) => {
+  if (face !== undefined) return `with a ${faceName(face)}`
   if (below === undefined) return on ? 'on' : 'off'
   const spec = (SIMULATION_SETTING_SPECS as Record<string, { format: (value: number) => string } | undefined>)[key]
   return `below ${spec?.format(below) ?? below}`
@@ -159,6 +161,7 @@ export const standOf = ({ key, on, below }: GatePart) => {
 
 // What a setting held back waits for: 'Spin or Second Black Hole', 'Trace Heat off', 'Ray Image below 100%'
 export const waitsFor = (entry: string) => readGate(entry).map(part => {
+  if (part.face !== undefined) return `a ${faceName(part.face)} in ${nameOfSetting(part.key)}`
   const stand = standOf(part)
   return stand === 'on' ? nameOfSetting(part.key) : `${nameOfSetting(part.key)} ${stand}`
 }).join(' or ')

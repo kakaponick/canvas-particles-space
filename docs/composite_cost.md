@@ -41,8 +41,6 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
 | The turning pair at Inspiral 1, the Blast Clock held | 10 831; the table 2 707; the draws 14 179 | the same |
 | The Traced Disc preset at Disc Heat 1 | 619.9 and 674.4 | 12.12.2026, `--rate 60` |
 | The same at Spin 0.9, the disc in the spin's equator on Kerr's ray | 2 142.2 and 2 179.4 | 11.12.2026, `--rate 60` |
-| A neutron star at Black Hole Size 4, no field (`"fieldEnabled":false,"ringEnabled":false,"blackHoleSize":4,"neutronStar":1,"neutronSurface":1.6,"neutronTilt":45,"spinTilt":75,"neutronField":12`) | 558.9 and 367.8 | 25.12.2026, `--rate 60` |
-| The same with its radio beams (`"neutronBeam":0.8`) at Pulsar Period 1; 0.0334, the Crab's; 0.0014 with Dipole Field 9 | 1 250 and 1 226; 1 396 and 1 360; 3 697 and 3 702 | the same |
 | A telescope's sky at 1080p, no field, no hole: packed through Hubble (Star Cloud's keys) | 2 662 | 26.12.2026, an RTX 3070 by Vulkan, a pod, `--readback 8` |
 | The same, sparse through Webb (Webb Field's) | 2 490 | the same |
 | The same frame with the eye's sky; with none | 232; 184 | the same |
@@ -58,8 +56,8 @@ scene's pace, which is why those rows hold it.
 - **A branch is paid by the whole block of pixels (some 32) one of them takes it in**: a loop over cells holds what is
   cheap, the dear part runs once after it.
 - **Under D3D11 one pixel shader holds the whole function, gate or none.** A gated block the default scene never
-  runs still costs it: a neutron star's face behind `u_neutron > 0` cost the default scene 61 µs (2.4%, the
-  integrated card), and as a variant of its own nothing (**A neutron star's surface as physics gives it**). Long
+  runs still costs it: a body's face behind a uniform cost the default scene 61 µs (2.4%, the integrated card),
+  and in a program of its own nothing. Long
   code for a rare scene goes into a variant (`VARIANT_SOURCES` in `particle_renderer.ts`), which `prepare` starts.
 - **The nebula is two reads of a cube map**, near and far, whatever its clouds, its stars and their detail: they are
   marched into the maps when a setting they are laid from moves (`nebula_map.ts`), 0.29 s of the card a laying at the
@@ -146,15 +144,6 @@ scene's pace, which is why those rows hold it.
   the spinning pair. The table stays as it was.
 - **A wave moves no picture**: the wave out of the composite is 61 µs cheaper with a struck hole and 32 with a
   merger.
-- A neutron star, its variant: the face's law, a black body, is three `exp` and a fourth root a pixel; **The
-  neutron star's show leaves the engine** took 72 µs more; the bend through Ray Image's table adds 11 to 35 µs
-  (**A planet's and a neutron star's mass**); the lean of its twisted field, one texel a pixel, nothing the card
-  tells (**A neutron star's caps from its twisted field**); the face seen from where the camera stands, its
-  ray's leg past the camera (`cameraLeg`) a pixel, 54 slots of 7204 and no temporary, nothing the card tells: the
-  pass with a star at Black Hole Size 7 and Zoom 3.25 read 1.270 and then 0.932 of the build before, three runs
-  each in turn, whose own runs spread 20% and 3.6%.
-- A pulsar's radio beams, in the star's variant behind `u_beam_light`: a march whose steps
-  `docs/scene/neutron_star.md`, "Its two radio beams", gives. Off they cost nothing the card tells.
 - Under the card's noise: the lens's sweep without the card's `asin` and from the pixel's lengths; the stylized
   lens taken out; the uniforms named by rows (**Names for the packed uniforms**: with the names put back every
   source reads as before, and `gl_calls.mjs` counts the same calls); the second hole's ring from where it stands;
@@ -171,7 +160,7 @@ at once, and `lab.mjs hlsl --only composite,startVariant`'s slots.
 | The variant | Seconds | Slots |
 |---|---|---|
 | none of the parts, the pass every scene has | 5.1 | 5 578 |
-| a neutron star; the traced disc | 5.6; 6.9 | 6 058; 6 438 |
+| the traced disc | 6.9 | 6 438 |
 | a supernova's layers; a telescope's sky; both | 6.1; 6.9; 6.8 | 5 466; 6 146; 6 031 |
 | a blast's echo; with the layers; round a pair that moves | 11.1; 11.6; 23.7 | 7 889; 7 781; 10 025 |
 | the falling camera | 4.9 | 4 899 |

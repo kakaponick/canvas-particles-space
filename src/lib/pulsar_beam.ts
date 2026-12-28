@@ -1,5 +1,5 @@
 // A pulsar's two radio beams (Radio Beams above 0), on a neutron star's magnetic poles: their shape and turn as nature
-// has them, and the light the composite draws them by (PULSAR_GLSL here, joined by composite_shader.ts). Laws in
+// has them, and the light they are drawn by (PULSAR_GLSL here, in the program of neutron_shaders.ts). Laws in
 // scripts/laws/bodies.mjs; docs/scene/neutron_star.md, "Its two radio beams".
 //
 // - The open bundle. The star's field turns with it out to the light cylinder, R_LC = c P / 2 pi, where it would turn
@@ -33,17 +33,15 @@
 // - The light's delays are the straight way's: Shapiro's is left out, some r_s (ln(r / R) + 1) / R_LC radians of the
 //   turn, 0.2 rad at 1.4 ms and under 0.001 from 0.3 s up. Nature's: the time summed along the march and the radial
 //   ray's beside it, a logarithm a step.
-// - A second hole neither hides nor bends the beams, and growing space's own pull does not bend them (a camera that
-//   moves with the growth is followed). It stops holding with a second hole before the beams, or within some r_s of
-//   them. Nature's: the march through the pair's field, some 1 000 us a frame (docs/composite_cost.md, the echo round a
-//   pair).
+// - No hole but the star's own mass bends the beams, nor does growing space's own pull (a camera that moves with the
+//   growth is followed); another hole hides what of them lies behind its shadow, and their second image round it is
+//   left out. It stops holding within some r_s of another hole and on a line of sight close past one. Nature's: the march
+//   through the pair's field, some 1 000 us a frame (docs/composite_cost.md, the echo round a pair).
 //
 // Lengths are in the star's own radius, as Surface Bend draws it, unless a name says otherwise; `well` is r_s / R.
 
-import { holeFrame, seenAtHole } from './camera_pose'
 import { NO_PULSAR } from './scene_measure'
 import { GAUSS_16_AT, GAUSS_16_WEIGHT } from './quadrature'
-import { readSceneColor, type SceneColor } from './scene_color'
 import { SCREEN_GAMMA } from './shift_light'
 import { dipoleLean, dipoleRadial } from './star_surface'
 import { DEGREE, LIGHT_KM_S, PULSAR_RS_KM } from './units'
@@ -72,7 +70,7 @@ const BEAM_PIXELS = 1.9
 // In Beam Reaches: past it the dust sends no light (share 0.002)
 const BEAM_OUT = 2.5
 
-// The beams' packed uniforms, declared in the programs with a neutron star (NEUTRON_STAR)
+// The beams' packed uniforms
 export const BEAM_ROWS = {
   // Their light (0 = none); 1 / R_LC, below 0 where the star turns against its spin; the radio's height; the dust's
   // reach
@@ -81,7 +79,17 @@ export const BEAM_ROWS = {
   // middle. Under it, F(r_s / R_LC) / R_LC: the edge's sin^2 per radius far from the star
   beamEdge: ['cos', 'sin', 'bend', 'open'],
   // The star: r_s over its radius for its field, whatever Surface Bend draws, and the camera's distance
-  beamStar: ['well', 'camera']
+  beamStar: ['well', 'camera'],
+  // r_s over its radius as Surface Bend draws it, and while the camera moves with the growth its g D / s, 0 else; the climb of
+  // all the camera sees, doublings; and the width a pixel spreads a beam to at the star, its radii
+  beamSight: ['depth', 'carry', 'climb', 'pixel'],
+  // Where the star stands from the camera, right, down and ahead, and its radius as drawn, in one measure
+  beamAt: ['place.x', 'place.y', 'place.z', 'radius'],
+  // The plane through the centre by which the bodies lie before it or behind: above 0 before, from the camera, in that measure
+  beamParts: ['way.x', 'way.y', 'way.z', 'past'],
+  // How the depth of the bodies says how far off each is (rayOrder of system_light.ts), and how far off one seen the long way
+  // round a hole counts
+  beamNear: ['near', 'round']
 } as const satisfies UniformRows
 
 /** Laid by layBeamShape */
@@ -261,11 +269,29 @@ export function beamLight (
   return total
 }
 
-// The beams' own GLSL, joined after the lens's (cameraRay) in the programs with a neutron star
 export const PULSAR_UNIFORMS = `${declareRows(BEAM_ROWS)}
-  uniform vec3 u_beamColor;      // the colour a pulsar's radio beams are drawn in`
+  uniform float u_particleBeam;  // Beaming`
 
-export const PULSAR_GLSL = `#ifdef NEUTRON_STAR
+export const PULSAR_GLSL = `  // What stands in a ray's way, in the star's radii from the camera: the depth of the nearest body, and of each hole whose
+  // shadow the ray meets, with the share of the pixel that shadow leaves. How deep the star's middle lies, and by how much a place
+  // lies deeper for a radius off it across the picture and along the line to the camera; and which side of the centre's plane
+  // it is on, the same way. Then the light gathered beyond that plane
+  float beamEnds = 1000000000.0;
+  vec2 beamHoles = vec2(1000000000.0);
+  vec2 beamShades = vec2(1.0);
+  vec3 beamDeep = vec3(0.0);
+  vec3 beamSide = vec3(1.0, 0.0, 0.0);
+  float beamBeyond = 0.0;
+
+  // The share of the light from "at" (radii off the star's middle, across and along the line to the camera) that nothing opaque
+  // stands before; "wide": the beam's own half width there, over which a body lets it by
+  float beamShown (vec2 at, float wide) {
+    float deep = beamDeep.x + dot(at, beamDeep.yz);
+    vec2 passes = step(vec2(deep), beamHoles);
+    vec2 shades = mix(beamShades, vec2(1.0), passes);
+    return clamp((beamEnds - deep) / max(wide, 0.001) + 0.5, 0.0, 1.0) * shades.x * shades.y;
+  }
+
   // 2 (1 - cos) of a beam's edge angle r star radii out. Under the radio's height, the last open line of the dipole,
   // its radial field raised F times by the star's gravity (Wasserman and Shapiro, dipoleRadial in star_surface.ts, by
   // its series where the closed form is a small difference); over it, the straight line on
@@ -307,7 +333,7 @@ export const PULSAR_GLSL = `#ifdef NEUTRON_STAR
   // covers
   float beamLight (vec2 across, float sine, float cosine, float blur, vec3 spin, vec3 magnet) {
     float d = u_beamStar_camera;
-    float well = u_neutronBend_depth;
+    float well = u_beamSight_depth;
     float b = max(sine * d / sqrt(1.0 - well / d), 0.0001);
     float outmost = BEAM_OUT * u_beam_reach;
     if (cosine > 0.0 ? 0.8 * b > outmost : d > outmost) return 0.0;
@@ -332,8 +358,9 @@ export const PULSAR_GLSL = `#ifdef NEUTRON_STAR
       float south = dot(way + axis, way + axis);
       float width = beamWidth(r) + blur * u * u;
       float light = (exp2(-EDGE_STOPS * north / width) + exp2(-EDGE_STOPS * south / width)) / width *
-        exp(-(r / u_beam_reach) * (r / u_beam_reach)) * pow(1.0 - well * u, 0.5 * u_particleBeam);
+        exp(-(r / u_beam_reach) * (r / u_beam_reach)) * pow(1.0 - well * u, 0.5 * u_particleBeam) * beamShown(r * vec2(s, c), r * sqrt(width));
       total += 0.5 * (light + last) * dt;
+      if (beamSide.x + r * (s * beamSide.y + c * beamSide.z) < 0.0) beamBeyond += 0.5 * (light + last) * dt;
       last = light;
       if (ends > 0.0 || (v < 0.0 && r > outmost)) break;
       float edge = sqrt(width);
@@ -363,73 +390,78 @@ export const PULSAR_GLSL = `#ifdef NEUTRON_STAR
     }
     return total;
   }
-
-  // The light of a pulsar's two beams at a point of the picture: along the camera's ray through it, or, while the camera
-  // moves with the growth, along the static camera's that takes its path (neutronPlace). All the camera sees comes in
-  // bluer by its own climb out of the holes' wells
-  vec3 pulsarBeams (vec2 devicePx, float px) {
-    vec3 ray = normalize(cameraRay(devicePx));
-    vec3 seen = vec3(dot(ray, u_holeRight), -dot(ray, u_holeDown), dot(ray, u_holeAhead));
-    if (u_neutronCamera_carry > 0.0) seen = normalize(vec3(seen.xy, seen.z + u_neutronCamera_carry));
-    float sine = length(seen.xy);
-    float pixel = BEAM_PIXELS * px * u_beamStar_camera / (u_skyLens_focal * u_pixelRatio);
-    float light = beamLight(seen.xy / max(sine, 0.000001), sine, seen.z, pixel * pixel, u_neutronSpin, u_neutronMagnet);
-    return screenLight(u_beamColor) * (u_beam_light * light * shiftLight(u_cameraClimb + seenTone, u_particleBeam));
-  }
-#endif`.replace(/BEAM_STEPS/g, String(BEAM_STEPS))
+`.replace(/BEAM_STEPS/g, String(BEAM_STEPS))
   .replace(/BEAM_OUT/g, BEAM_OUT.toFixed(1))
-  .replace(/BEAM_PIXELS/g, BEAM_PIXELS.toFixed(1))
   .replace(/EDGE_STOPS/g, Math.log2(EDGE_LIGHT).toFixed(8))
 
-// What the beams hand the composite (CompositeSettings of particle_renderer.ts holds it)
+/** A star's beams as a frame draws them */
 export interface BeamLaid {
-  // The factor their light is drawn by (0: none), their shape, the dust's reach, the camera's distance, their colour in
-  // the screen's numbers
+  // The factor their light is drawn by (0: none), their shape, the dust's reach and the camera's distance in the star's radii
   beamLight: number
   beamShape: BeamShape
   beamReach: number
   beamCamera: number
-  beamColor: SceneColor
+}
+
+export const createBeamLaid = (): BeamLaid => ({ beamLight: 0, beamShape: createBeamShape(), beamReach: 1, beamCamera: 1 })
+
+/** The most a beam's edge is thinned to, the star's radii at its middle: `camera` as BeamLaid has it, `focal` in the layer's pixels */
+export const beamPixel = (camera: number, focal: number) => BEAM_PIXELS * camera / focal
+
+// The star's own frame along the line from the camera to it: right, up and toward the camera, of a vector or a place given
+// along the camera's right, down and ahead; the third axis is the line's own way back. The GLSL twin is lineRight and lineUp of
+// neutron_shaders.ts; any pair of axes square to the line draws the same beams
+const rightOf = new Float64Array(3)
+const upOf = new Float64Array(3)
+const backOf = new Float64Array(3)
+export function onLine (place: ArrayLike<number>, way: ArrayLike<number>, from: number, out: Float64Array) {
+  const away = Math.sqrt(place[0] * place[0] + place[1] * place[1] + place[2] * place[2])
+  for (let c = 0; c < 3; c++) backOf[c] = -place[c] / away
+  const wide = Math.sqrt(backOf[0] * backOf[0] + backOf[2] * backOf[2])
+  rightOf[0] = -backOf[2] / wide
+  rightOf[1] = 0
+  rightOf[2] = backOf[0] / wide
+  upOf[0] = backOf[1] * rightOf[2] - backOf[2] * rightOf[1]
+  upOf[1] = backOf[2] * rightOf[0] - backOf[0] * rightOf[2]
+  upOf[2] = backOf[0] * rightOf[1] - backOf[1] * rightOf[0]
+  out[0] = way[from] * rightOf[0] + way[from + 1] * rightOf[1] + way[from + 2] * rightOf[2]
+  out[1] = way[from] * upOf[0] + way[from + 1] * upOf[1] + way[from + 2] * upOf[2]
+  out[2] = way[from] * backOf[0] + way[from + 1] * backOf[1] + way[from + 2] * backOf[2]
 }
 
 /**
- * measure()'s beams of a frame (PulsarMeasure, scene_measure.ts): their shape, and the nearer beam's share of its
- * middle's light toward the camera, the axes seen as the composite sees them, along the line to the star.
+ * measure()'s beams of a star (PulsarMeasure, scene_measure.ts): their shape, and the nearer beam's share of its middle's light
+ * toward the camera. `place`: the star's from the camera; `spin` and `turn` its axis and its frame (starFrame), all along the
+ * camera's right, down and ahead.
  */
-export function measurePulsar (
-  composite: BeamLaid & { holeX: number, holeY: number, neutronSpin: Float64Array, neutronMagnet: Float64Array },
-  settings: { focal: number, vanishX: number, vanishY: number }
-) {
-  if (!(composite.beamLight > 0)) return NO_PULSAR
-  const looks = new Float64Array(9)
-  const spin = new Float64Array(3)
+export function measurePulsar (laid: BeamLaid, place: ArrayLike<number>, spin: ArrayLike<number>, turn: ArrayLike<number>) {
+  if (!(laid.beamLight > 0)) return NO_PULSAR
+  const axis = new Float64Array(3)
   const magnet = new Float64Array(3)
-  holeFrame(composite.holeX - settings.vanishX, composite.holeY - settings.vanishY, settings.focal, looks)
-  seenAtHole(looks, composite.neutronSpin, spin)
-  seenAtHole(looks, composite.neutronMagnet, magnet)
-  const shape = composite.beamShape
+  onLine(place, spin, 0, axis)
+  onLine(place, turn, 3, magnet)
+  const shape = laid.beamShape
   return {
     cylinder: 1 / Math.abs(shape.lag),
     height: shape.height,
     opening: shape.opening / DEGREE,
-    flux: Math.abs(beamShare(0, 0, 1, composite.beamCamera, composite.beamCamera, spin, magnet, shape))
+    flux: Math.abs(beamShare(0, 0, 1, laid.beamCamera, laid.beamCamera, axis, magnet, shape))
   }
 }
 
 /**
- * Lays a frame's radio beams, once its neutron star is laid (layNeutronFace): `well` how deep the surface lies (0: no
- * star shown), `depth` as Surface Bend draws it, `starSeen` its rim in shadow radii and `reachSeen` the rim's impact
- * parameter over the camera's distance (neutronReach).
+ * Lays a star's radio beams of a frame, once its face is laid (layNeutronFace): `well` how deep its surface lies, `depth` as Surface
+ * Bend draws it, `rimAt` where its rim is seen, in the main hole's shadow radii, and `reachSeen` the rim's impact parameter over
+ * the camera's distance (neutronReach).
  */
-export function layPulsarBeams (composite: BeamLaid, state: SimulationSettings, well: number, depth: number, starSeen: number, reachSeen: number) {
-  composite.beamLight = 0
+export function layPulsarBeams (laid: BeamLaid, state: SimulationSettings, well: number, depth: number, rimAt: number, reachSeen: number) {
+  laid.beamLight = 0
   if (!(state.neutronBeam > 0) || !(well > 0) || !(reachSeen > 0)) return
-  const shape = layBeamShape(state.neutronPeriod, state.neutronField, state.neutronBeamHeight, well, state.neutronTurn, composite.beamShape)
-  // starSeen * drawn: the drawn radius, shadow radii; the rim's less its gravity's widening
+  const shape = layBeamShape(state.neutronPeriod, state.neutronField, state.neutronBeamHeight, well, state.neutronTurn, laid.beamShape)
+  // rimAt * drawn: the drawn radius, shadow radii; the rim's less its gravity's widening
   const drawn = Math.sqrt(1 - depth)
-  composite.beamReach = Math.max(state.neutronBeamReach / (starSeen * drawn), 0.01)
-  composite.beamCamera = 1 / (reachSeen * drawn)
+  laid.beamReach = Math.max(state.neutronBeamReach / (rimAt * drawn), 0.01)
+  laid.beamCamera = 1 / (reachSeen * drawn)
   // The middle seen from the side LIT_AT out gathers sqrt(pi / ln(EDGE_LIGHT)) / (r edge) of the sum
-  composite.beamLight = state.neutronBeam ** SCREEN_GAMMA * LIT_AT * Math.sqrt(beamWidth(LIT_AT, shape) * Math.log(EDGE_LIGHT) / Math.PI)
-  readSceneColor(composite.beamColor, state.neutronBeamColor)
+  laid.beamLight = state.neutronBeam ** SCREEN_GAMMA * LIT_AT * Math.sqrt(beamWidth(LIT_AT, shape) * Math.log(EDGE_LIGHT) / Math.PI)
 }

@@ -11,9 +11,29 @@ A body that is to pull, take matter or be drawn is a row of this list, and what 
 - A body goes round the centre, or round the body its `round` names. Those that go round one body are laid from the nearest out, each round the centre of mass of all inside it, so a planet outside two stars goes round both; one that only passes (Eccentricity from 1 up) is laid last.
 - A list of other names, colours or light on the same orbits (`sameOrbits`) lays nothing anew; any other change lays all of it from its phases.
 
+- A film's track of it eases a body's light, its heat and, in a hole's stead, its Radius from key to key where nothing else differs (`betweenSystems`, read by `trackText` of `film_track.ts`); any other pair of lists switches.
+
 Changes with it: a new field is a row of `SYSTEM_FIELDS`, a field of `SystemBody` and its meaning in `SYSTEM_FIELD_DESCRIPTIONS`; one that moves a body also joins `sameOrbits`.
 
 Checked: `scripts/laws/system.mjs`, "A star system is written one way"; the audit holds every list of a preset and a film.
+
+## A body stands on its orbit or in a hole's stead, and wears a face
+
+**Stands** (`stead`) puts a body on its orbit, or in the main or the second hole's place. There it is that hole with a surface in the horizon's place: the hole's metric, mass, spin and motion, which Black Hole Size and Companion Size set, so its own Mass and orbit are not read.
+
+- Its Radius is the surface's own, in the main hole's shadow radii, and the rim it is seen at is farther out (`steadDepth`, `steadRim` of `hole_stead.ts`, where the floor at 1.5 r_s stands with its yes). `layStead` hands both to what takes matter, hides, lights the sheet or lays lines there.
+- `system_motion.ts` flies no body in a stead (`STEAD_MAIN`, `STEAD_SECOND` in `taken`): the hole pulls, bends light and takes matter for it. What the list has going round it goes round the centre.
+- **What a horizon shows, a surface does not**: no photon ring is laid or fed round a hole whose stead holds a body (`layRing`), and of the traced disc in the main stead's plane a pixel shows what its ray crosses before it meets the surface (`u_discSurface`).
+- A stead counts while its hole has a size (`steadOf`); with none the body goes on its orbit. One body to a stead: the reader refuses a second.
+
+**Face** (`face`) says what draws it: a star or a world by its Temperature, or a neutron star ([neutron_star.md](neutron_star.md)). A face's look is settings of the scene, one look for every body that wears it, and gates on the list: `'starSystem=neutron'` is open while a body has that face (`readGate`).
+
+Changes with it, for a new face:
+
+1. an option of `face` and a `FACE_` number of `system_light.ts`, its numbers laid a body and an image at a time in `layStarSystem`;
+2. a fragment shader joined from the list's own parts (`BODY_FACE_GLSL`, `BODY_EDGE_MAIN`, `BODY_SENT_MAIN` of `system_shaders.ts`, as `neutron_shaders.ts`) and its program in `system_pass.ts`, which draws it in the list's order into the shared layers;
+3. a part of `PROGRAM_PARTS` and a digit of the list's answer in `scene_programs.ts`, so a film waits for that program alone;
+4. the category's switch (`turn: { face }` of `settings_categories.ts`), which adds such a body and takes them all away, and `FACED` of `scripts/gates.mjs`.
 
 ## The bodies move by one law with the orbiting stars
 

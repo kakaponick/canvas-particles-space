@@ -61,7 +61,7 @@ export function filmPrograms (plan: FilmPlan, over: Settings = {}): FilmPrograms
     if (seen.has(opens + blast)) continue
     seen.add(opens + blast)
     addPrograms(opens, blast, parts, variants, steps)
-    const is = (key: string) => opens[KEYS.indexOf(key)] === '1'
+    const is = (key: string) => opens[KEYS.indexOf(key)] !== '0'
     orbits ||= is('orbitCount')
     spins ||= is('blackHoleSpin') || is('companionSize')
   }

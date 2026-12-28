@@ -33,14 +33,15 @@ const until = second => wait(Math.max(0, second - now()))
 const fact = (text, seconds, more = {}) => caption(text, seconds, { at: [0.5, 0.135], font: 'unbounded', size: 0.062, weight: 700, color: INK, accent: RADIO, fade: 0.3, ...more })
 const small = (text, seconds, more = {}) => caption(text, seconds, { at: [0.5, 0.19], font: 'noto', size: 0.033, color: '#c3cede', fade: 0.3, ...more })
 // The star: a neutron star's face under its dipole's heat, its magnetic axis TILT degrees from the spin's, which stands
-// up the frame
+// up the frame. It stands in the hole's place, its radius in the radii of the shadow that hole would cast
 const TILT = 45
+const star = (radius = 1.35, light = 1) => [{ name: 'Star', face: 'neutron', stead: 'main', radius, light }]
 const STAR = {
   fieldEnabled: false, ringEnabled: false, lensingAbsorption: 0, blackHoleSize: 6, blackHoleY: 0.42,
   // Too slow to shift any light; lays the flows' equator across the axis
   blackHoleSpin: 0.01, orbitalSpinFollow: 1, orbitalSpinFollowCurve: 0,
   cameraYaw: 0, cameraPitch: 0, cameraFloat: 0, spinTilt: 75, spinAxis: 0,
-  neutronStar: 1, neutronSurface: 1.6, neutronHeat: 1000000, neutronCaps: 3, neutronTilt: TILT, neutronSpot: 5000000, neutronSpotSize: 14, neutronTurn: 0,
+  starSystem: star(), neutronHeat: 1000000, neutronCaps: 3, neutronTilt: TILT, neutronSpot: 5000000, neutronSpotSize: 14, neutronTurn: 0,
   starsBrightness: 1.4, starDensity: 0.3, starsTwinkle: 0, bloom: 2, bloomThreshold: 0.4, filmGrain: 0.03
 }
 const LOOPS = { fieldLines: 1.3, fieldLineLength: 9, fieldLineFeet: 3, fieldLineCount: 8, fieldLineColor: '#86a8e8' }
@@ -58,7 +59,7 @@ const TURN = 0.22
 const START = 0.25
 const BEAMS_AT = START + long('field') + 0.4
 const END = BEAMS_AT + long('beams') + 0.6
-film({ size: 'vertical', fps: 60, seed: 4, warmup: 0, settings: { ...STAR, ...LOOPS, ...BEAMS, ...AFAR, neutronBeam: 0, fieldLines: 0, fieldLineLength: 60, fieldLineCount: 10, cameraZoom: 4, neutronSurface: 2.6, spinAxisLine: 0, spinAxisLength: 5, spinAxisWidth: 1, spinAxisTurn: 0 } })
+film({ size: 'vertical', fps: 60, seed: 4, warmup: 0, settings: { ...STAR, ...LOOPS, ...BEAMS, ...AFAR, neutronBeam: 0, fieldLines: 0, fieldLineLength: 60, fieldLineCount: 10, cameraZoom: 4, starSystem: star(2.38), spinAxisLine: 0, spinAxisLength: 5, spinAxisWidth: 1, spinAxisTurn: 0 } })
 turning(TURN, 20)
 // Where a point `out` radii along the north magnetic axis stands on the frame, in the hole's radii, at second s
 const DEG = Math.PI / 180
@@ -70,7 +71,7 @@ const onAxis = (out, s) => {
 shot('its field, drawn in with it', () => {
   const squeezed = START + heard('field', 'сжалось', 0.16)
   meanwhile(() => { to({ fieldLines: 2.6 }, 0.8) })
-  at(squeezed - 0.2, () => { to({ fieldLineLength: 9, neutronSurface: 1.6 }, 1.7) })
+  at(squeezed - 0.2, () => { to({ fieldLineLength: 9, starSystem: star() }, 1.7) })
   const strong = START + heard('field', 'триллионы', 0.62) - 0.1
   at(strong, () => {
     fact('× *{10^{12}}', BEAMS_AT - strong - 0.1, { size: 0.11, at: [0.5, 0.165], plate: 'auto' })

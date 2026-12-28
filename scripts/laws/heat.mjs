@@ -94,7 +94,7 @@ export default function heat ({ law }, m) {
     'the stroke': m.webgl_shaders.particleVertexShaderSource,
     'the composite': m.webgl_shaders.compositeFragmentShaderSource,
     'the composite with the traced disc': m.webgl_shaders.compositeDiscFragmentShaderSource,
-    'the composite with the neutron star': m.webgl_shaders.compositeStarFragmentShaderSource
+    'a neutron star\'s beams': m.neutron_shaders.beamsFragmentShaderSource
   }
 
   law('One shift of light: at the defaults every shifted light\'s brightness is g^4 at g = 0.5, 1 and 2, and a disc\'s gas is Planck\'s at g T', t => {

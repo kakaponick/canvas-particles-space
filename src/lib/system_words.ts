@@ -15,10 +15,17 @@ export const systemNames = (written: string) => readStarSystem(written).map(body
 /** A list as a film's timeline tells it: '2 bodies (Sun, Earth)', 'none' */
 export const systemWords = (written: string) => written === '' ? 'none' : `${systemCount(written)} (${systemNames(written)})`
 
+/** A face as a sentence says it: "neutron star" */
+export const faceName = (face: string) => (SYSTEM_FIELDS.face.options as Readonly<Record<string, string>>)[face] ?? face
+
+/** Where a body stands, in a line: "in the hole's place", "round Sun", "round the center" */
+export const standsWords = ({ stead, round }: SystemBody) => stead === 'orbit' ? `round ${round === '' ? 'the center' : round}` : SYSTEM_FIELDS.stead.options[stead]
+
 /** A field of a body as its row writes it */
 export function fieldText (key: SystemKey, value: string | number) {
   const field: SystemField = SYSTEM_FIELDS[key]
   if (field.kind === 'number') return inUnit(field.unit, field.digits)(value as number)
+  if (field.kind === 'choice') return field.options[value as string] ?? value as string
   if (field.kind === 'color') return (value as string).toUpperCase()
   return value === '' ? 'the center' : value as string
 }

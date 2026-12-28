@@ -77,6 +77,10 @@ touches:
   another preset is applied), else its own at the entry's `on` (a list's by the scene as it stands), and sets what
   the effect cannot draw without (`with`: Sheet Light brings the sheet, Title clears Leaving). A category that is never off has none, nor
   have Playback and Grade, paused and neutral: their menu rows say so in a word.
+- **A card of a body's look leads to its bodies** (`faced_bodies.tsx`): the card holds one look for every body that wears
+  that face, its switch adds one or takes them away, and its first lines are those bodies, each by its name and where it
+  stands, a press opening its row in Star System, the one place its place, mass and size are set. The handle on such a
+  body in the scene opens the same row (`askBody`).
 - **A star system is edited as its bodies** (`system_editor.tsx`, whose head gives its rules); away from there
   its list reads as their names or their count (`system_words.ts`), and its JSON is what the row's menu copies
   and pastes: a film's keyframe of it is taken too, and a text refused is told why. Over a film Restart is

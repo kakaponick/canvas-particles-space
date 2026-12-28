@@ -5,6 +5,7 @@
 
 import { decodeMagnetosphere, type Magnetosphere } from './magnetosphere'
 import type { SimulationSettings } from './simulation_presets'
+import { hasFace } from './star_system'
 
 let reading: Promise<Magnetosphere> | null = null
 
@@ -22,6 +23,6 @@ export function readMagnetosphereTable (): Promise<Magnetosphere> {
 }
 
 /** Whether settings show a twisted star, whose loops need the table. */
-export function showsTwistedStar (state: Pick<SimulationSettings, 'neutronStar' | 'neutronTwist'>) {
-  return state.neutronStar > 0 && state.neutronTwist > 0
+export function showsTwistedStar (state: Pick<SimulationSettings, 'starSystem' | 'neutronTwist'>) {
+  return hasFace(state.starSystem, 'neutron') && state.neutronTwist > 0
 }

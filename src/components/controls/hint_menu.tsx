@@ -8,6 +8,7 @@ import { recordAs } from '../../store/setting_history'
 import { useWorkspace } from '../../store/workspace_store'
 import { settingsCategory } from '../../lib/settings_categories'
 import { readGate } from '../../lib/simulation_specs'
+import { faceName } from '../../lib/system_words'
 import { nameOfSetting, revealSetting } from '../deck/hosts'
 
 // A control that has a hint carries it on its row:
@@ -357,8 +358,8 @@ function HintMenu () {
   }
   // The way to what a row held back waits for: its row, shown in its card
   if (menu.inert !== undefined) {
-    for (const { key: needed, on, below } of readGate(menu.inert)) {
-      waits.push({ label: `${nameOfSetting(needed)}${below !== undefined ? ', to lower it' : on ? '' : ', to turn it off'}`, icon: <LocateFixed />, run: done(() => revealSetting(needed), false) })
+    for (const { key: needed, on, below, face } of readGate(menu.inert)) {
+      waits.push({ label: `${nameOfSetting(needed)}${face !== undefined ? `, to add a ${faceName(face)}` : below !== undefined ? ', to lower it' : on ? '' : ', to turn it off'}`, icon: <LocateFixed />, run: done(() => revealSetting(needed), false) })
     }
   }
   if (key !== undefined) {

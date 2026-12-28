@@ -772,6 +772,7 @@ export interface SheetClocks {
 export interface SheetFlown {
   horizon: number
   planetAt: number
+  starSeen: number
   massShare: number
   kickedX: number
   kickedY: number
@@ -795,7 +796,7 @@ export function laySheetBeforeStep (
   record: SheetLaid
 ) {
   const { viewportWidth, viewportHeight, shortSide, state } = clocks
-  const { horizon, planetAt, massShare, kickedX, kickedY, kickedZ, companionRadius } = flown
+  const { horizon, planetAt, starSeen, massShare, kickedX, kickedY, kickedZ, companionRadius } = flown
   const { pivot } = camera
   const { holeScale } = sights
   // Before the step, since Particles on Sheet draws the particles on the sheet
@@ -806,7 +807,7 @@ export function laySheetBeforeStep (
   // flat
   const wellWidth = massWell(state.gridWellWidth, massShare)
   // The main well's bottom, in throat radii: a star's surface, or a planet's, which has no throat under it
-  const wellStar = planetAt > 0 ? Math.max(state.neutronSurface, planetAt / wellWidth, 1) : state.neutronSurface
+  const wellStar = planetAt > 0 ? Math.max(planetAt / wellWidth, 1) : starSeen
   // The flash's photons and Sheet Marks ride the sheet too, drawn or not
   const marked = state.lightPath > 0 || state.lightPathStraight > 0 || state.spinAxisLine > 0 || state.dragRings > 0 || marksFieldShown(state)
   if (state.gridSheet > 0 || onSheet || state.gridFrontPhotons > 0 || state.gridBeams > 0 || marked) {
@@ -845,7 +846,7 @@ export function laySheetBeforeStep (
   settings.ride = onSheet ? state.gridRide : 0
   settings.rideDepth = state.gridRideDepth * horizon
   settings.rideLensed = state.gridLensed
-  settings.rideBody = Math.max(state.neutronSurface, planetAt, 1)
+  settings.rideBody = Math.max(starSeen, planetAt, 1)
   grid.rideSoft = state.gridRideSoft
   grid.rideFar = state.gridRideFar
   grid.rideWave = state.gridRideWave

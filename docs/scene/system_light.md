@@ -13,6 +13,8 @@ The vertex shader lays a lattice of points on the ball and moves each to its ima
 - **A pixel is the body's from half covered** (`HOLDS`): the layers under it keep no shares, and an edge that took less than it left out showed as an outline.
 - **An edge brighter than white** is lit so that the picture the composite's knee makes of it goes as the share covered, not its light: a half covered pixel of a hot star would show as white as a whole one.
 
+- **A body in a hole's stead covers that hole's shadow** and is seen where the hole is: its own hole neither hides it nor bends its image again (`u_bodyLattice_stead`, `sendHoles`), the other one does both.
+
 Reads: `scene.frame.system`; the holes as the step sees them (`StepSettings`), the outlines, Ray Image's and the light time's tables.
 
 Checked: "A body is seen as large and as far round its limb as its own mass bends the light of its face" holds the shader's text to light followed round the ball, down to 1.25 of its Schwarzschild radii; "A body's lattice leaves no gap in its face" runs the vertex shader's main and looks for a point of the face in no triangle, with a hole, beside, before and behind one, and with none.
@@ -35,6 +37,8 @@ T^4 = T_eff^4 (3/4 mu + 1/2) at the cosine mu from the zenith (Eddington's grey 
 - **Light is a star's exposure.** At 3700 K a face is 0.08 of one at 5800 K, at 15 000 K 19 times it, so a picture that holds both sets each one's Light (6 and 0.07): at 1 the hot one burns out to white and the cool one is brown.
 - **Temperature is what a far eye sees of the star at rest**: the climb out of its own well is in it, the hole's is not.
 - **Grain and spots are Detail's**: cells as fine as the picture holds and never finer than nature's 700 to the radius, one fineness giving way to the next as the star comes nearer; their depth goes as the heat's fourth power, and they fade from 6200 K to none at 8200. A body's seed is its place in the list.
+
+A neutron star's face is another program on the same lattice ([neutron_star.md](neutron_star.md)).
 
 ## A world shows the light of the system's stars alone
 

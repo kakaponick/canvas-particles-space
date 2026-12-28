@@ -16,7 +16,7 @@
 // bottom (docs/scene.md).
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
-import { frameOf } from './stand_in.mjs'
+import { frameOf, steadStar } from './stand_in.mjs'
 
 export default function sheetMatter ({ law }, m) {
   const { SHADOW_RADII, LAST_ORBIT, PHOTON_SPHERE } = m.units
@@ -346,7 +346,7 @@ export default function sheetMatter ({ law }, m) {
   law('What rides the sheet is drawn where the sheet lays it, as the sheet\'s own lines are: none of it is seen through the lens but Sheet Through Lens\'s share of what lies behind the nearer hole, with the sheet drawn or not, and a hole, a planet or a star hides the stretch of a stroke that passes behind it within its shadow or its surface, to a thousandth of the stroke, and no other', t => {
     for (const [what, settings, lensed, body] of [
       ['Particles on Sheet alone', {}, 0, 1], ['Sheet Through Lens 0.3, no lines drawn', { gridLensed: 0.3, gridSheet: 0 }, 0.3, 1],
-      ['Sheet Through Lens 1 with its lines', { gridLensed: 1, gridSheet: 1 }, 1, 1], ['a star seen 1.6 radii out', { neutronSurface: 1.6 }, 0, 1.6],
+      ['Sheet Through Lens 1 with its lines', { gridLensed: 1, gridSheet: 1 }, 1, 1], ['a star seen 1.6 radii out', steadStar(m, 1.6), 0, 1.6],
       ['a planet seen 2.5 radii out', { planet: 1, planetSurface: 2.5 }, 0, 2.5]
     ]) {
       const frame = frameOf(m, { gridRide: 1, ...settings })

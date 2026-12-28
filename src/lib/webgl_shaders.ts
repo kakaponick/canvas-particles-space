@@ -31,8 +31,7 @@ export { SIDE_ROWS, ORBIT_ROWS, LATTICE_ROWS, FLOW_ROWS, orbitVertexShaderSource
 export { GRID_LINE_ROWS, GRID_LIGHT_ROWS, GRID_GHOST_ROWS, gridVertexShaderSource, gridFragmentShaderSource } from './grid_shaders'
 export {
   STARS_PER_CELL, STAR_RINGS, COMPOSITE_ROWS, COMPOSITE_SENT, TITLE_SENT,
-  compositeVertexShaderSource, compositeFragmentShaderSource, compositeDiscFragmentShaderSource, compositeStarFragmentShaderSource,
-  compositeDiscStarFragmentShaderSource, compositeEchoFragmentShaderSource, compositeMovingEchoFragmentShaderSource, compositeVariantSource
+  compositeVertexShaderSource, compositeFragmentShaderSource, compositeDiscFragmentShaderSource, compositeEchoFragmentShaderSource, compositeMovingEchoFragmentShaderSource, compositeVariantSource
 } from './composite_shader'
 export { BLOOM_ROWS, FINISH_ROWS, PHOTO_ROWS, bloomBrightFragmentShaderSource, bloomDownFragmentShaderSource, bloomUpFragmentShaderSource, finishFragmentShaderSource, finishGrainFragmentShaderSource, finishPhotoFragmentShaderSource } from './finish_shaders'
 export { ATTRIBUTE_LOCATIONS, askCompiled, linkAsideBy, startProgram, finishProgram, programDone, dropProgram, createProgram, type ProgramBuild } from './gl_program'

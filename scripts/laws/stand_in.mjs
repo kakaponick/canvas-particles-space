@@ -70,6 +70,11 @@ export function standIn (width, height, calls = null, units = null) {
   return gl
 }
 
+/** Star System's list with one neutron star in the main hole's stead, its rim seen `rim` shadow radii out, and `more` of its fields */
+export const steadStar = (m, rim, more = {}) => ({
+  starSystem: m.star_system.starSystemText([{ name: 'Star', face: 'neutron', stead: 'main', radius: 1 / (m.ray_image.surfaceDepth(rim) * m.units.SHADOW_RADII), ...more }])
+})
+
 // The camera straight on and still: it looks along the line of flight, and the scene's own axes are the picture's
 export const AT_REST = { cameraYaw: 0, cameraPitch: 0, cameraFloat: 0 }
 

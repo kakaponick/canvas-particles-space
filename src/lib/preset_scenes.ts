@@ -45,6 +45,11 @@ const STAR_ALONE = {
   cameraFloat: 0
 } as const
 
+// A neutron star in the hole's place, what goes on around it the hole's own. Its radius counts in the radii of the
+// shadow the hole would cast: of 1.4 Suns, 12 km and 14.5 km
+const NEUTRON_STAR = starSystemText([{ name: 'Neutron star', face: 'neutron', stead: 'main', radius: 1.14 }])
+const WIDER_STAR = starSystemText([{ name: 'Neutron star', face: 'neutron', stead: 'main', radius: 1.35 }])
+
 // The Earth from a spacecraft and nothing else of the scene. Its picture is a finished print, which Highlight Knee
 // would roll off once more
 const EARTH_ALONE = { ...STAR_ALONE, starDensity: 0, filmKnee: 0.99, earth: 1 } as const
@@ -666,8 +671,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       blackHoleSize: 8.4,
       blackHoleSpin: 0.9,
       spinTilt: 0,
-      neutronStar: 1,
-      neutronSurface: 1.4,
+      starSystem: NEUTRON_STAR,
       gridSheet: 0.4,
       gridColor: '#8fb0ff',
       gridCell: 6,
@@ -889,8 +893,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       ringEnabled: false,
       blackHoleSize: 3.5,
       spinTilt: 70,
-      neutronStar: 1,
-      neutronSurface: 1.6,
+      starSystem: WIDER_STAR,
       neutronHeat: 3000000,
       neutronCaps: 2.5,
       neutronSpot: 6000000,
@@ -917,8 +920,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       blackHoleSize: 4,
       spinTilt: 75,
       cameraFloat: 0,
-      neutronStar: 1,
-      neutronSurface: 1.6,
+      starSystem: WIDER_STAR,
       neutronCaps: 3,
       neutronTilt: 45,
       neutronField: 12,

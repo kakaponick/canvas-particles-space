@@ -18,8 +18,7 @@ import { LEAST_MARGIN } from './step_bounds'
 import { rayImageTable } from './ray_image'
 import { lightTimeTable } from './light_time'
 import { massCamera, massEinstein, layStead } from './hole_stead'
-import { createStarLean, layNeutronFace, layNeutronSpot } from './star_surface'
-import { createBeamShape, layPulsarBeams, measurePulsar } from './pulsar_beam'
+import { starFrame, turnNeutron } from './star_surface'
 import { heatScale, layFlightTint } from './shift_light'
 import { PAIR_ROW, layCameraClimb } from './pair_metric'
 import {
@@ -48,7 +47,7 @@ import { createPhotonSettings } from './photon_program'
 import { createPhotonTrace, laySheetFlash } from './photons'
 import { createBeamSettings, layBeams } from './beams'
 import { createMarksView, createMarksWork, createSheetMarks, layMarks, layMarksView } from './sheet_marks'
-import { updateStarLean, type Magnetosphere } from './magnetosphere'
+import type { Magnetosphere } from './magnetosphere'
 import type { Remnant } from './remnant_fit'
 import type { SmaaTables } from './screen_pass'
 import { createFieldRingSettings, layFieldRing } from './field_ring'
@@ -63,9 +62,9 @@ import { carryNone, createPair, tiltPlane, KICK_NONE, layPairTime, stepTwoHoles,
 import { PAIR_CLOCK } from './pair_clock'
 import { BENT, createBeside, layPairBends, pairStood, secondCarriedTo } from './pair_sight'
 import { clearStarSystem, createStarDraw, createStarSystem, createSystemHoles, moveStarSystem, type StarSystem, type SystemHoles } from './system_motion'
-import { createSystemFrame, layStarSystem, type SystemFrame } from './system_light'
+import { createSystemFrame, layStarSystem, measureBeams, type NeutronSky, type SystemFrame } from './system_light'
 import { FAR_CAMERA, createRingRatio, einsteinRadius, layLensFronts, layLensSeen, layHorizonGrids, layLensTrace, layStretch } from './lens_trace'
-import { DEGREE, LAST_ORBIT, LIGHT_KM_S, createWorld, stepFrameClock, type FrameClock, layHorizon } from './units'
+import { DEGREE, LAST_ORBIT, LIGHT_KM_S, SHADOW_RADII, createWorld, stepFrameClock, type FrameClock, layHorizon } from './units'
 import { layDustEcho } from './blast_echo'
 import { createBlastDust, layBlastDust } from './blast_dust'
 import { createSupernovaLaid, laySupernova } from './supernova'
@@ -511,7 +510,6 @@ function createSceneParts (seed: number, input: SceneInput) {
   const companionRatioAt = createRingRatio()
   // How far a neutron star's field leans from the normal at its surface, which its heat goes by
   // (star_surface.ts), filled from its magnetosphere when it is twisted (updateStarLean)
-  const starLean = createStarLean()
   // The field is made by the first frame, which has the frame's size and so the flight's speed in the field's
   // measure (advance); until then it holds none and flies at nothing
   const spawn: SpawnSettings = {
@@ -660,6 +658,7 @@ function createSceneParts (seed: number, input: SceneInput) {
       traceHorizon: 0,
       discShare: 0,
       discHide: 1,
+      discSurface: 0,
       discDoppler: 1,
       discTint: 1,
       discHeat: 0,
@@ -676,7 +675,6 @@ function createSceneParts (seed: number, input: SceneInput) {
       discGrowth: 0,
       stretchMain: 0,
       stretchCompanion: 0,
-      stretchStar: 0,
       stretchPlanet: 0,
       spin: 0,
       spinTilt: 0,
@@ -707,31 +705,6 @@ function createSceneParts (seed: number, input: SceneInput) {
       ringBase: 1,
       ringFeed: 0,
       ringReach: RING_REACH,
-      neutronDepth: 0,
-      neutronEdge: 0,
-      neutronGrowth: 0,
-      neutronReach: 0,
-      neutronRim: 0,
-      neutronCarry: 0,
-      neutronSine: 0,
-      neutronRadius: 0,
-      neutronSpin: new Float64Array([0, 1, 0]),
-      neutronMagnet: new Float64Array([0, 1, 0]),
-      neutronKelvin: 0,
-      neutronChi: 1,
-      neutronLean: starLean,
-      neutronScale: 1,
-      neutronSpotInside: 1,
-      neutronSpotOutside: 0,
-      neutronSpotHeat: 0,
-      neutronSpeed: 0,
-      neutronDoppler: 0,
-      neutronDarkening: 0,
-      beamLight: 0,
-      beamShape: createBeamShape(),
-      beamReach: 1,
-      beamCamera: 1,
-      beamColor: createSceneColor(),
       planet: 0,
       planetSurface: 1,
       planetTurn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
@@ -956,6 +929,7 @@ function createSceneParts (seed: number, input: SceneInput) {
       ringing: 0,
       mergerMost: 0
     },
+    neutronSky: { turned: 0, magnetosphere: null, axisRight: 0, axisUp: 1, axisToward: 0, spin: 0, companionSpin: 0 },
     flown: {
       flightU: 0,
       speed: 0,
@@ -966,6 +940,7 @@ function createSceneParts (seed: number, input: SceneInput) {
       planetAt: 0,
       starSeen: 0,
       starAt: 0,
+      secondAt: 0,
       massShare: 0,
       stepShare: 0,
       captureRadius: 0,
@@ -1107,7 +1082,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     marksView, marksWork, starTurn, blast, titleLife, ringTiming, mergerRing, struck, ringNow, mergerFits, merged,
     mergerAsked, mergerFrom, kickAsked, kickFrom, pairOval, holeShape, struckShape, struckQuad, sheetLaid, ringRead,
     echoLined, streams, ringEnergy, nebulaTurn, field, orbiters, orbitTuning, starIndexTable, starBodies, system, systemHoles, systemTuning,
-    starDraw, carryEarth: (laid: Parameters<typeof carryCamera>[1], later = 0) => carryCamera(frame.earth, laid, later), pair, shadowShape, einsteinRatioAt, companionShape, companionRatioAt, starLean, spawn, settings, world, view, pose,
+    starDraw, carryEarth: (laid: Parameters<typeof carryCamera>[1], later = 0) => carryCamera(frame.earth, laid, later), pair, shadowShape, einsteinRatioAt, companionShape, companionRatioAt, spawn, settings, world, view, pose,
     equator, pairPlane, holeMotion, climbPair, climbPlace, climbMetric, flowLeaned, flowBase, lonePlane,
     spins, turned, discAxis, flowAxis, flowOrbits, sceneClock, holesStood, mainBeside, secondBeside, seen, background, frameRest, frame, sheetAsked, made
   }
@@ -1138,6 +1113,7 @@ interface Flown {
   planetAt: number
   starSeen: number
   starAt: number
+  secondAt: number
   massShare: number
   stepShare: number
   captureRadius: number
@@ -1249,6 +1225,8 @@ interface StageRecords {
   zoomed: Zoomed
   faces: Faces
   sheetLight: SheetLight
+  // What the list's neutron stars are laid by (layStarSystem)
+  neutronSky: NeutronSky
 }
 
 function readBackground (p: SceneParts, state: SimulationSettings) {
@@ -1297,7 +1275,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const {
     handed, held, own, shapes, pointer, hole, photonTrace, fieldTrace,
     marksView, blast, titleLife, ringTiming, mergerRing, sheetLaid, streams, ringEnergy, nebulaTurn, field,
-    orbiters, orbitTuning, system, pair, shadowShape, companionShape, starLean, spawn, settings, world, view, pose, equator,
+    orbiters, orbitTuning, system, systemHoles, pair, shadowShape, companionShape, spawn, settings, world, view, pose, equator,
     pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned, seen, background, frame
   } = parts
   // A point the camera sees for the page's pointer, asked between frames (headHoleFor), and where the last frame
@@ -1509,7 +1487,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // step reads: the field's count and capacity are copied with the arrays they were of
   const carried = [
     own, hole, pointer, blast, titleLife, ringTiming, mergerRing, streams, ringEnergy, orbiters, orbitTuning, system, pair, shadowShape,
-    companionShape, starLean, spawn, settings, world, view, pose, equator, pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned,
+    companionShape, spawn, settings, world, view, pose, equator, pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned,
     seen, background, frame, nebulaTurn, photonTrace, fieldTrace, marksView, shapes.shown, sheetLaid
   ]
 
@@ -1557,7 +1535,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         secondShadow: frame.composite.companionRadius,
         secondEinstein: frame.composite.companionRadius > 0 ? frame.composite.companionEinstein / frame.composite.companionRadius : 0
       },
-      measurePulsar(frame.composite, settings), system
+      measureBeams(frame.system), { flown: system, holes: systemHoles }
     )
     measured.field.past = past()
     if (light && renderer) measured.light = renderer.readLight(light[0], light[1], light[2], light[3])
@@ -2267,7 +2245,7 @@ function layLens (
 ): void {
   const { own, ringEnergy, pair, shadowShape, settings, world, discAxis, frame } = p
   const { animationTime, dt, pixelRatio, state, reducedMotion } = clocks
-  const { horizon, planetAt, starAt, massShare, companionRadius, placeRadius } = flown
+  const { horizon, planetAt, starAt, secondAt, massShare, companionRadius, placeRadius } = flown
   const { spin } = camera
   const { lighter, lensHorizon } = pulls
   const { ringFed } = swirls
@@ -2279,13 +2257,14 @@ function layLens (
     composite, frame.flows, state, settings, massShare, placeRadius, spin, p.made.axes.spinTilt, p.made.axes.spinAxis, discAxis, heatScratch,
     sights.holeX - settings.vanishX, sights.holeY - settings.vanishY
   )
+  composite.discSurface = starAt * SHADOW_RADII
   // (the shadow, the rings and the grids by the spins as the line to each hole sees them)
   const { axes } = p.made
-  layStretch(composite, state, settings, sights, shadowShape, horizon, starAt, planetAt, spin, axes.spinTilt, axes.spinAxis)
+  layStretch(composite, state, settings, sights, shadowShape, horizon, planetAt, spin, axes.spinTilt, axes.spinAxis)
   // A white hole's surface in the shadow, the show's (composite_show.ts)
   layWhiteHole(composite, state, horizon)
   layHorizonGrids(composite, own, state, settings, camera, axes, sights, world, dt, reducedMotion, horizon, companionRadius, lensShare, pair.omega)
-  layRing(composite, state, ringEnergy, axes, settings.cameraClimb, ringPower, ringFed, pixelRatio, cameraZoom)
+  layRing(composite, state, ringEnergy, axes, settings.cameraClimb, ringPower, ringFed, pixelRatio, cameraZoom, starAt > 0, secondAt > 0)
 }
 
 // Seconds the page takes to come to the pace Auto Orbit is set to: its layers are drawn by a lens the motion widens, and one
@@ -2349,21 +2328,15 @@ function layFaces (
   p: SceneParts, clocks: Made<Clocks, 'clocks'>, flown: Made<Flown, 'moved'>, camera: Made<Camera, 'camera'>,
   sights: Made<Sights, 'sights'>
 ): Made<Faces, 'faces'> {
-  const { own, hole, starTurn, blast, starLean, settings, world, pose } = p
+  const { own, hole, starTurn, blast, settings, world, pose } = p
   const { magnetosphere } = p.handed
   const { shortSide, explosionReach, dt, from, state, reducedMotion } = clocks
-  const { horizon, planetAt, starSeen } = flown
+  const { horizon, planetAt } = flown
   const { spin, axisRight, axisUp, axisToward } = camera
-  const { composite, centreX, centreY, centreScale, seenU } = sights
-  // The neutron star in the hole's stead, by the star's own module (star_surface.ts), its magnetosphere's lean
-  // laid between its face and its hot spot (magnetosphere.ts)
-  const depth = layNeutronFace(composite, own, starTurn, settings, state, pose, dt, starSeen, seenU, axisRight, axisUp, axisToward)
-  if (state.neutronStar > 0) {
-    updateStarLean(starLean, magnetosphere, depth, state.neutronTwist)
-    layNeutronSpot(composite, state, spin, depth)
-  }
-  // and its two radio beams (pulsar_beam.ts)
-  layPulsarBeams(composite, state, depth, composite.neutronDepth, starSeen, composite.neutronReach)
+  const { composite, centreX, centreY, centreScale } = sights
+  // How a neutron star in the hole's stead is turned (star_surface.ts), which the gas a neighbour feeds it falls by
+  turnNeutron(own, state, dt)
+  starFrame(axisRight, axisUp, axisToward, pose[0], -pose[3], -pose[6], own.neutronTurned + state.neutronPhase * DEGREE, state.neutronTilt * DEGREE, starTurn)
   // The planet in the hole's stead, by its own module (planet_turn.ts)
   layPlanet(composite, own, state, composite.holeTurn, planetAt, dt, from.tilt.x, from.tilt.y, reducedMotion)
   readSceneColor(composite.ringReceding, state.ringColorReceding)
@@ -2381,7 +2354,7 @@ function layFaces (
   // The exploding star itself, which stands in the glow's and the ember's stead (supernova.ts)
   laySupernova(p.frame.supernova, state, composite, blast, frontScale, shortSide)
   // The neighbour that feeds the body here, and its gas (donor.ts)
-  layDonor(p.frame.donor, own, state, axisRight, axisUp, axisToward, pose, composite.neutronMagnet, horizon, centreScale, dt)
+  layDonor(p.frame.donor, own, state, axisRight, axisUp, axisToward, pose, starTurn, horizon, centreScale, dt)
   // A star seen near (sun.ts)
   laySun(p.frame.sun, state, composite.turn, frontScale, shortSide, dt)
   // The Earth as its painter sees it, and as it hides and shades the field's matter (earth.ts)
@@ -2390,7 +2363,15 @@ function layFaces (
   if (p.frame.earth.light <= 0) layBall(settings, p.frame.sun, p.frame.supernova.frame, p.frame.dust.on > 0, centreX, centreY, centreScale, shortSide)
   if (state.fieldEnabled || linesRound(state)) sortByCentre(settings)
   // The bodies of a star system (system_light.ts), those behind the traced disc's plane under it
-  layStarSystem(p.frame.system, p.system, p.systemHoles, state, settings, hole, flown, pose, composite.discShare > 0 ? composite.discTurn : null, composite.cameraMotion)
+  const sky = p.made.neutronSky
+  sky.turned = own.neutronTurned
+  sky.magnetosphere = magnetosphere
+  sky.axisRight = axisRight
+  sky.axisUp = axisUp
+  sky.axisToward = axisToward
+  sky.spin = spin
+  sky.companionSpin = camera.companionSpin
+  layStarSystem(p.frame.system, p.system, p.systemHoles, state, settings, hole, flown, pose, composite.discShare > 0 ? composite.discTurn : null, sights, sky, composite.cameraMotion)
   const record = p.made.faces
   record.frontScale = frontScale
   return record as Made<Faces, 'faces'>

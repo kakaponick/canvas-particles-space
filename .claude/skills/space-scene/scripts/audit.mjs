@@ -1110,7 +1110,7 @@ if (!isReel({ clips: [] }) || isReel({ duration: 4 })) problem('a description is
 
 // 9. The map names every knob, and names nothing that is gone. The map is references/knobs.md and the file
 // of each pane in references/knobs/; in them a name in backticks is a key, a choice's option, a preset, a
-// font, a size, a caption place, a field of a star system's body, a number a film reads off the frame or a file, and
+// font, a size, a caption place, a field of a star system's body or a word it takes, a number a film reads off the frame or a file, and
 // nothing else
 const mapPath = path.join(here, '..', 'references', 'knobs.md')
 const mapDir = path.join(here, '..', 'references', 'knobs')
@@ -1142,7 +1142,8 @@ if (!fs.existsSync(mapPath)) {
     }
   }
   // An option of a choice or an event of a film may be named, and need not be: describe and the film guide list them
-  const everyName = new Set([...Object.values(known).flat(), ...choiceKeys.flatMap(key => SLIDERS[key].options), ...SCRIPT_WORDS, ...Object.keys(FILM_EVENTS)])
+  const everyName = new Set([...Object.values(known).flat(), ...choiceKeys.flatMap(key => SLIDERS[key].options),
+    ...Object.values(SYSTEM_FIELDS).flatMap(field => Object.keys(field.options ?? {})), ...SCRIPT_WORDS, ...Object.keys(FILM_EVENTS)])
   // A file the map points at (a film, a script) is held to being there, from the repository or the skill
   const isFile = name => /[\\/]/.test(name) || /\.(js|mjs|ts|tsx|json|md|mp4)$/.test(name)
   const skillDir = path.dirname(path.dirname(mapPath))

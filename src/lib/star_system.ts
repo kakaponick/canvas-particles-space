@@ -14,6 +14,12 @@
 // - Those that go round one body are laid from the nearest out, each round the centre of mass of all inside it (Jacobi's
 //   coordinates): a planet farther out than two stars goes round both. One that only passes (Eccentricity from 1 up) is
 //   laid last, round them all.
+// - A body may stand in a hole's stead (Stands) in place of on an orbit: in the main hole's, or in the second's. There it is
+//   the hole's mass with a surface in the horizon's place: its place, its mass and its spin are the hole's (Black Hole Size,
+//   Companion Size), and of its row its Radius, its face and its Light count. What goes round it goes round the centre.
+//   A stead is there while its hole has a size (steadOf): with none the body goes on its orbit as any other does.
+// - What its face is (Face): a star or a world, as its Temperature says, or one drawn with a look of its own, whose settings
+//   are the scene's, one look of a kind (a neutron star's in the Neutron Star category).
 
 /** The most bodies a system holds: the step's table of them (step_system.ts), read by every particle, and the passes that draw them end here. */
 export const SYSTEM_MOST = 16
@@ -21,11 +27,18 @@ export const SYSTEM_MOST = 16
 export const SYSTEM_TEXT_LIMIT = 20_000
 export const NAME_MOST = 24
 
+/** What a body's face is: a star or a world by its Temperature, or a look of its own. */
+export type SystemFace = 'plain' | 'neutron'
+/** Where a body stands: on its orbit, or in the main or the second hole's stead. */
+export type SystemStead = 'orbit' | 'main' | 'second'
+
 /** A body of the system, every field told. */
 export interface SystemBody {
   name: string
+  face: SystemFace
   mass: number
   radius: number
+  stead: SystemStead
   round: string
   closest: number
   eccentricity: number
@@ -65,7 +78,15 @@ export interface SystemWord {
   readonly default: string
   readonly hint: string
 }
-export type SystemField = SystemNumber | SystemWord
+/** A field that is one of a few words, each with the name the panel shows for it. */
+export interface SystemChoice<Value extends string = string> {
+  readonly kind: 'choice'
+  readonly label: string
+  readonly default: Value
+  readonly options: Readonly<Record<Value, string>>
+  readonly hint: string
+}
+export type SystemField = SystemNumber | SystemWord | SystemChoice
 export type SystemKey = keyof SystemBody
 export type SystemNumberKey = { [key in SystemKey]: SystemBody[key] extends number ? key : never }[SystemKey]
 
@@ -79,8 +100,13 @@ const number = (
 // a straight line; the hottest white dwarfs' faces
 export const SYSTEM_FIELDS = {
   name: { kind: 'name', label: 'Name', default: '', hint: 'Shown in other bodies\' Goes Round list' },
+  face: { kind: 'choice', label: 'Face', default: 'plain', options: { plain: 'star or world', neutron: 'neutron star' }, hint: 'What it is to look at' } as SystemChoice<SystemFace>,
   mass: number('Mass', 0, 100, 0.0001, 0.001, 'times', 4, 'In masses of the main black hole', 6),
   radius: number('Radius', 0, 1000, 0.01, 0.3, 'radii', 2, 'How large it is, in hole radii', 5),
+  stead: {
+    kind: 'choice', label: 'Stands', default: 'orbit', options: { orbit: 'on its orbit', main: 'in the hole\'s place', second: 'in the second hole\'s' },
+    hint: 'On its orbit, or in place of a hole'
+  } as SystemChoice<SystemStead>,
   round: { kind: 'body', label: 'Goes Round', default: '', hint: 'What it orbits: a body, or the center' },
   closest: number('Closest', 0.01, 1000, 0.01, 8, 'radii', 2, 'How near it gets to what it orbits, in r', 4),
   eccentricity: number('Eccentricity', 0, 20, 0.01, 0, 'none', 2, '0 = circle; 1 and up = flies by once', 3),
@@ -111,6 +137,9 @@ function readField (key: SystemKey, value: unknown, where: string): string | num
     return /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : refuse(`${where}.${key} takes a colour as '#rrggbb', got ${JSON.stringify(value)}`)
   }
   const text = value.trim()
+  if (field.kind === 'choice') {
+    return text in field.options ? text : refuse(`${where}.${key} takes one of ${Object.keys(field.options).map(name => `"${name}"`).join(', ')}, got ${JSON.stringify(value)}`)
+  }
   return text.length <= NAME_MOST ? text : refuse(`${where}.${key} holds at most ${NAME_MOST} letters, got ${text.length}`)
 }
 
@@ -138,6 +167,10 @@ function readBodies (list: unknown): SystemBody[] {
     if (places.has(body.name)) refuse(`two bodies are named "${body.name}": each needs a name of its own`)
     places.set(body.name, index)
   })
+  for (const stead of ['main', 'second'] as const) {
+    const there = bodies.filter(body => body.stead === stead)
+    if (there.length > 1) refuse(`"${there[0].name}" and "${there[1].name}" both stand in the ${stead} hole's stead: one body stands there`)
+  }
   for (const body of bodies) {
     if (body.round !== '' && !places.has(body.round)) refuse(`"${body.name}" goes round "${body.round}", which no body of the list is named; the bodies: ${[...places.keys()].join(', ')}, or '' for the centre`)
     // Up the bodies it goes round: a chain longer than the list comes back on itself
@@ -189,6 +222,27 @@ export function readStarSystem (written: string): readonly SystemBody[] {
 export const starSystemText = (value: unknown) =>
   writeStarSystem(typeof value === 'string' ? (value.trim() === '' ? NONE : readStarSystem(value.trim())) : readBodies(value))
 
+// What a film eases of a body from one list to the next: its light and its heat, and the size of one in a hole's stead. The rest
+// lays its orbit, which a change begins anew
+const eases = (key: SystemKey, one: SystemBody, other: SystemBody) =>
+  key === 'light' || (key === 'heat' && one.heat > 0 && other.heat > 0) || (key === 'radius' && one.stead !== 'orbit')
+
+/**
+ * The list `share` of the way from one to the next, as a film's track has it between two keys: null where the two are other
+ * bodies, or the same on other orbits, which switches at the key's second.
+ */
+export function betweenSystems (from: string, to: string, share: number): string | null {
+  const one = readStarSystem(from)
+  const other = readStarSystem(to)
+  if (one.length === 0 || one.length !== other.length) return null
+  for (let i = 0; i < one.length; i++) for (const key of SYSTEM_KEYS) if (one[i][key] !== other[i][key] && !eases(key, one[i], other[i])) return null
+  return writeStarSystem(one.map((body, i) => {
+    const next = { ...body }
+    for (const key of ['light', 'heat', 'radius'] as const) next[key] = body[key] + (other[i][key] - body[key]) * share
+    return next
+  }))
+}
+
 const NONE_PASTED = 'The clipboard holds no star system. Copy one from the menu of the Bodies row in Star System'
 
 /**
@@ -225,14 +279,30 @@ export function isStarSystem (value: unknown): value is string {
   }
 }
 
-/** Whether two lists lay the same bodies on the same orbits, whatever their light, their colours and their names. */
+/** The body that stands in a hole's stead by the list written as `written`, whether or not the hole is there; null where none does. */
+export function bodyInStead (written: string, stead: SystemStead) {
+  if (written === '') return null
+  const bodies = readStarSystem(written)
+  for (let i = 0; i < bodies.length; i++) if (bodies[i].stead === stead) return bodies[i]
+  return null
+}
+
+/** Whether a body of the list written as `written` has a face of the kind `face`. */
+export function hasFace (written: string, face: string) {
+  if (written === '') return false
+  const bodies = readStarSystem(written)
+  for (let i = 0; i < bodies.length; i++) if (bodies[i].face === face) return true
+  return false
+}
+
+/** Whether two lists lay the same bodies on the same orbits, whatever their light, their colours and their names, and the size of one in a hole's stead. */
 export function sameOrbits (one: readonly SystemBody[], other: readonly SystemBody[]) {
   if (one === other) return true
   if (one.length !== other.length) return false
   const place = (list: readonly SystemBody[], name: string) => list.findIndex(body => body.name === name)
   return one.every((body, index) => {
     const beside = other[index]
-    return body.mass === beside.mass && body.radius === beside.radius && body.closest === beside.closest && body.eccentricity === beside.eccentricity &&
+    return body.stead === beside.stead && body.mass === beside.mass && (body.radius === beside.radius || body.stead !== 'orbit') && body.closest === beside.closest && body.eccentricity === beside.eccentricity &&
       body.tilt === beside.tilt && body.node === beside.node && body.turn === beside.turn && body.phase === beside.phase &&
       place(one, body.round) === place(other, beside.round)
   })

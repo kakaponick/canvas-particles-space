@@ -1179,6 +1179,7 @@ export interface PullsFlown {
   horizon: number
   planetAt: number
   starAt: number
+  secondAt: number
   stepShare: number
   companionRadius: number
 }
@@ -1203,7 +1204,7 @@ export function layHolePulls (
   clocks: PullsClocks, flown: PullsFlown, camera: PullsCamera, record: HolePulls
 ) {
   const { frameScale, viewportWidth, viewportHeight, animationTime, state } = clocks
-  const { speed, centerX, centerY, horizon, planetAt, starAt, stepShare, companionRadius } = flown
+  const { speed, centerX, centerY, horizon, planetAt, starAt, secondAt, stepShare, companionRadius } = flown
   const {
     sceneRight, sceneUp, sceneToward, spinToward, across, spin, secondRight, secondUp, secondToward, companionSpin
   } = camera
@@ -1238,8 +1239,8 @@ export function layHolePulls (
   // shadow that camera sees from the pivot's distance, and the hole's r_s, worked out from it, is "lighter" of the
   // one a static camera there would see that shadow round, the camera as many metres off (H D / c stays). So the
   // step pulls with that mass and takes its growth, the lens sees from that camera, and a camera that moves
-  // nearer the hole meets the same hole. A neutron star in the hole's stead takes the same camera: it has the
-  // hole's mass, Size the shadow a hole of it would cast, and Star Surface its rim in that hole's shadow radii, so
+  // nearer the hole meets the same hole. A body of the list in the hole's stead takes the same camera: it has the
+  // hole's mass, Size the shadow a hole of it would cast, and Radius its surface in that hole's shadow radii, so
   // it lies as deep in its well whatever the growth (F41's last part). A planet, whose own mass is Planet Mass of
   // the hole's, keeps the static camera.
   // In a shrinking space the camera moves in with it (F41's remainder, 14.12.2026): within the growth's horizon it sees
@@ -1288,11 +1289,11 @@ export function layHolePulls (
   settings.lensMass = lighter
   settings.lensGrowth = lensGrowth !== 0 && lensHorizon > 0 ? lensGrowth : 0
   // What it takes, in the r_s Size gives: the sphere of the comoving camera's lighter hole, or a surface, a neutron
-  // star's as many of that hole's r_s out as Star Surface puts it (a planet keeps lighter 1)
+  // star's as many of that hole's r_s out as Radius puts it (a planet keeps lighter 1)
   const mainOwnGrowth = alone ? aloneGrowth : growthOf(state.expansion, massCrossing)
   const secondGrowth = alone || horizon <= 0 ? 0 : growthOf(state.expansion, crossing * companionRadius / horizon)
   const mainTaken = lighter * noReturn(state.horizonScale, spin, Math.max(planetAt, starAt) * SHADOW_RADII, mainOwnGrowth)
-  const secondTaken = noReturn(state.horizonScale, companionSpin, 0, secondGrowth)
+  const secondTaken = noReturn(state.horizonScale, companionSpin, secondAt * SHADOW_RADII, secondGrowth)
   settings.holeLift = turnaroundLift(mainGrowth)
   settings.holeTurn = settings.holeLift > 0 ? PHOTON_SPHERE + settings.holeLift : 0
   settings.holeStretch = settings.holeLift > 0 ? settings.holeTurn / settings.holeLift : 1

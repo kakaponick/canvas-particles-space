@@ -44,7 +44,8 @@ import { opensOnFilm } from '../lib/film_page'
 import { cameraHome } from '../store/preset_store'
 import { actsNow } from '../store/setting_inert'
 import { createEarthLoad } from '../lib/earth_load'
-import { planetRadius, starRim } from '../lib/hole_stead'
+import { planetRadius, steadDepth, steadRim } from '../lib/hole_stead'
+import { bodyInStead } from '../lib/star_system'
 import { readPlanetMap } from '../lib/planet_map'
 import { readMagnetosphereTable, showsTwistedStar } from '../lib/magnetosphere_load'
 import { readRemnantTable } from '../lib/remnant_load'
@@ -974,12 +975,13 @@ function ParticleCanvas () {
       `${SIMULATION_SETTING_SPECS.cameraMoveRight.format(right)} · ${SIMULATION_SETTING_SPECS.cameraMoveUp.format(up)}`
     )
 
-    // Where the last frame drew what stands at the main hole, into `out` (scene.seeHole): a planet or a neutron star in
+    // Where the last frame drew what stands at the main hole, into `out` (scene.seeHole): a planet or a body of the list in
     // its stead is drawn wider than the shadow under it, and its rim is what the hand sees and takes
     const seeHole = (out: HoleOnScreen) => {
       scene.seeHole(out)
-      const { planet, planetSurface, neutronStar, neutronSurface } = useParticleStore.getState()
-      out.radius *= planet > 0 ? planetRadius(planet, planetSurface) : Math.max(starRim(neutronSurface, neutronStar), 1)
+      const { planet, planetSurface, starSystem } = useParticleStore.getState()
+      const body = bodyInStead(starSystem, 'main')
+      out.radius *= planet > 0 ? planetRadius(planet, planetSurface) : body ? steadRim(steadDepth(body.radius)) : 1
     }
     // Whether (x, y) is on the black hole where the last frame drew it, at every pose of the camera
     // (scene.seeHole): within so many of its shadow's radii, or so many CSS pixels where that is more

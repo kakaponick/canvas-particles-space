@@ -458,11 +458,12 @@ function playScript (source: unknown, input: unknown) {
         const kind = filmKindOf(key)
         if (kind.kind === 'switch') fail(`${key} is a switch: it flips at once, with set()`)
         if (kind.kind === 'shape') fail(`${key} is a shape: it switches at once, with set(); to() shapeMorph carries the particles between shapeA and shapeB`)
-        if (kind.kind === 'choice' || kind.kind === 'text' || kind.kind === 'system') fail(`${key} switches at once, with set()`)
+        if (kind.kind === 'choice' || kind.kind === 'text') fail(`${key} switches at once, with set()`)
+        if (kind.kind === 'system' && !(named && ease !== 'spring')) fail(`${key} is a list of bodies: it moves with ${EASES.join(', ')}`)
         if (kind.kind === 'once') fail(`${key} cannot move along a film: it is set once, with set() at second 0`)
         if (kind.kind === 'number' && (typeof value !== 'number' || !Number.isFinite(value))) fail(`${key} takes a number`)
         if (kind.kind === 'color' && !(named && ease !== 'spring')) fail(`${key} is a colour: it moves with ${EASES.join(', ')}`)
-        record(key, { at: time, line, seconds: length, value, ease: ease as string | Shape })
+        record(key, { at: time, line, seconds: length, value: kind.kind === 'system' ? asSystem(key, value) : value, ease: ease as string | Shape })
       }
       move(length)
     },
@@ -929,7 +930,8 @@ is the film above. It is plain JavaScript: functions, loops, Math. The same scri
                              wait('merger', 0.5) to half a second after it
   set({ gridSky: 0.5, ringEnabled: false })   values change at once; at second 0 they are the film's settings
   set({ starSystem: [sun, ...worlds] })       a star system is a list of bodies, each an object, so a loop can make them;
-                             a later set() switches to another list
+                             a later set() switches to another list, and a to() moves the light, the heat and
+                             the size of one in a hole's place, where the rest of the list stays as it is
   to({ cameraZoom: 1, blackHoleX: 0.3 }, 2, 'spring')
                              the third word is how the value arrives: ${EASES.join(' | ')} | spring, or
                              a function of the share of the way, 0 to 1: u => u * u * u

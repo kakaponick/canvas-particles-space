@@ -1,9 +1,9 @@
-// What stands in the main hole's stead, a planet or a neutron star, in numbers: its surface, its mass, and what of the
-// scene goes by that mass. advance (scene.ts) works them out each frame; here, apart from it, Node can hold them as
+// What stands in a hole's stead, a planet or a body of the list (Stands of star_system.ts), in numbers: its surface, its mass, and
+// what of the scene goes by that mass. advance (scene.ts) works them out each frame; here, apart from it, Node can hold them as
 // laws (scripts/laws/).
 //
 // Black Hole Size stays the unit of every length under either body: a shadow of that size is still drawn under it, its
-// radius the "shadow radius" here. A body changes the mass. A neutron star has the hole's, so the lens and the well are
+// radius the "shadow radius" here. A body changes the mass. One of the list has the hole's, so the lens and the well are
 // a hole's and only its surface is new. A planet has its own share (Planet Mass), which the main body's laws take:
 // - lens: a ray passes a lighter body as a hole that many times smaller, seen by the same camera: the camera stands
 //   that many times farther in the body's own Schwarzschild radii (massCamera), and the Einstein ring is those rays'
@@ -19,8 +19,8 @@
 //
 // Lengths are in shadow radii unless a name says otherwise.
 import { ringRatio, shadowAngle } from './lens_trace'
-import { surfaceDepth } from './ray_image'
-import { SHADOW_RADII } from './units'
+import { bodyInStead } from './star_system'
+import { CRITICAL_IMPACT, PHOTON_SPHERE, SHADOW_RADII } from './units'
 import type { SimulationSettings } from './simulation_presets'
 
 // Floors of the step's mass share and of a planet's Well Width, against dividing by a shadow or a throat of no size;
@@ -34,20 +34,17 @@ export function planetRadius (planet: number, planetSurface: number) {
 }
 
 /**
- * Where a neutron star's rim is seen: Star Surface from 1 up (the sheet's rule for its well); a drawn star is at least
- * as wide as the shadow; 0 with no star
+ * How deep the surface of a body in a hole's stead lies, r_s over its radius: `radius`, its Radius, in the main hole's shadow
+ * radii, `size` its own hole's over the main one's. No deeper than the photon sphere.
+ * A simplification, taken as recommended (the operator's standing word of 09.12.2026, 28.12.2026). What it leaves out: a body
+ * smaller than 1.5 of its Schwarzschild radii, which is drawn and takes matter as one of 1.5. Where it stops holding: Radius
+ * under 0.58 of its hole's. What nature's law would cost: nothing in time, and no body: nuclear matter holds up none under 1.41
+ * (Lattimer and Prakash's bound by causality)
  */
-export function starRim (neutronSurface: number, neutronStar: number) {
-  return neutronSurface >= 1 ? neutronSurface : neutronStar > 0 ? 1 : 0
-}
+export const steadDepth = (radius: number, size = 1) => Math.min(size / Math.max(radius * SHADOW_RADII, 1e-9), 1 / PHOTON_SPHERE)
 
-/**
- * A neutron star's surface radius for its rim seen `rim` from its middle: nearer, as the rim is the ray that grazes the
- * surface (surfaceDepth in ray_image.ts); 0 with no star
- */
-export function starRadius (rim: number) {
-  return rim > 0 ? 1 / (surfaceDepth(rim) * SHADOW_RADII) : 0
-}
+/** Where the rim of a body `depth` deep is seen, in its hole's shadow radii: the ray that grazes the surface passes farther out than it lies */
+export const steadRim = (depth: number) => depth > 0 ? 1 / (depth * Math.sqrt(1 - depth) * CRITICAL_IMPACT) : 0
 
 /** The mass at the hole as a share of the hole's: a planet's own, else 1 */
 export function bodyMass (planetAt: number, planetMass: number) {
@@ -105,13 +102,14 @@ export function stepMass (mass: number) {
   return Math.max(mass, LEAST_MASS)
 }
 
-// What a frame lays of the hole's stead (Flown of scene.ts holds it): planet's surface, star's rim (starSeen) and
-// surface (starAt) in shadow radii; massShare of the hole's, and as the step is handed it (stepMass); captureRadius, the
+// What a frame lays of the hole's stead (Flown of scene.ts holds it): planet's surface, the rim (starSeen) and the
+// surface (starAt) of a body of the list there in shadow radii, and that of one in the second hole's (secondAt) in that hole's; massShare of the hole's, and as the step is handed it (stepMass); captureRadius, the
 // title dust's circle, CSS pixels
 export interface SteadLaid {
   planetAt: number
   starSeen: number
   starAt: number
+  secondAt: number
   massShare: number
   stepShare: number
   captureRadius: number
@@ -123,6 +121,7 @@ export function layStead (laid: SteadLaid, state: SimulationSettings, horizon: n
     laid.planetAt = earth.takes
     laid.starSeen = 0
     laid.starAt = 0
+    laid.secondAt = 0
     laid.massShare = earth.mass
     laid.stepShare = earth.mass
     laid.captureRadius = horizon * earth.takes
@@ -130,16 +129,20 @@ export function layStead (laid: SteadLaid, state: SimulationSettings, horizon: n
   }
   // A planet takes what reaches its surface (shadow radii, 0 = none)
   const planetAt = planetRadius(state.planet, state.planetSurface)
-  // So does a neutron star (starRim, starRadius)
-  const starSeen = starRim(state.neutronSurface, state.neutronStar)
-  const starAt = starRadius(starSeen)
-  // A neutron star keeps the hole's mass
+  // So does a body of the list there
+  const body = planetAt > 0 ? null : bodyInStead(state.starSystem, 'main')
+  const depth = body ? steadDepth(body.radius) : 0
+  const starSeen = steadRim(depth)
+  const starAt = depth > 0 ? 1 / (depth * SHADOW_RADII) : 0
+  const second = state.companionSize > 0 ? bodyInStead(state.starSystem, 'second') : null
+  // A body of the list keeps the hole's mass
   const massShare = bodyMass(planetAt, state.planetMass)
   const captureReach = captureCircle(state.horizonScale, planetAt, starSeen)
   const captureRadius = horizon * captureReach
   laid.planetAt = planetAt
   laid.starSeen = starSeen
   laid.starAt = starAt
+  laid.secondAt = second ? 1 / (steadDepth(second.radius, state.companionSize) * SHADOW_RADII) : 0
   laid.massShare = massShare
   laid.stepShare = stepMass(massShare)
   laid.captureRadius = captureRadius

@@ -88,6 +88,8 @@ export default function system ({ law }, m) {
       ['round no one', [{ name: 'A', round: 'B' }], 'no body of the list is named'],
       ['round itself', [{ name: 'A', round: 'B' }, { name: 'B', round: 'A' }], 'goes round itself'],
       ['a passage from past its widest', [{ name: 'A', eccentricity: 2, phase: 130 }], 'its phase lies between'],
+      ['a face that is none', [{ name: 'A', face: 'moon' }], 'one of "plain", "neutron"'],
+      ['two in one hole\'s stead', [{ name: 'A', stead: 'main' }, { name: 'B', stead: 'main' }], 'both stand in the main hole\'s stead'],
       ['too many', Array.from({ length: SYSTEM_MOST + 1 }, () => ({})), `at most ${SYSTEM_MOST} bodies`],
       ['no JSON', 'Sun', 'written as JSON']
     ]
@@ -96,6 +98,41 @@ export default function system ({ law }, m) {
     const other = starSystemText(list.map(body => ({ ...body, name: `${body.name} B`, round: body.round ? `${body.round} B` : '', heat: 0, light: 3 })))
     t.is('two lists of the same orbits under other names and light', sameOrbits(readStarSystem(text), readStarSystem(other)), true)
     t.is('and of another orbit', sameOrbits(readStarSystem(text), readStarSystem(starSystemText(list.map(body => ({ ...body, tilt: 5 }))))), false)
+  })
+
+  law('A film moves a list\'s light, its heat and the size of a body in a hole\'s stead from key to key, and switches any other change', t => {
+    const { betweenSystems } = m.star_system
+    const star = { name: 'Star', face: 'neutron', stead: 'main', radius: 2, light: 1 }
+    const world = { name: 'World', closest: 6, radius: 0.3 }
+    const text = (...list) => starSystemText(list)
+    const half = betweenSystems(text(star, world), text({ ...star, radius: 1, light: 0 }, { ...world, light: 3 }), 0.25)
+    t.is('a quarter of the way', half, text({ ...star, radius: 1.75, light: 0.75 }, { ...world, light: 1.5 }))
+    for (const [what, other] of [
+      ['a world grown on its orbit', [star, { ...world, radius: 0.6 }]], ['one on another orbit', [star, { ...world, closest: 7 }]], ['a star of another name', [{ ...star, name: 'Other' }, world]],
+      ['a star that leaves the stead', [{ ...star, stead: 'orbit' }, world]], ['one body fewer', [star]], ['a dark one that lights up', [star, { ...world, heat: 5000 }]]
+    ]) t.is(`${what}: switched`, betweenSystems(text(star, world), text(...other), 0.25), null)
+    // The same on a film's track, eased as its key says
+    const { trackText } = m.film_track
+    const track = { key: 'starSystem', toggle: true, times: [0, 2, 4], values: [0, 1, 2], eases: ['linear', 'linear', 'hold'], words: [text(star), text({ ...star, radius: 1 }), text({ ...star, radius: 3 })] }
+    t.is('a track half way to its second key', trackText(track, 1), text({ ...star, radius: 1.5 }))
+    t.is('and on its way to a key that holds', trackText(track, 3), text({ ...star, radius: 1 }))
+  })
+
+  law('A body in a hole\'s stead is that hole: its row moves nothing, what goes round it goes round the centre, and with no hole there it flies as any other', t => {
+    const star = { name: 'Star', face: 'neutron', stead: 'main', radius: 1.14, mass: 0.7, closest: 9 }
+    const world = { name: 'World', mass: 0.05, closest: 6, phase: 30, radius: 0.1 }
+    const flownOf = (list, steads) => {
+      const sky = createSky(list)
+      sky.holes.steads.set(steads)
+      for (let i = 0; i < 40; i++) sky.fly(2)
+      return sky
+    }
+    const alone = flownOf([world], [1, 0])
+    const beside = flownOf([world, star], [1, 0])
+    t.is('a world\'s place beside the row, as beside the hole alone', beside.place(0).join(), alone.place(0).join())
+    t.is('the centre\'s', [...beside.flown.centre].join(), [...alone.flown.centre].join())
+    t.is('a world written round the star, as round the centre', flownOf([{ ...world, round: 'Star' }, star], [1, 0]).place(0).join(), alone.place(0).join())
+    t.above('with no hole for it to stand in, how far the same row moves the world, r_s', length(flownOf([world, star], [0, 0]).place(0).map((value, c) => value - alone.place(0)[c])), 0.1)
   })
 
   // The laws a star moves by, each by its knobs: a lone hole at nature's, by the far camera's clock and off nature's; one that
@@ -797,7 +834,7 @@ export default function system ({ law }, m) {
         u_bodyMain: hole ? [WIDE / 2, WIDE / 2, SHADOW_RADII * WIDE / FAR, FAR] : NONE.concat(0),
         u_bodyEye: [WIDE / 2, WIDE / 2, WIDE, rayImage],
         u_bodyLens: [1, 0, 0, 0.1],
-        u_bodyLattice: [AROUND, ALONG, second]
+        u_bodyLattice: [AROUND, ALONG, second, 0]
       }
       const points = Array.from({ length: (AROUND + 1) * (ALONG + 1) }, (_, id) => run({}, 'main();', ['placed.x', 'placed.y'], { ...handed, u_id: id }).map(at => (at + 1) * WIDE / 2))
       const triangles = []

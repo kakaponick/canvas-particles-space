@@ -159,9 +159,9 @@ export async function shaders (gl, known = []) {
     await pause()
   }
   // Those a render starts before its first frame and the page with the first frame that wants them (the composite's
-  // variants with the traced disc, a star, an echo, and the pair's tables), every part there is, and the variants with a
+  // variants with the traced disc, an echo, and the pair's tables), every part there is, and the variants with a
   // telescope's sky beside nothing, each other part by itself and the most at once
-  renderer.expect({ parts: Object.keys(PROGRAM_PARTS), variants: [...VARIANT_ORDER, ...[0, 1, 2, 4, 15, 16, 32, 38].map(parts => TELESCOPE_VARIANT + parts)], steps: [], pasts: [] })
+  renderer.expect({ parts: Object.keys(PROGRAM_PARTS), variants: [...VARIANT_ORDER, ...[0, 1, 4, 13, 16, 32, 36].map(parts => TELESCOPE_VARIANT + parts)], steps: [], pasts: [] })
   const prepared = linked.length
   while (renderer.waiting() > 0) {
     look(linked.slice(made))

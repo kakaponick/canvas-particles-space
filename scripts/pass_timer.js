@@ -27,6 +27,8 @@
     ['stamp', /a_segment/],
     ['orbits', /u_orbitFrom/],
     ['composite', /u_frontImage/],
+    ['system beams', /u_beamColor/],
+    ['system neutron', /u_neutronLean\[/],
     ['system bodies', /u_bodyLattice/],
     ['system wipe', /sampler2D u_systemLayer/],
     ['echo table', /u_echoTableShape/],

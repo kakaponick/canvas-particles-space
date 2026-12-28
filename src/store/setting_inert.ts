@@ -21,7 +21,7 @@ const NEEDS = [
 
 // The settings the gates are read on, each at every place one turns it (on or off, or below a number), and whether each
 // stood there when the rows were last told
-const SOURCES: GatePart[] = [...new Map(NEEDS.flatMap(key => needsOf(key).flatMap(readGate)).map(part => [`${part.key}<${part.below ?? ''}`, part])).values()]
+const SOURCES: GatePart[] = [...new Map(NEEDS.flatMap(key => needsOf(key).flatMap(readGate)).map(part => [`${part.key}<${part.below ?? ''}=${part.face ?? ''}`, part])).values()]
 const stood = new Uint8Array(SOURCES.length)
 
 const valueIn = (state: ParticleState, key: string) => (state as unknown as Record<string, unknown>)[key]
@@ -68,7 +68,7 @@ export const useActs = (key: string) => useInertStore(state => state.shut[key] =
 // photon ring with no hole). Not one the switch opens itself as it turns on (`with`: Sheet Light brings the sheet)
 function turnShut ({ turn }: SettingsCategory, shut: Record<string, string>) {
   if (!turn) return undefined
-  const [keys, brings] = typeof turn === 'string' ? [[turn], {}] : 'list' in turn ? [[turn.list], {}] : [[turn.key, ...(turn.also ?? [])], turn.with ?? {}]
+  const [keys, brings] = typeof turn === 'string' ? [[turn], {}] : 'list' in turn ? [[turn.list], {}] : 'face' in turn ? [['starSystem'], {}] : [[turn.key, ...(turn.also ?? [])], turn.with ?? {}]
   if (keys.some(key => shut[key] === undefined)) return undefined
   const entry = shut[keys[0]]
   return readGate(entry).some(({ key }) => key in brings) ? undefined : entry

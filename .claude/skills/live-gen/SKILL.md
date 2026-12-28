@@ -38,11 +38,11 @@ the stages in `shown` is above 0.3 (healthy neighbours differ by 0.36 to 3): the
 ## 2. Write stages
 
 ```js
-const { tell, flow, cam, k } = liveGen
+const { tell, flow, cam, k, star } = liveGen
 tell([
   { name: 'The star sheds its shell', T: 9,
     pre: flow('B', { kelvin: 9000, From: 1.6, To: 28, Spread: 0.5, Swirl: 0.15, Life: 8, Thick: 1 }),
-    to: { flowB: [0, 0.4, 1.8], neutronSurface: 1.5, neutronHeat: 40000, ...cam(14, -20, 9, -8) } },
+    to: { flowB: [0, 0.4, 1.8], starSystem: star(1.25), neutronHeat: 40000, ...cam(14, -20, 9, -8) } },
   { name: 'The shell thins into the dark', T: 10, to: { flowB: 0, starsBrightness: 3, ...cam(5, -55, 11, 6) } }
 ])
 ```
