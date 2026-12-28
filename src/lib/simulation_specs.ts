@@ -719,8 +719,8 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, none; 0.998, nature's: as far as infalling matter spins a hole up (Thorne)
     blackHoleSpin: spoken(spec('Spin', 0, 0.998, 0.002, plain(3), 'How fast the hole turns; 0 = not at all', { default: 0, gate: ['blackHoleSize'] }), 'Black Hole Spin'),
     // Ends: 0° and 180°, its own range: the axis at the camera and turned over
-    spinTilt: spec('Spin Tilt', 0, 180, 1, deg(0), '0° = axis at you · 90° = seen side-on', { default: 80, gate: ['blackHoleSpin|gridHorizon|starSystem=neutron|donor|spinAxisLine'] }),
-    spinAxis: spec('Spin Axis', -180, 180, 1, deg(0), 'Axis direction on screen; 0° = up', { default: 0, gate: ['blackHoleSpin|gridHorizon|starSystem=neutron|donor|spinAxisLine'] }),
+    spinTilt: spec('Spin Tilt', 0, 180, 1, deg(0), '0° = axis at you · 90° = seen side-on', { default: 80, gate: ['blackHoleSpin|gridHorizon|starSystem=neutron|spinAxisLine'] }),
+    spinAxis: spec('Spin Axis', -180, 180, 1, deg(0), 'Axis direction on screen; 0° = up', { default: 0, gate: ['blackHoleSpin|gridHorizon|starSystem=neutron|spinAxisLine'] }),
     // Ends: 0, none: space is not carried round; 5.2, the frame rate: at the fastest spin (0.998) space round the
     // default hole turns half a turn in a 60 Hz frame at 0.539 r_s, the nearest a horizon takes (leastCapture
     // and noReturn in units.ts), where Kerr's omega is 0.924 radians for each r_s / c, past which what it
@@ -1217,37 +1217,28 @@ export const SIMULATION_SETTING_SPECS = {
     systemDetail: spoken(spec('Detail', 0, 1, 0.01, share(0), 'Surface detail: star spots, planet ground', { default: 1, gate: ['starSystem'] }), 'Star System Detail')
   }),
   ...within('neighbour-star', {
-    // A close pair's star that spills over onto the body at the hole's place (donor.ts)
-    // Ends: 0, none; 4, where the picture stops: the disc's inner half and the near side of the star burn white
-    donor: curved(spoken(spec('Neighbour Star', 0, 4, 0.01, times(2), 'A star that feeds the body here; 0 = none', { default: 0, gate: ['blackHoleSize'] }), 'Neighbour Star'), 2),
-    // Ends: 3, precision: nearer, the star would hold the body itself; 1 100, the frame's reach
-    donorApart: curved(spoken(spec('Distance', 3, FRAME_REACH, 0.1, radii(1), 'Between the two middles, in hole radii', { default: 23, gate: ['donor'] }), 'Neighbour Distance'), 3),
-    // Ends: nature's: 0.02, a star eaten down to a fiftieth of a neutron star; 20, a giant beside one
-    donorMass: curved(spoken(spec('Mass', 0.02, 20, 0.01, times(2), 'Times the fed body\'s mass; sets its size', { default: 0.7, gate: ['donor'] }), 'Neighbour Mass'), 3),
-    // Ends: ±180°, its own range: a whole turn round
-    donorTurn: spoken(spec('Place', -180, 180, 0.5, deg(1), 'Neighbour\'s angle round the spin axis', { default: 52, gate: ['donor'] }), 'Neighbour Place'),
-    // Ends: nature's: 2 000 K, the coolest stars; 40 000 K, the hottest
-    donorHeat: curved(spoken(spec('Star Heat', 2000, 40000, 50, kelvin(0), 'Its surface, at the poles', { default: 4100, gate: ['donor'] }), 'Neighbour Heat'), 2),
+    // The look of the star system's neighbour stars, a face of its list, and of the gas they lose (donor.ts): each one's place, mass, Radius, heat
+    // and light are its row's
     // Ends: 0, none; 40 000 K, where the picture stops: that side burns white
-    donorHeated: curved(spoken(spec('Near Side Heat', 0, 40000, 50, kelvin(0), 'Heat of the side that faces the fed body', { default: 4600, gate: ['donor'] }), 'Neighbour Near Side Heat'), 2),
-    donorSpots: spoken(spec('Spots', 0, 1, 0.01, share(0), 'How dark the spots on its face are', { default: 1, gate: ['donor'] }), 'Neighbour Spots'),
+    donorHeated: curved(spoken(spec('Near Side Heat', 0, 40000, 50, kelvin(0), 'Heat of the side that faces the fed body', { default: 4600, gate: ['starSystem=donor'] }), 'Neighbour Near Side Heat'), 2),
+    donorSpots: spoken(spec('Spots', 0, 1, 0.01, share(0), 'How dark the spots on its face are', { default: 1, gate: ['starSystem=donor'] }), 'Neighbour Spots'),
     // Ends: 0, none; 4, where the picture stops: the stream burns white
-    donorStream: curved(spoken(spec('Stream', 0, 4, 0.01, times(2), 'The gas it loses, and the splash', { default: 1, gate: ['donor'] }), 'Neighbour Stream'), 2),
+    donorStream: curved(spoken(spec('Stream', 0, 4, 0.01, times(2), 'The gas it loses, and the splash', { default: 1, gate: ['starSystem=donor'] }), 'Neighbour Stream'), 2),
     // Ends: 0, none; 4, where the picture stops: the disc burns white
-    donorDisc: curved(spoken(spec('Disc', 0, 4, 0.01, times(2), 'The disc its gas falls through', { default: 1, gate: ['donor'] }), 'Neighbour Disc'), 2),
+    donorDisc: curved(spoken(spec('Disc', 0, 4, 0.01, times(2), 'The disc its gas falls through', { default: 1, gate: ['starSystem=donor'] }), 'Neighbour Disc'), 2),
     // Ends: 10%, a ring round the body; 90%, nature's: past it the neighbour's tide tears the disc away
-    donorDiscSize: spoken(spec('Disc Size', 0.1, 0.9, 0.01, share(0), 'Its outer edge, up to where the gas enters', { default: 0.67, gate: ['donor', 'donorDisc|donorStream|donorFall'] }), 'Neighbour Disc Size'),
+    donorDiscSize: spoken(spec('Disc Size', 0.1, 0.9, 0.01, share(0), 'Its outer edge, up to where the gas enters', { default: 0.67, gate: ['starSystem=donor', 'donorDisc|donorStream|donorFall'] }), 'Neighbour Disc Size'),
     // Ends: 1, the hole's own rim; 1 100, the frame's reach
-    donorDiscInner: curved(spoken(spec('Inner Edge', 1, FRAME_REACH, 0.05, radii(2), 'Where the field or gravity ends the disc', { default: 1.8, gate: ['donor', 'donorDisc|donorFall'] }), 'Neighbour Disc Inner Edge'), 4),
+    donorDiscInner: curved(spoken(spec('Inner Edge', 1, FRAME_REACH, 0.05, radii(2), 'Where the field or gravity ends the disc', { default: 1.15, gate: ['starSystem=donor', 'donorDisc|donorFall'] }), 'Neighbour Disc Inner Edge'), 4),
     // Ends: nature's: 1 000 K, a disc's coldest edge; 40 000 K, a new outburst's
-    donorDiscHeat: curved(spoken(spec('Rim Heat', 1000, 40000, 50, kelvin(0), 'At the outer edge; hotter inward', { default: 4300, gate: ['donor', 'donorDisc'] }), 'Neighbour Disc Rim Heat'), 2),
+    donorDiscHeat: curved(spoken(spec('Rim Heat', 1000, 40000, 50, kelvin(0), 'At the outer edge; hotter inward', { default: 4300, gate: ['starSystem=donor', 'donorDisc'] }), 'Neighbour Disc Rim Heat'), 2),
     // Ends: 1%, nature's, a cold disc's; 30%, nature's, one swollen by its own light
-    donorDiscThick: spoken(spec('Thickness', 0.01, 0.3, 0.005, share(1), 'Height over radius at the rim', { default: 0.05, gate: ['donor', 'donorDisc|donorStream'] }), 'Neighbour Disc Thickness'),
-    donorDiscLumps: spoken(spec('Lumps', 0, 2, 0.01, times(2), 'How uneven the disc\'s gas is', { default: 1, gate: ['donor', 'donorDisc'] }), 'Neighbour Disc Lumps'),
+    donorDiscThick: spoken(spec('Thickness', 0.01, 0.3, 0.005, share(1), 'Height over radius at the rim', { default: 0.05, gate: ['starSystem=donor', 'donorDisc|donorStream'] }), 'Neighbour Disc Thickness'),
+    donorDiscLumps: spoken(spec('Lumps', 0, 2, 0.01, times(2), 'How uneven the disc\'s gas is', { default: 1, gate: ['starSystem=donor', 'donorDisc'] }), 'Neighbour Disc Lumps'),
     // Ends: 0, the gas still; 60, the frame rate: a radian in a 60 Hz frame, past which its eddies jump
-    donorFlow: curved(spoken(spec('Gas Pace', 0, 60, 0.05, radPerSecond(2), 'The disc\'s turn at its inner edge', { default: 2, gate: ['donor'] }), 'Neighbour Gas Pace'), 3),
+    donorFlow: curved(spoken(spec('Gas Pace', 0, 60, 0.05, radPerSecond(2), 'The disc\'s turn at its inner edge', { default: 2, gate: ['starSystem=donor'] }), 'Neighbour Gas Pace'), 3),
     // Ends: 0, none; 4, where the picture stops: the curtains burn white
-    donorFall: curved(spoken(spec('Polar Fall', 0, 4, 0.01, times(2), 'Gas dropping on the magnetic poles', { default: 1, gate: ['donor', 'starSystem=neutron'] }), 'Neighbour Polar Fall'), 2)
+    donorFall: curved(spoken(spec('Polar Fall', 0, 4, 0.01, times(2), 'Gas dropping on the magnetic poles', { default: 1, gate: ['starSystem=donor', 'starSystem=neutron'] }), 'Neighbour Polar Fall'), 2)
   }),
   ...within('flows', {
     ...FLOW_SPECS,

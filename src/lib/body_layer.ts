@@ -111,6 +111,8 @@ export interface BodyLayers {
   openNear: () => void
   /** Binds the layer under the trails, blending over what it holds */
   openBehind: () => void
+  /** Binds the layer of a star system's own bodies, blending over what it holds, for a body that goes among them (system_pass.ts); whether it is to be laid there */
+  openSystem: () => boolean
   /** The screen again, and the page's blending */
   close: () => void
   /** Points the composite program in use at the layer under the trails, or at the trails while it holds nothing */
@@ -126,7 +128,8 @@ const NEAR = 2
 const WIDE = 3
 const CLEAR = new Float32Array([0, 0, 0, 1])
 
-export function createBodyLayers (gl: WebGL2RenderingContext): BodyLayers {
+/** `openSystem`: BodyLayers', the system's own hand on its layer */
+export function createBodyLayers (gl: WebGL2RenderingContext, openSystem: () => boolean): BodyLayers {
   let texture: WebGLTexture | null = null
   let made = false
   // By the far part a pass draws into: that part and the near layer; the near layer alone, and the far half alone
@@ -251,6 +254,10 @@ export function createBodyLayers (gl: WebGL2RenderingContext): BodyLayers {
       gl.bindFramebuffer(gl.FRAMEBUFFER, behindBuffer)
       over(!layers.behind)
       layers.behind = true
+    },
+    openSystem: () => {
+      gl.enable(gl.BLEND)
+      return openSystem()
     },
     close () {
       gl.enable(gl.BLEND)

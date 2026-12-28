@@ -66,7 +66,7 @@ export default function centre ({ law }, m) {
 
   // The passes' own calls on a stand-in of the context, in their order, each body known by a uniform its pass alone sends
   law('A frame lays every body it shows, the farthest first: a neighbour star under a blast from one side and over it from the other, the nearer of a galaxy and a cluster over the other', t => {
-    const SENT = { blast: 'u_snPlace', neighbour: 'u_dnPair', sun: 'u_sunStar', galaxy: 'u_galaxyCurve', cluster: 'u_clusterCurve' }
+    const SENT = { blast: 'u_snPlace', neighbour: 'u_dnBody', sun: 'u_sunStar', galaxy: 'u_galaxyCurve', cluster: 'u_clusterCurve' }
     const laid = settings => {
       const calls = []
       const { scene, input } = sceneOf(m, { ...AT_REST, fieldEnabled: false, ...settings }, { calls })
@@ -74,10 +74,10 @@ export default function centre ({ law }, m) {
       const first = Object.entries(SENT).map(([name, sent]) => [name, calls.findIndex(([, [at]]) => at?.name === sent)])
       return first.filter(([, at]) => at >= 0).sort((a, b) => a[1] - b[1]).map(([name]) => name).join(', ')
     }
-    const pair = { supernova: 1, blast: 2.9, supernovaSize: 0.1, blackHoleSize: 3, donor: 1, donorApart: 14, blackHoleSpin: 0, spinTilt: 0 }
-    const orders = new Set([0, 90, 180, 270].map(donorTurn => laid({ ...pair, donorTurn, cameraPitch: 80 })))
+    const pair = { supernova: 1, blast: 2.9, supernovaSize: 0.1, blackHoleSize: 3, blackHoleSpin: 0, starSystem: neighbourAt(0) }
+    const orders = new Set([0, 90, 180, -90].map(phase => laid({ ...pair, starSystem: neighbourAt(phase), cameraPitch: 80 })))
     t.is('the neighbour round its orbit, each order there is', [...orders].sort().join(' | '), 'blast, neighbour | neighbour, blast')
-    t.is('the neighbour that is the nearer', laid({ ...pair, donorApart: 14, donorTurn: nearTurn(m, pair) }), 'blast, neighbour')
+    t.is('the neighbour that is the nearer', laid({ ...pair, starSystem: neighbourAt(nearPhase(m, pair)), cameraPitch: 80 }), 'blast, neighbour')
     const wide = { blackHoleSize: 0, galaxy: 1, galaxySize: 20, cluster: 1, clusterStars: 500 }
     t.is('a galaxy beyond a cluster', laid({ ...wide, galaxyAway: 80 }), 'galaxy, cluster')
     t.is('and before it', laid({ ...wide, galaxyAway: -80 }), 'cluster, galaxy')
@@ -160,12 +160,17 @@ export default function centre ({ law }, m) {
 }
 
 // The neighbour's place on its orbit nearest the camera, by its own axes as the scene lays them
-function nearTurn (m, pair) {
+function nearPhase (m, pair) {
   let best = 0
-  let most = -Infinity
-  for (let donorTurn = -180; donorTurn < 180; donorTurn += 30) {
-    const toward = frameOf(m, { ...AT_REST, fieldEnabled: false, ...pair, donorTurn, cameraPitch: 80 }, { frames: 1 }).donor.turn[2]
-    if (toward > most) [best, most] = [donorTurn, toward]
+  let least = Infinity
+  for (let phase = -180; phase < 180; phase += 30) {
+    const [{ turn }] = frameOf(m, { ...AT_REST, fieldEnabled: false, ...pair, starSystem: neighbourAt(phase), cameraPitch: 80 }, { frames: 1 }).system.donors.each
+    if (turn[2] < least) [best, least] = [phase, turn[2]]
   }
   return best
+}
+
+// A neighbour star that feeds the hole from 14 of its radii off
+function neighbourAt (phase) {
+  return JSON.stringify([{ name: 'Neighbour', face: 'donor', mass: 0.7, radius: 6, closest: 14, phase, heat: 4100 }])
 }

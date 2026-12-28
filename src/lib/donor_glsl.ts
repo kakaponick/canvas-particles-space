@@ -6,8 +6,10 @@
 //   there, by the heat the body fed throws on it past the disc's shadow, and by boiling cells and spots
 // - the gas, marched in steps as long as it is thick there: the disc, the stream and the splash where it lands, each
 //   opaque by its depth, and the gas the body's field lifts off the disc's inner edge and drops on its magnetic poles
-// The ray is light's own path in the body's gravity, so the disc's far side stands up behind the body. What lies past
-// the body fed is written apart from what lies before it, as a supernova's is, so the body stands between.
+// The ray is light's own path in the body's gravity, so the disc's far side stands up behind the body. Where the pair feeds the
+// centre, what lies past the body fed is written apart from what lies before it, as a supernova's is, so the body stands between
+// (body_layer.ts). A pair elsewhere is written whole over the bodies of the list, each ray up to the nearest of them in its way
+// (system_pass.ts), the body fed among them.
 
 import { STAR_LIGHT_GLSL } from './black_body'
 import { PATH_POINTS } from './donor'
@@ -27,7 +29,11 @@ export const DONOR_ROWS = {
   // The disc's heat at its outer edge, its lumps, its gas's clock (radians turned at the inner edge), the stream's light
   dnGas: ['kelvin', 'lumps', 'clock', 'stream'],
   // The body's north magnetic pole in the pair's frame, and the light of the gas that falls on it
-  dnFall: ['pole.x', 'pole.y', 'pole.z', 'light']
+  dnFall: ['pole.x', 'pole.y', 'pole.z', 'light'],
+  // The side of the centre a pair elsewhere is laid on, -1 behind and 1 before (0: it feeds the centre); the nearest the camera
+  // sees, in the distance between the two, which the bodies' depth is counted from (rayOrder); and what the camera's own climb out
+  // of the holes' wells makes of its light; and how far the neighbour reaches from its middle on the side turned from the body fed
+  dnLaid: ['side', 'near', 'climb', 'reach']
 } as const satisfies UniformRows
 
 // The most steps a ray takes: some 30 through empty space, 60 through the disc seen slanted, near all of them along its plane
@@ -35,6 +41,14 @@ const STEPS = 260
 // Kepler's turn winds the gas's eddies without end: two sets, each begun anew every WOUND radians of the inner edge's
 // turn and faded out before that, so what is seen is always fresh and trailing
 const WOUND = 11
+
+// The potential the neighbour is shaped by, by the row dnPair, which its ground reads too (donor_ground.ts)
+export const WELL_GLSL = `  // Roche's potential, which grows toward either body
+  float well (vec3 p) {
+    vec2 off = p.xy - vec2(u_dnPair_share, 0.0);
+    return (1.0 - u_dnPair_share) / length(p) + u_dnPair_share / length(p - vec3(1.0, 0.0, 0.0)) + 0.5 * dot(off, off);
+  }
+`
 
 export const donorFragment = `#version 300 es
   precision highp float;
@@ -50,6 +64,8 @@ ${declareRows(DONOR_ROWS)}
   uniform vec3 u_dnAhead;
   uniform float u_dnPath[${PATH_POINTS}];
   uniform sampler3D u_dnVolume;
+  uniform highp sampler2DArray u_systemDepth; // how far off the nearest body of the list is
+  uniform highp sampler2DArray u_systemSide;  // the share of a pixel that is a body's behind the centre, and that is any body's
   const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
   const float TAU = 6.283185307;
 
@@ -62,27 +78,32 @@ ${STAR_LIGHT_GLSL}
   }
   // The take of molecules and thick cool gas from the light, blue first: full at 0, none at 1
   vec3 warm (float hot) { return pow(vec3(1.15, 0.50, 0.17), vec3(1.0 - hot)); }
+  // How large the neighbour is, over one of 0.7 times the body fed, which its cells and its air were drawn at
+  float starSize () { return (1.0 - u_dnPair_first) / 0.46; }
   vec4 eddy (vec3 at, float level) { return textureLod(u_dnVolume, at, level); }
 
-  // Roche's potential and its slope, which grows toward either body
-  float well (vec3 p) {
-    vec2 off = p.xy - vec2(u_dnPair_share, 0.0);
-    return (1.0 - u_dnPair_share) / length(p) + u_dnPair_share / length(p - vec3(1.0, 0.0, 0.0)) + 0.5 * dot(off, off);
-  }
+${WELL_GLSL}  // and its slope
   vec3 slope (vec3 p) {
     vec3 q = p - vec3(1.0, 0.0, 0.0);
     float a = length(p), b = length(q);
     return -(1.0 - u_dnPair_share) * p / (a * a * a) - u_dnPair_share * q / (b * b * b) + vec3(p.x - u_dnPair_share, p.y, 0.0);
   }
 
+  // How far outside the neighbour's surface a place is, by the slope of the potential, whose length is "pull". On the other side of the
+  // first point it is not the neighbour's ("beside"); and far out the turning frame lifts the potential past the surface's again, right
+  // behind a light neighbour: it reaches no farther from its middle than its far end does there, and than the first point before it
+  float outside (vec3 p, float pull, float beside) {
+    return max(max((u_dnPair_level - well(p)) / max(pull, 0.05), beside), length(p - vec3(1.0, 0.0, 0.0)) - (p.x > 1.0 ? u_dnLaid_reach : 1.0 - u_dnPair_first));
+  }
+
   float thickAt (float r) { return u_dnDisc_thick * r * pow(max(r, 1e-3) / u_dnDisc_outer, 0.125); }
 
   vec3 starFace (vec3 p, vec3 up, float pull, vec3 way, float pixel) {
     float square = clamp(-dot(up, way), 0.0, 1.0);
-    vec3 q = (p - vec3(1.0, 0.0, 0.0));
+    vec3 q = (p - vec3(1.0, 0.0, 0.0)) / starSize();
     // Boiling: sheets of cells drifting through each other, broad cells of many small ones
     vec3 drift = vec3(0.0031, 0.0043, 0.0026) * u_dnGas_clock;
-    float level = clamp(log2(pixel * 9.0 * 128.0), 0.0, 5.0);
+    float level = clamp(log2(pixel / starSize() * 9.0 * 128.0), 0.0, 5.0);
     vec4 broad = eddy(q * 0.62 + 0.31, 0.0);
     vec4 wide = eddy(q * 1.55 + 0.035 * broad.xyz + drift, max(level - 2.5, 0.0));
     vec4 fine = eddy(q * 4.1 + 0.05 * wide.xyz - 1.7 * drift, max(level - 1.1, 0.0));
@@ -121,10 +142,12 @@ ${STAR_LIGHT_GLSL}
   vec3 starAir (vec3 p, vec3 up, float gap) {
     vec3 q = normalize(p - vec3(1.0, 0.0, 0.0));
     vec4 tall = eddy(q * 0.73 + vec3(0.0, 0.0, 0.002 * u_dnGas_clock) + 0.2, 0.0);
-    vec4 slim = eddy(q * 2.7 + 0.05 * tall.xyz + gap * 0.9 - 0.004 * u_dnGas_clock, 0.0);
+    vec4 slim = eddy(q * 2.7 + 0.05 * tall.xyz + gap / starSize() * 0.9 - 0.004 * u_dnGas_clock, 0.0);
+    gap /= starSize();
     float jet = 0.0045 * (0.4 + 1.6 * slim.b);
     vec3 red = vec3(1.0, 0.24, 0.10);
-    return red * (0.75 * exp(-gap / jet)) + hotLight(u_dnStar_kelvin) * 0.085 * exp(-gap / 0.014) * (0.5 + tall.r) * smoothstep(u_dnPair_first, u_dnPair_first + 0.06, p.x);
+    // None at the tip, where the gas runs off as the stream
+    return (red * (0.75 * exp(-gap / jet)) + hotLight(u_dnStar_kelvin) * 0.085 * exp(-gap / 0.014) * (0.5 + tall.r)) * smoothstep(u_dnPair_first + 0.03 * starSize(), u_dnPair_first + 0.12 * starSize(), p.x);
   }
 
   // The disc's gas at a place: how dense against its even middle, and how far from even its eddies are
@@ -171,11 +194,12 @@ ${STAR_LIGHT_GLSL}
   }
 
   void main () {
-    vec2 px = vec2(gl_FragCoord.x, u_dnView_height - gl_FragCoord.y);
+    // (the list's own layer keeps its rows from the top)
+    vec2 px = vec2(gl_FragCoord.x, u_dnLaid_side != 0.0 ? gl_FragCoord.y : u_dnView_height - gl_FragCoord.y);
     vec3 cam = vec3(px - u_dnView.xy, u_dnView_focal);
     vec3 way = normalize(cam.x * u_dnRight + cam.y * u_dnDown + cam.z * u_dnAhead);
     vec3 eye = u_dnEye;
-    far = near = vec4(0.0, 0.0, 0.0, 1.0);
+    far = near = vec4(0.0, 0.0, 0.0, u_dnLaid_side != 0.0 ? 0.0 : 1.0);
     // The way a still camera there sees is steeper by the body's well than the path's own slope
     float off_ = length(eye);
     vec3 straight = dot(way, eye) / (off_ * off_) * eye;
@@ -185,8 +209,20 @@ ${STAR_LIGHT_GLSL}
     float wide_ = u_dnPair_first + 0.02;
     float ahead_ = max(-dot(eye, go), 0.0), starward = max(dot(vec3(1.0, 0.0, 0.0) - eye, go), 0.0);
     if (length(eye + go * ahead_) > 1.15 * wide_ && length(eye + go * starward - vec3(1.0, 0.0, 0.0)) > 1.22 - u_dnPair_first) return;
+    far = near = vec4(0.0, 0.0, 0.0, 1.0);
     vec3 p = eye;
     float along = 0.0;
+    // How far a pair laid over the list's bodies is seen: to the nearest of them on the ray, but the neighbour's own ground, which
+    // this pass draws
+    float ends = 1e9;
+    if (u_dnLaid_side != 0.0) {
+      float order = 2.0 * texelFetch(u_systemDepth, ivec3(gl_FragCoord.xy, 0), 0).r - 1.0;
+      if (order < 0.0) {
+        ends = u_dnLaid_near / -order * length(cam) / cam.z;
+        vec3 met = eye + way * ends;
+        if (met.x > u_dnPair_first - 0.02 && outside(met, length(slope(met)), u_dnPair_first - met.x) < 0.03) ends = 1e9;
+      }
+    }
     vec4 fore = vec4(0.0, 0.0, 0.0, 1.0), back = fore;
     bool past = false, stars_ = u_dnStar_light > 0.0, gassy = u_dnDisc_light > 0.0 || u_dnGas_stream > 0.0;
     float hotAngle = pathAngle(u_dnDisc_outer * 0.95);
@@ -206,7 +242,7 @@ ${STAR_LIGHT_GLSL}
       float ball = length(p);
       float outward = dot(p, go);
       if (!past && outward > 0.0) past = true;
-      if (ball < 1.02 * u_dnBody_bend || (past && ball > 1.75)) break;
+      if (ball < 1.02 * u_dnBody_bend || (past && ball > 1.75) || along > ends) break;
       vec4 sum = past ? back : fore;
       if (sum.a < 0.003) { if (past) break; }
 
@@ -219,9 +255,7 @@ ${STAR_LIGHT_GLSL}
         if (beside < 0.05) {
           vec3 up = slope(p);
           float pull = length(up);
-          // Far out the turning frame lifts the potential past the surface's again: the neighbour reaches no farther from its
-          // middle than the first point is, which holds a camera that stands out there clear of it
-          gap = max(max((u_dnPair_level - well(p)) / max(pull, 0.05), beside), length(p - vec3(1.0, 0.0, 0.0)) - (1.0 - u_dnPair_first));
+          gap = outside(p, pull, beside);
           float pixel = along / u_dnView_focal;
           if (gap < 1e-4) {
             float from = -stepped, to_ = 0.0;
@@ -249,13 +283,13 @@ ${STAR_LIGHT_GLSL}
             vec3 q = p - go * dot(out_, go) * length(p - vec3(1.0, 0.0, 0.0));
             up = slope(q);
             pull = length(up);
-            float least = max((u_dnPair_level - well(q)) / max(pull, 0.05), 0.0);
+            float least = max(outside(q, pull, u_dnPair_first - q.x), 0.0);
             out_ = -up / max(pull, 1e-4);
             if (least < nearest && q.x > u_dnPair_first) {
               nearest = least;
               rimPast = past;
               rimCover = smoothstep(1.2 * pixel, 0.0, least) * min(u_dnStar_light, 1.0);
-              rim = starAir(q, out_, least) * u_dnStar_light * smoothstep(0.10, 0.05, least);
+              rim = starAir(q, out_, least) * u_dnStar_light * smoothstep(0.10, 0.05, least / starSize());
               if (rimCover > 0.0) rim += rimCover * max(u_dnStar_light, 1.0) * starFace(q, out_, pull, go, pixel);
               rim *= sum.a;
             }
@@ -331,15 +365,15 @@ ${STAR_LIGHT_GLSL}
         float bend = (pathAngle(r + 0.004) - pathAngle(r - 0.004)) / 0.008;
         float off = r * wrapped(angle - pathAngle(r)) / sqrt(1.0 + r * r * bend * bend);
         float run = (u_dnPair_first - r) / u_dnPair_first;
-        // The stream's nozzle is a sound's reach wide; it draws together as it falls and frays at the edge
-        float wide = mix(0.021, 0.013, smoothstep(0.0, 0.5, run)) * (1.0 + 0.8 * exp(-run / 0.03));
+        // It leaves the drop's point, widens to a sound's reach, draws together as it falls and frays at the edge
+        float wide = mix(mix(0.008, 0.021, smoothstep(0.0, 0.12, run)), 0.013, smoothstep(0.12, 0.5, run));
         vec2 across = vec2(off, p.z) / wide;
         if (dot(across, across) < 14.0) {
           float gone = u_dnGas_clock * 0.060;
           vec4 broad = eddy(vec3(run * 0.75 - gone, 0.050 * across + 0.3), 0.0);
           vec4 thread = eddy(vec3(run * 1.7 - 2.0 * gone, 0.13 * across + 0.05 * broad.xy), 0.0);
           across += 1.5 * (broad.rg - 0.5) * smoothstep(0.02, 0.25, run);
-          float held = exp(-0.5 * dot(across, across)) * exp(4.2 * (thread.r - 0.5) + 3.2 * (0.33 - thread.b) + 2.0 * (broad.b - 0.33));
+          float held = exp(-0.5 * dot(across, across)) * exp(4.2 * (thread.r - 0.5) + 3.2 * (0.33 - thread.b) + 2.0 * (broad.b - 0.33)) * smoothstep(14.0, 5.0, dot(across, across));
           // The disc's edge stops most of the stream; a little skims on above and below
           float skims = mix(0.10, 1.0, smoothstep(0.86 * u_dnDisc_outer, 1.06 * u_dnDisc_outer, r)) * smoothstep(0.45 * u_dnDisc_outer, 0.75 * u_dnDisc_outer, r);
           float part = 0.95 * held * skims / wide;
@@ -393,5 +427,13 @@ ${STAR_LIGHT_GLSL}
     }
     far = back;
     near = fore;
+    if (u_dnLaid_side != 0.0) {
+      // Light and the share it covers, over what the bodies' layer holds, by the sign the layer tells the centre's sides by
+      float cover = 1.0 - fore.a * back.a;
+      vec3 light = (fore.rgb + fore.a * back.rgb) * u_dnLaid_climb;
+      vec2 side = texelFetch(u_systemSide, ivec3(gl_FragCoord.xy, 0), 0).rg;
+      bool behind = side.g > 0.0 ? side.r > 0.5 * side.g : u_dnLaid_side < 0.0;
+      far = vec4(behind ? -(light + 0.00001 * cover) : light, cover);
+    }
   }
 `

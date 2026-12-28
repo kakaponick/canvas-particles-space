@@ -1481,7 +1481,7 @@ export function createParticleRenderer (
   // The bodies drawn by passes of their own (bodies.ts), a row each, their layers and the camera they are drawn by. Of a frame:
   // whether one it asks for still waits for its programs or its picture, those that can be drawn, farthest first, and how far
   // the nearest place of each is
-  const layers = createBodyLayers(gl)
+  const layers = createBodyLayers(gl, () => system.openGas())
   const bodyCamera = createBodyCamera()
   const bodies = BODY_ROWS.map(({ create }) => create(gl, parallelCompile))
   let bodiesDue = false
@@ -1843,7 +1843,12 @@ export function createParticleRenderer (
     orbitFramed: startOrbitFramed,
     system: () => system.start(),
     neutron: () => system.startNeutron(),
-    pulsar: () => system.startBeams()
+    pulsar: () => system.startBeams(),
+    // The neighbour stars' pass, and their ground among the bodies of the list
+    donor: () => {
+      bodyStarts.donor()
+      system.startGround()
+    }
   }
   // How many programs a frame drawn whole may take that the driver still compiles, every one of them started
   // first: those a film's frames take (expect), and with no film every one an effect builds on first use, the small

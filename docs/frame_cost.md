@@ -315,18 +315,19 @@ node scripts/bench.mjs passes dist --rate 60 --seconds 2 --readback 8 --readback
 
 ## A neighbour star
 
-`donor_pass.ts` (`docs/scene/neighbour_star.md`), a pod's RTX 3070 by Vulkan, read back, no field, the pair filling the
-frame. The composite that reads its layers takes some 370 µs.
+`donor_pass.ts` (`docs/scene/neighbour_star.md`), a pod's RTX A4500 by Vulkan, read back, no field, the pair filling the
+frame. The composite that reads its layers takes some 340 to 790 µs. A row that feeds costs its march; its ground, 15 000 triangles among the
+bodies, is not timed.
 
 ```
-node scripts/bench.mjs passes --rate 60 --seconds 3 --readback 8 --readback-passes "neighbour star,composite" --set '{"fieldEnabled":false,"ringEnabled":false,"starSystem":[{"name":"Star","face":"neutron","stead":"main","radius":1.35}],"donor":1,"donorDiscInner":3.6,"spinTilt":62,"donorApart":23}'
+node scripts/bench.mjs passes --rate 60 --seconds 3 --readback 8 --readback-passes "neighbour star,composite" --set '{"fieldEnabled":false,"ringEnabled":false,"systemSpeed":0,"donorDiscInner":3.6,"cameraYaw":0,"cameraPitch":0,"blackHoleSize":3.5,"cameraZoom":2.3,"starSystem":"[{\"name\":\"Star\",\"face\":\"neutron\",\"stead\":\"main\",\"radius\":1.32},{\"name\":\"Neighbour\",\"face\":\"donor\",\"mass\":0.7,\"radius\":14,\"closest\":23,\"tilt\":62,\"phase\":-50,\"heat\":4100}]"}'
 ```
 
 | **Now**, µs a frame | The march |
 |---|---|
-| The command's: the default hole, the disc and the star across the frame | 6 288 |
-| `blackHoleSize` 4, `donorApart` 33, `cameraZoom` 2.2: the disc alone, from near | 7 278 |
-| `donorApart` 33, `spinTilt` 85: along the disc | 6 734 |
+| The command's: the disc and the star across the frame | 7 029 |
+| `blackHoleSize` 2.3, `closest` 33, `cameraZoom` 4: the disc from near | 8 101 |
+| `tilt` 85: along the disc | 11 919 |
 
 **What sets it.**
 - **The pixels the pair covers**: a ray that goes by both the gas's ball and the neighbour's returns at once.

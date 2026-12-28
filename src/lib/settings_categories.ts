@@ -6,6 +6,7 @@ import { isGraded } from './grade'
 import type { ParticleState } from '../store/particle_store'
 import { FLOW_KEYS } from './flows'
 import type { SettingsCategoryId, SimulationSliderKey, SimulationSwitchKey, SimulationSystemKey } from './simulation_specs'
+import { lobeShare } from './donor'
 import { bodyMass } from './hole_stead'
 import { SYSTEM_MOST, bodyInStead, hasFace, readStarSystem, starSystemText, writeStarSystem, type SystemBody, type SystemFace } from './star_system'
 
@@ -55,23 +56,48 @@ export interface CategoryFace {
 }
 
 // The first body of a face, by what the category's name says it is: a neutron star with its rim at 1.4 of its hole's shadow
-const FACED: Partial<Record<SystemFace, Partial<SystemBody>>> = { neutron: { name: 'Neutron Star', radius: 1.14, mass: 0.5 } }
+const FACED: Partial<Record<Exclude<SystemFace, 'donor'>, Partial<SystemBody>>> = { neutron: { name: 'Neutron Star', radius: 1.14, mass: 0.5 } }
 
 /**
  * The list with a body of the face `face` put in: in the black hole's place where one is and nothing of the list or a planet stands
- * there, at the center where there is none and the list is empty, else round the center past the others; the same where it is full
+ * there, at the center where there is none and the list is empty, else round the center past the others; the same where it is full.
+ * A neighbour star goes round the center, large enough to feed what stands there
  */
 export function withFace (state: ParticleState, face: SystemFace) {
   const bodies = readStarSystem(state.starSystem)
+  if (face === 'donor') return withNeighbour(state, bodies)
   const own = FACED[face]
   if (!own || bodies.length >= SYSTEM_MOST) return state.starSystem
   const stands = state.blackHoleSize > 0 && !(state.planet > 0) && !bodyInStead(state.starSystem, 'main')
-  let { name } = own as { name: string }
-  for (let count = 2; bodies.some(body => body.name === name); count++) name = `${own.name} ${count}`
-  const farthest = Math.max(0, ...bodies.filter(body => body.stead === 'orbit').map(({ closest, eccentricity }) => eccentricity < 1 ? closest * (1 + eccentricity) / (1 - eccentricity) : closest))
-  const orbit = Math.min(Math.max(1.6 * farthest, state.companionSize > 0 ? 3 * state.companionDistance : 0, 7), 1000)
+  const name = freeName(bodies, own.name!)
+  const orbit = orbitPast(state, bodies, 7)
   const alone = bodies.length === 0 && !(state.blackHoleSize > 0)
   return starSystemText([...readStarSystem(state.starSystem), { ...own, name, face, ...(stands ? { stead: 'main' } : alone ? { mass: 1 } : { radius: 0.6, closest: +orbit.toFixed(1), tilt: 60 }) }])
+}
+
+function freeName (bodies: readonly SystemBody[], name: string) {
+  let free = name
+  for (let count = 2; bodies.some(body => body.name === free); count++) free = `${name} ${count}`
+  return free
+}
+
+// The nearest orbit round the center past the others of the list and past two holes' own, from `least` on
+function orbitPast (state: ParticleState, bodies: readonly SystemBody[], least: number) {
+  const farthest = Math.max(0, ...bodies.filter(body => body.stead === 'orbit').map(({ closest, eccentricity }) => eccentricity < 1 ? closest * (1 + eccentricity) / (1 - eccentricity) : closest))
+  return Math.min(Math.max(1.6 * farthest, state.companionSize > 0 ? 3 * state.companionDistance : 0, least), 1000)
+}
+
+// The list with a neighbour star in it that feeds what stands at the center, at 0.7 of its mass and with a fifth more Radius than its lobe:
+// as far off as a whole turn stays before the camera. With no hole it feeds the list's first body, or a hot star that comes with it
+function withNeighbour (state: ParticleState, bodies: readonly SystemBody[]) {
+  const holed = state.blackHoleSize > 0
+  if (bodies.length + (holed || bodies.length > 0 ? 1 : 2) > SYSTEM_MOST) return state.starSystem
+  const fed = holed || bodies.length > 0 ? bodies : readStarSystem(starSystemText([{ name: 'White Dwarf', mass: 1, radius: 0.5, heat: 20000 }]))
+  const heavy = holed ? 1 + state.companionSize : fed[0].mass || 1
+  const size = holed ? state.blackHoleSize : 100 * state.gridLatticeUnit
+  const closest = +orbitPast(state, holed ? fed : fed.slice(1), Math.min(Math.max(40 / size, 5), 23)).toFixed(1)
+  const neighbour = { name: freeName(fed, 'Neighbour'), face: 'donor', mass: +(0.7 * heavy).toFixed(3), closest, radius: +(1.2 * lobeShare(0.7) * closest).toFixed(1), tilt: 60, phase: -50, heat: 4100 }
+  return starSystemText([...fed, neighbour])
 }
 
 /** The list without the bodies of a face; what went round one goes round the center */
@@ -135,7 +161,7 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
     { id: 'lensing', title: 'Gravitational Lensing', icon: Aperture, help: 'How the hole bends the light behind it', on: state => state.lensingEnabled, turn: 'lensingEnabled' },
     { id: 'orbiting-stars', title: 'Orbiting Stars', icon: Orbit, help: 'Stars on orbits round the hole', on: state => state.orbitCount > 0, turn: { key: 'orbitCount', on: 8 } },
     { id: 'star-system', title: 'Star System', icon: SunMoon, help: 'Stars, planets and moons on their orbits', on: state => state.starSystem !== '', turn: { list: 'starSystem', on: starterOf } },
-    { id: 'neighbour-star', title: 'Neighbour Star', icon: Droplet, help: 'A close star whose gas falls on the body', on: state => state.donor > 0, turn: { key: 'donor', on: 1 } },
+    { id: 'neighbour-star', title: 'Neighbour Star', icon: Droplet, help: 'A close star whose gas falls on another', on: state => hasFace(state.starSystem, 'donor'), turn: { face: 'donor' } },
     { id: 'flows', title: 'Flows', icon: Wind, help: 'Bands of matter sent round the hole', on: state => FLOW_KEYS.some(keys => state[keys.brightness] > 0), turn: { key: FLOW_KEYS[0].brightness, on: 1, also: FLOW_KEYS.slice(1).map(keys => keys.brightness) } }
   ],
   [

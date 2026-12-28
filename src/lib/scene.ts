@@ -68,7 +68,8 @@ import { DEGREE, LAST_ORBIT, LIGHT_KM_S, SHADOW_RADII, createWorld, stepFrameClo
 import { layDustEcho } from './blast_echo'
 import { createBlastDust, layBlastDust } from './blast_dust'
 import { createSupernovaLaid, laySupernova } from './supernova'
-import { createDonorLaid, layDonor } from './donor'
+import { layDonors } from './donor'
+import { readStarSystem } from './star_system'
 import { createSunFrame, laySun } from './sun'
 import { carryCamera, createEarthFrame, layEarth, standEarth } from './earth'
 import type { EarthPainter } from './earth_painter'
@@ -876,7 +877,6 @@ function createSceneParts (seed: number, input: SceneInput) {
     sun: createSunFrame(),
     earth: createEarthFrame(),
     dust: createBlastDust(),
-    donor: createDonorLaid(),
     shape: createShapeStep()
   }
   const frame = frameRest as FrameInput
@@ -2331,10 +2331,10 @@ function layFaces (
   const { own, hole, starTurn, blast, settings, world, pose } = p
   const { magnetosphere } = p.handed
   const { shortSide, explosionReach, dt, from, state, reducedMotion } = clocks
-  const { horizon, planetAt } = flown
+  const { planetAt } = flown
   const { spin, axisRight, axisUp, axisToward } = camera
   const { composite, centreX, centreY, centreScale } = sights
-  // How a neutron star in the hole's stead is turned (star_surface.ts), which the gas a neighbour feeds it falls by
+  // How a neutron star in the hole's stead is turned (star_surface.ts), which its field's lines are drawn by
   turnNeutron(own, state, dt)
   starFrame(axisRight, axisUp, axisToward, pose[0], -pose[3], -pose[6], own.neutronTurned + state.neutronPhase * DEGREE, state.neutronTilt * DEGREE, starTurn)
   // The planet in the hole's stead, by its own module (planet_turn.ts)
@@ -2353,8 +2353,6 @@ function layFaces (
   }
   // The exploding star itself, which stands in the glow's and the ember's stead (supernova.ts)
   laySupernova(p.frame.supernova, state, composite, blast, frontScale, shortSide)
-  // The neighbour that feeds the body here, and its gas (donor.ts)
-  layDonor(p.frame.donor, own, state, axisRight, axisUp, axisToward, pose, starTurn, horizon, centreScale, dt)
   // A star seen near (sun.ts)
   laySun(p.frame.sun, state, composite.turn, frontScale, shortSide, dt)
   // The Earth as its painter sees it, and as it hides and shades the field's matter (earth.ts)
@@ -2372,6 +2370,8 @@ function layFaces (
   sky.spin = spin
   sky.companionSpin = camera.companionSpin
   layStarSystem(p.frame.system, p.system, p.systemHoles, state, settings, hole, flown, pose, composite.discShare > 0 ? composite.discTurn : null, sights, sky, composite.cameraMotion)
+  // and those of them that feed what they go round, with their gas (donor.ts)
+  layDonors(p.frame.system.donors, own, state, p.frame.system, p.system, p.systemHoles, readStarSystem(state.starSystem), dt)
   const record = p.made.faces
   record.frontScale = frontScale
   return record as Made<Faces, 'faces'>

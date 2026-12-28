@@ -1,15 +1,20 @@
-// Draws a close pair's neighbour and its gas (donor.ts, donor_glsl.ts) into the bodies' layers (body_layer.ts), past the body
-// fed and before it. The rays are bent here (donor_glsl.ts), so the composite reads both straight
+// Draws each close pair's neighbour and its gas (donor.ts, donor_glsl.ts). One that feeds what stands at the centre goes into the
+// bodies' layers (body_layer.ts), past the body fed and before it; one that feeds a body of the list goes over the list's own layer
+// (system_pass.ts), up to the nearest body on each ray. The rays are bent here (donor_glsl.ts), so the composite reads both straight
 
-import { LAID, LEFT, NEVER, type BodyLayers, type BodyPass } from './body_layer'
+import { LAID, LEFT, NEVER, type BodyCamera, type BodyPass } from './body_layer'
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
 import { getUniform, put2, put4, rowUniforms, setUniform3f } from './gl_uniforms'
 import { DONOR_ROWS, donorFragment } from './donor_glsl'
 import type { DonorLaid } from './donor'
+import { SYSTEM_MOST } from './star_system'
+import { motionBluer } from './camera_motion'
+import { shiftLight } from './shift_light'
+import { SYSTEM_NEAR, type SystemFrame } from './system_light'
+import type { StepSettings } from './particle_simulation'
 import { SUPERNOVA_VERTEX, SUPERNOVA_VOLUME, supernovaVolumeFragment } from './supernova_glsl'
-import { layBodyView, type SupernovaView } from './supernova'
 import { QUAD_VERTEX_COUNT } from './stroke_shaders'
-import { TEXTURE_UNITS, VOLUME_UNITS } from './texture_units'
+import { ARRAY_UNITS, TEXTURE_UNITS, VOLUME_UNITS } from './texture_units'
 
 export interface DonorPrograms {
   volume: ProgramBuild | null
@@ -67,39 +72,40 @@ function createDonorPass (gl: WebGL2RenderingContext, builds = startDonorProgram
   const path = gl.getUniformLocation(marchProgram, 'u_dnPath')
   gl.useProgram(marchProgram)
   gl.uniform1i(gl.getUniformLocation(marchProgram, 'u_dnVolume'), VOLUME_UNITS.donor)
+  gl.uniform1i(gl.getUniformLocation(marchProgram, 'u_systemDepth'), ARRAY_UNITS.systemDepth)
+  gl.uniform1i(gl.getUniformLocation(marchProgram, 'u_systemSide'), ARRAY_UNITS.systemSide)
   // The share of both masses the stream's path was sent for
   let pathOf = NaN
 
-  // Lays the frame's pair over what the layers hold
-  function draw (laid: DonorLaid, view: SupernovaView, layers: BodyLayers) {
-    const { frame, look, turn, magnet, apart } = laid
-    layers.open(0)
+  // Lays a pair over what the bound layers hold. `shared`: the light's time to the pivot, which the bodies' depth is counted by, and
+  // `climb` what the camera's climb out of the holes' wells makes of light
+  function draw (laid: DonorLaid, view: BodyCamera, shared: number, climb: number) {
+    const { frame, look, light, turn, magnet, fed, apart } = laid
     gl.useProgram(marchProgram)
-    // The camera from the body fed, by the pair's axes, which `turn` gives right, up and toward the camera; the view's own
-    // are right, down and ahead
-    const x = -view.x / apart
-    const y = view.y / apart
-    const z = view.z / apart
+    // The camera from the body fed, by the pair's axes
+    const x = -fed[0]
+    const y = -fed[1]
+    const z = -fed[2]
     put4(gl, u.dnView, 'axis.x', view.axisX, 'axis.y', view.axisY, 'focal', view.focal, 'height', view.height)
     setUniform3f(gl, u.eye, x * turn[0] + y * turn[1] + z * turn[2], x * turn[3] + y * turn[4] + z * turn[5], x * turn[6] + y * turn[7] + z * turn[8])
+    put4(gl, u.dnLaid, 'side', laid.side, 'near', SYSTEM_NEAR * shared / apart, 'climb', climb, 'reach', frame.reach)
     put2(gl, u.dnBody, 'well', laid.well, 'bend', laid.bend)
     put4(gl, u.dnPair, 'share', frame.share, 'first', frame.first, 'level', frame.level, 'pole', frame.pole)
-    put4(gl, u.dnStar, 'light', look.donor, 'kelvin', look.donorHeat, 'heated', look.donorHeated, 'spots', look.donorSpots)
-    put4(gl, u.dnDisc, 'inner', laid.inner, 'outer', laid.outer, 'thick', look.donorDiscThick, 'light', look.donorDisc * look.donor)
-    put4(gl, u.dnGas, 'kelvin', look.donorDiscHeat, 'lumps', look.donorDiscLumps, 'clock', laid.clock, 'stream', look.donorStream * look.donor)
+    put4(gl, u.dnStar, 'light', light, 'kelvin', laid.kelvin, 'heated', look.donorHeated, 'spots', look.donorSpots)
+    put4(gl, u.dnDisc, 'inner', laid.inner, 'outer', laid.outer, 'thick', look.donorDiscThick, 'light', look.donorDisc * light * laid.held)
+    put4(gl, u.dnGas, 'kelvin', look.donorDiscHeat, 'lumps', look.donorDiscLumps, 'clock', laid.clock, 'stream', look.donorStream * light * laid.spills)
     put4(gl, u.dnFall,
       'pole.x', magnet[0] * turn[0] + magnet[1] * turn[1] + magnet[2] * turn[2],
       'pole.y', magnet[0] * turn[3] + magnet[1] * turn[4] + magnet[2] * turn[5],
-      'pole.z', magnet[0] * turn[6] + magnet[1] * turn[7] + magnet[2] * turn[8], 'light', laid.fall * look.donor)
+      'pole.z', magnet[0] * turn[6] + magnet[1] * turn[7] + magnet[2] * turn[8], 'light', laid.fall * light * laid.held)
     setUniform3f(gl, u.right, turn[0], turn[3], turn[6])
-    setUniform3f(gl, u.down, -turn[1], -turn[4], -turn[7])
-    setUniform3f(gl, u.ahead, -turn[2], -turn[5], -turn[8])
+    setUniform3f(gl, u.down, turn[1], turn[4], turn[7])
+    setUniform3f(gl, u.ahead, turn[2], turn[5], turn[8])
     if (pathOf !== frame.share) {
       pathOf = frame.share
       gl.uniform1fv(path, frame.path)
     }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
-    layers.close()
   }
 
   function dispose () {
@@ -110,12 +116,14 @@ function createDonorPass (gl: WebGL2RenderingContext, builds = startDonorProgram
   return { draw, dispose }
 }
 
-/** The neighbour and its gas as the renderer holds them (bodies.ts), made by the first frame that shows them */
-export function createDonorBody (gl: WebGL2RenderingContext, parallel: KHR_parallel_shader_compile | null): BodyPass<{ donor: DonorLaid }> {
+/** The neighbours and their gas as the renderer holds them (bodies.ts), made by the first frame that shows one */
+export function createDonorBody (gl: WebGL2RenderingContext, parallel: KHR_parallel_shader_compile | null): BodyPass<{ system: SystemFrame, step: StepSettings }> {
   let builds: DonorPrograms | null = null
   let pass: ReturnType<typeof createDonorPass> = null
   let failed = false
-  const view: SupernovaView = { width: 1, height: 1, axisX: 0, axisY: 0, focal: 1, x: 0, y: 0, z: 1, unit: 1, turn: [] }
+  // The frame's pairs, the farthest first by the neighbours' own faces
+  const order = new Uint8Array(SYSTEM_MOST)
+  const nearest = new Float64Array(SYSTEM_MOST)
   const start = () => { if (!builds && !pass && !failed) builds = startDonorPrograms(gl) }
   const waiting = () => {
     let left = 0
@@ -136,18 +144,50 @@ export function createDonorBody (gl: WebGL2RenderingContext, parallel: KHR_paral
       failed = !pass
       return failed ? NEVER : 0
     },
-    // The neighbour's own face: where it stands nearer than the centre it goes before what is there, else under it
-    nearest ({ donor }, camera) {
-      layBodyView(view, camera, donor.scale)
-      const { turn, apart, frame } = donor
-      const right = view.x + apart * turn[0]
-      const down = view.y - apart * turn[1]
-      const ahead = view.z - apart * turn[2]
-      return Math.hypot(right, down, ahead) - apart * (1 - frame.first)
+    // The neighbour's own face: where it stands nearer than the centre it goes before what is there, else under it. Of several the
+    // nearest that feeds the centre
+    nearest ({ system }) {
+      const { donors, unit } = system
+      let least = Infinity
+      for (let k = 0; k < donors.count; k++) {
+        const { turn, fed, apart, frame, side } = donors.each[k]
+        const away = (Math.hypot(fed[0] + turn[0], fed[1] + turn[1], fed[2] + turn[2]) - 1 + frame.first) * apart * unit
+        let slot = k
+        for (; slot > 0 && nearest[slot - 1] < away; slot--) {
+          nearest[slot] = nearest[slot - 1]
+          order[slot] = order[slot - 1]
+        }
+        nearest[slot] = away
+        order[slot] = k
+        if (side === 0) least = Math.min(least, away)
+      }
+      return least === Infinity ? nearest[donors.count - 1] : least
     },
-    draw ({ donor }, _, layers) {
+    draw ({ system, step }, camera, layers) {
       if (!pass) return LEFT
-      pass.draw(donor, view, layers)
+      const { donors } = system
+      let over = false
+      for (let k = 0; k < donors.count; k++) {
+        const laid = donors.each[order[k]]
+        if (laid.side !== 0) {
+          over = true
+          continue
+        }
+        layers.open(0)
+        pass.draw(laid, camera, system.shared, 1)
+      }
+      if (over && layers.openSystem()) {
+        for (let k = 0; k < donors.count; k++) {
+          const laid = donors.each[order[k]]
+          if (laid.side === 0) continue
+          // The list's layer is not brightened by the camera's motion (camera_motion.ts), so the pair takes it here, whole
+          const [x, y, z] = laid.fed
+          const far = Math.sqrt(x * x + y * y + z * z)
+          const bluer = system.motion[3] > 0 ? motionBluer(system.motion, x / far, y / far, z / far) : 0
+          pass.draw(laid, camera, system.shared, shiftLight(step.cameraClimb + bluer, step.particleBeam))
+        }
+      }
+      layers.close()
       return LAID
     },
     dispose () {

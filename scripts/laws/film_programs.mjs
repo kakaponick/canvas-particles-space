@@ -49,6 +49,9 @@ export default function filmPrograms ({ law }, m) {
   // A neutron star in the hole's stead
   const DEAD_BODY = { name: 'Dead', face: 'neutron', stead: 'main', radius: 1.35 }
   const DEAD = { starSystem: [DEAD_BODY] }
+  // A neighbour star that feeds the hole, and one that feeds the dead one in its place
+  const FEEDS = { name: 'Neighbour', face: 'donor', mass: 0.7, radius: 9, closest: 20, heat: 4100 }
+  const FED = { starSystem: [DEAD_BODY, FEEDS] }
   // The Blast Clock from before the blast past the age at which the reverse shock is through the ejecta: every part of a
   // supernova comes on, the haze goes out again
   const AGES = { blast: [[0, 0], [2, 16]] }
@@ -60,7 +63,9 @@ export default function filmPrograms ({ law }, m) {
     ['a neutron star half way', filmOf({}, { starSystem: [[0, []], [1, []], [1.2, [DEAD_BODY]]] })],
     ['its beams half way', filmOf(DEAD, half('neutronBeam', 1))],
     ['a neutron star beside a hole', filmOf({ starSystem: [{ name: 'Far', face: 'neutron', closest: 13, mass: 0.3, radius: 0.5 }] })],
-    ['a neighbour star half way', filmOf({}, half('donor', 1))],
+    ['a neighbour star half way', filmOf({}, { starSystem: [[0, []], [1, [FEEDS]]] })],
+    ['a neighbour star that feeds a body of its list', filmOf({ blackHoleSize: 0, starSystem: [...STAR, FEEDS] })],
+    ['a neighbour star that feeds a body far from the hole', filmOf({ starSystem: [{ ...STAR[0], closest: 90 }, { ...FEEDS, closest: 5, round: 'Star' }] })],
     ['a star seen near half way', filmOf({}, half('sun', 1))],
     ['the Earth half way', filmOf({}, half('earth', 1))],
     ['a galaxy half way', filmOf({}, half('galaxy', 1))],
@@ -86,11 +91,11 @@ export default function filmPrograms ({ law }, m) {
       starTelescope: 1, blackHoleSize: 6, starSystem: [DEAD_BODY, { name: 'Heavy', mass: 100, radius: 0.5, closest: 30, tilt: 90, phase: 0, heat: 5800 }]
     })],
     // Space that shrinks past its horizon shows no hole, and what stands at the centre all the same
-    ['a neutron star fed by a neighbour in a space that shrinks', filmOf({ ...DEAD, donor: 1, expansion: -2 })],
+    ['a neutron star fed by a neighbour in a space that shrinks', filmOf({ ...FED, expansion: -2 })],
     ['a neutron star behind a star seen near in a space that shrinks faster', filmOf({ ...DEAD, sun: 1, expansion: -8 })],
     ['a neutron star in a supernova in a space that shrinks', filmOf({ ...DEAD, supernova: 1, blast: 2, expansion: -2 })],
-    ['a neutron star fed by a neighbour in a space that shrinks, under a telescope\'s sky', filmOf({ starTelescope: 1, ...DEAD, donor: 1, expansion: -2 })],
-    ['a neutron star fed by a neighbour as space begins to shrink half way', filmOf({ ...DEAD, donor: 1 }, half('expansion', -8))],
+    ['a neutron star fed by a neighbour in a space that shrinks, under a telescope\'s sky', filmOf({ starTelescope: 1, ...FED, expansion: -2 })],
+    ['a neutron star fed by a neighbour as space begins to shrink half way', filmOf({ ...FED }, half('expansion', -8))],
     // A second hole, or a heavy body, carries the first off the centre: either may stand before the camera without the other
     ['a neutron star a second hole carries past the camera, a star seen near between the two', filmOf(APART)],
     ['the same under a telescope\'s sky', filmOf({ ...APART, starTelescope: 1 })],
@@ -141,19 +146,20 @@ export default function filmPrograms ({ law }, m) {
 
   law('A film waits for what its tracks and the viewer\'s settings open and no more: an effect on by a track names its programs alone, one the viewer turns on over the film joins them, and one the viewer turns off leaves them', t => {
     const plain = filmPrograms(planFilm(filmOf()))
-    const plan = planFilm(filmOf({}, half('donor', 1)))
+    const fed = { starSystem: [[0, []], [1, [FEEDS]]] }
+    const plan = planFilm(filmOf({}, fed))
     const added = programs => text(partsOf(programs).filter(name => !plain.parts.includes(name)))
-    t.is('a neighbour star by a track', added(filmPrograms(plan)), 'donor')
+    t.is('a neighbour star by a track', added(filmPrograms(plan)), 'donor, system')
     t.is('the composite\'s variants with it', text([...filmPrograms(plan).variants]), '32')
-    t.is('and a galaxy by the viewer', added(filmPrograms(plan, { galaxy: 1 })), 'galaxy, donor')
-    t.is('the neighbour turned off by the viewer', added(filmPrograms(plan, { donor: 0 })), 'none')
+    t.is('and a galaxy by the viewer', added(filmPrograms(plan, { galaxy: 1 })), 'galaxy, donor, system')
+    t.is('the neighbour turned off by the viewer', added(filmPrograms(plan, { starSystem: '' })), 'none')
     const system = planFilm(filmOf({}, { starSystem: [[0, []], [1, STAR]] }))
     t.is('a star system by a track', added(filmPrograms(system)), 'system')
     t.is('the composite\'s variants with it', text([...filmPrograms(system).variants]), 'none')
     t.is('the step\'s variants with it, before it comes and with its bodies', text(filmPrograms(system).steps.map(gates => gates & m.step_gates.STEP_SYSTEM)), '0, 32')
     t.is('the system taken away by the viewer', added(filmPrograms(system, { starSystem: '' })), 'none')
     // The planner's own settings are left as they were: the film mode's timeline reads them
-    t.is('the plan\'s neighbour star after it was read', plan.settings.donor, planFilm(filmOf({}, half('donor', 1))).settings.donor)
+    t.is('the plan\'s neighbour star after it was read', plan.settings.starSystem, planFilm(filmOf({}, fed)).settings.starSystem)
   })
 
   // At the defaults (10 suns, 1e51 erg, 20 atoms a cm^3) the shocks' own time is 1061 years, and the clock's days are
@@ -202,7 +208,7 @@ export default function filmPrograms ({ law }, m) {
     ['a supernova whose clock runs from the star to an old shock', filmOf({ supernova: 1, star: 1, dustVolume: 1 }, AGES)],
     ['dust in space alone', filmOf({ dustVolume: 1 })],
     ['a star system',filmOf({ starSystem: STAR })],
-    ['a film of much', filmOf({ starSystem: STAR, galaxy: 1, cluster: 1, donor: 1, sun: 1, earth: 1, flowA: 1, flowTrace: 1, companionSize: 0.5, blast: 2, orbitCount: 3, blackHoleSpin: 0.9, gridFrontPhotons: 1, gridBeams: 1, lightPath: 1, nebula: 1 })]
+    ['a film of much', filmOf({ starSystem: [...STAR, FEEDS], galaxy: 1, cluster: 1, sun: 1, earth: 1, flowA: 1, flowTrace: 1, companionSize: 0.5, blast: 2, orbitCount: 3, blackHoleSpin: 0.9, gridFrontPhotons: 1, gridBeams: 1, lightPath: 1, nebula: 1 })]
   ], (t, [what, source]) => {
     const { programs, started, told } = played(source)
     t.is(`${what}: programs its list is counted as`, filmProgramsTotal(programs, programs.steps[0]), started)
@@ -327,8 +333,10 @@ export default function filmPrograms ({ law }, m) {
     const plan = planFilm(filmOf())
     const built = filmPrograms(plan)
     const lay = (values, laid = {}) => JSON.stringify(layableNow(plan, values, laid, built))
-    t.is('a brightness beside a neighbour star turned on', lay({ starsBrightness: 2, donor: 1 }), JSON.stringify({ starsBrightness: 2 }))
-    t.is('a neighbour star made brighter while it stands', JSON.stringify(layableNow(plan, { donor: 0.7 }, { donor: 0.4 }, filmPrograms(plan, { donor: 1 }))), JSON.stringify({ donor: 0.7 }))
+    const fed = m.star_system.starSystemText([FEEDS])
+    t.is('a brightness beside a neighbour star turned on', lay({ starsBrightness: 2, starSystem: fed }), JSON.stringify({ starsBrightness: 2 }))
+    const brighter = m.star_system.starSystemText([{ ...FEEDS, light: 2 }])
+    t.is('a neighbour star made brighter while it stands', JSON.stringify(layableNow(plan, { starSystem: brighter }, { starSystem: fed }, filmPrograms(plan, { starSystem: fed }))), JSON.stringify({ starSystem: brighter }))
     const system = m.star_system.starSystemText(STAR)
     t.is('a brightness beside a star system given', lay({ starsBrightness: 2, starSystem: system }), JSON.stringify({ starsBrightness: 2 }))
     const heavier = m.star_system.starSystemText([{ ...STAR[0], mass: 0.5 }])
@@ -339,7 +347,7 @@ export default function filmPrograms ({ law }, m) {
     t.is('a blast\'s clock moved while it is young', JSON.stringify(layableNow(blown, { blast: 4, starsBrightness: 2 }, { blast: 3 }, young)), JSON.stringify({ blast: 4, starsBrightness: 2 }))
     t.is('and moved on to an old shock, beside a brightness', JSON.stringify(layableNow(blown, { blast: 16, starsBrightness: 2 }, { blast: 4 }, young)), JSON.stringify({ blast: 4, starsBrightness: 2 }))
     t.is('parts the old shock adds', text(partsOf(filmPrograms(blown, { blast: 16 })).filter(name => !young.parts.includes(name))), 'supernovaThreads')
-    t.is('programs a neighbour star lacks', programsLacking(filmPrograms(plan, { donor: 1 }), built), true)
+    t.is('programs a neighbour star lacks', programsLacking(filmPrograms(plan, { starSystem: fed }), built), true)
     t.is('programs a brightness lacks', programsLacking(filmPrograms(plan, { starsBrightness: 2 }), built), false)
   })
 }

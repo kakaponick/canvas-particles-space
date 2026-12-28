@@ -62,18 +62,35 @@ const OURS = MILL + heard('mill', 'Скорее', 0.62) - 0.1
 const END = MILL + long('mill') + 1.6
 const DEG = Math.PI / 180
 const smooth = u => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v) }
-// The pair seen 62 degrees off its axis, the neighbour going round behind the pulsar from 47 degrees to 61. APART
-// (between them) and FAR (the camera from the star) are in the star's radii, as the hole's size counts them
+// The pair seen 62 degrees off its axis, the neighbour going round behind the pulsar from 47 degrees to 61 by its own clock, a
+// row of the star system. The two go round their common middle, which the hole's place in the frame is; APART (between them) and
+// FAR (the camera from that middle) are in hole radii, SIZE of them the frame's width
 const LEAN = 62
-const PLACE = s => 47 + 14 * s / END
 const APART = 33
-const FAR = 960 / (0.023 * 1080)
-// Where a place in the pair's plane is seen, `x` toward the neighbour and `up` along the axis
+const MASS = 0.7
+const SIZE = 0.0184
+const FAR = 960 / (SIZE * 1080)
+const CLOCK = 0.08
+const PLACE = s => 47 + 360 * s * CLOCK / (0.12 * 100 * SIZE * APART ** 1.5 / Math.sqrt(1 + MASS))
+const NEIGHBOUR = { name: 'Neighbour', face: 'donor', mass: MASS, radius: 14, closest: APART, tilt: 180 - LEAN, node: 180, phase: 47, heat: 4100 }
+// Where a place on the line between the two is seen from their middle, `x` toward the neighbour and `up` along the axis, hole radii, and
+// how much larger than at the middle
 const see = (x, up, place) => {
   const a = x * Math.cos(place * DEG)
   const b = x * Math.sin(place * DEG)
   const near = FAR / (FAR + b * Math.sin(LEAN * DEG) - up * Math.cos(LEAN * DEG))
-  return [a * near, (b * Math.cos(LEAN * DEG) + up * Math.sin(LEAN * DEG)) * near]
+  return [a, b * Math.cos(LEAN * DEG) + up * Math.sin(LEAN * DEG), near]
+}
+// Where the middle goes for the pulsar to stand at (x, y) of the frame, whose own middle the camera looks at
+const PULSAR = -APART * MASS / (1 + MASS)
+const middleX = (x, s) => { const [a, , near] = see(PULSAR, 0, PLACE(s)); return 0.5 + (x - 0.5) / near - a * SIZE }
+const middleY = (y, s) => { const [, b, near] = see(PULSAR, 0, PLACE(s)); return 0.5 + (y - 0.5) / near + b * SIZE * 9 / 16 }
+// A place on that line as the frame has it beside the pulsar standing at (0.385, 0.46), right and up, in its radii as it is seen
+const beside = (x, up, s) => {
+  const [a, b, near] = see(PULSAR + x, up, PLACE(s))
+  const [ownA, ownB, own] = see(PULSAR, 0, PLACE(s))
+  const [across, high] = [(middleX(0.385, s) - 0.5) / SIZE, (0.5 - middleY(0.46, s)) * 16 / 9 / SIZE]
+  return [(across + a) * near / own - across - ownA, (high + b) * near / own - high - ownB]
 }
 // The counter, from a young pulsar's thirty turns to 716: by equal ratios, eased at both ends
 const LOW = 30
@@ -88,29 +105,32 @@ const pace = s => s < LIT ? 0.12 * (1.5 / 0.12) ** smooth((s - RISE) / (TOP - RI
 film({
   size: 'vertical', fps: 60, seed: 5, warmup: 0,
   settings: {
-    ...STAR, blackHoleSize: 2.3, blackHoleX: 0.385, blackHoleY: 0.46, spinTilt: LEAN, neutronTilt: TILT,
+    ...STAR, blackHoleSize: 100 * SIZE, blackHoleX: middleX(0.385, 0), blackHoleY: middleY(0.46, 0), spinTilt: LEAN, neutronTilt: TILT,
+    starSystem: [...star(), NEIGHBOUR], systemSpeed: CLOCK,
     // The neighbour, its stream, the disc and what falls on the poles bloom little: the disc's own light is the picture
-    donor: 1, donorApart: APART, donorMass: 0.7, donorHeat: 4100, donorHeated: 4500, donorDiscInner: 3.6, donorFlow: 2,
+    donorHeated: 4500, donorDiscInner: 3.6, donorFlow: 2,
     bloom: 1.2, bloomThreshold: 0.6,
     // At nature's full bend a second image of the neighbour stands at the pulsar's other rim, a stain to who does not know it
     lensingFormed: 0.6
   }
 })
-meanwhile(() => { drive({ neutronTurn: pace, donorTurn: PLACE }, END) })
+// The pulsar keeps its place in the frame, moved to its middle as the camera comes near
+const across = s => 0.385 + 0.075 * smooth((s - MILL - 0.4) / (TOP - MILL - 0.6))
+meanwhile(() => { drive({ neutronTurn: pace, blackHoleX: s => middleX(across(s), s), blackHoleY: s => middleY(0.46, s) }, END) })
 
 shot('gas from a neighbour', () => {
   const ask = START + heard('donor', '716', 0.16) - 0.1
   at(ask, () => { fact('*{716} — откуда?', START + heard('donor', 'Такой', 0.45) - ask - 0.1, { size: 0.056 }) })
   const gas = START + heard('donor', 'соседки', 0.82) - 0.5
   at(START + heard('donor', 'Такой', 0.45), () => { small('пульсар', MILL - now() + 0.4, { at: { hole: [-3, -5.2] }, size: 0.036, color: INK, plate: 'auto' }) })
-  const [x, y] = see(APART, 0.4 * APART, PLACE(gas))
+  const [x, y] = beside(APART, 0.46 * APART, gas)
   at(gas, () => { small('звезда-соседка', MILL - gas - 0.05, { at: { hole: [x - 1, y - 0.6] }, size: 0.036, color: WARM }) })
   wait(START)
   say('donor')
   until(MILL)
 })
 shot('the stream spins it up', () => {
-  meanwhile(() => { wait(0.4); to({ cameraZoom: 3, blackHoleX: 0.46 }, TOP - now() - 0.2) })
+  meanwhile(() => { wait(0.4); to({ cameraZoom: 3 }, TOP - now() - 0.2) })
   fact('*{#{turns:0}}', END - MILL - 0.05, { size: 0.12, at: [0.5, 0.163], plate: 'auto', values: { turns: s => turns(MILL + s) } })
   small('оборотов в секунду', END - MILL - 0.05, { at: [0.5, 0.218], size: 0.042, color: INK, plate: 'auto' })
   say('mill')

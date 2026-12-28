@@ -514,6 +514,7 @@ const PAIRED = [{ ...COMPANION, closest: 18 }, { ...LIGHT_BODY, closest: 9 }]
 const SYSTEM_SCENES = [
   { name: 'a lone hole, the bodies weightless', bodies: [COMPANION, LIGHT_BODY].map(body => ({ ...body, mass: body.mass * 1e-9 })), weightless: true },
   { name: 'a lone hole, a neutron star of half its mass and a planet of a fiftieth', bodies: [{ ...COMPANION, face: 'neutron' }, LIGHT_BODY] },
+  { name: 'a lone hole a neighbour star of 0.7 of its mass feeds', bodies: [{ name: 'Neighbour', face: 'donor', mass: 0.7, radius: 9, closest: 14, heat: 4100 }] },
   { name: 'a pair, the bodies weightless', bodies: PAIRED.map(body => ({ ...body, mass: body.mass * 1e-9 })), settings: PAIR, nearest: 14, weightless: true },
   { name: 'a pair, the two farther out', bodies: PAIRED, settings: PAIR, nearest: 14 },
   { name: 'no hole, a star and a companion of half its mass', bodies: [{ name: 'Star', mass: 1, radius: 4 }, COMPANION], settings: { blackHoleSize: 0 }, nearest: 30 },

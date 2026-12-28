@@ -5,7 +5,8 @@
 // The order of the rows is the order bodies whose nearest places are as near are laid in.
 import type { BodyPass } from './body_layer'
 import { createDonorBody } from './donor_pass'
-import type { DonorLaid } from './donor'
+import type { SystemFrame } from './system_light'
+import type { StepSettings } from './particle_simulation'
 import { createEarthBody } from './earth_pass'
 import type { EarthFrame } from './earth'
 import { createGalaxyBody } from './galaxy_pass'
@@ -22,11 +23,12 @@ export interface BodiesInput extends SupernovaInput {
   // A spiral galaxy (layGalaxy in galaxy.ts) and a star cluster (layCluster in star_cluster.ts) at the holes' place or off it
   galaxy: GalaxyFrame
   cluster: ClusterFrame
-  // The Earth seen from a spacecraft (layEarth in earth.ts), a star seen near (laySun in sun.ts) and a neighbour star that feeds
-  // the body at the hole's place (layDonor in donor.ts)
+  // The Earth seen from a spacecraft (layEarth in earth.ts) and a star seen near (laySun in sun.ts)
   earth: EarthFrame
   sun: SunFrame
-  donor: DonorLaid
+  // A star system's bodies, among them the neighbour stars that feed what they go round (layDonors in donor.ts), and the step's camera
+  system: SystemFrame
+  step: StepSettings
 }
 
 export interface BodyPart {
@@ -52,7 +54,8 @@ export const BODIES = {
   cluster: { asked: ({ cluster }) => cluster.brightness > 0, parts: { cluster: { programs: 4, taken: always } }, falls: true, create: createClusterBody },
   earth: { asked: ({ earth }) => earth.light > 0, parts: { earth: { programs: 1, taken: always } }, falls: false, create: createEarthBody },
   sun: { asked: ({ sun }) => sun.look.sun > 0, parts: { sun: { programs: 8, taken: always } }, falls: false, create: createSunBody },
-  donor: { asked: ({ donor }) => donor.on !== 0, parts: { donor: { programs: 2, taken: always } }, falls: false, create: createDonorBody },
+  // (its third program, the ground, is the star system's hand's: system_pass.ts)
+  donor: { asked: ({ system }) => system.donors.count > 0, parts: { donor: { programs: 3, taken: always } }, falls: false, create: createDonorBody },
   // The blast's first part is the dust's too (PARTS of supernova_pass.ts)
   supernova: {
     asked: ({ supernova, dust }) => supernova.frame.stage !== 0 || dust.on !== 0,

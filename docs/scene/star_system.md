@@ -26,7 +26,7 @@ Checked: `scripts/laws/system.mjs`, "A star system is written one way"; the audi
 - **What a horizon shows, a surface does not**: no photon ring is laid or fed round a hole whose stead holds a body (`layRing`), and of the traced disc in the main stead's plane a pixel shows what its ray crosses before it meets the surface (`u_discSurface`).
 - A stead counts while its hole has a size (`steadOf`); with none the body goes on its orbit. One body to a stead: the reader refuses a second.
 
-**Face** (`face`) says what draws it: a star or a world by its Temperature, or a neutron star ([neutron_star.md](neutron_star.md)). A face's look is settings of the scene, one look for every body that wears it, and gates on the list: `'starSystem=neutron'` is open while a body has that face (`readGate`).
+**Face** (`face`) says what draws it: a star or a world by its Temperature, a neutron star ([neutron_star.md](neutron_star.md)), or a neighbour star that feeds what it goes round ([neighbour_star.md](neighbour_star.md)), whose lobe holds its Radius in. A face's look is settings of the scene, one look for every body that wears it, and gates on the list: `'starSystem=neutron'` is open while a body has that face (`readGate`).
 
 Changes with it, for a new face:
 

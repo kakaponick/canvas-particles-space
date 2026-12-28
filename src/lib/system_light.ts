@@ -53,7 +53,8 @@ import { SCREEN_GAMMA, grownPerPixel, heldStill, kerrSeen } from './shift_light'
 import { SYSTEM_MOST, readStarSystem, type SystemBody } from './star_system'
 import { createNeutronLaid, createStarLean, equatorSpeed, layNeutronFace, meanHeat, periodSpeed, type NeutronLaid, type StarLean } from './star_surface'
 import { createSystemLens } from './system_lens'
-import { STEAD_MAIN, TAKEN_BODY, TAKEN_NONE, bodyRadius, type StarSystem, type SystemHoles } from './system_motion'
+import { FEEDS_CENTRE, FEEDS_NONE, createDonorsLaid, lobeShare, type DonorsLaid } from './donor'
+import { STEAD_MAIN, TAKEN_BODY, TAKEN_NONE, bodyRadius, fedBy, type StarSystem, type SystemHoles } from './system_motion'
 import { updateStarLean, type Magnetosphere } from './magnetosphere'
 import { createBeamLaid, layPulsarBeams, measurePulsar, type BeamLaid } from './pulsar_beam'
 import { CRITICAL_IMPACT, DEGREE, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, holeWell, leastCapture } from './units'
@@ -149,6 +150,8 @@ interface Kept {
 /** The faces a body is drawn by, as a frame holds them (SystemFrame.faces): its Temperature's, or a program of its own. */
 export const FACE_PLAIN = 0
 export const FACE_NEUTRON = 1
+/** A neighbour star with someone to feed: the pair's own pass draws it (donor_pass.ts), and the bodies' its ground alone, which hides what stands behind */
+export const FACE_DONOR = 2
 
 export interface SystemFrame {
   // How many bodies the system has while it is drawn; 0 costs nothing
@@ -183,6 +186,14 @@ export interface SystemFrame {
   motion: Float32Array
   parts: Float32Array
   round: number
+  // Whom each neighbour star feeds (fedBy of system_motion.ts) and which body stands in the main hole's stead (-1: none); where each body
+  // and past them the centre is seen, six numbers from the camera, its place and its speed by the system's clock, and whether its
+  // light still comes: of one behind the camera too, whose gas may stand before it; and the pairs laid from them (layDonors)
+  fedBy: Int8Array
+  atCentre: number
+  seen: Float64Array
+  there: Uint8Array
+  donors: DonorsLaid
   // What the sky's light is bent by on its way past them (createSystemLens of system_lens.ts)
   lens: Float32Array
   kept: Kept
@@ -199,6 +210,7 @@ export const createSystemFrame = (leans = Array.from({ length: SYSTEM_MOST }, cr
   shown: 0, unit: 1, shared: 0, brightness: 1, fill: 0, detail: 0, images: Array.from({ length: SYSTEM_IMAGES }, () => createImage(leans)), ground: floats(4), face: floats(4),
   spots: floats(4 * SYSTEM_SPOTS), faces: new Uint8Array(SYSTEM_MOST), steads: new Int8Array(SYSTEM_MOST), heats: new Float64Array(SYSTEM_MOST), leans,
   beams: Array.from({ length: SYSTEM_MOST }, createBeamLaid), beaming: 0, beamColor: new Float32Array(3), motion: new Float32Array(4), parts: new Float32Array(4), round: 0,
+  fedBy: new Int8Array(SYSTEM_MOST).fill(FEEDS_NONE), atCentre: -1, seen: new Float64Array(6 * (SYSTEM_MOST + 1)), there: new Uint8Array(SYSTEM_MOST), donors: createDonorsLaid(),
   lens: createSystemLens(),
   kept: {
     laid: 0, written: '', state: new Float64Array(6 * SYSTEM_MOST), mass: new Float64Array(SYSTEM_MOST), radius: new Float64Array(SYSTEM_MOST),
@@ -628,16 +640,17 @@ export function starShine (kelvin: number, into: SceneColor) {
  * What the light of the worlds is counted by (the simplification above): one over what the list's brightest star throws,
  * as R^2 light Y(T), on the nearest a dark body of its own comes to it, so the light there is 1; 0 where the list has no
  * star. `holes`: whether the centre is a hole, or the list's first body, which is a world of the star's own too where it
- * is dark and the star goes round it. `heats`: the heat of each, where a face of its own gives it (SystemFrame.heats).
+ * is dark and the star goes round it. `heats`: the heat of each, where a face of its own gives it (SystemFrame.heats);
+ * `radii`: the radius of each, where its lobe holds it in.
  */
-export function shineLevel (list: readonly SystemBody[], holes: boolean, heats: ArrayLike<number> | null = null) {
+export function shineLevel (list: readonly SystemBody[], holes: boolean, heats: ArrayLike<number> | null = null, radii: ArrayLike<number> | null = null) {
   let brightest = -1
   let most = 0
   for (let i = 0; i < list.length; i++) {
     const { light } = list[i]
     const kelvin = heats ? heats[i] : list[i].heat
     if (!(kelvin > 0)) continue
-    const power = facedRadius(bodyRadius(list[i]), list[i].mass) ** 2 * light * starShine(kelvin, lit)
+    const power = facedRadius(radii ? radii[i] : bodyRadius(list[i]), list[i].mass) ** 2 * light * starShine(kelvin, lit)
     if (power > most) {
       most = power
       brightest = i
@@ -845,6 +858,7 @@ export function layStarSystem (
 ) {
   out.shown = 0
   out.motion.set(motion)
+  out.donors.count = 0
   out.lens[0] = 0
   if (system.count === 0 || !(system.unit > 0)) return
   const list = readStarSystem(system.written)
@@ -902,7 +916,14 @@ export function layStarSystem (
   out.lens[2] = holed && holeSeen[2] > 0 ? Math.sqrt(holeSeen[0] * holeSeen[0] + holeSeen[1] * holeSeen[1] + holeSeen[2] * holeSeen[2]) : 0
   layHeats(out, system, holes, list, state, sky)
   const { heats } = out
-  const level = shineLevel(list, system.holes, heats)
+  const level = shineLevel(list, system.holes, heats, sizes)
+  // The centre as it is seen: a lone hole where its light left it, else the middle of what goes round there
+  const alone = holed && !(holes.masses[1] > 0) && holeSeen[2] > 0
+  for (let c = 0; c < 3; c++) {
+    out.seen[6 * SYSTEM_MOST + c] = alone ? holeSeen[c] : origin[c]
+    out.seen[6 * SYSTEM_MOST + 3 + c] = 0
+  }
+  out.there.fill(0)
   const near = SYSTEM_NEAR * settings.focal / unit
   const grown = grownPerPixel(settings.expansion, settings.expansionRedshift, settings.light) * unit
   // The side of the traced disc the camera stands on
@@ -959,6 +980,7 @@ export function layStarSystem (
       const x = origin[0] + turnX(pose, placed[0], placed[1], placed[2])
       const y = origin[1] + turnY(pose, placed[0], placed[1], placed[2])
       const z = origin[2] + turnZ(pose, placed[0], placed[1], placed[2])
+      if (!second) laySeen(out, i, x, y, z, pose)
       // The sky's light that passes it now left it as its own did, and is turned by its mass (system_lens.ts)
       if (!second && kept.mass[i] > 0 && out.lens[1] > 0) {
         const row = 4 * ++out.lens[0]
@@ -1028,6 +1050,18 @@ export function layStarSystem (
 }
 const DELAY_ROUNDS = 2
 
+// Where body `i` is seen, and its speed (SystemFrame.seen), its place by the system's clock in `placed`
+function laySeen (out: SystemFrame, i: number, x: number, y: number, z: number, pose: ArrayLike<number>) {
+  const at = 6 * i
+  out.there[i] = 1
+  out.seen[at] = x
+  out.seen[at + 1] = y
+  out.seen[at + 2] = z
+  out.seen[at + 3] = turnX(pose, placed[3], placed[4], placed[5])
+  out.seen[at + 4] = turnY(pose, placed[3], placed[4], placed[5])
+  out.seen[at + 5] = turnZ(pose, placed[3], placed[4], placed[5])
+}
+
 // Enters body `i` among those the image draws, farthest first
 function enter (image: SystemImage, i: number, z: number) {
   let slot = image.count++
@@ -1086,13 +1120,19 @@ function layParts (out: SystemFrame, state: SimulationSettings, settings: StepSe
   beamColor[2] = beamInk.b ** SCREEN_GAMMA
 }
 const beamInk = createSceneColor()
+const sizes = new Float64Array(SYSTEM_MOST)
 
 // Which program draws each body and by what heat it shines, and how far the field of each neutron star leans
 function layHeats (out: SystemFrame, system: StarSystem, holes: SystemHoles, list: readonly SystemBody[], state: SimulationSettings, sky: NeutronSky) {
   for (let i = 0; i < list.length; i++) {
     const neutron = list[i].face === 'neutron'
-    out.faces[i] = neutron ? FACE_NEUTRON : FACE_PLAIN
+    const fed = i < system.count ? fedBy(system, i) : FEEDS_NONE
+    out.fedBy[i] = fed
+    out.faces[i] = neutron ? FACE_NEUTRON : fed === FEEDS_NONE ? FACE_PLAIN : FACE_DONOR
     out.heats[i] = list[i].heat
+    // A neighbour star is counted as large as its lobe lets it be where it comes nearest
+    const heavy = fed === FEEDS_CENTRE ? holes.masses[0] + holes.masses[1] : fed >= 0 ? system.mass[fed] : 0
+    sizes[i] = heavy > 0 ? Math.min(bodyRadius(list[i]), lobeShare(list[i].mass / heavy) * list[i].closest * SHADOW_RADII) : bodyRadius(list[i])
     if (!neutron) continue
     const taken = system.taken[i]
     const depth = taken < 0
@@ -1101,8 +1141,10 @@ function layHeats (out: SystemFrame, system: StarSystem, holes: SystemHoles, lis
     updateStarLean(out.leans[i], sky.magnetosphere, depth, state.neutronTwist)
     out.heats[i] = state.neutronHeat * meanHeat(out.leans[i].table, state.neutronCaps ** -4)
   }
+  out.atCentre = -1
   for (let i = 0; i < list.length; i++) {
     if (system.taken[i] >= 0) continue
+    if (system.taken[i] === STEAD_MAIN) out.atCentre = i
     // What it is to the other bodies: the hole's mass, its surface, where the hole stands
     const second = system.taken[i] !== STEAD_MAIN
     const mass = holes.masses[second ? 1 : 0]

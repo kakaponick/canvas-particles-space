@@ -36,6 +36,7 @@ place; start from the preset nearest the shot: `Sun`, `Sunspot`, `Sun in Ultravi
 - **Over `Eclipse`, `sunSource` shapes the streamers**, how many radii out they come to a point: `sunSource` 2.2 gives
   straight rays past it, `sunSource` 3 broad swells.
 - A `supernova` stands at the star's own place: the larger hides the smaller until the fireball goes clear (`blast` 2.3 at the
-  defaults), and then the star shows through its gas, so a star that explodes takes `sun` to 0 before that. A `donor` stands
-  beside the star only with `blackHoleSize` above 0, which the presets set to 0. While the camera falls (`cameraFall`) the
+  defaults), and then the star shows through its gas, so a star that explodes takes `sun` to 0 before that. A neighbour star
+  (neighbour-star.md) stands beside it by its own row, with something to go round: `blackHoleSize` above 0, or at the
+  presets' 0 a body before it in the list, since a first row is then the centre itself, at the star's place, and feeds no one. While the camera falls (`cameraFall`) the
   star is not drawn, and while it is drawn, a traced disc (`flowTrace`) and a planet are not.

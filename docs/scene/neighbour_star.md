@@ -1,15 +1,35 @@
-# A neighbour star that feeds the body here
+# A neighbour star that feeds what it goes round
 
-A star close beside the hole or the neutron star, swollen until its gas spills over, with the stream, the disc and what
-falls on the magnetic poles (Neighbour Star, `donor` above 0): `src/lib/donor.ts` gives the numbers, `donor_glsl.ts`
-the text, `donor_pass.ts` the pass.
+A star of the star system's list so near what it goes round that the two pulls draw it out into a drop, with the stream, the disc and what
+falls on the magnetic poles (Face `donor`, "neighbour star"): `src/lib/donor.ts` gives the numbers, `donor_glsl.ts`
+the text, `donor_pass.ts` the pass, `donor_ground.ts` its ground among the bodies.
+
+## It is a row of the list, and its lobe holds it in
+
+Its place, its motion, its mass, its Radius, its Temperature and its Light are the row's, so it pulls the field, the orbiting stars and the other
+bodies and bends the sky as every row does (`system_motion.ts`, `system_lens.ts`). The Neighbour Star settings are the look of the gas and of
+its face, one for every such row.
+
+- **Whom it feeds** is what it goes round (`fedBy`): the hole or what stands in its stead, two holes together, a body of the list, or
+  with no hole the list's first. With no one to feed, or where either weighs nothing, it is drawn as a plain star.
+- **It is as large as the smaller of its Radius and its lobe** (`layLobes`, each frame): `lobeShare`, Eggleton's formula, times the distance between the
+  two as it stands. A Radius past the lobe fills it, and what is past runs over; one within it is drawn out by the tide and
+  loses nothing (`feeding`: the stream begins at 0.98 of the lobe). On an ellipse the lobe goes with the distance, so the gas runs near the
+  closest approach, and the disc is as wide and as fed as it is there.
+- **Its Radius moves nothing else**, so a list that differs in it alone lays nothing anew, and a film's track swells a star until it feeds.
+- **The pair is laid from what is seen** (`layDonors`): the body fed and the neighbour where their light left them (`SystemFrame.seen`), the disc's axis the
+  orbit's, so the drop and its stream are one pair at one time.
+
+Checked: `scripts/laws/donor.mjs`: the size and whom it feeds, the pair against the list's own images round a hole, a star in its stead,
+a first body and a far one, an orbiting star against three bodies followed by Newton's law; `node scripts/lab.mjs system`, the field on the card.
 
 ## The pair's shape is Roche's, in the pair's own frame
 
-Lengths are in the distance between the two (Neighbour Distance), the body fed at 0, the neighbour's middle at 1 along x,
-the orbit's axis z: the scene's spin axis, so the disc lies in the hole's equator. The mass ratio alone sets the shape.
+Lengths are in the distance between the two, the body fed at 0, the neighbour's middle at 1 along x,
+the orbit's axis z. The mass ratio and the share of its lobe it fills set the shape.
 
-- **The neighbour** is the potential's surface through Lagrange's first point (`layDonorShape`), found by the slope of the
+- **The neighbour** is the potential's surface that holds a ball of its radius (`layDonorShape`, `levelAt`), through Lagrange's first point where it
+  fills the lobe, found by the slope of the
   potential, cooler where the pull is weak (von Zeipel's law, Lucy's 0.08).
 - **The stream** is what the first point lets go at a sound's speed: `streamPath` steps it by both pulls, the turning
   frame and Coriolis's force, once a ratio, and hands the angle at even radii.
@@ -20,14 +40,13 @@ the orbit's axis z: the scene's spin axis, so the disc lies in the hole's equato
   brightness (`hotLight`), since no exposure holds a red star and the disc's inner edge both; `warm` then takes the blue
   of what is cool.
 
-Reads: the spin's axis and the camera's pose, `flown.horizon`, `sights.centreScale` and `composite.neutronMagnet`, which
-`layNeutronFace` lays before it, through `layDonor` in `layFaces`; Gas Pace runs the one clock of every eddy
-(`own.donorFlown`).
+Reads: `SystemFrame` as `layStarSystem` leaves it, `StarSystem.full` and `mass`, the holes' masses and places; Gas Pace runs the one clock of
+every eddy (`own.donorFlown`).
 
 Changes with it: a new number of the frame is a field of `DonorLaid`, sent in a row of `DONOR_ROWS`; a slider the pass takes
 unchanged is its key in `DONOR_LOOK` and a field of a row, which `draw` (`donor_pass.ts`) sends.
 
-Checked: `scripts/laws/donor.mjs`: the neighbour against Eggleton's lobe, the stream against the same fall in a frame that
+Checked: `scripts/laws/donor.mjs`: the drop against Eggleton's lobe and its tip against the first point, from 0.02 of the fed body's mass to 20 times it, the stream against the same fall in a frame that
 does not turn, the slope against the potential; the mirror row `well`.
 
 ## The disc, the stream's width and the gas on the lines are laid
@@ -53,11 +72,18 @@ the disc stands up behind the body, and the neighbour is moved a little outward.
 
 Checked: `scripts/laws/donor.mjs`, the march's sweep against light's own integral.
 
-## It lies in the bodies' layers
+## Where it feeds the centre it lies in the bodies' layers, elsewhere among the list's bodies
 
-The gas past the body fed and before it goes into the layers every such body shares, by the neighbour's own place under a blast or over it ([bodies.md](bodies.md)). A camera falling into the hole sees neither. A frame with a neighbour leaves out what one with a blast does (supernova.md, "The blast lies in two layers, past its middle and before it").
+- **At the centre** (the hole, what stands in its stead, two holes) the gas past the body fed and before it goes into the layers every such body
+  shares, by the neighbour's own place under a blast or over it ([bodies.md](bodies.md)). A frame with a neighbour leaves out what one with a blast does
+  (supernova.md, "The blast lies in two layers, past its middle and before it"). A camera falling into the hole sees neither.
+- **Elsewhere** (a body of the list, the first with no hole) the pair goes whole over the bodies' own layer (`openGas` of `system_pass.ts`), each ray up to the nearest
+  body in its way by their depth (`u_systemDepth`), so the body fed and a world before the disc stand in the gas where they are. That layer keeps
+  its rows from the top, and tells the centre's two sides by its sign.
+- **Its ground is one of the bodies**: the drop on their lattice, into their depth with no light, so the field's strokes, the lines and the bodies
+  behind it do not show there. The pass's own march passes it by.
+- **The neighbour's surface is sought within its own reach**: far out the turning frame lifts the potential past the surface's again,
+  close behind a light neighbour (`outside`, `DonorFrame.reach`).
 
-- **The neighbour's surface is sought within its own reach**, no farther from its middle than the first point is: far out the turning frame lifts the potential past the surface's again, and a camera that stood there saw a flat disc of the star's colour.
-
-Gated: nothing is made, bound or drawn while `donor` is 0; a film's render starts its programs where a frame
-of it shows one (`film_programs.ts`). Costs: `docs/frame_cost.md`, "A neighbour star".
+Gated: nothing is made, bound or drawn while no row feeds; a film's render starts its programs where a list
+of it has a neighbour star (`scene_programs.ts`). Costs: `docs/frame_cost.md`, "A neighbour star".

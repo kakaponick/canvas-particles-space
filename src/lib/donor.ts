@@ -1,30 +1,47 @@
-// A close pair whose neighbour feeds the body at the hole's place (Neighbour Star, `donor` above 0), in numbers: where
-// its gas spills over, and which way it falls. donor_glsl.ts draws it, donor_pass.ts sends it.
+// A close pair whose neighbour feeds the body it goes round, in numbers: how large it may be, where its gas spills over and which
+// way it falls. The neighbour is a body of the star system's list with the face of one ('donor' of star_system.ts): its place, its
+// motion, its mass, its Radius, its heat and its light are the row's, and it pulls as every row does (system_motion.ts). donor_glsl.ts
+// draws it, donor_pass.ts sends it.
 //
 // - The pair's frame turns with it: the body fed at 0, the neighbour's middle at (1, 0, 0), the orbit's axis z, lengths
-//   in Neighbour Distance.
+//   in the distance between the two as they are seen.
 // - A star at rest there is shaped by Roche's potential, both pulls and the frame's turning: W = m1 / |p| + m2 / |p -
-//   d| + ((x - m2)^2 + y^2) / 2, m1 + m2 = 1. Swollen to the saddle between the two (Lagrange's first point), it is
-//   drawn out into a drop, and its gas runs over at the tip.
-// - From there gas falls by both pulls, the turning and Coriolis's force (Lubow and Shu 1975): streamPath steps it by
+//   d| + ((x - m2)^2 + y^2) / 2, m1 + m2 = 1. The largest it may be, its lobe, reaches the saddle between the two (Lagrange's
+//   first point), a drop whose gas runs over at the tip.
+// - So a neighbour is as large as the smaller of its Radius and its lobe (lobeShare). One whose Radius is the larger fills the lobe
+//   and feeds, what is past it being the gas that runs over; one whose Radius is the smaller is drawn out by the tide within
+//   the lobe and loses nothing (feeding). On an ellipse the lobe goes with the distance: the gas runs as the two are near.
+// - From the first point gas falls by both pulls, the turning and Coriolis's force (Lubow and Shu 1975): streamPath steps it by
 //   Runge and Kutta and gives the stream's angle at even radii.
 //
-// Two simplifications, on the operator's standing word (09.12.2026, a decision is taken as recommended), taken
-// 26.12.2026:
+// Simplifications, on the operator's standing word (09.12.2026, a decision is taken as recommended), the first two taken
+// 26.12.2026, the rest 28.12.2026:
 // - The disc, the stream's thickness and the gas on the field's lines are laid, not solved. Places, heats and speeds
 //   follow closed laws (Shakura and Sunyaev's T ~ r^-3/4, Kepler's turn, a dipole's lines); eddies are noise carried by
 //   that turn. Left out: the disc's viscosity and its tides as a flow. It stops holding where a disc is no thin one,
 //   Thickness past some 0.1, whose gas drifts inward as it turns; where Disc Size passes 0.7 of the way, a disc the
 //   neighbour's tide would warp; and in time, a disc's own outbursts. Nature's: hydrodynamics, a simulation in three
 //   dimensions a frame.
-// - Rays bend by a body that does not spin (Schwarzschild's), and the neighbour's mass bends none. It stops holding
+// - Rays through the pair bend by the body fed alone, as one that does not spin (Schwarzschild's). It stops holding
 //   within some 3 r_s of a hole at Black Hole Spin past a half, where Kerr's drag moves the inner edge's image by some
-//   tenths of r_s; a star's bend is under 1e-5. Nature's: Kerr's geodesic, some twice the march's arithmetic a step.
+//   tenths of r_s; beside a neighbour as heavy as a hole, which the sky alone shows (system_lens.ts); and for a pair that goes
+//   round a hole itself, seen behind that hole. Nature's: Kerr's geodesic, some twice the march's arithmetic a step, and one
+//   ray through every mass, a pull a body and step more.
+// - The neighbour turns as it goes round and has settled into the potential of the moment, on an ellipse too. It leaves out
+//   the tide's lag and the waves it raises. It stops holding past an Eccentricity of some 0.2, by the nearest place. Nature's: the
+//   star's own oscillations, a hydrodynamic run.
+// - To what it pulls, touches and shades it is a ball of its volume. It stops holding within some of its radii of its tip, whose field
+//   parts from a ball's by some 5%. Nature's: the potential of a drawn-out star, a sum over its body for each particle.
 
+import { SHADOW_RADII } from './units'
 import type { SimulationSettings } from './simulation_presets'
-import { starFrame } from './star_surface'
-import { DEGREE, SHADOW_RADII } from './units'
-import { bodyInStead } from './star_system'
+import { SYSTEM_MOST, type SystemBody } from './star_system'
+import type { StarSystem, SystemHoles } from './system_motion'
+import type { SystemFrame } from './system_light'
+
+/** Whom a body of the list feeds, beside the place of one it goes round: no one, or what stands at the centre. */
+export const FEEDS_NONE = -2
+export const FEEDS_CENTRE = -1
 
 /** Even radii, from the first point in to PATH_IN of its distance, the stream's angle is kept at */
 export const PATH_POINTS = 16
@@ -32,6 +49,23 @@ export const PATH_POINTS = 16
 const PATH_IN = 0.3
 
 const pullAlong = (x: number, m2: number) => -(1 - m2) / (x * x) + m2 / ((1 - x) * (1 - x)) + x - m2
+
+/**
+ * How large the lobe of a body `ratio` times the mass of the one it goes round is: the radius of a ball of its volume, in the
+ * distance between the two (Eggleton 1983, to 1%); 0 for one of no mass.
+ */
+export function lobeShare (ratio: number) {
+  const cube = Math.cbrt(ratio)
+  return ratio > 0 ? 0.49 * cube * cube / (0.6 * cube * cube + Math.log(1 + cube)) : 0
+}
+
+// The share of its lobe from which a star's gas begins to run over: its air is some hundredth of it high
+const SPILLS = 0.98
+/** How much of its stream a neighbour that fills `fill` of its lobe's radius loses: all where it fills it, none under SPILLS. */
+export function feeding (fill: number) {
+  const over = Math.min(Math.max((fill - SPILLS) / (1 - SPILLS), 0), 1)
+  return over * over * (3 - 2 * over)
+}
 
 /** Lagrange's first point, from the body fed, for a neighbour `ratio` times its mass */
 export function firstPoint (ratio: number) {
@@ -102,46 +136,127 @@ export function streamPath (ratio: number, into: Float32Array) {
   return into
 }
 
+// The even steps of a neighbour's radius, of its lobe's, its surface's potential is kept at, and the directions its volume is summed by
+const FILLS = 24
+const ACROSS = 10
+const ROUND = 10
+
 export interface DonorFrame {
-  // The neighbour's share of both masses, its first point, the potential there and the pull at its pole
+  // The neighbour's share of both masses, its first point, the potential of its surface, the share of its lobe's radius it fills
+  // the pull at its pole and how far it reaches on the side turned from the body fed
   share: number
   first: number
   level: number
+  fill: number
   pole: number
+  reach: number
   path: Float32Array
+  // The potential of the surface whose ball is each of FILLS shares of the lobe's
+  levels: Float64Array
 }
 
-export const createDonorFrame = (): DonorFrame => ({ share: 0, first: 0.5, level: 0, pole: 1, path: new Float32Array(PATH_POINTS) })
+export const createDonorFrame = (): DonorFrame => ({
+  share: 0, first: 0.5, level: 0, fill: 0, pole: 1, reach: 0.4, path: new Float32Array(PATH_POINTS), levels: new Float64Array(FILLS + 1)
+})
 
-/** Lays the pair of a mass ratio into `frame`, once a ratio; allocates nothing while it holds. */
-export function layDonorShape (ratio: number, frame: DonorFrame) {
+// How far the surface of the potential `level` lies from the neighbour's middle on the side turned from the body fed
+function farEnd (level: number, m2: number, first: number) {
+  let low = 0
+  let high = 1 - first
+  for (let i = 0; i < 40; i++) {
+    const middle = (low + high) / 2
+    if (rocheWell(1 + middle, 0, 0, m2) > level) low = middle
+    else high = middle
+  }
+  return low
+}
+
+/** The radius of the ball as large as what the surface of the potential `level` round a neighbour of the share `m2` holds */
+export function surfaceRadius (level: number, m2: number, first: number, across = ACROSS, round = ROUND) {
+  let volume = 0
+  // (a half and a half of it are alike, either side of the orbit's plane and of the line between the two)
+  for (let i = 0; i < across; i++) {
+    const z = (i + 0.5) / across
+    for (let j = 0; j < round; j++) {
+      const turn = Math.PI * (j + 0.5) / round
+      const x = Math.sqrt(1 - z * z) * Math.cos(turn)
+      const y = Math.sqrt(1 - z * z) * Math.sin(turn)
+      let low = 0
+      let high = 1 - first
+      for (let k = 0; k < 24; k++) {
+        const reach = (low + high) / 2
+        if (rocheWell(1 + reach * x, reach * y, reach * z, m2) > level) low = reach
+        else high = reach
+      }
+      volume += low ** 3
+    }
+  }
+  return Math.cbrt(volume / (across * round))
+}
+
+// Near its middle a surface is a ball's by the star's own pull, W = m2 / r and a constant: so between two of the kept potentials
+// 1 / r runs evenly
+function levelAt (frame: DonorFrame, fill: number) {
+  const at = Math.min(Math.max(fill, 1 / FILLS), 1) * FILLS
+  const k = Math.min(Math.floor(at), FILLS - 1)
+  const over = (1 / k - 1 / at) / (1 / k - 1 / (k + 1))
+  return frame.levels[k] + (frame.levels[k + 1] - frame.levels[k]) * over
+}
+
+/**
+ * Lays the pair of a mass ratio into `frame`, once a ratio, its neighbour `fill` of its lobe's radius large; allocates nothing while
+ * both hold.
+ */
+export function layDonorShape (ratio: number, fill: number, frame: DonorFrame) {
   const m2 = ratio / (1 + ratio)
-  if (frame.share === m2) return
-  frame.share = m2
-  frame.first = firstPoint(ratio)
-  frame.level = rocheWell(frame.first, 0, 0, m2)
+  if (frame.share === m2 && frame.fill === fill) return
+  if (frame.share !== m2) {
+    frame.share = m2
+    frame.first = firstPoint(ratio)
+    const whole = rocheWell(frame.first, 0, 0, m2)
+    const lobe = surfaceRadius(whole, m2, frame.first)
+    frame.levels[FILLS] = whole
+    for (let k = FILLS - 1; k > 0; k--) {
+      let low = frame.levels[k + 1]
+      let high = low + m2 / lobe * (FILLS / k) * 1.5
+      for (let i = 0; i < 24; i++) {
+        const middle = (low + high) / 2
+        if (surfaceRadius(middle, m2, frame.first) > lobe * k / FILLS) low = middle
+        else high = middle
+      }
+      frame.levels[k] = (low + high) / 2
+    }
+    streamPath(ratio, frame.path)
+  }
+  frame.fill = fill
+  frame.level = levelAt(frame, fill)
   const high = polarRadius(frame.level, m2)
   const slant = Math.hypot(1, high) ** 3
+  frame.reach = farEnd(frame.level, m2, frame.first)
   frame.pole = Math.hypot((1 - m2) * (1 / slant - 1), (1 - m2) * high / slant + m2 / (high * high))
-  streamPath(ratio, frame.path)
 }
 
 // The settings the pass takes as they are, by the store's keys
 export const DONOR_LOOK = [
-  'donor', 'donorHeat', 'donorHeated', 'donorSpots', 'donorStream', 'donorDisc', 'donorDiscHeat', 'donorDiscThick', 'donorDiscLumps'
+  'donorHeated', 'donorSpots', 'donorStream', 'donorDisc', 'donorDiscHeat', 'donorDiscThick', 'donorDiscLumps'
 ] as const
-type DonorKey = typeof DONOR_LOOK[number] | 'donorApart' | 'donorMass' | 'donorTurn' | 'donorDiscSize' | 'donorDiscInner' | 'donorFall' | 'donorFlow'
-export type DonorSettings = Pick<SimulationSettings, DonorKey | 'starSystem' | 'lensingFormed'> & { lensingEnabled: boolean }
+type DonorKey = typeof DONOR_LOOK[number] | 'donorDiscSize' | 'donorDiscInner' | 'donorFall' | 'donorFlow'
+export type DonorSettings = Pick<SimulationSettings, DonorKey | 'lensingFormed' | 'systemBrightness'> & { lensingEnabled: boolean }
 
-// What a frame hands the pass: the pair's shape, its look, and how it lies before the camera
+/** What a frame hands the pass of one pair: its shape, its look, and how it lies before the camera */
 export interface DonorLaid {
-  // 0 draws nothing
-  on: number
+  // The place of the neighbour in the list
+  body: number
   frame: DonorFrame
   look: Record<typeof DONOR_LOOK[number], number>
-  // The distance between the two, CSS pixels at the depth the camera rests at, and how much larger the hole's place is seen
+  // The light of the star and of all that is drawn, and the star's heat at its poles
+  light: number
+  kelvin: number
+  // The distance between the two, in the system's unit, and the body fed from the camera (right, down, ahead) in that distance
   apart: number
-  scale: number
+  fed: Float64Array
+  // Which side of the centre it is laid on whole, -1 behind and 1 before; 0 where it feeds the centre itself, which parts it
+  side: number
   // The body's Schwarzschild radius in that distance, and the same while the lens is on (0 = its light goes straight)
   well: number
   bend: number
@@ -152,58 +267,113 @@ export interface DonorLaid {
   clock: number
   // The gas that falls on the magnetic poles: its light
   fall: number
+  // How much of its gas runs over: the stream's now, and the disc's, which is fed as the two are nearest
+  spills: number
+  held: number
   // The pair's axes a row each, toward the neighbour, a quarter turn on and the orbit's, and the north magnetic pole:
-  // right, up and toward the camera as it sees them
+  // right, down and ahead as the camera sees them
   turn: Float64Array
   magnet: Float64Array
 }
 
-export function createDonorLaid (): DonorLaid {
+/** The pairs of a frame, `count` of them */
+export interface DonorsLaid {
+  count: number
+  each: DonorLaid[]
+}
+
+function createDonorLaid (): DonorLaid {
   const look = {} as DonorLaid['look']
   for (const key of DONOR_LOOK) look[key] = 0
   return {
-    on: 0, frame: createDonorFrame(), look, apart: 1, scale: 1, well: 0, bend: 0, inner: 0.1, outer: 0.3, clock: 0, fall: 0,
-    turn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), magnet: new Float64Array([0, 1, 0])
+    body: 0, frame: createDonorFrame(), look, light: 0, kelvin: 0, apart: 1, fed: new Float64Array(3), side: 0, well: 0, bend: 0, inner: 0.1, outer: 0.3, clock: 0, fall: 0,
+    spills: 0, held: 0, turn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), magnet: new Float64Array([0, 1, 0])
   }
 }
+export const createDonorsLaid = (): DonorsLaid => ({ count: 0, each: Array.from({ length: SYSTEM_MOST }, createDonorLaid) })
 
-const heading = new Float64Array(6)
+// The least heat a neighbour is drawn at, kelvin: a body of none is drawn as dim as the coolest that glows
+const LEAST_HEAT = 1000
+// The farthest from two holes the disc round both begins, in the distance between them: nearer, their turning throws the gas out
+// (Artymowicz and Lubow 1994)
+const CLEARED = 2
 
 /**
- * Lays the pair for the frame's pass (a stage of advance, scene.ts). `axisX`, `axisY`, `axisZ`: the spin's axis, which
- * the two go round; `pose`: the camera's; `horizon`: the hole's radius, CSS pixels; `starTurn`: how a neutron star
- * there is turned (starFrame), its north magnetic pole
+ * Lays the frame's pairs (a stage of advance, scene.ts, after the bodies are laid): each neighbour of the list, which `frame` has told
+ * by its face, and the body it goes round as their light shows them, so the drop, the stream and the disc are one pair at one time.
  */
-export function layDonor (
-  laid: DonorLaid, own: { donorFlown: number }, state: DonorSettings, axisX: number, axisY: number, axisZ: number, pose: ArrayLike<number>,
-  starTurn: ArrayLike<number>, horizon: number, scale: number, dt: number
+export function layDonors (
+  out: DonorsLaid, own: { donorFlown: number }, state: DonorSettings, frame: SystemFrame, system: StarSystem, holes: SystemHoles, bodies: readonly SystemBody[],
+  dt: number
 ) {
-  laid.on = state.donor > 0 && horizon > 0 && scale > 0 ? 1 : 0
-  if (laid.on === 0) return
-  own.donorFlown += dt * state.donorFlow
-  laid.clock = own.donorFlown
-  const { look, frame, turn } = laid
-  for (let i = 0; i < DONOR_LOOK.length; i++) {
-    const key = DONOR_LOOK[i]
-    look[key] = state[key]
+  out.count = 0
+  const { seen, there, fedBy } = frame
+  for (let i = 0; i < frame.shown; i++) {
+    const fed = fedBy[i]
+    if (fed < FEEDS_CENTRE || there[i] === 0 || (fed >= 0 && there[fed] === 0)) continue
+    const at = 6 * i
+    // The centre stands past the bodies' own places
+    const from = 6 * (fed < 0 ? SYSTEM_MOST : fed)
+    const dx = seen[at] - seen[from]
+    const dy = seen[at + 1] - seen[from + 1]
+    const dz = seen[at + 2] - seen[from + 2]
+    const apart = Math.sqrt(dx * dx + dy * dy + dz * dz)
+    const heavy = fed < 0 ? holes.masses[0] + holes.masses[1] : system.mass[fed]
+    if (!(apart > 0) || !(heavy > 0)) continue
+    const body = bodies[system.look[i]]
+    const ratio = system.mass[i] / heavy
+    const lobe = lobeShare(ratio)
+    const laid = out.each[out.count++]
+    laid.body = i
+    laid.apart = apart
+    // On an ellipse the disc is as wide as the nearest the two come lets it be, and is fed there
+    const tight = Math.min(body.closest * SHADOW_RADII / apart, 1)
+    const fill = Math.min(system.full[i] / (lobe * apart), 1)
+    laid.spills = feeding(fill)
+    laid.held = feeding(Math.min(system.full[i] / (lobe * apart * tight), 1))
+    layDonorShape(ratio, fill, laid.frame)
+    for (let k = 0; k < DONOR_LOOK.length; k++) laid.look[DONOR_LOOK[k]] = state[DONOR_LOOK[k]]
+    laid.light = body.light * state.systemBrightness
+    laid.kelvin = Math.max(body.heat, LEAST_HEAT)
+    laid.side = fed < 0 ? 0 : frame.images[0].behind[fed] > 0 ? -1 : 1
+    for (let c = 0; c < 3; c++) laid.fed[c] = seen[from + c] / apart
+    laid.well = heavy / apart
+    laid.bend = state.lensingEnabled ? laid.well * state.lensingFormed : 0
+    // The gas goes round inside the first point, and the inner edge inside the outer one, over the surface of the body fed and
+    // clear of two holes
+    laid.outer = state.donorDiscSize * laid.frame.first * tight
+    const gap = fed < 0 && holes.masses[1] > 0
+      ? Math.sqrt((holes.places[3] - holes.places[0]) ** 2 + (holes.places[4] - holes.places[1]) ** 2 + (holes.places[5] - holes.places[2]) ** 2) : 0
+    laid.inner = Math.min(Math.max(state.donorDiscInner * SHADOW_RADII, fed < 0 ? CLEARED * gap : system.radius[fed]) / apart, 0.8 * laid.outer)
+    // The pair's axes: toward the neighbour, and the orbit's by the way the two go round each other
+    const ux = seen[at + 3] - seen[from + 3]
+    const uy = seen[at + 4] - seen[from + 4]
+    const uz = seen[at + 5] - seen[from + 5]
+    const { turn } = laid
+    turn[0] = dx / apart
+    turn[1] = dy / apart
+    turn[2] = dz / apart
+    turn[6] = dy * uz - dz * uy
+    turn[7] = dz * ux - dx * uz
+    turn[8] = dx * uy - dy * ux
+    let round = Math.sqrt(turn[6] * turn[6] + turn[7] * turn[7] + turn[8] * turn[8])
+    if (!(round > 1e-9 * apart)) {
+      // Two that fall straight at each other go round no axis: any square to the line stands for it
+      turn[6] = -turn[1]
+      turn[7] = turn[0]
+      turn[8] = 0
+      round = Math.sqrt(turn[6] * turn[6] + turn[7] * turn[7])
+      if (!(round > 0)) turn[7] = round = 1
+    }
+    for (let c = 6; c < 9; c++) turn[c] /= round
+    turn[3] = turn[7] * turn[2] - turn[8] * turn[1]
+    turn[4] = turn[8] * turn[0] - turn[6] * turn[2]
+    turn[5] = turn[6] * turn[1] - turn[7] * turn[0]
+    // The poles the gas falls on are a neutron star's, as its face has them
+    const star = fed < 0 ? frame.atCentre : fed
+    laid.fall = star >= 0 && bodies[star].face === 'neutron' ? state.donorFall : 0
+    if (laid.fall > 0) for (let c = 0; c < 3; c++) laid.magnet[c] = frame.images[0].neutron[star].neutronTurn[3 + c]
   }
-  layDonorShape(state.donorMass, frame)
-  laid.apart = state.donorApart * horizon
-  laid.scale = scale
-  laid.well = 1 / (SHADOW_RADII * state.donorApart)
-  laid.bend = state.lensingEnabled ? laid.well * state.lensingFormed : 0
-  // The gas goes round inside the first point, and the inner edge inside the outer one
-  laid.outer = state.donorDiscSize * frame.first
-  laid.inner = Math.min(state.donorDiscInner / state.donorApart, 0.8 * laid.outer)
-  laid.fall = bodyInStead(state.starSystem, 'main')?.face === 'neutron' ? state.donorFall : 0
-  // The neighbour stands Neighbour Place round from the meridian a neutron star's own turn is counted from
-  starFrame(axisX, axisY, axisZ, pose[0], -pose[3], -pose[6], state.donorTurn * DEGREE, 0, heading)
-  for (let i = 0; i < 3; i++) turn[i] = heading[i]
-  turn[3] = axisY * heading[2] - axisZ * heading[1]
-  turn[4] = axisZ * heading[0] - axisX * heading[2]
-  turn[5] = axisX * heading[1] - axisY * heading[0]
-  turn[6] = axisX
-  turn[7] = axisY
-  turn[8] = axisZ
-  for (let i = 0; i < 3; i++) laid.magnet[i] = starTurn[3 + i]
+  if (out.count > 0) own.donorFlown += dt * state.donorFlow
+  for (let k = 0; k < out.count; k++) out.each[k].clock = own.donorFlown
 }

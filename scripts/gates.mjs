@@ -113,7 +113,6 @@ const OPEN = {
   neutronBeam: 1,
   whiteHole: 1,
   planet: 1,
-  donor: 1,
   sun: 1,
   earth: 1,
   nebula: 1,
@@ -138,7 +137,8 @@ const OPEN = {
 
 // The list that opens a gate by a face of its bodies ('starSystem=neutron')
 const FACED = {
-  neutron: '[{"name":"Star","face":"neutron","stead":"main","radius":1.14}]'
+  neutron: '[{"name":"Star","face":"neutron","stead":"main","radius":1.14}]',
+  donor: '[{"name":"Neighbour","face":"donor","mass":0.7,"radius":3,"closest":6,"tilt":60,"phase":-50,"heat":4100}]'
 }
 
 // What else an opened key needs to be seen: a title lit by the light front waits for a blast, so the title
@@ -151,6 +151,8 @@ const OPEN_WITH = {
 // What a setting needs to be seen that no gate names: something behind the hole, matter reaching it
 const SHEET_SEEN = { gridSheet: 0.6, cameraPitch: 50 }
 const SCENES = {
+  // The poles its gas falls on are a neutron star's, clear of whose surface the disc ends
+  donorFall: { starSystem: `${FACED.neutron.slice(0, -1)},${FACED.donor.slice(1)}`, donorDiscInner: 1.8 },
   fieldAtHole: { blackHoleX: 0.3 },
   // The tint is a fast flight's
   ...Object.fromEntries(['flightTintGradient', 'flightTintLimit', 'flightTintFrom', 'flightTintFull', 'flightTintAhead', 'flightTintEdge', 'flightTintBehind'].map(key => [key, { baseSpeed: 0.3 }])),

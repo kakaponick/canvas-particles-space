@@ -646,12 +646,8 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="neighbour-star">
-          {/* A star that feeds the body here: the star and where it stands; the gas on its way; the disc */}
-          <SettingSlider field="donor" />
-          <SettingSlider field="donorApart" />
-          <SettingSlider field="donorMass" />
-          <SettingSlider field="donorTurn" />
-          <SettingSlider field="donorHeat" />
+          {/* The look of the list's neighbour stars, one for all: which they are, each leading to its row; the star; the gas on its way; the disc */}
+          <FacedBodies face="donor" />
           <SettingSlider field="donorHeated" />
           <SettingSlider field="donorSpots" />
           <SettingsGroup label="Falling Gas">

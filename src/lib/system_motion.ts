@@ -48,6 +48,7 @@ import {
 import { DEGREE, LEAST_BODY, LEAST_CLIMB, PAIR_FLOOR, PHOTON_SPHERE, SHADOW_RADII, holeWell, horizonRadius } from './units'
 import { PRINCE_ERRORS, PRINCE_STAGES, PRINCE_TIMES, PRINCE_WEIGHTS, princeNext } from './quadrature'
 import { tiltPlane } from './companion'
+import { FEEDS_CENTRE, FEEDS_NONE, lobeShare } from './donor'
 import { SYSTEM_MOST, readStarSystem, sameOrbits, type SystemBody } from './star_system'
 import type { SimulationSettings } from './simulation_presets'
 
@@ -129,6 +130,10 @@ export interface StarSystem {
   radius: Float64Array
   look: Int8Array
   taken: Int8Array
+  // The radius each would have were it no neighbour star, which its lobe holds in (layLobes), and whom each such one of the list
+  // feeds: the place of the body it goes round, FEEDS_CENTRE, or FEEDS_NONE
+  full: Float64Array
+  feeds: Int8Array
   // Which holes it was laid with a stead at (SystemHoles)
   steads: Uint8Array
   // Each one's place from the centre and its speed, whether that is Kerr's w (keptSpin); and where it stood as the
@@ -175,7 +180,7 @@ export function createStarSystem (): StarSystem {
   const each = () => new Float64Array(3 * SYSTEM_MOST)
   return {
     written: '', count: 0, holes: false, mass: new Float64Array(SYSTEM_MOST), radius: new Float64Array(SYSTEM_MOST), look: new Int8Array(SYSTEM_MOST),
-    taken: new Int8Array(SYSTEM_MOST), steads: new Uint8Array(HOLES), place: each(), speed: each(), keptSpin: false, was: each(), moving: each(), centre: three(), centreMoving: three(),
+    taken: new Int8Array(SYSTEM_MOST), full: new Float64Array(SYSTEM_MOST), feeds: new Int8Array(SYSTEM_MOST).fill(FEEDS_NONE), steads: new Uint8Array(HOLES), place: each(), speed: each(), keptSpin: false, was: each(), moving: each(), centre: three(), centreMoving: three(),
     centreWas: three(), base: three(), drift: three(), moved: three(), goes: three(), jump: three(), leapt: three(), laidNow: false, clock: 0, owed: 0, step: 0, heavy: 0, kick: three(), apartWas: three(), apartKnown: false, laid: 0,
     pulls: {
       count: 0, far: 0, mass: new Float64Array(SYSTEM_MOST), radius: new Float64Array(SYSTEM_MOST), body: new Int8Array(SYSTEM_MOST), from: each(), move: each(),
@@ -191,6 +196,49 @@ export const steadOf = (body: SystemBody, steads: ArrayLike<number>) =>
 
 /** How far a body's surface lies from its middle as the list lays it, r_s of the hole: no nearer than one that holds itself up may have it. */
 export const bodyRadius = (body: SystemBody) => Math.max(body.radius * SHADOW_RADII, LEAST_BODY * body.mass)
+
+/** The place in `list` of what a body goes round, FEEDS_CENTRE for what stands at the centre: `holed` where that is a hole or what stands in its stead, else the first body. */
+function goesRound (list: readonly SystemBody[], i: number, holed: boolean, steads: ArrayLike<number>) {
+  const { round } = list[i]
+  const named = round === '' ? -1 : list.findIndex(body => body.name === round)
+  return named >= 0 && steadOf(list[named], steads) === TAKEN_NONE ? named : holed ? FEEDS_CENTRE : 0
+}
+
+// Whom each neighbour star of the list feeds: one that stands at the centre itself goes round none
+function layFeeds (system: StarSystem, list: readonly SystemBody[]) {
+  for (let i = 0; i < list.length; i++) {
+    const own = list[i].face === 'donor' && steadOf(list[i], system.steads) === TAKEN_NONE && (system.holes || i > 0)
+    system.feeds[i] = own ? goesRound(list, i, system.holes, system.steads) : FEEDS_NONE
+    // (one that took another in keeps the size of both)
+    if (system.look[i] === i && system.mass[i] === list[i].mass) system.full[i] = bodyRadius(list[i])
+  }
+}
+
+/**
+ * Whom body `i` feeds as the system stands (FEEDS_NONE for no one): what its look goes round, while that is there and both weigh. A
+ * neighbour star with no one to feed is a star as any other.
+ */
+export function fedBy (system: StarSystem, i: number) {
+  const fed = system.feeds[system.look[i]]
+  if (fed === FEEDS_NONE || system.taken[i] !== TAKEN_NONE || !(system.mass[i] > 0) || fed === i) return FEEDS_NONE
+  return fed === FEEDS_CENTRE || (system.taken[fed] === TAKEN_NONE && system.mass[fed] > 0) ? fed : FEEDS_NONE
+}
+
+// Holds each neighbour star in its lobe, which goes with the distance to what it feeds: what a Radius has past it runs over
+function layLobes (system: StarSystem, heavy: number) {
+  for (let i = 0; i < system.count; i++) {
+    if (system.taken[i] !== TAKEN_NONE) continue
+    const fed = fedBy(system, i)
+    let radius = system.full[i]
+    if (fed !== FEEDS_NONE) {
+      let away = 0
+      for (let c = 0; c < 3; c++) away += (now[6 * i + c] - (fed < 0 ? 0 : now[6 * fed + c])) ** 2
+      const lobe = lobeShare(system.mass[i] / (fed < 0 ? heavy : system.mass[fed])) * Math.sqrt(away)
+      radius = Math.min(radius, Math.max(lobe, LEAST_BODY * system.mass[i]))
+    }
+    system.radius[i] = radius
+  }
+}
 
 /** Forgets the system, so the next frame lays it from its list again. */
 export function clearStarSystem (system: StarSystem) {
@@ -973,7 +1021,7 @@ function holdCentre (system: StarSystem) {
 function end (system: StarSystem, i: number, by: number) {
   system.taken[i] = by
   system.mass[i] = 0
-  system.radius[i] = 0
+  system.radius[i] = system.full[i] = 0
   now.fill(0, 6 * i, 6 * i + 6)
 }
 
@@ -1024,7 +1072,7 @@ function settleMeetings (system: StarSystem, shareFrom: number, shareTo: number)
       const whole = mass[i] + mass[j]
       const share = whole > 0 ? mass[j] / whole : 0.5
       if (mass[j] > mass[i]) look[i] = look[j]
-      radius[i] = Math.max(Math.cbrt(radius[i] ** 3 + radius[j] ** 3), LEAST_BODY * whole)
+      radius[i] = system.full[i] = Math.max(Math.cbrt(radius[i] ** 3 + radius[j] ** 3), LEAST_BODY * whole)
       for (let c = 0; c < 6; c++) joined[c] = share * (now[p + c] - now[o + c])
       end(system, j, TAKEN_BODY + i)
       mass[i] = whole
@@ -1207,7 +1255,7 @@ function layOrbits (system: StarSystem, written: string, at: SystemHoles, tuning
     system.look[i] = i
     if (i < list.length) system.taken[i] = steadOf(list[i], system.steads)
     system.mass[i] = i < list.length && system.taken[i] === TAKEN_NONE ? list[i].mass : 0
-    system.radius[i] = i < list.length ? bodyRadius(list[i]) : 0
+    system.radius[i] = system.full[i] = i < list.length ? bodyRadius(list[i]) : 0
   }
   if (list.length === 0) return
   const root = system.holes ? -1 : 0
@@ -1352,6 +1400,7 @@ export function stepStarSystem (
       system.jump[c] += system.centreMoving[c] + kick[c]
     }
   }
+  if (anew || system.written !== written) layFeeds(system, readStarSystem(written))
   system.written = written
   standing.fill(0)
   for (let i = 0; i < system.count; i++) if (system.taken[i] < 0) standing[-1 - system.taken[i]] = 1
@@ -1383,6 +1432,7 @@ export function stepStarSystem (
     }
     holdCentre(system)
   }
+  layLobes(system, heavy)
   system.was.set(system.place)
   for (let i = 0; i < system.count; i++) for (let c = 0; c < 3; c++) speedWas[3 * i + c] = now[6 * i + 3 + c]
   system.centreWas.set(system.centre)
@@ -1451,6 +1501,7 @@ export function stepStarSystem (
     system.goes[c] = system.centreMoving[c] + kick[c]
     system.jump[c] += struck[c]
   }
+  layLobes(system, system.heavy)
   write(system)
   layPulls(system, farClock, tuning, system.clock - clockWas)
 }

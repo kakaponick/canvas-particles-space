@@ -8,6 +8,7 @@ A supernova and the dust its flash lights, a neighbour star and its gas, a star 
 
 - **What lies before the centre** is one layer, over the holes and the traced disc's place, under the particles in front.
 - **What lies beyond it** is three, in this order from behind: the far half of a galaxy or a cluster, a neighbour's gas, a blast's. The first two are read straight, their passes having bent their own rays; the last through its share of the sky's bend (`bentShare`).
+- **A neighbour that feeds a body of the list**, not the centre, goes over the list's own layer (`openSystem`; [neighbour_star.md](neighbour_star.md)).
 - **How far a body stands** is a ball's or a blast's nearest place, a neighbour's own face, and of a galaxy or a cluster the middle of what lies before the centre. Bodies whose places are as near go by their rows.
 - **No frame waits**: a body whose programs, maps or first picture are on their way is left out and counted (`LEFT`; `WAITS` where the page tells of it itself), and the composite's variant is started meanwhile.
 - **A body alone writes the bytes it wrote with layers of its own**: the first into cleared layers is drawn with no blending.

@@ -25,6 +25,8 @@ on an orbit.
   `systemFill` alone, near black.
 - **A `face` of `neutron` draws a neutron star** by the `neutron` keys (neutron-star.md): its colour and the light it
   throws on the others go by `neutronHeat`, and its `heat` is not read.
+- **A `face` of `donor` is a neighbour star**, drawn out into a drop by what it goes round and feeding it where its `radius` fills its lobe
+  (neighbour-star.md): no larger than that lobe whatever its `radius` says.
 - **A `stead` of `main` or `second` puts a body in the main or the second hole's place**: the hole's mass, spin and place
   are then the body's, its `radius` is where its surface takes matter in place of the horizon, no nearer than 0.58
   (× `companionSize` in `second`), and its `mass` and orbit are not read. One body a stead; with no hole there (`blackHoleSize`, `companionSize` 0) it goes
@@ -91,7 +93,8 @@ the other side (`blackHoleX`, `blackHoleY`, by the passage's `turn`), and end th
 
 ## Along a film
 
-A track of `starSystem` whose two lists differ in `light` or `heat` alone, or in the `radius` of a body in a hole's place,
+A track of `starSystem` whose two lists differ in `light` or `heat` alone, or in the `radius` of a body in a hole's place or of a
+neighbour star (`face` `donor`),
 moves them from key to key as numbers move, by the key's ease (a hold switches, and so does a `heat` that starts or ends
 at 0: a star lights up or goes out by its `light`). Two that differ in `color` or a name too switch at the key and repaint the bodies where they fly; any other difference, or a hole that comes or goes, lays
 every body anew from its `phase`, which the viewer reads as a cut, so put it on one. What all of them do together glides on tracks of its own: `systemSpeed` to 0 stops them where
@@ -104,7 +107,7 @@ they stand, `systemBrightness` to 0 puts the stars out.
   tightest orbit is. A film played live pays it in frames, a render only in time. In a close pass of heavy bodies the system falls behind the
   film's seconds, then hurries to make them up, so hang a cut or a word there on its event (`closest`, `taken`: "events"
   in the film guide, topic tracks).
-- A body keeps its shape whatever tears at it, and a hole gains nothing by a body it takes: a star torn into a stream is
+- A body keeps its shape whatever tears at it, a neighbour star (neighbour-star.md) aside, and a hole gains nothing by a body it takes: a star torn into a stream is
   orbiting-stars.md, "Tidal disruption"; a hole that grows is a track of `blackHoleSize`, which swells and slows the
   whole system with it.
 - The bodies do not move two holes about each other, and only the holes spin.

@@ -42,7 +42,7 @@ const LAWS = {
   'a supernova drawn as it is: the blast\'s numbers from the star to the old remnant, the maps and passes that draw it, the shell of dust its flash lights, its part of the composite; built (gl_program.ts) and sent (gl_uniforms.ts) from the ground': [
     'supernova.ts', 'supernova_glsl.ts', 'supernova_knots.ts', 'supernova_threads.ts', 'supernova_haze.ts', 'supernova_pass.ts', 'blast_dust.ts'
   ],
-  'a neighbour star that feeds the body at the hole\'s place: the pair\'s numbers, the pass that draws the star, its stream and its disc': [
+  'a neighbour star that feeds what it goes round: how large its lobe lets it be, the pair\'s numbers, the pass that draws the star, its stream and its disc': [
     'donor.ts', 'donor_glsl.ts', 'donor_pass.ts'
   ],
   'a star seen near: its magnetic field in closed form, its limb and its turn, its face\'s text and the passes that draw it into the layers a supernova\'s are read from, built and sent from the ground': ['sun.ts', 'sun_glsl.ts', 'sun_corona.ts', 'sun_pass.ts'],
@@ -80,7 +80,7 @@ const SHOW = {
   'a star cluster as the sky\'s telescope shows it: its stars, the dust they light and the glow of the rest, drawn into the bodies\' layer': ['star_cluster_shaders.ts', 'star_cluster_pass.ts'],
   'a planet in the hole\'s stead: its map\'s turn and its ball in the composite': ['planet_turn.ts', 'composite_planet.ts'],
   'the particles\' trails without the camera\'s own motion in them, drawn anew while it moves': ['steady_shaders.ts', 'steady_trails.ts'],
-  'a star system\'s bodies as they are drawn: their faces, the passes that draw them and lay the strokes and the lines under their depth, their part of the composite': ['system_shaders.ts', 'neutron_shaders.ts', 'system_pass.ts'],
+  'a star system\'s bodies as they are drawn: their faces, the passes that draw them and lay the strokes and the lines under their depth, their part of the composite': ['system_shaders.ts', 'donor_ground.ts', 'neutron_shaders.ts', 'system_pass.ts'],
   'the film look: the shake, the letterbox, the bloom and the grade a frame lays, and their passes': ['film_look.ts', 'grade.ts', 'composite_film.ts', 'finish_shaders.ts'],
   'the finished picture put on the screen: a finer one brought down, its steps smoothed (SMAA)': ['screen_shaders.ts', 'screen_pass.ts']
 }

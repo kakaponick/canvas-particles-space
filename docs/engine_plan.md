@@ -12,7 +12,6 @@ The operator alone adds a piece. What a task meets on its way goes where CLAUDE.
 | Piece | After | What it gives |
 |---|---|---|
 | 2.3 A planet is a row of the list | | A mapped planet beside its star and lit by it |
-| 2.4 The neighbour is a row of the list | | Its mass pulls the field, the stars and its own gas |
 | 2.5 The near Sun is a row of the list | | Its face and its corona on any star of the list |
 | 2.6 The real Earth is a row of the list | 2.3, 2.5 | The Moon and the Sun past the Earth's edge in one frame |
 | 3.1 The step keeps the matter, a second program draws it | | Matter that knows no camera |
@@ -45,8 +44,8 @@ A piece is one task for one agent in a worktree of its own.
 
 ## 2. Every body is a row of the list
 
-A planet, the neighbour, the near Sun and the Earth from a spacecraft each hold their place and mass in
-settings of their own and are drawn on a path of their own. The last three, a blast, a galaxy and a cluster share layers
+A planet, the near Sun and the Earth from a spacecraft each hold their place and mass in
+settings of their own and are drawn on a path of their own. The last two, a neighbour, a blast, a galaxy and a cluster share layers
 and stand in one frame (`docs/scene/bodies.md`), but a blast, the near Sun and the Earth in one place, the centre; beside
 any of them the planet, the traced disc and a moving pair's echo are left out (`compositeVariant`, `NO_PLANET`). The
 planet is drawn over a nearer second hole. The list moves sixteen bodies, lets them pull and lays them by depth,
@@ -71,15 +70,6 @@ look stay the scene's, one look of a kind. How the panel leads from such a body 
 - **Done when.** A mapped planet before its star, behind it and in its moon's shadow, on stills. The composite reads no
   planet's map, `NO_PLANET` is gone, and no variant leaves out a body, the traced disc or an echo; to prove: that the
   samplers the star and the planet give back are enough for the layers beside a traced disc and a moving pair's echo.
-
-### 2.4 The neighbour is a row of the list
-
-- **Now.** Its mass shapes its drop and its gas's path (`donor.ts`) and pulls neither the field, the orbiting stars nor
-  light, over the whole of Mass, to 20 times the fed body's. Its place is an angle round the spin's axis.
-- **Target.** A row may be drawn out into a drop by the body it goes round, and feed it: the stream leaves its tip, the disc
-  lies round the fed body. It pulls and bends light as every row does.
-- **Done when.** The field falls toward it as the module says (`lab.mjs system`), and an orbiting star is turned by it. Its
-  drop and its stream meet at the tip from Mass 0.02 to 20. `donorApart`, `donorMass` and `donorTurn` are gone.
 
 ### 2.5 The near Sun is a row of the list
 
