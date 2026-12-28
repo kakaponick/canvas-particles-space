@@ -5,8 +5,8 @@ description: A live show in the browser tab the user has open - one scene of the
 
 # The live show
 
-One scene evolves on the user's page for as long as they watch: a star is born, swells, falls through its own
-horizon, the hole feeds, a galaxy gathers round it. The viewer sees a single unbroken take. You write it
+One scene evolves on the user's page for as long as they watch: a star swells, falls through its own horizon,
+the hole feeds, the camera leaves it for a galaxy. The viewer sees a single unbroken take. You write it
 ahead of them; `scripts/player.js` plays it and flies the camera.
 
 - **stage**: one event of the scene, 8 to 11 seconds, starting from exactly where the last one ended.
@@ -51,7 +51,8 @@ tell([
   T times it, `{ keys: [[second, value, ease?], ...] }` draws it by hand, for a clock such as `blast` or
   `ringing`).
 - `pre` sets, at the stage's start, what shows nothing yet: the whole look of an effect whose brightness is
-  still 0. An effect enters by its brightness and leaves by it; its look changes while it is dark.
+  still 0. Gas, dust and a flow enter by their brightness and leave by it; their look changes while they are dark.
+  A body (a star, a planet, a neighbour, a galaxy) is flown to: looks.md, "A body is flown to".
 - `cam(see, pitch, spin, roll)`: `see` is how many hole radii reach from the middle of the page to its nearer
   edge, whatever the page's shape and the hole's size. A disc of 9 radii seen whole is 9, the shadow filling
   the frame 1.3. Pitch 0 looks at the disc's face, -60 to -80 across it, ±84 along it. Spin is 6 to 14 degrees
@@ -68,6 +69,11 @@ What makes the take worth watching:
   heats, so it blows a wind. Name it by what happens, in the user's language.
 - **Three things move in every stage**: matter, light or size, and the camera. Consecutive stages differ in
   `see` by a factor of two and in pitch by 30 degrees.
+- **A body never lights up out of the dark, nor fades away**: it was there before the viewer came. One that brightens in place
+  reads as a fake. The one that may dim where it stands is a star falling through its own horizon.
+- **What stands together fits together in nature.** A galaxy has no hole to be seen, and a star that blows up in it is a
+  point; a star or a planet whole beside a hole stands beyond 2.6 × `radius` / `mass`^(1/3) hole radii from it, its
+  `mass` the true share of the hole's, or it is a `donor` and torn.
 - **The subject fills the frame**: half its nearer side or more. Two effects at a time read, three crowd.
 - **Each event once a show.** `plan().told` lists every name since the show began. New is another event of
   nature, and a told one with other numbers is a repeat.

@@ -142,10 +142,10 @@
      "bloom": 0.6,
      "bloomThreshold": 0.2,
      "vignette": 0.3,
-     "starsBrightness": 2.5,
+     "starsBrightness": 1.5,
      "blackHoleSize": 5,
-     "cameraYaw": 60,
-     "cameraPitch": 20,
+     "cameraYaw": 0,
+     "cameraPitch": 0,
      "cameraZoom": 3,
      "cameraMoveIn": -24.92,
      "cameraFloat": 0,
@@ -153,45 +153,34 @@
       {
        "name": "Солнце",
        "face": "sun",
-       "mass": 0.02,
-       "radius": 2.6,
-       "closest": 6.5,
-       "tilt": 70,
-       "phase": -20,
-       "heat": 5772,
-       "light": 0.8
-      },
-      {
-       "name": "Планета",
-       "face": "planet",
-       "mass": 0,
-       "radius": 0.8,
-       "round": "Солнце",
-       "closest": 4.5,
-       "tilt": 80,
-       "phase": 80
+       "mass": 0.000034,
+       "radius": 8,
+       "closest": 650,
+       "tilt": 90,
+       "phase": -90,
+       "heat": 5772
       }
      ],
-     "sunTint": 1,
+     "sunSeen": 1,
      "sunActivity": 1,
-     "systemSpeed": 0.35
+     "systemSpeed": 0
     },
     "tracks": {
      "cameraYaw": [
       [
        0,
-       60
+       -4
       ],
       [
        10,
-       10,
+       4,
        "linear"
       ]
      ]
     },
     "captions": [
      {
-      "text": "Дыра разрезает Солнце линзой, рядом идёт планета",
+      "text": "Солнце проходит за дырой: её притяжение растягивает его в кольцо",
       "from": 0.4,
       "to": 5.4,
       "at": "bottom",
@@ -208,49 +197,26 @@
    "film": {
     "duration": 8,
     "warmup": 0,
+    "preset": "Sun in Ultraviolet",
     "settings": {
-     "fieldEnabled": false,
-     "bloom": 0.6,
-     "bloomThreshold": 0.2,
-     "vignette": 0.3,
-     "starsBrightness": 2.5,
-     "blackHoleSize": 4,
-     "cameraYaw": 11,
-     "cameraPitch": -25,
-     "cameraZoom": 3,
-     "cameraMoveIn": -20.47,
-     "cameraFloat": 0,
-     "starSystem": [
-      {
-       "name": "Солнце",
-       "face": "sun",
-       "mass": 0.02,
-       "radius": 2.6,
-       "closest": 6.5,
-       "tilt": 70,
-       "phase": -20,
-       "heat": 5772,
-       "light": 0.8
-      },
-      {
-       "name": "Планета",
-       "face": "planet",
-       "mass": 0,
-       "radius": 0.8,
-       "round": "Солнце",
-       "closest": 4.5,
-       "tilt": 80,
-       "phase": 80
-      }
-     ],
-     "sunSeen": 1,
-     "sunActivity": 1,
-     "systemSpeed": 0.2
+     "cameraFloat": 0
     },
-    "tracks": {},
+    "tracks": {
+     "sunLongitude": [
+      [
+       0,
+       73
+      ],
+      [
+       8,
+       85,
+       "linear"
+      ]
+     ]
+    },
     "captions": [
      {
-      "text": "То же Солнце: петли и корона",
+      "text": "Железо при миллионе градусов: петли над активными областями",
       "from": 0.4,
       "to": 5.4,
       "at": "bottom",
@@ -454,62 +420,49 @@
    }
   },
   {
-   "name": "Земля рядом с дырой",
+   "name": "Земля и Луна",
    "film": {
     "duration": 10,
     "warmup": 0,
     "settings": {
      "fieldEnabled": false,
-     "bloom": 0.8,
+     "bloom": 0.4,
      "bloomThreshold": 0.2,
      "vignette": 0.3,
-     "starsBrightness": 2.5,
-     "blackHoleSize": 4,
-     "cameraYaw": 11,
-     "cameraPitch": -20,
-     "cameraZoom": 3,
-     "cameraMoveIn": -25.81,
+     "starsBrightness": 0,
+     "lensingEnabled": false,
+     "ringEnabled": false,
+     "blackHoleSize": 0,
+     "cameraYaw": 0,
+     "cameraPitch": 0,
      "cameraFloat": 0,
+     "gridLatticeUnit": 0.01,
+     "cameraZoom": 80,
      "starSystem": [
       {
        "name": "Земля",
        "face": "earth",
-       "mass": 0.002,
-       "radius": 3,
-       "closest": 6.5,
-       "tilt": 75,
-       "phase": 20
+       "mass": 0.0001,
+       "radius": 0.4
       },
       {
        "name": "Луна",
        "mass": 0,
-       "radius": 0.7,
+       "radius": 0.109,
        "round": "Земля",
-       "closest": 5,
-       "tilt": 80,
-       "phase": 60,
+       "closest": 24.1,
+       "tilt": 90.3,
+       "phase": 88.4,
        "color": "#a8a49c"
       }
      ],
      "earthFlight": 0,
-     "systemSpeed": 0.15
+     "systemSpeed": 1
     },
-    "tracks": {
-     "cameraYaw": [
-      [
-       0,
-       11
-      ],
-      [
-       10,
-       -30,
-       "linear"
-      ]
-     ]
-    },
+    "tracks": {},
     "captions": [
      {
-      "text": "Настоящая Земля и Луна на орбите вокруг дыры",
+      "text": "Луна проходит перед Землёй: размеры и расстояние настоящие",
       "from": 0.4,
       "to": 5.4,
       "at": "bottom",
@@ -788,19 +741,10 @@
    "film": {
     "duration": 10,
     "warmup": 0,
+    "preset": "Spiral Galaxy",
     "settings": {
-     "fieldEnabled": false,
-     "bloom": 1.2,
-     "bloomThreshold": 0.2,
-     "vignette": 0.3,
-     "starsBrightness": 2.5,
-     "blackHoleSize": 1.5,
-     "cameraYaw": 11,
-     "cameraPitch": -35,
-     "cameraZoom": 1,
-     "cameraMoveIn": 20.173,
      "cameraFloat": 0,
-     "glarePeak": 0,
+     "glarePeak": 1.6,
      "lightPower": 0,
      "dustShock": 0,
      "waveRefraction": 0,
@@ -808,14 +752,21 @@
      "cameraKick": 0,
      "shakeAmount": 0,
      "echoPower": 0,
-     "star": 1,
-     "supernova": 1,
-     "starRadiusStart": 0.12,
+     "galaxyPace": 0,
+     "galaxyAcross": -36,
+     "galaxyDown": -8,
+     "cameraZoom": 2.4,
+     "galaxySize": 45,
+     "supernova": 4,
+     "star": 0,
+     "starRadiusStart": 0.001,
      "starRadiusGrowth": 0,
-     "supernovaSize": 0.45,
-     "galaxy": 0.9,
-     "galaxySize": 40,
-     "lensingFormed": 0.3
+     "supernovaSize": 0.01,
+     "bloom": 1.6,
+     "starsBrightness": 1,
+     "glareRise": 0.3,
+     "glareDecay": 2.5,
+     "glareRadius": 0.004
     },
     "tracks": {
      "blast": [
@@ -824,20 +775,20 @@
        0
       ],
       [
-       1,
+       2,
        0,
        "linear"
       ],
       [
        10,
-       3.4,
+       1.6,
        "linear"
       ]
      ]
     },
     "captions": [
      {
-      "text": "Галактика, дыра и взрыв стоят в одном кадре",
+      "text": "Одна звезда взорвалась и светит как миллиарды солнц",
       "from": 0.4,
       "to": 5.4,
       "at": "bottom",
@@ -854,51 +805,26 @@
    "film": {
     "duration": 9,
     "warmup": 0,
+    "preset": "Supernova Remnant",
     "settings": {
-     "fieldEnabled": false,
-     "bloom": 1.2,
-     "bloomThreshold": 0.2,
-     "vignette": 0.3,
-     "starsBrightness": 2.5,
-     "blackHoleSize": 2,
-     "cameraYaw": 11,
-     "cameraPitch": -12,
-     "cameraZoom": 1,
-     "cameraMoveIn": 19.58,
-     "cameraFloat": 0,
-     "glarePeak": 0,
-     "lightPower": 0,
-     "dustShock": 0,
-     "waveRefraction": 0,
-     "burstPeak": 0,
-     "cameraKick": 0,
-     "shakeAmount": 0,
-     "echoPower": 0,
-     "star": 1,
-     "supernova": 1,
-     "starRadiusStart": 0.12,
-     "starRadiusGrowth": 0,
-     "supernovaSize": 0.45,
-     "galaxy": 0.5,
-     "galaxySize": 40,
-     "lensingFormed": 0.3
+     "cameraFloat": 0
     },
     "tracks": {
-     "blast": [
+     "cameraYaw": [
       [
        0,
-       9.5
+       -10
       ],
       [
        9,
-       11.3,
+       14,
        "linear"
       ]
      ]
     },
     "captions": [
      {
-      "text": "Кружево осколков поверх галактики",
+      "text": "Через века от звезды остаётся кружево осколков",
       "from": 0.4,
       "to": 5.4,
       "at": "bottom",

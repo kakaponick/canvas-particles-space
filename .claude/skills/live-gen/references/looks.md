@@ -68,17 +68,48 @@ pre: { starDensity: 0.42, starCell: 13 },
 to: { starsBrightness: 6, starsSize: 2.2, ...cam(2.2, 10, 9, -8) }
 ```
 
-## A star in the hole's stead
+## A body is flown to
 
-`star(radius, light)` is the list with one star in the hole's place, its radius in shadow radii; between two of them the
-size and the light glide. To or from any other list (the empty one, a preset's) it switches at the stage's end, a cut: a
-star enters by `star(0.58, 0)` in `pre`, a dark ball the size of the shadow, as the Sun does, and leaves through it, as
-the last look here does. The looks after the Sun need the star there.
+Two stages: the camera leaves until what it leaves is a point among the stars, and the point it then flies to is another
+body. The change is made in the second stage's `pre`, where all of it is a pixel or two, so the `SEEN AT ONCE` that
+`tell` answers there is right. `starsBrightness` 3 keeps the way between them from being black.
 
 ```js
-// Sun: a star the size it is in the sky of its planets
-pre: { starSystem: star(0.58, 0), neutronHeat: 4500, neutronTurn: 0.05, neutronBend: 0, neutronTwist: 0, neutronSpot: 0 },
-to: { starSystem: star(3.8), neutronHeat: 5800, lensingFormed: 0, ringFormed: 0, ...cam(10, -25, 8, 6) }
+const far = { blackHoleSize: 0.3, ...cam(160, -20, 8) }
+const sun = radius => JSON.stringify([{ name: 'Star', face: 'sun', stead: 'main', radius, heat: 5800 }])
+
+// The way out, before each of the three
+{ T: 8, to: { starsBrightness: 3, ...far } }
+
+// Sun: granules and spots. The way out from it: `starSystem: sun(0.58)` beside `far`
+pre: { fieldEnabled: false, starSystem: sun(0.58), sunTint: 1, lensingFormed: 0, ringFormed: 0 },
+to: { starSystem: sun(3.8), blackHoleSize: 5, ...cam(8, -25, 8, 6) }
+
+// A neighbour star that feeds the hole. The pair is 24 hole radii wide: the way out before it, and from it, goes on to
+// `cam(600, -20, 8)`, written after `...far`
+pre: { fieldEnabled: false, starSystem: [{ name: 'Neighbour', face: 'donor', mass: 0.7, radius: 6, closest: 14, tilt: 60, phase: -50, heat: 4100 }], systemSpeed: 0.12, donorStream: 1, donorDisc: 1, lensingFormed: 1, ringFormed: 1 },
+to: { blackHoleSize: 4, bloomThreshold: 0.6, ...cam(16, -40, 8, 5) }
+
+// A galaxy, with no hole. The way out from it: `galaxySize: 1`; then `galaxy: 0, blackHoleFormed: 1` in the next `pre`
+pre: { fieldEnabled: false, starSystem: '', blackHoleFormed: 0, lensingFormed: 0, ringFormed: 0, galaxy: 1, galaxySize: 1 },
+to: { galaxySize: 80, ...cam(160, -48, 8) }
+
+// The hole again, after any of them: this `pre`, with the `to` of the look it is flown to for
+pre: { starSystem: '', galaxy: 0, blackHoleFormed: 1, lensingFormed: 1, ringFormed: 1 }
+```
+
+A list in `to` is a string (`star`, `sun`): an array there is read as shares of the stage.
+
+## A star in the hole's stead
+
+`star(radius, light)` is the list with one neutron star in the hole's place, its radius in shadow radii; between two of
+them the size and the light glide, to or from any other list it is a cut, made far off as above. These looks need it
+there.
+
+```js
+// The way in, after the way out above
+pre: { fieldEnabled: false, starSystem: star(0.58), neutronHeat: 4500, neutronTurn: 0.05, neutronBend: 0, neutronTwist: 0, neutronSpot: 0, lensingFormed: 0, ringFormed: 0 },
+to: { starSystem: star(3.8), neutronHeat: 5800, blackHoleSize: 5, ...cam(10, -25, 8, 6) }
 
 // Magnetic loops: its field standing over it in arches. Away: fieldLines: 0
 pre: { fieldLineCount: 9, fieldLineFeet: 2, fieldLineLength: 26, fieldLineColor: '#ffe6c4', neutronTilt: 40 },
@@ -94,10 +125,6 @@ to: { starSystem: { keys: [[0, star(8.8)], [4, star(0.8)], [6, star(0.58, 0)], [
 ## Far wider than the hole
 
 ```js
-// Galaxy of flows, its stars seen moving (one to look at: `galaxy`, space-scene's knobs/galaxy.md). Away: flowA: 0, flowB: 0
-pre: { ...flow('A', { kelvin: 9000, Count: 26000, From: 24, To: 24, Spread: 40, Swirl: 0.05, Life: 200, Trail: 0.2, Falloff: 1, Size: 1.6, Arms: 2, ArmWidth: 0.3, ArmPitch: 14 }), ...flow('B', { kelvin: 4200, Count: 14000, From: 5, To: 5, Spread: 9, Swirl: 0.05, Life: 200, Trail: 0, Thick: 0.85, Bell: 1, Falloff: 0, Size: 1.6 }), flowDimmest: 0.15 },
-to: { flowA: 2.2, flowB: 2.2, blackHoleSize: 1, lensingFormed: 0, ringFormed: 0, ...cam(50, -58, 7, 5) }
-
 // Cosmic web: galaxies strung along threads. Away: cosmicWeb: 0
 pre: { cosmicWebCell: 28, cosmicWebFill: 0.7, cosmicWebGalaxies: 32 },
 to: { cosmicWeb: 1.4, bloom: 1, starsBrightness: 0.3, ...cam(50, 20, 8, 8) }
@@ -114,7 +141,7 @@ to: { nebula: 1, ...cam(7, 15, 9, -8) }
 pre: { nebulaSize: 20, nebulaSparseness: 0.35, nebulaLit: 0.6, nebulaReach: 1.2, nebulaDust: 15, nebulaScatter: 1 },
 to: { nebula: 1, ...cam(8, -35, 9, 10) }
 
-// Earth: a planet in the hole's place, lit from the side. Away: starSystem: ''
+// Earth: a planet in the hole's place, lit from the side; the way in and out is "A body is flown to"
 pre: { starSystem: [{ name: 'Earth', face: 'planet', stead: 'main', radius: 2 }], planetSunX: 1.2, planetSunY: 0.4, planetHaze: 0.8, planetNight: 0.06, planetSpin: 12, planetLatitude: 25 },
 to: { blackHoleSize: 9, ...cam(4.5, 0, 8, 8) }
 
