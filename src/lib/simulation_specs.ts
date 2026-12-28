@@ -1595,7 +1595,7 @@ export const SIMULATION_SETTING_SPECS = {
     titleUppercase: spoken(spec('Uppercase', 0, 1, 1, onOff, 'On: the words are set in capitals', { default: 1, gate: ['title'] }), 'Title Uppercase'),
     // Ends: -1.1 and 1.1, the frame's reach: in short sides, past the corner of a 16:9 frame (1.02) and the top
     // of an upright one (0.89 at 9:16), where the words are held inside the screen (keepInside in title_life.ts)
-    titleOffset: spoken(spec('Position', -1.1, 1.1, 0.01, share(0), 'Title height; negative = above center', { default: -0.3, gate: ['title'] }), 'Title Position'),
+    titleOffset: spoken(spec('Position', -1.1, 1.1, 0.01, share(0), 'Title height; negative = above center', { default: -0.17, gate: ['title'] }), 'Title Position'),
     titleSize: spoken(spec('Size', 0, 1, 0.01, share(0), 'Longest line, as % of screen width', { default: 0.6, gate: ['title'] }), 'Title Size'),
     // Ends: 100 and 900, where the picture stops: the faces' weight axes end there (Geist Mono's runs 100 to
     // 900, Unbounded's 200 to 900, Orbitron has 400 alone), and a weight past them draws the nearest
@@ -1605,7 +1605,7 @@ export const SIMULATION_SETTING_SPECS = {
     // does (a 1080p still)
     titleTracking: spoken(spec('Letter Spacing', 0, 1.2, 0.01, em(2), 'Space between letters', { default: 0.08, gate: ['title'] }), 'Title Letter Spacing'),
     // Ends: 0, none; 9.7, ten times its white point (0.965..0.979, the title faded in, 2 s in)
-    titleGlow: curved(spoken(spec('Glow', 0, 9.7, 0.05, times(2), 'Letter brightness after the flash cools', { default: 0.9, gate: ['title'] }), 'Title Glow'), 2),
+    titleGlow: curved(spoken(spec('Glow', 0, 9.7, 0.05, times(2), 'Letter brightness after the flash cools', { default: 1.5, gate: ['title'] }), 'Title Glow'), 2),
     // Ends: 0, none; 100, ten times its white point (10.1..10.2, the flash alone, Glow 0, at Blast Clock 1.5)
     titleFlash: curved(spoken(spec('Flash', 0, 100, 0.1, times(1), 'Flash where the light hits the letters', { default: 1.2, gate: ['title'] }), 'Title Flash'), 4),
     // Ends: 0.003, where the picture stops: the flash is under a 255th by the next 60 Hz frame; 3 600, the
@@ -1657,8 +1657,8 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, none: an even light; 120, ten times its white point (11.8..11.9, the title falling into the hole,
     // at Leaving 0.6)
     titleHeat: curved(spoken(spec('Infall Heat', 0, 120, 0.05, times(2), 'How much the title brightens as it falls', { default: 1.6, gate: ['title'] }), 'Title Infall Heat'), 4),
-    titleEntrance: spoken(choice('Arrives', TITLE_ENTRANCES, 'How the title appears', { default: 0, gate: ['title'] }), 'Title Arrives'),
-    titleExit: spoken(choice('Leaves', TITLE_EXITS, 'How the title leaves', { default: 0, gate: ['title'] }), 'Title Leaves'),
+    titleEntrance: spoken(choice('In', TITLE_ENTRANCES, 'How the title arrives', { default: 1, gate: ['title'] }), 'Title In'),
+    titleExit: spoken(choice('Out', TITLE_EXITS, 'How the title leaves', { default: 0, gate: ['title'] }), 'Title Out'),
     // Ends: 0.8, memory: the sprite gives each line its spacing and the whole 0.4 em more (title_draw.ts), and
     // a line's letters with their ascent and descent take some 1.2 em, so a closer spacing cuts them; 12, where
     // the picture stops: the two lines of the default title stand past the frame's top and bottom, and 24

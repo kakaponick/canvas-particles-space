@@ -1,5 +1,6 @@
 // The title's life off two numbers: Title (`title`), how far it has arrived, and Leaving (`titleLeave`), how far it has
-// left, each the way its choice sets (Arrives, Leaves). No time of its own: a film moves the two along tracks, and the
+// left, each the way its choice sets (In, Out). No time of its own: a film moves the two along tracks, the page's Play runs them
+// (title_run_store.ts), and the
 // same values draw the same title. layTitle lays where it stands in a frame and what its dust takes of the hole's pull.
 import type { SimulationSettings } from './simulation_presets'
 import { TITLE_FONTS, type TitleFontKey, type TitleSprite, type TitleStyle } from './title_sprite'

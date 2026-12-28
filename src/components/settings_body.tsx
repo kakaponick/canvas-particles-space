@@ -19,6 +19,7 @@ import FrameRateControl, { MeasuredFps } from './controls/frame_rate_control'
 import RenderScaleControl from './controls/render_scale_control'
 import SliderControl from './controls/slider_control'
 import PresetControl from './controls/preset_control'
+import { TitlePlayer, TitleTime } from './controls/title_player'
 
 // Every row below is its own small component bound to its own setting, so moving one (or a click on the
 // scene, which switches Follow Pointer) re-renders that row and not the rows around it
@@ -952,15 +953,20 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="title">
-          {/* Its words and face, how far it has arrived and left and the ways it does, then its type, its light and its fall into the hole */}
+          {/* Its words; then how they arrive, stand and leave, with the press that plays it; then its type and its light. What shapes
+              one way alone stands under Fine Tuning, dim while neither In nor Out is set to it */}
           <SettingText field="titleText" />
-          <SettingSlider field="titleFont" />
-          <SettingSlider field="titleUppercase" />
-          <SettingSlider field="title" />
-          <SettingSlider field="titleLeave" />
-          <SettingSlider field="titleEntrance" />
-          <SettingSlider field="titleExit" />
+          <SettingsGroup label="Animation">
+            <TitlePlayer />
+            <SettingSlider field="titleEntrance" />
+            <TitleTime of="arrive" label="In Takes" spoken="Title in takes" />
+            <TitleTime of="stand" label="Stands" spoken="Title stands" />
+            <SettingSlider field="titleExit" />
+            <TitleTime of="leave" label="Out Takes" spoken="Title out takes" />
+          </SettingsGroup>
           <SettingsGroup label="Type">
+            <SettingSlider field="titleFont" />
+            <SettingSlider field="titleUppercase" />
             <SettingSlider field="titleOffset" />
             <SettingSlider field="titleSize" />
             <SettingSlider field="titleWeight" />
@@ -978,23 +984,11 @@ function SettingsBody () {
             <SettingSlider field="titleStreak" />
             <SettingSlider field="titleFringe" />
           </SettingsGroup>
-          <SettingsGroup label="Fall">
-            <SettingSlider field="titleGrain" />
-            <SettingSlider field="titleFallEase" />
-            <SettingSlider field="titleDrift" />
-            <SettingSlider field="titleTidal" />
-            <SettingSlider field="titleSwirl" />
-            <SettingSlider field="titleSpiral" />
-            <SettingSlider field="titleSpread" />
-            <SettingSlider field="titleStream" />
-            <SettingSlider field="titleOrder" />
-          </SettingsGroup>
-          <SettingsGroup label="Fall Light">
-            <SettingSlider field="titleTrail" />
-            <SettingSlider field="titleHeat" />
-            <SettingSlider field="titleRedshift" />
-          </SettingsGroup>
           <SettingsFine>
+            <SettingsGroup label="By Hand">
+              <SettingSlider field="title" />
+              <SettingSlider field="titleLeave" />
+            </SettingsGroup>
             <SettingsGroup label="Type">
               <SettingSlider field="titleLineHeight" />
               <SettingSlider field="titleMaxWidth" />
@@ -1013,23 +1007,41 @@ function SettingsBody () {
               <SettingSlider field="titleFlyFadeAt" />
               <SettingSlider field="titleOutGrowth" />
               <SettingSlider field="titleOutEase" />
-              <SettingSlider field="titleFallFadeAt" />
             </SettingsGroup>
             <SettingsGroup label="Fall">
+              <SettingSlider field="titleGrain" />
+              <SettingSlider field="titleFallEase" />
+              <SettingSlider field="titleFallFadeAt" />
+              <SettingSlider field="titleDrift" />
+              <SettingSlider field="titleTidal" />
               <SettingSlider field="titlePullLimit" />
-              <SettingSlider field="titleSpeckSize" />
-              <SettingSlider field="titleCurrentSize" />
-              <SettingSlider field="titleCurrentContrast" />
               <SettingSlider field="titleBeyondSpeed" />
-              <SettingSlider field="titleWink" />
-              <SettingSlider field="titleOrderReach" />
               <SettingSlider field="titleCaptureEdge" />
               <SettingSlider field="titleReachFade" />
             </SettingsGroup>
+            <SettingsGroup label="Specks">
+              <SettingSlider field="titleSpeckSize" />
+              <SettingSlider field="titleSpread" />
+              <SettingSlider field="titleStream" />
+              <SettingSlider field="titleCurrentSize" />
+              <SettingSlider field="titleCurrentContrast" />
+              <SettingSlider field="titleOrder" />
+              <SettingSlider field="titleOrderReach" />
+              <SettingSlider field="titleWink" />
+            </SettingsGroup>
             <SettingsGroup label="Spiral">
+              <SettingSlider field="titleSwirl" />
+              <SettingSlider field="titleSpiral" />
               <SettingSlider field="titleSpiralRadius" />
               <SettingSlider field="titleSpiralMin" />
               <SettingSlider field="titleSpiralMax" />
+            </SettingsGroup>
+            <SettingsGroup label="Fall Light">
+              <SettingSlider field="titleTrail" />
+              <SettingSlider field="titleTrailCopies" />
+              <SettingSlider field="titleTrailLag" />
+              <SettingSlider field="titleHeat" />
+              <SettingSlider field="titleRedshift" />
             </SettingsGroup>
             <SettingsGroup label="Burn">
               <SettingSlider field="titleBurnGrain" />
@@ -1045,10 +1057,6 @@ function SettingsBody () {
               <SettingSlider field="titleDustClumps" />
               <SettingSlider field="titleDustLow" />
               <SettingSlider field="titleDustHigh" />
-            </SettingsGroup>
-            <SettingsGroup label="Fall Light">
-              <SettingSlider field="titleTrailCopies" />
-              <SettingSlider field="titleTrailLag" />
             </SettingsGroup>
           </SettingsFine>
         </SettingsSection>

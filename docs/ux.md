@@ -129,6 +129,11 @@ A narrow screen is one under 48rem, 768 px at the usual text size: large text ma
   the value now, a press on which opens the editor, and on the axis a ring goes over a dashed stretch, both written to the elements
   as a frame is drawn. A hand that moves the camera takes what it moves from its loops (`takeFromLoops`), said, and Backspace brings
   them back. Playback's Loops row names them all, goes to each and stops them. A reset of a category or of all ends its rows' loops.
+- **The title is played by one press** (`title_run_store.ts`, `title_player.tsx`): Play in its card, or Play the title in the palette,
+  runs the words in, lets them stand and takes them out in the ways In and Out set, over and over with Repeat on. As a loop does, a
+  run lays its values over the settings and writes none; Play alone turns a title that is off on, a step of its own. With In at Lit
+  by the light front the run brings its own blast. Its three lengths are the browser's own (`title-run-v1`), in no preset, link or
+  film. A row that shapes one way alone is dim while neither In nor Out is set to it (`TITLE_WAYS` of `setting_inert.ts`).
 - **A slider is an axis** (`slider_control.tsx`; `DESIGN.md` draws it), never a strong fill, a blend mode or
   a knob. Every value carries its unit, the spec's `unit` (one of `SETTING_UNITS`, written one way on every
   slider by `UNIT_FORMATS`: thousands set apart from 10,000 on, in scene units from 1,000; a power of ten

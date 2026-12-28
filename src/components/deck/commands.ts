@@ -13,6 +13,7 @@ import { sayOverScene, sceneHand } from '../../store/scene_pointer_store'
 import { VIEW_KEYS, resetRows } from '../../store/setting_changes'
 import { compare, lent, putAgain, recordAs, recordPreset, takeBack, useHistory } from '../../store/setting_history'
 import { backUnderLink, copySetupLink, exportSetup, pickSetupFile, useUnderLink } from '../../store/setup_share'
+import { playTitle } from '../../store/title_run_store'
 import { REDO_KEYS, UNDO_KEYS, bringsBack, takesBack } from '../../store/undo_words'
 import { BENCH_CARD, CHANGED_CARD, FILMS_CARD, MOTION_CARD, toggleBenchAlone, toggleControls, useWorkspace } from '../../store/workspace_store'
 import { CONTROLS_TITLE, MOTION_TITLE } from './cards'
@@ -174,6 +175,15 @@ export const COMMANDS: readonly Command[] = [
   { label: 'Hide the interface', keys: 'H', also: 'clean picture deck', idle: overFilm, run: () => useWorkspace.getState().setHidden(true) },
   { label: 'Show the Bench alone', keys: 'Shift+H', also: 'hide interface clean pinned only', idle: () => overFilm() || useWorkspace.getState().pinned.length === 0, run: toggleBenchAlone },
   { label: MOTION_TITLE, also: 'loop animate animation turntable fly flight between two views rotate orbit swing share', idle: overFilm, run: () => useWorkspace.getState().show(MOTION_CARD) },
+  {
+    label: 'Play the title',
+    also: 'intro opening animation animate animated text words lettering headline credits preview',
+    idle: overFilm,
+    run: () => {
+      useWorkspace.getState().show('title')
+      playTitle()
+    }
+  },
   { label: CONTROLS_TITLE, keys: '?', also: 'help shortcuts mouse touch keyboard controls hand turn pace zoom pace descent look pace sensitivity invert trackpad glide single-key', idle: overFilm, run: () => toggleControls() },
   {
     label: 'Mouse Look on or off',

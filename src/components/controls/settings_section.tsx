@@ -68,6 +68,8 @@ interface SettingsRowProps extends RowPart {
   settingKey?: string
   shift?: Shift | null
   resetTo?: string
+  // The default is written before the value where the two have room
+  wasFits?: boolean
   onReset?: () => void
   // The value as the row writes it, for Copy in its menu, and what takes a pasted text as its value: true
   // where the text was one
@@ -78,7 +80,7 @@ interface SettingsRowProps extends RowPart {
 // One line: a name on the left, its control on the right, on the grid every row shares, so a category reads
 // as one even column of rows
 export function SettingsRow ({
-  label, spokenLabel = label, help, children, className, settingKey, shift = null, resetTo = '', onReset, valueText, onPaste, part, idle
+  label, spokenLabel = label, help, children, className, settingKey, shift = null, resetTo = '', wasFits = true, onReset, valueText, onPaste, part, idle
 }: SettingsRowProps) {
   const helpId = useId()
   const inert = useInert(settingKey)
@@ -131,7 +133,7 @@ export function SettingsRow ({
         <span data-row-name="" className="min-w-0 truncate text-label text-foreground">{label}</span>
         <div className="flex shrink-0 items-center gap-2 self-stretch">
           {/* Off its default the row writes where it came from, as a slider does */}
-          <RowWas shown={shift !== null} value={resetTo} now={valueText} back={back} />
+          <RowWas shown={shift !== null && wasFits} value={resetTo} now={valueText} back={back} />
           {children(help ? helpId : undefined)}
         </div>
       </div>

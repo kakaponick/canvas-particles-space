@@ -1392,7 +1392,8 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
   },
   // The scene's own title, arrived by fading in, over the default flight: light behind the lens, which the
   // hole bends, in a film's frame (bars, dark corners, grain, a fringe) under the two-colour grade of the
-  // guide's recipe "A film's own colour". Title Leaving drops the words into the hole
+  // guide's recipe "A film's own colour". One line over a hole small enough that the lens bows the words and tears none;
+  // Play in the Title card drops them into the hole
   {
     id: 'title-card',
     name: 'Title Card',
@@ -1401,8 +1402,13 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     sets: {
       title: 1,
       titleEntrance: 1,
-      titleText: 'EVENT\nHORIZON',
+      titleText: 'EVENT HORIZON',
       titleSize: 0.5,
+      titleOffset: -0.2,
+      titleGlow: 1.6,
+      titleDust: 0.2,
+      titleFringe: 0,
+      blackHoleSize: 5,
       letterbox: 0.11,
       vignette: 0.4,
       filmGrain: 0.04,

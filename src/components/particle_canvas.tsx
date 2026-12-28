@@ -59,6 +59,7 @@ import SceneLoading, { type ProgramsCount } from './controls/scene_loading'
 import { holdPreparing, startSceneLoad } from '../store/scene_loads_store'
 import { withSystemHeld } from '../store/system_hold'
 import { createLoopRunner, loopSeen, readLoops, withoutLoops } from '../lib/knob_loops'
+import { createTitleRunner } from '../store/title_run_store'
 import { settingName } from '../lib/setting_names'
 
 // The camera's settings each move of the hand writes, which it takes from the loops that lead them (takeFromLoops), and the
@@ -283,6 +284,8 @@ function ParticleCanvas () {
     // The sliders a loop leads round (knob_loops.ts), laid over the page's own settings; the store holds where each starts
     const loopShares: Record<string, number> = {}
     const leadLoops = createLoopRunner<typeof initialState>(loopShares)
+    // The title played by the hand (title_run_store.ts), laid over them the same way
+    const leadTitle = createTitleRunner<typeof initialState>()
     // Nor in development or on a page that plays a film inside its scene (?live=): the operator's screen
     // (scripts/screen.mjs) reloads the page on every save, and the opening would play each time. ?opening in
     // the address brings it back, and so does window.space.opening.replay()
@@ -578,7 +581,7 @@ function ParticleCanvas () {
     function readInput (dt = 0) {
       const state = useParticleStore.getState()
       const settings = opening.step(state, dt)
-      input.settings = settings === state ? leadLoops(withSystemHeld(state) as typeof state, dt) : settings
+      input.settings = settings === state ? leadTitle(leadLoops(withSystemHeld(state) as typeof state, dt), dt) : settings
       // A film played in the page's own scene (film_in_scene.ts) moves the hole by its keys
       input.filmed = useFilmStore.getState().inScene
       input.cameraPace = input.filmed ? sceneHooks.cameraPace ?? undefined : undefined

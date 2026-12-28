@@ -44,21 +44,29 @@ function useNumber ({ field, setter = SETTERS[field], away }: SettingSliderProps
   return { value, onChange: ownSetter ?? setField, spec, name: rowName(field, spec, away), initial: defaults[field] }
 }
 
+// How many letters a choice's name, its default and its value may have together on a row of one column
+const WAS_LETTERS = 27
+
 // A number that is one of a few named options (the spec's `options`): the row names the one chosen and opens
 // the list of them all, so every option is read before one is taken, which a slider's track never showed
 const ChoiceRow = memo(function ChoiceRow (props: SettingSliderProps) {
   const { value, onChange, spec, name, initial } = useNumber(props)
   const options = spec.options ?? []
   const chosen = Math.round(value)
+  const now = spec.format(value)
+  const was = initial === undefined ? '' : spec.format(initial)
+  // Two long options do not stand side by side on one row: the default is then named by the reset alone
+  const wasFits = name.length + was.length + now.length <= WAS_LETTERS
   return (
     <SettingsRow
       label={name}
       help={spec.hint}
       settingKey={props.field}
       shift={initial === undefined ? null : shiftBetween(value, initial)}
-      resetTo={initial === undefined ? '' : spec.format(initial)}
+      resetTo={was}
+      wasFits={wasFits}
       onReset={initial === undefined ? undefined : () => onChange(initial)}
-      valueText={spec.format(value)}
+      valueText={now}
       onPaste={(text) => {
         const next = typedValue(spec, text)
         if (next !== null) onChange(next)
@@ -71,7 +79,7 @@ const ChoiceRow = memo(function ChoiceRow (props: SettingSliderProps) {
           items={options.map((option, index) => ({ label: option, checked: index === chosen, onSelect: () => onChange(index) }))}
           className="h-full w-auto max-w-[11.5rem] justify-end gap-1 rounded-none px-1 text-foreground max-md:w-auto"
         >
-          <span className="row-value truncate font-mono text-data font-medium">{spec.format(value)}</span>
+          <span className="row-value truncate font-mono text-data font-medium">{now.replace('the black hole', 'the hole')}</span>
           <ChevronDown aria-hidden="true" className="h-3 w-3 shrink-0 text-subtle-foreground" />
         </PopMenu>
       )}

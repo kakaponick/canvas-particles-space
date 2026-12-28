@@ -2447,7 +2447,7 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              [[0, 5], [10, 15, "linear"]] opens five seconds into the ringing.
                              "title" and "titleLeave", 0-1, are how far the title (its words are titleText,
                              which switches at a key's second) has arrived and left, in the ways
-                             titleEntrance and titleExit set; lit by the light front, the default entrance,
+                             titleEntrance and titleExit set; with the entrance "Lit by the light front"
                              it shows where the blast's light front has passed, so move "blast" with it.
                              "blackHoleFormed", "lensingFormed", "ringFormed" and "skyLight", 0-1, bring the
                              hole, its lens, its ring and the sky in from nothing, whatever their own

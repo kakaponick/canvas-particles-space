@@ -177,7 +177,7 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
   [
     { id: 'supernova', title: 'Supernova', icon: Sparkle, help: 'A star explodes at the hole, on a clock', on: state => state.blast > 0 || state.star > 0 || state.dustVolume > 0, turn: { key: 'star', on: 1, also: ['blast', 'dustVolume'] } },
     { id: 'ringdown', title: 'Ringdown', icon: AudioWaveform, help: 'The struck horizon wobbles and waves', on: state => state.ringing > 0, turn: { key: 'ringing', on: 0.05 } },
-    { id: 'title', title: 'Title', icon: Type, help: 'Words in space that the hole can take', on: state => state.title > 0 && state.titleLeave < 1, turn: { key: 'title', on: 1, with: { titleLeave: 0 } } }
+    { id: 'title', title: 'Title', icon: Type, help: 'Animated words the hole bends and takes', on: state => state.title > 0 && state.titleLeave < 1, turn: { key: 'title', on: 1, with: { titleLeave: 0 } } }
   ],
   [
     {

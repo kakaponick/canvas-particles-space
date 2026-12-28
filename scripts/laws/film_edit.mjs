@@ -110,7 +110,7 @@ export default function filmEdit ({ law }, m) {
 
   law('What is kept is written as a film writes it, a number inside its slider\'s range, a switch true or false, a colour in hex, a choice by its name, words as they are, and the planner takes each with no word on it', t => {
     const film = filmOf()
-    const { cameraZoom } = m.simulation_specs.SIMULATION_SETTING_SPECS
+    const { cameraZoom, titleEntrance } = m.simulation_specs.SIMULATION_SETTING_SPECS
     const { next, kept } = keep(film, { cameraZoom: 500, ringEnabled: false, whiteHoleColor: '#102030', titleEntrance: 2, titleText: 'After' }, 6)
     t.is('kept', kept.length, 5)
     const last = key => next.tracks[key][next.tracks[key].length - 1][1]
@@ -122,7 +122,7 @@ export default function filmEdit ({ law }, m) {
     const plan = planFilm(next)
     t.is('notes of a number put in its place', plan.notes.filter(note => note.code === 'range' || note.code === 'step').length, 0)
     const entrance = plan.tracks.find(track => track.key === 'titleEntrance')
-    t.is('the choice before', trackValue(entrance, 5.9), 0)
+    t.is('the choice before', trackValue(entrance, 5.9), titleEntrance.default)
     t.is('and from its second on', trackValue(entrance, 6), 2)
   })
 

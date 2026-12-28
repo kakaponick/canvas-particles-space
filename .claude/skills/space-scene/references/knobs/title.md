@@ -1,8 +1,8 @@
 # The title
 
-It shows while `titleLeave` is below 1. Lit by the light front (the default `titleEntrance`) the words
+It shows while `titleLeave` is below 1. With `titleEntrance` 'Lit by the light front' the words
 stand as dark dust and show only where a blast's light front has passed, so `blast` runs with it; the other
-three ways need no blast.
+three ways, 'Fades in' the default, need no blast.
 
 | What | Keys |
 |---|---|

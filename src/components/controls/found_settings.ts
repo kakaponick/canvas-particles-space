@@ -57,7 +57,7 @@ const OTHER_WORDS: Partial<Record<RowKey, readonly string[]>> = {
   lightCrossTime: ['speed of light', 'light speed'],
   gridSheet: ['spacetime', 'space time', 'curvature', 'mesh'],
   // Words and pictures
-  titleText: ['text', 'caption', 'lettering'],
+  titleText: ['text', 'caption', 'lettering', 'animated text', 'headline', 'intro'],
   shapeA: ['logo', 'image', 'svg'],
   // The sky and the picture as a whole
   background: ['sky color', 'backdrop'],
