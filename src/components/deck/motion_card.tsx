@@ -7,7 +7,7 @@ import { namesTold, settingName } from '../../lib/setting_names'
 import { SIMULATION_SETTING_SPECS } from '../../lib/simulation_specs'
 import { copyView, dropFlight, flightReady, fly, markFlight, paceCamera, pasteView, stopCamera, toggleCameraLoop, useFlight } from '../../store/camera_motion_store'
 import { useFilmStore } from '../../store/film_store'
-import { openLoop } from '../../store/loop_store'
+import { pressLoop, useLoopEditor } from '../../store/loop_store'
 import { useParticleStore } from '../../store/particle_store'
 import { sayOverScene } from '../../store/scene_pointer_store'
 import { useWorkspace } from '../../store/workspace_store'
@@ -42,7 +42,7 @@ function Moving () {
         title={still ? 'Nothing moves the camera' : 'Stop the camera where it is now'}
         onClick={() => { if (stopCamera()) sayOverScene('The camera stands still') }}
       >
-        <Square aria-hidden="true" strokeWidth={2} />
+        <Square aria-hidden="true" className="fill-current" strokeWidth={2} />
         Stop
       </Button>
     </div>
@@ -117,6 +117,8 @@ function Pace () {
 function Parameter ({ of: key }: { of: CameraLoopKey }) {
   const loop = useParticleStore(state => loopOf(state.loops, key))
   const name = nameOf(key)
+  // The editor under this card's row, and not under the setting's own on another card
+  const open = useLoopEditor(state => state.open !== null && state.open.key === key && state.open.row.closest('[data-motion-card]') !== null)
   return (
     <SettingsRow label={name} spokenLabel={settingName(key)}>
       {() => (
@@ -125,12 +127,13 @@ function Parameter ({ of: key }: { of: CameraLoopKey }) {
             <button
               type="button"
               aria-haspopup="dialog"
+              aria-expanded={open}
               title={`${settingName(key)}: ${loopWords(loop)}. Press to change it`}
               onClick={(event) => {
                 const row = event.currentTarget.closest<HTMLElement>('.row')
-                if (row) openLoop(key, row)
+                if (row) pressLoop(key, row)
               }}
-              className="flex h-full max-w-[9rem] items-center truncate px-1 font-mono text-data tabular-nums text-muted-foreground underline decoration-subtle-foreground decoration-1 underline-offset-[3px] hover:text-foreground focus-visible:-outline-offset-2"
+              className="flex h-full max-w-[9rem] items-center truncate px-1 font-mono text-data tabular-nums text-muted-foreground underline decoration-subtle-foreground decoration-1 underline-offset-[3px] hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground focus-visible:-outline-offset-2"
             >
               {shortWords(loop.way, loop.to === undefined ? '' : SIMULATION_SETTING_SPECS[key].format(loop.to))}
             </button>
@@ -142,7 +145,7 @@ function Parameter ({ of: key }: { of: CameraLoopKey }) {
   )
 }
 
-const shortWords = (way: string, to: string) => way === 'round' ? 'circle' : way === 'back' ? 'circle back' : way === 'swing' ? `to ${to} and back` : `to ${to}, again`
+const shortWords = (way: string, to: string) => way === 'round' ? 'circle up' : way === 'back' ? 'circle down' : way === 'swing' ? `to ${to} and back` : `to ${to} one way`
 
 // The same copy, opening where it is pasted with less over the scene: each a press of its own, no setting to leave on
 function CopyWith () {

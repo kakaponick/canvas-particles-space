@@ -11,7 +11,7 @@ import { wheelTurn } from '../../lib/scroll_motion'
 import { shareOf, valueAtShare } from '../../lib/slider_track'
 import { landValue, turnValue } from '../../lib/value_scroll'
 import { loopWords } from '../../lib/loop_words'
-import { useLoop } from '../../store/loop_store'
+import { holdLoop, useLoop, useLoopEditor } from '../../store/loop_store'
 import { LoopNow, LoopTrack } from './loop_parts'
 import { resetMarks, useRowBack } from './row_back'
 import { RowGrip, RowReset, RowWas, WaitsFor, type RowPart } from './row_parts'
@@ -188,7 +188,7 @@ function SliderControl ({
   step,
   formatValue = (val) => String(val),
   speakValue,
-  onChange,
+  onChange: given,
   description,
   unitNote,
   fillColor,
@@ -210,6 +210,14 @@ function SliderControl ({
   const pending = usePending(settingKey)
   // What leads the value round, where a loop does: the row's own value is where it starts
   const loop = useLoop(settingKey)
+  const loopOpen = useLoopEditor(state => state.open !== null && state.open.row === rowRef.current)
+  // The picture stands at the loop's start while the hand sets it
+  const onChange = loop
+    ? (next: number) => {
+      holdLoop(loop, 'start')
+      given(next)
+    }
+    : given
   const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const crossesZero = min < 0 && max > 0
@@ -584,7 +592,7 @@ function SliderControl ({
           <span className={`flex shrink-0 items-baseline gap-1.5 whitespace-nowrap font-mono text-data tabular-nums ${editing !== null ? 'invisible' : ''}`}>
             {/* Off its default the row writes where it came from, before where it stands; led by a loop, where it is now */}
             {loop
-              ? <LoopNow loop={loop} value={value} min={min} max={max} format={formatValue} />
+              ? <LoopNow loop={loop} value={value} min={min} max={max} format={formatValue} open={loopOpen} />
               : <RowWas shown={shift !== null} value={defaultText ?? ''} now={formatValue(value)} back={back} />}
             {/* A click on the number opens its field */}
             <span data-row-value="" className="row-value pointer-events-auto cursor-text font-medium decoration-subtle-foreground underline-offset-2 hover:underline">{formatValue(value)}</span>

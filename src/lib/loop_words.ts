@@ -21,10 +21,10 @@ export function readRound (text: string): number | null {
 /** Where a loop goes and how long a round takes: "to 20° and back in 12 s" */
 export function loopWords (loop: KnobLoop) {
   const length = roundWords(loop.seconds)
-  if (loop.way === 'round') return `full circle in ${length}`
-  if (loop.way === 'back') return `full circle back in ${length}`
+  if (loop.way === 'round') return `full circle up in ${length}`
+  if (loop.way === 'back') return `full circle down in ${length}`
   const to = loop.to === undefined ? '' : loopSpec(loop.key)?.format(loop.to) ?? String(loop.to)
-  return loop.way === 'swing' ? `to ${to} and back in ${length}` : `to ${to} in ${length}, then again`
+  return loop.way === 'swing' ? `to ${to} and back in ${length}` : `to ${to} one way in ${length}`
 }
 
 /** The loops of a text in a word: none, the one slider's name, or how many */

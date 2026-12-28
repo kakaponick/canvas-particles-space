@@ -22,4 +22,4 @@ export const FIELD = 'min-w-0 border border-input bg-input-fill text-foreground 
 
 /** A set of two to four that takes one: its buttons share their edges */
 export const SEGMENTS = 'flex border border-input'
-export const SEGMENT = 'flex items-center justify-center border-l border-input font-medium text-muted-foreground transition-colors duration-100 first:border-l-0 hover:bg-muted hover:text-foreground aria-checked:bg-muted aria-checked:text-foreground forced-colors:aria-checked:bg-[Highlight] forced-colors:aria-checked:text-[HighlightText]'
+export const SEGMENT = 'flex items-center justify-center border-l border-input font-medium text-muted-foreground transition-colors duration-100 first:border-l-0 hover:bg-muted hover:text-foreground aria-checked:bg-muted aria-checked:text-foreground forced-colors:aria-checked:bg-[Highlight] forced-colors:aria-checked:text-[HighlightText] forced-colors:aria-checked:[forced-color-adjust:none]'

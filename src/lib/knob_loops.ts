@@ -37,6 +37,8 @@ export function loopSpec (key: string): SimulationSettingSpec | null {
 export const isCircle = (spec: SimulationSettingSpec) => spec.unit === 'deg' && spec.min === -180 && spec.max === 180
 export const waysOf = (spec: SimulationSettingSpec): readonly LoopWay[] => isCircle(spec) ? ['swing', 'round', 'back'] : ['swing', 'again']
 export const hasEnd = (way: LoopWay) => way === 'swing' || way === 'again'
+/** How far into its round a loop stands at its other end: a hair short of the whole for one that begins again from there */
+export const endShare = (way: LoopWay) => way === 'swing' ? 0.5 : 1 - 1e-6
 
 function readLoop (value: unknown, index: number): KnobLoop {
   const where = `loop ${index + 1}`
@@ -134,6 +136,9 @@ export function loopValue (loop: KnobLoop, spec: SimulationSettingSpec, from: nu
 // What the loops had the settings at in the frame last handed to the scene, by key, and who draws it beside the scene
 // without a render of React's: a row's mark, the gizmo
 export const loopSeen: Record<string, number> = {}
+// The loops the hand holds at one place of their round while it sets that place, by key, as a share: the picture then shows
+// the very end that is being set, and the loop goes on from there once it is let go (holdLoop of loop_store.ts)
+export const loopHeld: Record<string, number> = {}
 const watchers = new Set<() => void>()
 /** Calls `watch` after every frame the loops lead, and once as the last of them ends; returns what stops it */
 export function watchLoops (watch: () => void) {
@@ -184,7 +189,7 @@ export function createLoopRunner<Settings extends { loops: string }> (shares: Re
     const values = settings as unknown as Record<string, number>
     for (let index = 0; index < loops.length; index++) {
       const loop = loops[index]
-      const share = loop.key in shares ? (shares[loop.key] + dt / loop.seconds) % 1 : 0
+      const share = loopHeld[loop.key] ?? (loop.key in shares ? (shares[loop.key] + dt / loop.seconds) % 1 : 0)
       shares[loop.key] = share
       const value = loopValue(loop, SLIDERS[loop.key] as SimulationSettingSpec, values[loop.key], share)
       shown[loop.key] = value

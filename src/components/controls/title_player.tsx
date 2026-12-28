@@ -79,7 +79,7 @@ export function TitlePlayer () {
           title={film ? 'A film plays its title by its timeline' : playing ? 'Back to the scene as its settings have it' : 'The words arrive, stand and leave'}
           onClick={() => { if (playing) stopTitle(); else playTitle() }}
         >
-          {playing ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}
+          {playing ? <Square aria-hidden="true" className="fill-current" /> : <Play aria-hidden="true" />}
           {playing ? 'Stop' : 'Play'}
         </Button>
         <Button

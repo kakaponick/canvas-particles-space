@@ -3,33 +3,88 @@ import { createPortal } from 'react-dom'
 import { Square } from 'lucide-react'
 import { MENU, SEGMENT, SEGMENTS } from '@/components/ui/looks'
 import { cn } from '@/lib/utils'
-import { LOOP_SECONDS, firstEnd, hasEnd, loopSpec, waysOf, type KnobLoop, type LoopWay } from '../../lib/knob_loops'
+import { leadsCamera } from '../../lib/camera_loops'
+import { LOOP_SECONDS, firstEnd, hasEnd, isCircle, loopSpec, type KnobLoop, type LoopWay } from '../../lib/knob_loops'
 import { readRound, roundWords } from '../../lib/loop_words'
 import { entryText, typedValue } from '../../lib/setting_entry'
 import { settingName } from '../../lib/setting_names'
 import type { SimulationSettingSpec } from '../../lib/simulation_specs'
-import { changeLoop, closeLoopEditor, stopLoop, useLoop, useLoopEditor } from '../../store/loop_store'
+import { changeLoop, closeLoopEditor, holdLoop, stopLoop, useLoop, useLoopEditor } from '../../store/loop_store'
 import { useFilmStore } from '../../store/film_store'
 import { useParticleStore } from '../../store/particle_store'
 import SliderControl from './slider_control'
 
-// The editor of a slider's loop (knob_loops.ts), one for the page, under the row it was opened from: the way it goes, where
-// to and how long a round takes. The loop goes on while it is changed, so each change is seen in the scene. Escape or a
-// press outside closes it and the loop stays; Stop ends the loop
+// The editor of a slider's loop (knob_loops.ts), one for the page: more lines of the row it was opened from, on that row's own
+// columns and as wide. The row above names it and sets where the loop starts, so it stays in work; here are the way it goes, the
+// one thing that way asks for (the other end, or which way round) in a line that keeps its place, and how long a round takes.
+// The loop goes on while it is changed, and stands at the end the hand is setting. Escape, a press elsewhere or the row
+// scrolled out of its card closes the editor and the loop stays; Stop ends the loop
 
-// Gap to the row, and the margin from the window's edges
+// Gap to the row, which leaves the mark on its axis clear, the margin from the window's edges, and the narrowest it reads at
 const OFFSET = 4
 const EDGE = 8
+const LEAST_REM = 17.5
 
-const WAYS: Record<LoopWay, { label: string, title: string }> = {
-  swing: { label: 'There and back', title: 'From the slider\'s value to the other end and back, slowing at both' },
-  again: { label: 'Over again', title: 'Evenly to the other end, then from the start again' },
-  round: { label: 'Circle', title: 'The whole circle without a seam, up the slider' },
-  back: { label: 'Circle back', title: 'The whole circle without a seam, down the slider' }
+interface Choice<Value extends string> {
+  value: Value
+  label: string
+  title: string
 }
+
+const SWING: Choice<'swing'> = { value: 'swing', label: 'There and back', title: 'From the slider\'s value to the other end and back, slowing at both' }
+const LINE_WAYS: readonly Choice<LoopWay>[] = [SWING, { value: 'again', label: 'One way', title: 'Evenly to the other end, then from the start again' }]
+const ANGLE_WAYS: readonly Choice<'swing' | 'circle'>[] = [SWING, { value: 'circle', label: 'Circle', title: 'The whole circle, without a seam' }]
+const TURNS: readonly Choice<'round' | 'back'>[] = [
+  { value: 'round', label: 'Up', title: 'The angle grows all the way round' },
+  { value: 'back', label: 'Down', title: 'The angle falls all the way round' }
+]
 
 // Back to the control of the row it was opened from: its slider, or in the Camera Motion card its switch
 const focusRow = (row: HTMLElement) => row.querySelector<HTMLElement>('[role="slider"], [role="switch"]')?.focus({ preventScroll: true })
+
+const valueOf = (key: string) => (useParticleStore.getState() as unknown as Record<string, number>)[key]
+
+interface ChoicesProps<Value extends string> {
+  name: string
+  choices: readonly Choice<Value>[]
+  value: Value
+  onTake: (value: Value) => void
+  className: string
+}
+
+// A few to choose one of, a single Tab stop the arrows walk
+function Choices<Value extends string> ({ name, choices, value, onTake, className }: ChoicesProps<Value>) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={name}
+      className={SEGMENTS}
+      onKeyDown={(event) => {
+        const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0
+        if (step === 0) return
+        event.preventDefault()
+        const next = (choices.findIndex(choice => choice.value === value) + step + choices.length) % choices.length
+        onTake(choices[next].value)
+        event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus()
+      }}
+    >
+      {choices.map(choice => (
+        <button
+          key={choice.value}
+          type="button"
+          role="radio"
+          aria-checked={choice.value === value}
+          tabIndex={choice.value === value ? 0 : -1}
+          title={choice.title}
+          onClick={() => { if (choice.value !== value) onTake(choice.value) }}
+          className={cn(SEGMENT, 'whitespace-nowrap text-label focus-visible:-outline-offset-2', className)}
+        >
+          {choice.label}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 function LoopEditor () {
   const open = useLoopEditor(state => state.open)
@@ -43,62 +98,99 @@ function LoopEditor () {
   return <Editor key={open.key} row={open.row} loop={loop} spec={spec} />
 }
 
+interface Place {
+  left: number
+  width: number
+  // From the window's top, or from its foot where it stands over the row
+  top?: number
+  bottom?: number
+}
+
 function Editor ({ row, loop, spec }: { row: HTMLElement, loop: KnobLoop, spec: SimulationSettingSpec }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [position, setPosition] = useState<{ left: number, top: number } | null>(null)
+  const [place, setPlace] = useState<Place | null>(null)
+  const paused = useParticleStore(state => state.isPaused)
   const name = settingName(loop.key)
-  const ways = waysOf(spec)
+  const ends = hasEnd(loop.way)
+  // What each way was last set to, so a look at the other way loses nothing
+  const kept = useRef<{ to?: number, turn: 'round' | 'back' }>({ turn: 'round' })
+  if (ends) kept.current.to = loop.to
+  else kept.current.turn = loop.way === 'back' ? 'back' : 'round'
 
+  // Under the row, or over it where the window ends, and with it as its card scrolls or the window changes
   useLayoutEffect(() => {
-    const element = ref.current
-    if (!element) return
-    const { width, height } = element.getBoundingClientRect()
-    const at = row.getBoundingClientRect()
-    const below = at.bottom + OFFSET + height <= window.innerHeight - EDGE
-    setPosition({
-      left: Math.max(EDGE, Math.min(at.left, window.innerWidth - width - EDGE)),
-      top: below ? at.bottom + OFFSET : Math.max(EDGE, at.top - OFFSET - height)
-    })
-  }, [row])
+    const stand = () => {
+      const element = ref.current
+      if (!element) return
+      const at = row.getBoundingClientRect()
+      const least = LEAST_REM * parseFloat(getComputedStyle(document.documentElement).fontSize)
+      // Its edge stands outside the row's, so what it holds is on the row's columns
+      const width = Math.min(Math.max(at.width, least) + 2, window.innerWidth)
+      const left = Math.max(Math.min(at.left - 1, window.innerWidth - width), Math.min(at.left - 1, 0))
+      const under = at.bottom + OFFSET + element.offsetHeight <= window.innerHeight - EDGE
+      setPlace(under ? { left, width, top: at.bottom + OFFSET } : { left, width, bottom: window.innerHeight - at.top + OFFSET })
+    }
+    stand()
+    window.addEventListener('scroll', stand, { capture: true, passive: true })
+    window.addEventListener('resize', stand)
+    return () => {
+      window.removeEventListener('scroll', stand, { capture: true })
+      window.removeEventListener('resize', stand)
+    }
+  }, [row, paused])
   // Hidden until it stands at its place, and a hidden element takes no focus
+  const placed = place !== null
   useLayoutEffect(() => {
-    if (position) ref.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: true })
-  }, [position])
+    if (placed) ref.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: true })
+  }, [placed])
 
   useEffect(() => {
     const close = (refocus: boolean) => {
       closeLoopEditor()
       if (refocus) focusRow(row)
     }
+    const holds = (target: EventTarget | null) => target instanceof Node && Boolean(ref.current?.contains(target))
     const handlePointerDown = (event: PointerEvent) => {
-      if (!ref.current?.contains(event.target as Node)) close(false)
+      // The row is the loop's start, set beside the rest; its menu takes the editor's place
+      if (holds(event.target) || (row.contains(event.target as Node) && event.button !== 2)) return
+      close(false)
     }
     // On the window in the capture phase, ahead of the panel that would close on the same key
     const handleKeyDown = (event: KeyboardEvent) => {
-      // A number's open field takes Escape for itself
-      if (event.key !== 'Escape' || (event.target instanceof HTMLInputElement && ref.current?.contains(event.target))) return
+      const inside = holds(event.target)
+      if (event.key === 'Tab' && inside && ref.current) {
+        // Past its last control or before its first one the way leads back to the row
+        const stops = [...ref.current.querySelectorAll<HTMLElement>('button:not([tabindex="-1"]), [role="slider"], input')]
+        if (event.target !== (event.shiftKey ? stops[0] : stops[stops.length - 1])) return
+        event.preventDefault()
+        close(true)
+        return
+      }
+      // A number's open field takes Escape for itself, and so does a menu over the row
+      if (event.key !== 'Escape' || event.target instanceof HTMLInputElement) return
+      if (!inside && !row.contains(event.target as Node) && event.target !== document.body) return
       event.preventDefault()
       event.stopPropagation()
       close(true)
     }
-    const handleResize = () => close(false)
+    // The row scrolled out of its card, folded away or gone with it
+    const seen = new IntersectionObserver((entries) => {
+      if (!entries[entries.length - 1].isIntersecting) close(holds(document.activeElement))
+    })
+    seen.observe(row)
     document.addEventListener('pointerdown', handlePointerDown, true)
     window.addEventListener('keydown', handleKeyDown, true)
-    window.addEventListener('resize', handleResize)
     return () => {
+      seen.disconnect()
       document.removeEventListener('pointerdown', handlePointerDown, true)
       window.removeEventListener('keydown', handleKeyDown, true)
-      window.removeEventListener('resize', handleResize)
     }
   }, [row])
 
   const take = (way: LoopWay) => {
-    if (way === loop.way) return
-    const { to, ...rest } = loop
-    const from = (useParticleStore.getState() as unknown as Record<string, number>)[loop.key]
-    changeLoop(hasEnd(way) ? { ...rest, way, to: to ?? firstEnd(spec, from) } : { ...rest, way })
+    const { key, seconds } = loop
+    changeLoop(hasEnd(way) ? { key, way, to: kept.current.to ?? firstEnd(spec, valueOf(key)), seconds } : { key, way, seconds })
   }
-  const ends = hasEnd(loop.way)
 
   return createPortal(
     <div
@@ -106,70 +198,59 @@ function Editor ({ row, loop, spec }: { row: HTMLElement, loop: KnobLoop, spec: 
       role="dialog"
       aria-label={`Loop of ${name}`}
       data-loop-editor=""
-      className={cn('fixed z-[70] w-[19rem] max-w-[calc(100vw-16px)] outline-none', MENU)}
-      style={position ? position : { left: 0, top: 0, visibility: 'hidden' }}
+      className={cn('fixed z-[70]', MENU, 'px-0 py-1')}
+      style={place ?? { left: 0, top: 0, visibility: 'hidden' }}
     >
-      <div className="flex items-center gap-2 py-1 pl-2 pr-1">
-        <p className="min-w-0 flex-1 truncate font-heading text-label font-medium text-foreground">{name}</p>
+      <div className="flex items-center justify-between gap-2 pb-1 pl-6 pr-1">
+        {isCircle(spec)
+          ? <Choices name="How it goes" choices={ANGLE_WAYS} value={ends ? 'swing' : 'circle'} onTake={way => take(way === 'circle' ? kept.current.turn : way)} className="h-6 px-1.5 max-md:h-[2.625rem]" />
+          : <Choices name="How it goes" choices={LINE_WAYS} value={loop.way} onTake={take} className="h-6 px-1.5 max-md:h-[2.625rem]" />}
         <button
           type="button"
-          title="End the loop; the slider stays where the loop starts"
+          title={leadsCamera(loop.key) ? 'End the loop; the camera stays where it is now' : `End the loop; back to ${spec.format(valueOf(loop.key))}, where it starts`}
           onClick={() => {
             stopLoop(loop.key)
             focusRow(row)
           }}
-          className="flex h-6 shrink-0 items-center gap-1.5 px-2 text-label text-muted-foreground transition-colors duration-100 hover:bg-muted hover:text-foreground max-md:h-11"
+          className="flex h-6 shrink-0 items-center gap-1.5 px-1.5 text-label font-medium text-muted-foreground transition-colors duration-100 hover:bg-muted hover:text-foreground focus-visible:-outline-offset-2 max-md:h-11"
         >
-          <Square aria-hidden="true" className="h-3 w-3" strokeWidth={2} />
+          <Square aria-hidden="true" className="h-2.5 w-2.5 fill-current" strokeWidth={2} />
           Stop
         </button>
       </div>
-      <div
-        role="radiogroup"
-        aria-label="How it goes"
-        className={cn('mx-1 mb-1', SEGMENTS)}
-        onKeyDown={(event) => {
-          const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0
-          if (step === 0) return
-          event.preventDefault()
-          const next = (ways.indexOf(loop.way) + step + ways.length) % ways.length
-          take(ways[next])
-          event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus()
-        }}
-      >
-        {ways.map(way => (
-          <button
-            key={way}
-            type="button"
-            role="radio"
-            aria-checked={way === loop.way}
-            tabIndex={way === loop.way ? 0 : -1}
-            title={WAYS[way].title}
-            onClick={() => take(way)}
-            className={cn(SEGMENT, 'h-7 flex-auto px-1.5 text-label focus-visible:-outline-offset-2 max-md:h-11')}
-          >
-            {WAYS[way].label}
-          </button>
-        ))}
-      </div>
-      <SliderControl
-        id="loop-to"
-        part="loopTo"
-        label="Goes to"
-        ariaLabel={`${name} goes to`}
-        idle={ends ? undefined : 'a circle ends where it starts'}
-        value={loop.to ?? (useParticleStore.getState() as unknown as Record<string, number>)[loop.key]}
-        min={spec.min}
-        max={spec.max}
-        step={spec.step}
-        curve={spec.curve}
-        whole={spec.unit === 'count'}
-        formatValue={spec.format}
-        speakValue={spec.speak}
-        readValue={text => typedValue(spec, text)}
-        entryText={value => entryText(spec, value)}
-        onChange={(to) => { if (ends) changeLoop({ ...loop, to }) }}
-      />
+      {ends
+        ? (
+          <SliderControl
+            id="loop-to"
+            part="loopTo"
+            label="Goes to"
+            ariaLabel={`${name} goes to`}
+            value={loop.to ?? valueOf(loop.key)}
+            min={spec.min}
+            max={spec.max}
+            step={spec.step}
+            curve={spec.curve}
+            whole={spec.unit === 'count'}
+            formatValue={spec.format}
+            speakValue={spec.speak}
+            readValue={text => typedValue(spec, text)}
+            entryText={value => entryText(spec, value)}
+            onChange={(to) => {
+              holdLoop(loop, 'to')
+              changeLoop({ ...loop, to })
+            }}
+          />
+        )
+        : (
+          <div className="row" data-part="loopTurn">
+            <span aria-hidden="true" />
+            <div className="flex items-center justify-between gap-3">
+              <span aria-hidden="true" className="px-0.5 text-label text-foreground">Angle goes</span>
+              <Choices name="Angle goes" choices={TURNS} value={kept.current.turn} onTake={take} className="h-[1.375rem] min-w-12 px-1.5 max-md:h-[2.625rem]" />
+            </div>
+            <span aria-hidden="true" />
+          </div>
+        )}
       <SliderControl
         id="loop-seconds"
         part="loopSeconds"
@@ -184,6 +265,7 @@ function Editor ({ row, loop, spec }: { row: HTMLElement, loop: KnobLoop, spec: 
         entryText={roundWords}
         onChange={seconds => changeLoop({ ...loop, seconds })}
       />
+      {paused && <p role="status" className="px-[1.625rem] pt-1 text-micro text-muted-foreground">Held by the pause: Scene Motion is off</p>}
     </div>,
     document.body
   )

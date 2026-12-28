@@ -12,6 +12,8 @@ export type CameraStand = Record<CameraLoopKey, number>
 
 const LED: ReadonlySet<string> = new Set(CAMERA_LOOP_KEYS)
 
+/** Whether a loop of this setting leads the camera */
+export const leadsCamera = (key: string) => LED.has(key)
 /** The loops of the camera alone, in the order they were begun */
 export const cameraLoops = (text: string) => text === '' ? [] : readLoops(text).filter(loop => LED.has(loop.key))
 /** The text without the camera's loops, or with another text's in their place */

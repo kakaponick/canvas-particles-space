@@ -3,7 +3,7 @@ import { Repeat } from 'lucide-react'
 import { hasEnd, loopSeen, watchLoops, type KnobLoop } from '../../lib/knob_loops'
 import { loopWords } from '../../lib/loop_words'
 import { shareOf } from '../../lib/slider_track'
-import { openLoop } from '../../store/loop_store'
+import { pressLoop } from '../../store/loop_store'
 
 // What a slider's row adds while a loop leads it (knob_loops.ts): on the axis, the stretch it goes over and a mark of where it
 // is now, beside the needle, which stands where the loop starts; before the number, the value it has now, a press on which
@@ -49,9 +49,11 @@ interface LoopNowProps {
   min: number
   max: number
   format: (value: number) => string
+  // The editor stands open under this row
+  open: boolean
 }
 
-export function LoopNow ({ loop, value: start, min, max, format }: LoopNowProps) {
+export function LoopNow ({ loop, value: start, min, max, format, open }: LoopNowProps) {
   const ref = useRef<HTMLSpanElement>(null)
   const { key } = loop
   const row = useRef({ format, start })
@@ -74,13 +76,15 @@ export function LoopNow ({ loop, value: start, min, max, format }: LoopNowProps)
       // The keyboard opens it from the row's menu
       tabIndex={-1}
       data-loop=""
+      aria-haspopup="dialog"
+      aria-expanded={open}
       title={`Loops: ${loopWords(loop)}. Press to change it`}
       onClick={(event) => {
         const row = event.currentTarget.closest<HTMLElement>('[data-setting-key]')
-        if (row) openLoop(key, row)
+        if (row) pressLoop(key, row)
       }}
-      className="pointer-events-auto flex cursor-pointer items-center gap-1 self-center px-1 text-micro text-muted-foreground transition-colors duration-100 hover:text-foreground
-        [@media(pointer:coarse)]:relative [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-y-3 [@media(pointer:coarse)]:before:-inset-x-2 [@media(pointer:coarse)]:before:content-['']"
+      className="pointer-events-auto flex cursor-pointer items-center gap-1 self-center px-1 text-micro text-muted-foreground transition-colors duration-100 hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground
+        relative before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] [@media(pointer:coarse)]:before:-inset-y-3 [@media(pointer:coarse)]:before:-inset-x-2"
     >
       <Repeat aria-hidden="true" className="h-3 w-3 shrink-0" strokeWidth={2} />
       <span ref={ref} className="text-right" style={{ minWidth: `${letters}ch` }} />

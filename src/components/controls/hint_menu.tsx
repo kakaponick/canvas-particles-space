@@ -380,7 +380,7 @@ function HintMenu () {
   if (canLoop(key)) {
     const looped = loopOf(useParticleStore.getState().loops, key) !== null
     values.push({ label: looped ? 'Change the loop' : 'Loop', icon: <Repeat />, run: done(() => openLoop(key, menu.source), false) })
-    if (looped) values.push({ label: 'Stop the loop', icon: <Square />, run: done(() => stopLoop(key)) })
+    if (looped) values.push({ label: 'Stop the loop', icon: <Square className="fill-current" />, run: done(() => stopLoop(key)) })
   }
   // The way to what a row held back waits for: its row, shown in its card
   if (menu.inert !== undefined) {
