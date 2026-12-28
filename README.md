@@ -99,15 +99,15 @@ On the scene:
   turns the camera and the wheel zooms, which way each goes, whether the wheel is a trackpad's two fingers,
   and whether the camera glides on after a drag
 
-One bar along the top is where everything is opened from. At its left a field finds any setting, category,
-preset or command by what you type (`/` from anywhere; the arrows and Enter take one; a slip of the hand is
-forgiven). Then come the families of categories (View, Particles, Bodies, Events, Space, Sky, Image), each a
+One bar along the top is where everything is opened from. It begins with the scene on show, by the name of its
+preset, with a small square once your setup differs from it; a press opens the presets and the next closes them.
+Beside it a field finds any setting, category, preset or command by what you type (`/` from anywhere; the arrows
+and Enter take one; a slip of the hand is forgiven), and before you type lists the settings you moved last. Then come the families of categories (View, Particles, Bodies, Events, Space, Sky, Image), each a
 menu of its categories with a switch for every one that can be turned off and a count of what you changed in
-it. After them come the measured frame rate, while FPS Counter is on, and the name of the preset in use, with
-"changed" once your setup differs from it; a press on it opens the presets. At the right end: undo and redo,
+it. After them comes the measured frame rate, while FPS Counter is on. At the right end: undo and redo,
 Changed, the Bench, the films, the sheet of what the mouse, a finger and the keys do (`?`), fullscreen and
 the deck's own menu. A bar too narrow for all of it drops the tools' names first, then gathers the families
-behind one button and leaves the preset's name to the Presets row of their menu. A control drawn as a sign
+behind one button; under 768 px the scene's name stands in the Presets row of their menu. A control drawn as a sign
 alone (a tool of the bar, a card's buttons, the controls over the scene) shows its name beside it under the
 keyboard's focus, and after a long press of a finger.
 

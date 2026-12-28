@@ -31,7 +31,7 @@ What the lists of the deck keep, read before a change to one of them or to a ste
   Before the link you opened (`useUnderLink`), kept past a reload. A text the clipboard refuses stands picked
   in the share row's place.
 - **The preset in use is one key away** (`compare`): `\` shows the setup as that preset was saved, from
-  where the camera stands, and again the user's; a chip in the preset's place in the bar says so meanwhile.
+  where the camera stands, and again the user's; the preset's place in the bar says so meanwhile, its width kept.
   It is no step and loses nothing: a look round goes on through it, a setting moved meanwhile is moved on
   the user's own setup, which comes back under it, and a step taken back, a preset applied or saved, a
   reset, a paste, a link and a file are the user's own setup's too (`ownSettings`).

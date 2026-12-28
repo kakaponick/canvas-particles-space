@@ -19,8 +19,8 @@ import { COSMIC_KELVIN, LIGHT_SPEED, REFERENCE_FPS, SUN_KM, lifeSize } from './u
 // The categories of the Settings panel by id, in the rail's order (settings_categories.ts gives each its name,
 // its icon and its state): the thing of the scene a setting changes, and the pane its row stands in
 export const SETTINGS_CATEGORY_IDS = [
-  'presets', 'playback', 'camera', 'particles', 'shape', 'lighting', 'black-hole', 'neutron-star', 'planet', 'earth', 'sun', 'companion',
-  'photon-ring', 'lensing', 'orbiting-stars', 'star-system', 'neighbour-star', 'flows', 'supernova', 'ringdown', 'title', 'space-grid', 'sheet-light', 'sheet-marks',
+  'presets', 'playback', 'camera', 'particles', 'shape', 'lighting', 'black-hole', 'photon-ring', 'lensing', 'companion',
+  'star-system', 'sun', 'planet', 'earth', 'neutron-star', 'neighbour-star', 'orbiting-stars', 'flows', 'supernova', 'ringdown', 'title', 'space-grid', 'sheet-light', 'sheet-marks',
   'stars', 'nebula', 'galaxy', 'star-cluster', 'web', 'plasma', 'bloom', 'grade', 'film'
 ] as const
 

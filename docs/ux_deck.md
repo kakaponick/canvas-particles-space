@@ -4,22 +4,26 @@ What the deck's bar, a card as a whole and the palette keep, read before a chang
 `docs/ux.md`, which holds the patterns and the rows.
 
 - **Everything is opened from one bar** along the top of the scene (`deck/bar.tsx`), a Tab stop to each: the
-  palette, the families of categories as a menu bar, the preset in use, and a toolbar of what is no category:
-  undo, redo, Changed, the Bench, the films, the card of controls, full screen, the deck's menu. The arrows
+  preset in use, the palette, the families of categories as a menu bar, and a toolbar of what is no category, a
+  rule between its purposes alone: undo, redo, Changed and the Bench; the films; the card of controls, full
+  screen and the deck's menu. The arrows
   move along a run and down a menu, Home and End go to its ends, a letter to a menu's next item of that
   letter; the pointer moving along the bar with a menu open opens the next, and from inside a menu the
   arrows left and right go into the next one, on its first row. A family's menu lists its
   categories, each one arrow stop, with a mark while its card stands, its changed count and, where it can
-  be off, its switch, which Space flips; a category that draws nothing is in the second ink.
-- **The bar names the preset in use** (`PresetInUse`) between the families and the tools, with a small square
-  after it once the setup differs from it (`changedFrom`, the test of the preset's own row in its card too); a
-  press opens Presets, and it is inverse while that card stands. In a film's Simulation it names the film
-  alone, and Undo is the film's. It leaves once the bar is folded to its marks: the Presets row of the menu
-  says it at every width, in a word (`PresetWord`). The frame rate stands before it only while FPS Counter is
-  on, no place kept for it. Under 768 px the bar has neither.
+  be off, its switch, which Space flips; a category that draws nothing is in the second ink. A long
+  family's rows stand in groups, a rule over the first of each (`apart`).
+- **The bar begins with the scene's name** (`PresetInUse`), its preset's, in a slot no name widens, with a small
+  square after it once the setup differs from it (`changedFrom`, the test of the preset's own row in its card
+  too); a press opens Presets under it, the next puts them away. While the preset is compared the slot says so
+  (`Comparing`). In a film's Simulation the slot is away and the film's note stands before the tools, Undo
+  the film's. Under 768 px the Presets row of the menu says the name, in a word (`PresetWord`), as it does at
+  every width. The frame rate stands before the tools while FPS Counter is on, and not under 768 px.
+- **An open menu's button is inverse, a standing card's is lit and underlined**: a card stands for hours beside a
+  dark picture. A button that opens a card closes it by the next press.
 - **The bar folds by what it measures** (`useFold`), no width written down: first the tools lose their names,
-  then the families become one list behind one button and the names come back, then they go again. Under 768
-  px a tool is its sign with its count on the corner, and undo, redo and the sheet leave the bar for the
+  then the families become one list behind one button and the names come back, then they go again. A tool with
+  no name is its sign with its count on the corner. Under 768 px undo, redo and the sheet leave the bar for the
   deck's menu. With a film on show and its panel open the bar is its right end alone; in the film's Simulation
   it is whole but for the Films tool and `?`, which the film's note and the transport stand for, and short of
   room the film's name is cut first, then Reset is its sign.
@@ -65,7 +69,9 @@ What the deck's bar, a card as a whole and the palette keep, read before a chang
   category and hint, read off the rows themselves (a block of rows, `SettingsBlock`, says its own), the
   presets' names and what they show, the deck's commands (`deck/commands.ts`). A word of five letters or more
   is forgiven one slip after its first letter, in a name and in where a setting lives; of settings that answer
-  alike, one already moved comes first and one of a category that draws nothing last. A setting's line says
+  alike, one already moved comes first and one of a category that draws nothing last. Before a word is typed the
+  field lists the settings the hand moved last (`movedLast`), asked for by a press, `/` or the arrow down: never by
+  the focus alone, which comes back to the field as a card closes. A setting's line says
   its value, with the sign of the way it stands off its default, and where it lives; a command's its key; 50
   lines show, then how many more. The arrows and Enter take one, and every word typed is underlined where it
   first stands in its name: a category opens its card, a setting is shown in its card with its groups

@@ -154,6 +154,8 @@ function Workspace () {
         event.preventDefault()
         palette.focus()
         palette.select()
+        // As a press on the field does: it offers what was moved last
+        palette.click()
       } else if (event.key === '?') {
         event.preventDefault()
         toggleControls()

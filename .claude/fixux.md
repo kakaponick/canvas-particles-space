@@ -40,3 +40,15 @@ The operator sees what was moved and puts it back; done, a row stands where it c
   click and its menu, over a preset and over a film alike.
 - Next: a row's way back tried by holding its reset, before it is taken.
 - Decided: nothing yet.
+
+## The bar along the top («главное меню»)
+
+The operator, hours a day at a desktop monitor with a mouse, takes a scene, comes back to a setting among some nine
+hundred and keeps an eye on what is changed; done, the scene or the setting stands under the hand.
+
+- 28.12.2026: another scene, 3 actions and 2 decisions by the View menu → 2 and 1 from the scene's name, first in the
+  bar. Back to a setting moved a moment ago, 2 clicks and 2 decisions → `/` and Enter, 1 decision. A standing card
+  no longer lights a white block in the bar.
+- Next: the bar's counts tell what the hand changed from what the preset set (Changed 27 stands on an untouched
+  Whole Earth).
+- Decided: «текущая оценка - 5/10» (28.12.2026), of the bar as it stood before.

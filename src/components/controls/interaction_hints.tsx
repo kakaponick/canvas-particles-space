@@ -129,7 +129,7 @@ function InteractionHints () {
   const handled = (stead !== '' || planet) && (aims || rides)
   useDeckFound()
 
-  const deck = !used.deck && (isTouchScreen ? 'Settings are in the bar above' : '/ finds any setting')
+  const deck = !used.deck && (isTouchScreen ? 'Settings are in the bar above' : '/ finds anything here')
   const look = mouseLook && 'Click the scene to look round'
   const orbit = !used.orbit && `${isTouchScreen ? 'Swipe' : 'Drag'} to ${turn}`
   // The camera goes down into the hole: the hand does other things there

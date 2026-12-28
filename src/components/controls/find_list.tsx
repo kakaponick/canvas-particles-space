@@ -32,6 +32,8 @@ interface FindFieldProps<T> {
   find: (query: string) => T[]
   line: (hit: T) => FindLine
   onTake: (hit: T, field: HTMLInputElement | null) => void
+  // What the field offers, asked for, before a word is typed, under these words; none, and it opens no list
+  offers?: { title: string, find: () => T[] }
   // The list's words where nothing answers
   nothing: string
   // The key that brings the field, a key alone, which pressed in the field picks its words to type over
@@ -64,7 +66,7 @@ function Marked ({ text, query }: { text: string, query: string }) {
   return <>{parts}{text.slice(end)}</>
 }
 
-export function FindField<T> ({ label, placeholder, find, line, onTake, nothing, shortcut, marks, fieldRef, onFocus, within, className, fieldClassName, listClassName }: FindFieldProps<T>) {
+export function FindField<T> ({ label, placeholder, find, line, onTake, offers, nothing, shortcut, marks, fieldRef, onFocus, within, className, fieldClassName, listClassName }: FindFieldProps<T>) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const [focused, setFocused] = useState(false)
@@ -72,8 +74,12 @@ export function FindField<T> ({ label, placeholder, find, line, onTake, nothing,
   const inputRef = fieldRef ?? ownRef
   const listRef = useRef<HTMLUListElement>(null)
   const listId = useId()
-  const open = focused && query.trim() !== ''
-  const found = useMemo(() => open ? find(query) : [], [find, open, query])
+  const typed = query.trim() !== ''
+  // Asked for by a press, its key or the arrow down, never by the focus alone, which comes back here as a card closes
+  const [asked, setAsked] = useState(false)
+  const offered = useMemo(() => focused && asked && !typed && offers ? offers.find() : [], [focused, asked, typed, offers])
+  const open = focused && (typed || offered.length > 0)
+  const found = useMemo(() => typed ? focused ? find(query) : [] : offered, [find, focused, typed, query, offered])
   const hits = found.slice(0, MOST_HITS)
 
   // Inside what holds it the list is as tall as the room under the field, and scrolls there
@@ -91,9 +97,14 @@ export function FindField<T> ({ label, placeholder, find, line, onTake, nothing,
   const handleKey = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
+      if (!open) {
+        setActive(0)
+        setAsked(true)
+        return
+      }
       const next = Math.min(Math.max(active + (event.key === 'ArrowDown' ? 1 : -1), 0), Math.max(hits.length - 1, 0))
       setActive(next)
-      listRef.current?.children[next]?.scrollIntoView({ block: 'nearest' })
+      listRef.current?.querySelectorAll('[role="option"]')[next]?.scrollIntoView({ block: 'nearest' })
     } else if (event.key === 'Enter' && hits[active]) {
       event.preventDefault()
       take(hits[active])
@@ -129,7 +140,8 @@ export function FindField<T> ({ label, placeholder, find, line, onTake, nothing,
           value={query}
           onChange={(event) => { setQuery(event.target.value); setActive(0) }}
           onFocus={() => { setFocused(true); onFocus?.() }}
-          onBlur={() => setFocused(false)}
+          onClick={() => { if (!asked) setActive(0); setAsked(true) }}
+          onBlur={() => { setFocused(false); setAsked(false) }}
           onKeyDown={handleKey}
           className="h-full min-w-0 flex-1 bg-transparent text-label text-ink placeholder:text-ink-2 [outline:none]"
         />
@@ -154,6 +166,7 @@ export function FindField<T> ({ label, placeholder, find, line, onTake, nothing,
           onMouseDown={event => event.preventDefault()}
           className={cn('scroll-quiet absolute left-0 top-full z-[59] w-[32rem] border border-rule-strong bg-surface py-1', listClassName)}
         >
+          {!typed && offers && <li role="presentation" className="flex h-6 items-center px-3 text-micro text-ink-2">{offers.title}</li>}
           {hits.length === 0 && <li className="px-3 py-2 text-micro text-ink-2">{nothing}</li>}
           {hits.map((hit, index) => {
             const { key, name, title, kind, facts } = line(hit)

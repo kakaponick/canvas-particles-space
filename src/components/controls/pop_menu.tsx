@@ -2,10 +2,13 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { createPortal } from 'react-dom'
 import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { keysOrTouch } from '../../store/undo_words'
 
 export interface MenuItem {
   label: string
   onSelect: () => void
+  // The key that does the same, at the item's right end; none is written for a finger
+  keys?: string
   // One of a set of which one holds: it is checked while it does
   checked?: boolean
   disabled?: boolean
@@ -109,6 +112,9 @@ export function PopMenu ({ label, items, children, className, roving, around }: 
     }
   }, [open])
 
+  // A menu of choices keeps a column for the check
+  const checks = items.some(item => item.checked !== undefined)
+
   const handleKeys = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const moves: Record<string, number> = { ArrowDown: 1, ArrowUp: -1, Home: -Infinity, End: Infinity }
     const move = moves[event.key]
@@ -172,13 +178,15 @@ export function PopMenu ({ label, items, children, className, roving, around }: 
                   item.onSelect()
                 }}
                 className={cn(
-                  'flex h-7 w-full items-center gap-2 whitespace-nowrap pl-2 pr-4 text-left text-label transition-colors duration-100 max-md:h-11',
+                  'flex h-7 w-full items-center gap-2 whitespace-nowrap text-left text-label transition-colors duration-100 max-md:h-11',
+                  checks ? 'pl-2 pr-4' : 'px-3',
                   'hover:bg-ink/10 focus-visible:bg-ink/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink data-[off]:pointer-events-none',
                   item.disabled || item.blocked !== undefined ? 'cursor-default text-ink-3' : item.danger ? 'text-danger' : 'text-ink/90 hover:text-ink focus-visible:text-ink'
                 )}
               >
-                <span aria-hidden="true" className="flex w-4 shrink-0 justify-center">{item.checked && <Check className="h-3.5 w-3.5" strokeWidth={2.25} />}</span>
+                {checks && <span aria-hidden="true" className="flex w-4 shrink-0 justify-center">{item.checked && <Check className="h-3.5 w-3.5" strokeWidth={2.25} />}</span>}
                 {item.label}
+                {item.keys && keysOrTouch(item.keys, '') && <kbd className="ml-auto pl-4 font-mono text-micro text-ink-2">{item.keys}</kbd>}
               </button>
             </div>
           ))}

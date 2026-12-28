@@ -133,9 +133,10 @@ square; the mark of a group is hollow, for what is inside; a switch is filled or
 every mark is the system's text colour, and an axis keeps its baseline, ticks, notch, needle and residual,
 which are drawn as grounds, in the system's inks (`src/index.css`).
 
-**The Inverse Video Rule.** Selection is ink for ground and carbon for text: the button of a card on show,
-the menu that is open, the palette's line under the arrows, the film on show. Its focus ring is carbon,
-inside its edge.
+**The Inverse Video Rule.** Selection is ink for ground and carbon for text: the menu that is open, the
+palette's line under the arrows, the film on show. Its focus ring is carbon, inside its edge. What stands for
+long is no selection: the button of a card on show is ink on 10% ink over a 2 px ink line, so nothing white
+burns beside the picture.
 
 ## Typography
 
@@ -171,7 +172,7 @@ Emphasis is a weight or a step of ink, never a larger size, capitals or tracking
 The scene is full bleed, and the deck is measured in rem.
 
 - **The bar** is one line along the top, 2.5rem (`--bar`; below 768 px 2.75rem over its hairline, a tool
-  44 px tall): the palette's field, 15rem
+  44 px tall): the scene's name, 13rem and no narrower than 8rem, the palette's field, 15rem
   and no narrower than 10rem, the families' names, and at the right end the toolbar of what is not a
   category, each tool 2.5rem wide or as wide as its sign, name and count. It folds by what fits, the tools'
   names first, then the families into one button, where the names have their room again, then the names.
@@ -231,19 +232,19 @@ Files are under `src/components/`.
 
 ### Bar (`deck/bar.tsx`)
 A `surface` line over the scene with a strong hairline under it. A family's name and a tool are `ink-2` at
-rest, ink on a 10% ink ground under the pointer, inverse while its menu or its card is open; a tool with
-nothing to do (undo with no step) is `ink-3`. A count beside a name is Micro in Geist Mono in a slot that is
-there, blank, while it counts nothing; under 768 px it is a small inverse pill on the sign's corner, there
-while it counts something. A menu is a 16rem `surface` list under its name: icon, name, the mark of a card
+rest, ink on a 10% ink ground under the pointer, inverse while its menu is open, lit and underlined while its card
+stands; a tool with nothing to do (undo with no step) is `ink-3`. A count is Micro in Geist Mono: a family's in the
+room every name has at its right, so the names stand evenly, a named tool's in a slot of its own, a nought in
+`ink-3` while it counts nothing, a tool's without its name a small inverse pill on the sign's corner. Hairlines
+part the tools by purpose, never one from the next. A menu is a 16rem `surface` list under its name: icon, name, the mark of a card
 that stands, the count, and in a 3.5rem cell of its own the category's switch, the row's own pill, or the word
 of a category that has none and draws nothing; the name of a category that draws nothing is `ink-2`, and the
 Presets row says the preset in use after its name in Micro `ink-2`. The palette's list is the same ground,
 32rem wide: the line under the arrows is inverse, what was typed is underlined in the name, a setting's value
-is Data in the colour of the way it moved, led by its sign, and where it lives is Micro. Between the families
-and the tools the bar names the preset in use in Micro, its name in 500 ink and, once it was changed, a row's
-square mark in the text's ink, inverse while its card is open, no narrower than 4.5rem and gone once the
-families fold into one button, with the frame rate before it in Data while FPS Counter is on; a comparison
-puts an ink-edged Micro chip in the preset's place.
+is Data in the colour of the way it moved, led by its sign, and where it lives is Micro. The bar begins with
+the scene: the Presets' icon, the preset's name in 500 ink Label, a row's square mark once it was changed, a
+chevron at the slot's end; a comparison puts its words and its key there, edged in ink. The frame rate is Data in
+`ink-2` before the tools while FPS Counter is on.
 
 ### Card (`deck/card.tsx`)
 A `surface` block as large as what it holds: a `raised` header (its icon, which is the keyboard's handle,

@@ -17,6 +17,9 @@ export interface SettingsCategory {
   id: SettingsCategoryId
   title: string
   icon: LucideIcon
+  // The first of a group within its family: a rule stands over its row of the menu (the hole and its light, the
+  // system's bodies, the matter that goes round)
+  apart?: true
   // What the whole category is for: in its tab's context menu (hint_menu.tsx), and read with the tab
   help?: string
   // Whether the category's effect draws anything now; its tab says so with a dot, and a tab whose effect is
@@ -159,16 +162,16 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
   ],
   [
     { id: 'black-hole', title: 'Black Hole', icon: Eclipse, help: 'The hole, its spin, its pull and its place' },
-    { id: 'neutron-star', title: 'Neutron Star', icon: Atom, help: 'The look of the system\'s neutron stars', on: state => hasFace(state.starSystem, 'neutron'), turn: { face: 'neutron' } },
-    { id: 'planet', title: 'Planet', icon: Earth, help: 'The look of the system\'s mapped planets', on: state => hasFace(state.starSystem, 'planet'), turn: { face: 'planet' } },
-    { id: 'earth', title: 'Earth', icon: Satellite, help: 'The look of the real Earth, and the flight', on: state => hasFace(state.starSystem, 'earth'), turn: { face: 'earth', inStead: 'blackHoleSize' } },
-    { id: 'sun', title: 'Sun', icon: SunDim, help: 'The look of a star seen near: the Sun, a giant', on: state => hasFace(state.starSystem, 'sun'), turn: { face: 'sun' } },
-    { id: 'companion', title: 'Second Black Hole', icon: Blend, help: 'A second hole in orbit, and the merger', on: state => state.companionSize > 0, turn: { key: 'companionSize', on: 0.8 } },
     { id: 'photon-ring', title: 'Photon Ring', icon: Torus, help: 'The thin ring of light round the shadow', on: state => state.ringEnabled, turn: 'ringEnabled' },
     { id: 'lensing', title: 'Gravitational Lensing', icon: Aperture, help: 'How the hole bends the light behind it', on: state => state.lensingEnabled, turn: 'lensingEnabled' },
-    { id: 'orbiting-stars', title: 'Orbiting Stars', icon: Orbit, help: 'Stars on orbits round the hole', on: state => state.orbitCount > 0, turn: { key: 'orbitCount', on: 8 } },
-    { id: 'star-system', title: 'Star System', icon: SunMoon, help: 'Stars, planets and moons on their orbits', on: state => state.starSystem !== '', turn: { list: 'starSystem', on: starterOf } },
+    { id: 'companion', title: 'Second Black Hole', icon: Blend, help: 'A second hole in orbit, and the merger', on: state => state.companionSize > 0, turn: { key: 'companionSize', on: 0.8 } },
+    { id: 'star-system', apart: true, title: 'Star System', icon: SunMoon, help: 'Stars, planets and moons on their orbits', on: state => state.starSystem !== '', turn: { list: 'starSystem', on: starterOf } },
+    { id: 'sun', title: 'Sun', icon: SunDim, help: 'The look of a star seen near: the Sun, a giant', on: state => hasFace(state.starSystem, 'sun'), turn: { face: 'sun' } },
+    { id: 'planet', title: 'Planet', icon: Earth, help: 'The look of the system\'s mapped planets', on: state => hasFace(state.starSystem, 'planet'), turn: { face: 'planet' } },
+    { id: 'earth', title: 'Earth', icon: Satellite, help: 'The look of the real Earth, and the flight', on: state => hasFace(state.starSystem, 'earth'), turn: { face: 'earth', inStead: 'blackHoleSize' } },
+    { id: 'neutron-star', title: 'Neutron Star', icon: Atom, help: 'The look of the system\'s neutron stars', on: state => hasFace(state.starSystem, 'neutron'), turn: { face: 'neutron' } },
     { id: 'neighbour-star', title: 'Neighbour Star', icon: Droplet, help: 'A close star whose gas falls on another', on: state => hasFace(state.starSystem, 'donor'), turn: { face: 'donor' } },
+    { id: 'orbiting-stars', apart: true, title: 'Orbiting Stars', icon: Orbit, help: 'Stars on orbits round the hole', on: state => state.orbitCount > 0, turn: { key: 'orbitCount', on: 8 } },
     { id: 'flows', title: 'Flows', icon: Wind, help: 'Bands of matter sent round the hole', on: state => FLOW_KEYS.some(keys => state[keys.brightness] > 0), turn: { key: FLOW_KEYS[0].brightness, on: 1, also: FLOW_KEYS.slice(1).map(keys => keys.brightness) } }
   ],
   [

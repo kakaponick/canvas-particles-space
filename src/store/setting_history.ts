@@ -18,7 +18,7 @@ import { endsComparisonWith } from './own_settings'
 import { useParticleStore, type ParticleState } from './particle_store'
 import { activePresetOf, keptPreset, usePresetStore, type KeptPreset } from './preset_store'
 import { markUsed, sayOverScene } from './scene_pointer_store'
-import { VIEW_KEYS, categoryOf } from './setting_changes'
+import { VIEW_KEYS, categoryOf, rowOf } from './setting_changes'
 import { holdForComparison, settingsHeld } from './settings_persistence'
 import { putBench, useWorkspace } from './workspace_store'
 
@@ -397,6 +397,15 @@ export function viewAgain () {
 /** The view's last step, which viewBack would go back from */
 export const lastStep = (): Step | null => past[past.length - 1] ?? null
 export const nextStep = (): Step | null => future[future.length - 1] ?? null
+
+/** The settings the hand moved last, one by one, the latest first: a preset, a reset or a paste sets many at once and is none */
+export function movedLast (most: number): string[] {
+  const keys = new Set<string>()
+  for (let at = past.length - 1; at >= 0 && keys.size < most; at--) {
+    if (past[at].label === undefined) for (const key of Object.keys(past[at].after)) keys.add(rowOf(key))
+  }
+  return [...keys].slice(0, most)
+}
 
 const specOf = (key: string) => (SIMULATION_SETTING_SPECS as Record<string, SimulationSettingSpec | undefined>)[key]
 // The settings that are no slider, by what their specs name them

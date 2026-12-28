@@ -155,7 +155,10 @@ export const takenFromFilm = ({ open, tweaking, changed }: Pick<ReturnType<typeo
 
 /** The rows a text of taken-over settings stands in, joined into one text as changedKeys joins its own */
 export const rowsTaken = (taken: string) =>
-  [...new Set(taken.split(',').map(key => (BACKGROUND_KEYS as readonly string[]).includes(key) ? BACKGROUND_ROW : key))].filter(key => ROW_BY_KEY.has(key)).join()
+  [...new Set(taken.split(',').map(rowOf))].filter(key => ROW_BY_KEY.has(key)).join()
+
+/** The row a setting is set by */
+export const rowOf = (key: string) => (BACKGROUND_KEYS as readonly string[]).includes(key) ? BACKGROUND_ROW : key
 
 /** The settings one row sets */
 export const settingsOfRow = (key: string): readonly string[] => key === BACKGROUND_ROW ? BACKGROUND_KEYS : [key]
