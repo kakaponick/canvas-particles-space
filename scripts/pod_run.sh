@@ -27,8 +27,8 @@ finish () {
 }
 trap finish EXIT
 export PATH=$PATH:/usr/local/bin
-# The pod's clock of idle time stands while a command runs
-(while kill -0 $$ 2> /dev/null; do touch "$W/used"; sleep 20; done) > /dev/null 2>&1 &
+# The pod's clock of idle time stands while a command runs, and the pages it draws by (`pages` of the job) stay fresh
+(while kill -0 $$ 2> /dev/null; do touch "$W/used"; [ -f "$JOB/pages" ] && xargs touch -c < "$JOB/pages"; sleep 20; done) > /dev/null 2>&1 &
 exec 9> "$AT.lock"
 flock -n 9 || { NAME=$NAME.$(basename "$JOB"); AT=$W/at/$NAME; exec 9> "$AT.lock"; flock 9; }
 
@@ -65,7 +65,17 @@ packages () { # of the folder it stands in, laid out at commit $1
 
 # A page is built once per state of its sources, shared by the folders that hold that state and by the standing pods
 # (POD_KIN, their ids): each serves what it built on its port 8080, without public/, which every checkout holds. PAGE is
-# where commit $1's stands; the folder is laid out at it
+# where commit $1's stands; the folder is laid out at it.
+# - The archive is not compressed: 155 of its 158 MB are pictures, which gzip leaves as they are after five seconds.
+# - Vite names those by their bytes, the same in nearly every page, so a page holds links to the ones another has
+share_pictures () { # of the page $1
+  local FILE SAME
+  find "$1/assets" -type f -size +100k | while IFS= read -r FILE; do
+    for SAME in "$W"/dist/*/assets/"${FILE##*/}"; do
+      if [ ! "$SAME" -ef "$FILE" ] && cmp -s "$SAME" "$FILE"; then ln -f "$SAME" "$FILE"; break; fi
+    done
+  done
+}
 page () {
   local KEY NEW ASKED KIN ONE HERE=$PWD
   KEY=$(git ls-tree "$1" src public index.html vite.config.ts tailwind.config.js postcss.config.js tsconfig.json package.json pnpm-lock.yaml films/opening scripts/film_lengths.mjs | sha1sum | cut -c1-16)
@@ -78,25 +88,27 @@ page () {
     rm -rf "$NEW" "$NEW".*
     ASKED=
     for KIN in $POD_KIN; do
-      curl -sfm 20 --connect-timeout 3 -o "$NEW.$KIN" "https://$KIN-8080.proxy.runpod.net/page-$KEY.tgz" &
+      curl -sfm 20 --connect-timeout 3 -o "$NEW.$KIN" "https://$KIN-8080.proxy.runpod.net/page-$KEY.tar" &
       ASKED="$ASKED $KIN:$!"
     done
     for ONE in $ASKED; do
       # Only an archive that came whole
       if wait "${ONE#*:}" && [ ! -d "$NEW" ]; then
-        mkdir "$NEW" && cp -r public/. "$NEW/" && tar xzf "$NEW.${ONE%:*}" -C "$NEW" && echo "pod: the page was built on another pod" || rm -rf "$NEW"
+        mkdir "$NEW" && cp -r public/. "$NEW/" && tar xf "$NEW.${ONE%:*}" -C "$NEW" && echo "pod: the page was built on another pod" || rm -rf "$NEW"
       fi
       rm -f "$NEW.${ONE%:*}"
     done
     if [ ! -d "$NEW" ]; then
       echo "pod: building the page"
       pnpm exec vite build --outDir "$NEW" --emptyOutDir > "$AT.log" 2>&1 || { tail -30 "$AT.log"; exit 92; }
-      (cd "$NEW" && tar cz --exclude-from=<(cd "$HERE/public" && find . -type f) -f "$W/pub/$KEY.part" . && mv "$W/pub/$KEY.part" "$W/pub/page-$KEY.tgz")
+      (cd "$NEW" && tar c --exclude-from=<(cd "$HERE/public" && find . -type f) -f "$W/pub/$KEY.part" . && mv "$W/pub/$KEY.part" "$W/pub/page-$KEY.tar")
     fi
+    share_pictures "$NEW"
     mv "$NEW" "$PAGE"
   fi
   exec 8>&-
   touch "$PAGE"
+  echo "$PAGE" >> "$JOB/pages"
 }
 if [ "$NEEDS" = page ]; then
   page "$COMMIT"
@@ -111,8 +123,25 @@ if [ "$NEEDS" = page ]; then
     export SPACE_DIST_BASE=$PAGE
     cd "$AT" && git -C "$W/repo.git" worktree remove --force "$BASE_AT"
   fi
-  find "$W/dist" "$W/pub" -mindepth 1 -maxdepth 1 \( -type d -o -name 'page-*' \) -mmin +120 -exec rm -rf {} +
 fi
+# A page goes two hours after its last command, its archive after twenty minutes: another pod asks for it while the
+# checkouts that hold its state are at work
+find "$W/dist" -mindepth 1 -maxdepth 1 -type d -mmin +120 -exec rm -rf {} + 2> /dev/null
+find "$W/pub" -mindepth 1 -maxdepth 1 -name 'page-*' -mmin +20 -delete 2> /dev/null
+
+# A browser keeps what it reads on the disk, and with none left says that a picture which is there cannot be read. Said
+# before the command, whose failure it explains, and after one that filled the disk itself; the command runs all the same,
+# since it may be the one that makes room
+TOLD_FULL=
+tell_full () {
+  local DISK
+  DISK=$(df --output=avail -BG . | tail -1 | tr -dc 0-9)
+  if [ -z "$TOLD_FULL" ] && [ "${DISK:-99}" -lt 5 ]; then
+    TOLD_FULL=1
+    echo "pod: $DISK GB of its disk free$1, too little for a browser: remove what your jobs left there (du -sh /tmp/* $W/*), or have a new pod raised by up --disk 100 (--again brings this size back)"
+  fi
+}
+tell_full
 
 # The folders git ignores and a command writes into (scratch/, a film's out/) come with no push
 mkdir -p scratch
@@ -124,9 +153,7 @@ touch "$AT.start"
 awk "BEGIN { printf \"%.1f\", ${EPOCHREALTIME/,/.} - ${BEGAN/,/.} }" > "$JOB/ready"
 "$@" 9>&-
 CODE=$?
-# A browser keeps what it reads on the disk, and with none left says that a picture which is there cannot be read
-DISK=$(df --output=avail -BG . | tail -1 | tr -dc 0-9)
-if [ "${DISK:-99}" -lt 5 ]; then echo "pod: $DISK GB of its disk free, too little for a browser: remove what your jobs left there (du -sh /tmp/* $W/*)"; fi
+tell_full ' after the command'
 mkdir -p "$JOB/new"
 kept () {
   local ONE

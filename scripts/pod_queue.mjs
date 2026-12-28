@@ -252,6 +252,10 @@ export function expected (said) {
   return left.length > 0 ? `; a place in about ${Math.max(1, Math.round(Math.min(...left)))} s` : ''
 }
 
+// Gigabytes free under which a pod's browser fails (pod_run.sh says the same number): such a pod gets a command last
+const DISK_LOW = 5
+const full = ({ told }) => told.disk < DISK_LOW
+
 // How many on a pod draw, wait for its card or are on their way to: a card draws one at a time, however many places there are
 const atCard = ({ told, coming }) => told.running.filter(({ doing, job }) => doing !== 'works' || job?.draws).length + coming.filter(one => one.draws).length
 
@@ -291,7 +295,7 @@ export async function takePlace (mine, say = text => console.error(text), but = 
         // ends in the process that sent it (pod.mjs, run)
         const coming = all.filter(other => other.name !== name && other.pod === one.pod.name && !one.told.running.some(({ id }) => id.endsWith(other.pid.toString(36))))
         return { ...one, coming, free: one.told.places - one.told.running.length - coming.length }
-      }).filter(one => one.free > 0).sort((a, b) => (mine.draws ? atCard(a) - atCard(b) : 0) || b.free - a.free || b.pod.until - a.pod.until)
+      }).filter(one => one.free > 0).sort((a, b) => full(a) - full(b) || (mine.draws ? atCard(a) - atCard(b) : 0) || b.free - a.free || b.pod.until - a.pod.until)
       let said = up.map(pod => ({ pod, told: known(pod, GOOD_MS) }))
       if (freeOf(said).length === 0) {
         said = up.map(pod => ({ pod, told: undefined }))

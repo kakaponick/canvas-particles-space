@@ -22,12 +22,14 @@ command is called stands in `node scripts/pod.mjs --help`.
 - **A Runpod volume does not fit these pods**: a network volume attaches to Secure pods alone, and a global one, which the
   API takes for a community pod too, silenced both community RTX 3070 it was tried on: the pod is `RUNNING` and billed, and
   the host's log, read for one of them, repeats `failed to mount volumes: not available on this machine`. On Secure it is
-  read cold at 100 to 143 MB/s and keeps no execute bit. The disk is 2 % of the bill, the minutes with no command over a third: save there.
+  read cold at 100 to 143 MB/s and keeps no execute bit.
 
 ## When a job fails, or what it draws looks wrong
 
-- **A picture that "cannot be read (Failed to fetch)"**, though it is there: the pod's 40 GB disk is full (`pod.mjs
-  status` tells what is free). Remove your raw downloads and old frames there. What a job writes for itself alone goes to
+- **A picture that "cannot be read (Failed to fetch)"**, though it is there: the pod's disk is full (`pod.mjs
+  status` tells what is free, and under 5 GB a command's output says so, before it or after it). Remove your raw downloads
+  and old frames there. `up --again` brings the same disk back: a larger one is a new `up` with `--disk 100`, the
+  dispatcher's to raise, so a delegate asks for it in its report. What a job writes for itself alone goes to
   `/dev/shm`, the pod's memory, where that is over 24 GB, and is removed as the job ends.
 - **`WebGL 2 is not available` or `context loss` from one still of a call to its last**: the still before the first of
   them held the card too long (a globe in 4K at `fine` 6), and the browser closed the page's drawing. The heavy one goes

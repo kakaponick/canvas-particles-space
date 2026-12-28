@@ -59,7 +59,7 @@ Done when every part of the task stands in exactly one piece, and each piece cou
 
 One `up` raises one kind of machine with one `--idle`, so a mixed plan is an `up` for each kind, and `landing` has an
 `up` of its own beside the pieces', their budgets adding up to the yes:
-`--encoder` for a film, with `--card <model>` where several pods share a stretch without cuts, `--cpus 14` for laws and builds or for several pieces, `--card 3070` for a bench.
+`--disk 100` for raw data by the ten gigabytes (satellite scenes), `--encoder` for a film, with `--card <model>` where several pods share a stretch without cuts, `--cpus 14` for laws and builds or for several pieces, `--card 3070` for a bench.
 `withsecret RUN_POD -- node scripts/pod.mjs up <pod> <pod> ... --hours <h> --rate <$/h, 1 at most> --budget <$ for all>
 --dry` prints the balance and the cards in stock and rents nothing. Every `withsecret` command goes through the Bash
 tool: PowerShell finds no `withsecret`. Show the operator one table (piece, pod, what it computes there) and below it the hours, the dearest $/h, the dollars all pods together may cost at most, and what they

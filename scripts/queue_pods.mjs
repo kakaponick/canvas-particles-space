@@ -98,7 +98,7 @@ export function livesNow (now) {
     if (before) return { ...before, billed: pod.billed }
     const open = up.has(pod.id)
     const last = open ? 0 : Math.max(pod.created, ...jobsAt({ name }).filter(job => job.began >= pod.created && job.began < pod.until).map(job => job.ended ?? job.began))
-    return settle({ id: pod.id, name, card: known.get(pod.id)?.card, rate: pod.rate, billed: pod.billed, from: pod.created, to: open ? null : Math.min(now, lastMoment(name, pod), pod.until, Math.max(last + pod.idle * 60e3, said.get(pod.id)?.at ?? 0)) })
+    return settle({ id: pod.id, name, card: known.get(pod.id)?.card, rate: pod.rate, disk: pod.disk, billed: pod.billed, from: pod.created, to: open ? null : Math.min(now, lastMoment(name, pod), pod.until, Math.max(last + pod.idle * 60e3, said.get(pod.id)?.at ?? 0)) })
   }))
   const kept = new Set([...filesNow().yes.values()].flatMap(yes => yes.pods.map(pod => pod.id)))
   const log = orders.every(one => kept.has(one.id) || settled.has(one.id)) ? [] : podsLog(0)
@@ -107,12 +107,12 @@ export function livesNow (now) {
     if (settled.has(one.id)) { all.push(settled.get(one.id)); continue }
     const next = Math.min(now, ...orders.filter(other => other.name === one.name && other.created > one.created).map(other => other.created))
     const last = Math.max(one.created, ...log.filter(job => job.pod === one.name && Date.parse(job.began) >= one.created && Date.parse(job.began) < next).map(job => Date.parse(job.ended)))
-    all.push(settle({ id: one.id, name: one.name, card: one.card, rate: one.rate, from: one.created, to: Math.min(next, last + IDLE_MIN * 60e3) }))
+    all.push(settle({ id: one.id, name: one.name, card: one.card, rate: one.rate, disk: one.disk, from: one.created, to: Math.min(next, last + IDLE_MIN * 60e3) }))
   }
   lives = { at: now, up: ids, all: [...all, ...unlogged(now, all)].sort((a, b) => a.from - b.from) }
   return lives.all
 }
-export const lifeTold = ({ name, from, to, rate, reckoned }) => ({ name, from, to, rate: hourly(rate), reckoned })
+export const lifeTold = ({ name, from, to, rate, disk, reckoned }) => ({ name, from, to, rate: hourly(rate, disk), reckoned })
 // The first pods were raised before their orders were logged: they stood, as far as is known, while their commands ran, no
 // longer apart than an idle pod waits, each command naming the rate
 let bare = { size: -1, all: [] }
@@ -148,14 +148,14 @@ export function podsNow (now, whose) {
     const ids = new Set(yes?.pods.map(one => one.id))
     const of = stood.filter(one => ids.has(one.id))
     const machine = {
-      name, shared: isShared(name), card: cardOf(pod?.card ?? stood.at(-1)?.card), rate: hourly(pod?.rate ?? stood.at(-1)?.rate ?? 0), until: pod?.until ?? null,
+      name, shared: isShared(name), card: cardOf(pod?.card ?? stood.at(-1)?.card), rate: hourly(pod?.rate ?? stood.at(-1)?.rate ?? 0, (pod ?? stood.at(-1))?.disk), until: pod?.until ?? null,
       // Of the yes it stands by, every pod of it counted; null where one of them is older than the day shown
-      spent: yes && of.length === yes.pods.length ? of.reduce((sum, one) => sum + (one.billed?.dollars ?? ((one.to ?? now) - one.from) / 3600e3 * hourly(one.rate)), 0) : null,
+      spent: yes && of.length === yes.pods.length ? of.reduce((sum, one) => sum + (one.billed?.dollars ?? ((one.to ?? now) - one.from) / 3600e3 * hourly(one.rate, one.disk)), 0) : null,
       budget: yes?.budget ?? null,
-      lives: stood.map(({ from, to, rate }) => ({ from, to, rate: hourly(rate) }))
+      lives: stood.map(({ from, to, rate, disk }) => ({ from, to, rate: hourly(rate, disk) }))
     }
     if (!pod) return { ...machine, state: raising.includes(name) ? 'raising' : 'ended', since: stood.at(-1)?.to ?? null }
-    if (machine.lives.at(-1)?.to !== null) machine.lives.push({ from: pod.created, to: null, rate: hourly(pod.rate) })
+    if (machine.lives.at(-1)?.to !== null) machine.lives.push({ from: pod.created, to: null, rate: hourly(pod.rate, pod.disk) })
     const { at, told, silent, misses } = wordOf(pod, now)
     const known = runningAt(pod, now)
     const jobs = known.filter(one => one.doing)

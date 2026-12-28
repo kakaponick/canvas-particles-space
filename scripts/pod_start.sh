@@ -30,6 +30,7 @@ get_ready () {
   apt-get update -qq || fail "the system's lists"
   wait $CHROME || fail chrome
   apt-get install -y -qq ./chrome.deb openssh-server git xz-utils procps strace libvulkan1 vulkan-tools libegl1 libgl1 libglx0 libxext6 libx11-6 || fail packages
+  rm chrome.deb
   /usr/sbin/sshd -o PasswordAuthentication=no -o PermitRootLogin=prohibit-password || fail sshd
   stage node
   wait $NODE_COMES && tar -xJf node.tar.xz -C /usr/local --strip-components=1 && rm node.tar.xz || fail node

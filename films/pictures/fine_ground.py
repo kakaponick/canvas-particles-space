@@ -11,8 +11,8 @@ the credit "Contains modified Copernicus Sentinel data 2021"), the light the gro
 open data (https://registry.opendata.aws/sentinel-2-l2a-cogs/). The colours are the wider picture's at the scale of ten
 kilometres, so the piece's edge cannot be found in it. How the two are put together is told over each function below.
 
-Every scene read is kept in the machine's temporary folder, 18 GB of them, so a second run fetches none and takes two minutes, not
-seven.
+Every scene read is kept in the machine's temporary folder, 18 GB of them (a pod raised with `--disk 100`), so a second run
+fetches none and takes two minutes, not seven.
 """
 import json
 import os
