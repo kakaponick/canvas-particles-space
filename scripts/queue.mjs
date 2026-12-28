@@ -1,6 +1,6 @@
 // Who of the threads computes now, and on what: the rented pods (queue_pods.mjs), and this machine's own graphics card
-// (turn.mjs), as a page. It tells what each does, who waits and when each starts, the day's commands on an axis of time,
-// and what the pods cost.
+// (turn.mjs), as a page. It tells what each does, who waits and when each starts, what the pods cost, and day by day what
+// landed on master, whose it was and when it was computed (queue_days.mjs).
 //
 //   node scripts/queue.mjs [--port 4790]     serves the page at http://127.0.0.1:<port>, which follows the queue
 //   node scripts/queue.mjs up               serves the page in the background, if it is not served yet, from the main
@@ -24,7 +24,9 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { inTurn, tickets as podTickets } from './pod_queue.mjs'
-import { askPods, boot, landedNow, pastSince, podsNow } from './queue_pods.mjs'
+import { dayWhole, daysNow, landedAll } from './queue_days.mjs'
+import { DAY_MS, askPods, boot, pastSince, podsNow } from './queue_pods.mjs'
+import { threadsNow } from './queue_threads.mjs'
 import { LOGS, WHO, alive, readLog } from './turn.mjs'
 
 const run = promisify(execFile)
@@ -43,7 +45,10 @@ const AGAIN_MS = 15000
 // Pages that ask within this time get one look
 const LOOK_MS = 900
 const NAMES_FILE = path.join(LOGS, 'names.json')
-const NAMES_KEPT_MS = 7 * 24 * 3600 * 1000
+const NAMES_KEPT_MS = 90 * 24 * 3600 * 1000
+const TURNS_MS = 7 * 24 * 3600 * 1000
+// How often it is seen when an agent last wrote
+const WROTE_MS = 5000
 
 const read = file => { try { return fs.readFileSync(file, 'utf8') } catch { return null } }
 const list = folder => { try { return fs.readdirSync(path.join(DIR, folder)).sort() } catch { return [] } }
@@ -92,6 +97,12 @@ function chainOf (pid) {
 
 const slashes = text => text.replaceAll('\\\\', '/').replaceAll('\\', '/').replace(/(^|[\s"'=(])\/([a-z])\//gi, (_, before, disk) => `${before}${disk.toUpperCase()}:/`).toLowerCase()
 let checkouts = []
+// Where a commit can be read by a press on it
+let commits = null
+execFile('git', ['remote', 'get-url', 'origin'], { cwd: here, windowsHide: true, timeout: 20000 }, (error, told) => {
+  const [, name] = /github\.com[/:](.+?)(?:\.git)?\s*$/.exec(error ? '' : told) ?? []
+  if (name) commits = `https://github.com/${name}/commit/`
+})
 let checkoutsAt = 0
 let main = null
 let readingCheckouts = null
@@ -129,21 +140,22 @@ function checkoutHolding (pid, chain) {
   return found
 }
 
-// What each landed commit says it did, asked of git once
-const titles = new Map()
-function withTitles (landings) {
-  const unknown = landings.map(one => one.hash).filter(hash => !titles.has(hash))
-  if (unknown.length) {
-    for (const hash of unknown) titles.set(hash, null)
-    run('git', ['log', '--no-walk', '--format=%H%x09%s', ...unknown], { cwd: here, windowsHide: true, timeout: 20000 })
-      .then(({ stdout }) => { for (const line of stdout.split('\n').filter(Boolean)) titles.set(line.slice(0, 40), line.slice(41)) })
-      .catch(() => { for (const hash of unknown) titles.delete(hash) })
-  }
-  return landings.map(({ hash, ...one }) => ({ ...one, title: titles.get(hash) ?? null }))
-}
-
 // The agents running now, by process, from every home of Claude Code here
 let sessions = new Map()
+// When an agent last wrote to its thread, its own delegates of the same process included: one in its turn that writes
+// nothing for long is stuck, or waits for a command of its own
+const wrote = new Map()
+function wroteAt (home, cwd, id) {
+  const before = wrote.get(id)
+  if (before && Date.now() - before.looked < WROTE_MS) return before.at
+  const folder = path.join(home, 'projects', (cwd ?? '').replace(/[^a-zA-Z0-9]/g, '-'))
+  const timeOf = file => { try { return fs.statSync(file).mtimeMs } catch { return 0 } }
+  let helpers = []
+  try { helpers = fs.readdirSync(path.join(folder, id, 'subagents')).filter(name => name.endsWith('.jsonl')) } catch { /* it has none */ }
+  const at = Math.max(timeOf(path.join(folder, `${id}.jsonl`)), ...helpers.map(name => timeOf(path.join(folder, id, 'subagents', name)))) || null
+  wrote.set(id, { looked: Date.now(), at })
+  return at
+}
 function readSessions () {
   sessions = new Map()
   const claims = new Map()
@@ -153,9 +165,15 @@ function readSessions () {
     try { files = fs.readdirSync(folder).filter(name => /^\d+\.json$/.test(name)) } catch { continue }
     for (const file of files) {
       try {
-        const { pid, sessionId, name, cwd, status, statusUpdatedAt } = JSON.parse(fs.readFileSync(path.join(folder, file), 'utf8'))
-        if (!name || !alive(pid)) continue
-        sessions.set(pid, { id: sessionId, name, status, since: statusUpdatedAt })
+        const { pid, sessionId, name, cwd, status, statusUpdatedAt, entrypoint } = JSON.parse(fs.readFileSync(path.join(folder, file), 'utf8'))
+        // An agent a script started (the review of an instruction, a critic) is no thread of the operator's
+        const { titles, sessions: threads } = threadsNow(main?.path ?? '')
+        if (titles.size && !threads.has(sessionId) && entrypoint !== 'cli') continue
+        const ours = Boolean(checkoutIn(cwd ?? ''))
+        if (!name || (!alive(pid) && !(ours && status === 'busy' && Date.now() - statusUpdatedAt < DAY_MS))) continue
+        // One whose process is no more, and whose last word was that it is at work, was cut off
+        if (!alive(pid)) { sessions.set(pid, { id: sessionId, name, ours, status: 'cut', since: statusUpdatedAt }); continue }
+        sessions.set(pid, { id: sessionId, name, ours, status, since: statusUpdatedAt, wrote: ours && status === 'busy' ? wroteAt(path.join(os.homedir(), home), cwd, sessionId) : null })
         keep('sessions', sessionId, name)
         claim(claims, checkouts.find(one => slashes(one.path) === slashes(cwd ?? '')), name)
       } catch { /* a file being written is read at the next look */ }
@@ -197,7 +215,14 @@ function saveKept () {
 // The main checkout is every thread's, so it names none, and until git has told which it is, no checkout does
 const keyOf = folder => { if (!main) return null; const flat = slashes(folder ?? ''); return flat && flat !== slashes(main.path) ? flat : null }
 // A turn that names its session is that session's; its checkout may be another's by now
-const threadOf = (session, folder) => (session ? kept.sessions[session] : kept.checkouts[keyOf(folder)])?.name ?? null
+// The name T3 gives a thread is the one the operator sees, and is known of the days before this server too
+function threadOf (session, folder) {
+  const threads = threadsNow(main?.path ?? '', Boolean(session) && !kept.sessions[session])
+  if (session) return threads.sessions.get(session) ?? kept.sessions[session]?.name ?? null
+  // A name kept from before may be a script's agent's
+  const name = threads.folders.get(keyOf(folder)) ?? kept.checkouts[keyOf(folder)]?.name ?? null
+  return threads.titles.size && !threads.titles.has(name) ? null : name
+}
 
 // What a job is done for, in its reader's words: a script's name is no answer
 const NAMES = [
@@ -252,7 +277,7 @@ let turns = { size: -1, log: [] }
 function readTurns () {
   let size = 0
   try { size = fs.statSync(path.join(LOGS, 'turns.jsonl')).size } catch { /* no turn yet */ }
-  if (size !== turns.size) turns = { size, log: readLog('turns.jsonl', Date.now() - NAMES_KEPT_MS).filter(one => one.kind !== 'ready') }
+  if (size !== turns.size) turns = { size, log: readLog('turns.jsonl', Date.now() - TURNS_MS).filter(one => one.kind !== 'ready') }
   return turns.log
 }
 // `looked`: the last look. `held.after`: the last look that still saw the previous holder; this one began after it, so
@@ -267,7 +292,14 @@ const onPod = (session, folder, words) => {
   return { thread: threadOf(session, folder), job: job === OWN ? named(line) : job }
 }
 
-const files = [fileURLToPath(import.meta.url), path.join(here, 'queue_page.html'), path.join(here, 'turn.mjs'), path.join(here, 'pod_queue.mjs'), path.join(here, 'queue_pods.mjs'), path.join(here, 'pod_yes.mjs')]
+const onTurn = one => ({ thread: threadOf(one.session, one.checkout), job: named(one.what) })
+// A day that is over, whole, as the page asks for it on opening
+export async function wholeDay (day) {
+  await readCheckouts()
+  return dayWhole(day, Date.now(), threadOf, one => onPod(one.session, one.checkout, one.what.split(' ')), onTurn, here)
+}
+
+const files = [fileURLToPath(import.meta.url), path.join(here, 'queue_page.html'), path.join(here, 'turn.mjs'), path.join(here, 'pod_queue.mjs'), path.join(here, 'queue_pods.mjs'), path.join(here, 'queue_days.mjs'), path.join(here, 'queue_threads.mjs'), path.join(here, 'pod_yes.mjs')]
 const changed = file => { try { return fs.statSync(file).mtimeMs } catch { return 0 } }
 
 // A checkout one thread alone works in is that thread's
@@ -287,9 +319,12 @@ export async function state ({ whole = false, after = '' } = {}) {
     shared = mine
   }
   const told = await shared.look
-  const [from, seq] = after.split('-')
-  const past = pastSince(told.now, from === boot ? Number(seq) || 0 : 0, onPod, one => ({ thread: threadOf(one.session, one.checkout), job: named(one.what) }))
-  return { ...told, seq: past.seq, fresh: from !== boot, past: past.past }
+  const [from, seq, known] = after.split('-')
+  const past = pastSince(told.now, from === boot ? Number(seq) || 0 : 0, onPod, onTurn)
+  // The days behind are told once, and again when they change
+  const { days, parents, ...rest } = told
+  const version = `${days.version}.${Object.keys(parents).length}`
+  return { ...rest, version, ...known === version ? {} : { days: days.all, parents }, seq: past.seq, fresh: from !== boot, past: past.past }
 }
 async function lookNow (whole) {
   await readCheckouts()
@@ -376,8 +411,12 @@ async function lookNow (whole) {
   // What the agent of each thread does itself: `busy` in its turn, `idle` once it has answered; one that is not here has ended.
   // A thread moved to a new process has two for a moment
   const agents = {}
-  for (const { name, status, since } of sessions.values()) if (agents[name]?.status !== 'busy') agents[name] = { status, since }
-  return { now, page: changed(files[1]), boot, agents, landed: withTitles(landedNow(now, threadOf)), machines, running: [...running ? [running] : [], ...onPods], unfetched, queue: [...queue, ...line] }
+  for (const { id, name, ours, status, since, wrote } of sessions.values()) {
+    const thread = threadOf(id) ?? name
+    if (agents[thread]?.status !== 'busy') agents[thread] = { ours, status, since, wrote }
+  }
+  const { version, days } = daysNow(now, threadOf, here)
+  return { now, page: changed(files[1]), boot, agents, landed: landedAll(threadOf, here).filter(one => one.at > now - DAY_MS), days: { version, all: days }, parents: Object.fromEntries(threadsNow(main?.path ?? '').parents), commits, machines, running: [...running ? [running] : [], ...onPods], unfetched, queue: [...queue, ...line] }
 }
 
 const page = shot => fs.readFileSync(files[1], 'utf8').replace('/*SNAPSHOT*/null', () => shot ? JSON.stringify(shot).replaceAll('<', '\\u003c') : 'null')
@@ -410,7 +449,10 @@ function serve (port) {
     const font = /^\/fonts\/([\w-]+\.woff2)$/.exec(request.url)?.[1]
     try {
       const { pathname, searchParams } = new URL(request.url, 'http://127.0.0.1')
-      if (pathname === '/state') {
+      const day = /^\/day\/(\d{4}-\d\d-\d\d)$/.exec(pathname)?.[1]
+      if (day) {
+        response.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify(await wholeDay(day)))
+      } else if (pathname === '/state') {
         const body = JSON.stringify(await state({ after: searchParams.get('after') ?? '' }))
         response.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(body)
       } else if (request.url === '/') {

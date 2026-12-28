@@ -25,6 +25,9 @@ const UNFETCHED_MS = 5 * 60e3
 // A life that ended so long ago changes no more
 const SETTLED_MS = 3600e3
 
+// A pod with no order in the log stood on between commands no farther apart than this
+const UNLOGGED_IDLE_MS = 10 * 60e3
+
 const NAME = /^[a-z0-9-]{1,24}$/
 let files = { at: 0, up: [], yes: new Map(), raising: [] }
 function filesNow () {
@@ -81,32 +84,49 @@ function runningAt (pod, now) {
 
 let lives = { at: 0, up: '', all: [] }
 const settled = new Map()
-// Every pod that stood within the day: when, and at what rate. One that ended by itself told nobody, so its end is
+// Every pod there ever was: when it stood, and at what rate. One that ended by itself told nobody, so its end is
 // reckoned: its idle time after its last command
-function livesNow (now, log) {
+export function livesNow (now) {
   const ids = upNow().map(pod => pod.id).join(' ')
   if (now - lives.at < LIVES_MS && ids === lives.up) return lives.all
   const orders = rented().map(one => ({ ...one, created: Date.parse(one.asked) }))
   const known = new Map(orders.map(one => [one.id, one]))
   const up = new Set(ids.split(' '))
-  const all = [...filesNow().yes].flatMap(([name, yes]) => yes.pods.filter(pod => pod.until > now - DAY_MS).map(pod => {
+  const settle = life => { if (life.to !== null && life.to < now - SETTLED_MS) settled.set(life.id, life); return life }
+  const all = [...filesNow().yes].flatMap(([name, yes]) => yes.pods.map(pod => {
     const before = settled.get(pod.id)
     if (before) return { ...before, billed: pod.billed }
     const open = up.has(pod.id)
     const last = open ? 0 : Math.max(pod.created, ...jobsAt({ name }).filter(job => job.began >= pod.created && job.began < pod.until).map(job => job.ended ?? job.began))
-    const life = { id: pod.id, name, card: known.get(pod.id)?.card, rate: pod.rate, billed: pod.billed, from: pod.created, to: open ? null : Math.min(now, lastMoment(name, pod), pod.until, Math.max(last + pod.idle * 60e3, said.get(pod.id)?.at ?? 0)) }
-    if (life.to !== null && life.to < now - SETTLED_MS) settled.set(pod.id, life)
-    return life
+    return settle({ id: pod.id, name, card: known.get(pod.id)?.card, rate: pod.rate, billed: pod.billed, from: pod.created, to: open ? null : Math.min(now, lastMoment(name, pod), pod.until, Math.max(last + pod.idle * 60e3, said.get(pod.id)?.at ?? 0)) })
   }))
   const kept = new Set([...filesNow().yes.values()].flatMap(yes => yes.pods.map(pod => pod.id)))
+  const log = orders.every(one => kept.has(one.id) || settled.has(one.id)) ? [] : podsLog(0)
   for (const one of orders) {
-    if (kept.has(one.id) || one.created < now - 2 * DAY_MS) continue
+    if (kept.has(one.id)) continue
+    if (settled.has(one.id)) { all.push(settled.get(one.id)); continue }
     const next = Math.min(now, ...orders.filter(other => other.name === one.name && other.created > one.created).map(other => other.created))
     const last = Math.max(one.created, ...log.filter(job => job.pod === one.name && Date.parse(job.began) >= one.created && Date.parse(job.began) < next).map(job => Date.parse(job.ended)))
-    all.push({ id: one.id, name: one.name, card: one.card, rate: one.rate, from: one.created, to: Math.min(next, last + IDLE_MIN * 60e3) })
+    all.push(settle({ id: one.id, name: one.name, card: one.card, rate: one.rate, from: one.created, to: Math.min(next, last + IDLE_MIN * 60e3) }))
   }
-  lives = { at: now, up: ids, all: all.filter(one => (one.to ?? now) > now - DAY_MS).sort((a, b) => a.from - b.from) }
+  lives = { at: now, up: ids, all: [...all, ...unlogged(now, all)].sort((a, b) => a.from - b.from) }
   return lives.all
+}
+export const lifeTold = ({ name, from, to, rate, reckoned }) => ({ name, from, to, rate: hourly(rate), reckoned })
+// The first pods were raised before their orders were logged: they stood, as far as is known, while their commands ran, no
+// longer apart than an idle pod waits, each command naming the rate
+let bare = { size: -1, all: [] }
+function unlogged (now, all) {
+  if (bare.size === all.length) return bare.all
+  const found = []
+  for (const one of podsLog(0).map(job => ({ name: job.pod, card: job.card, rate: job.rate, from: Date.parse(job.began), to: Date.parse(job.ended) })).sort((a, b) => a.from - b.from)) {
+    if (all.some(life => life.name === one.name && life.from <= one.from + 5 * 60e3 && (life.to ?? now) >= one.from)) continue
+    const last = found.findLast(life => life.name === one.name)
+    if (last && one.from - last.to < UNLOGGED_IDLE_MS && last.rate === one.rate) last.to = Math.max(last.to, one.to)
+    else found.push({ id: `${one.name} ${one.from}`, reckoned: true, ...one })
+  }
+  bare = { size: all.length, all: found }
+  return found
 }
 
 const cardOf = card => card?.replace(/^NVIDIA (GeForce )?/, '') ?? null
@@ -114,11 +134,11 @@ const cardOf = card => card?.replace(/^NVIDIA (GeForce )?/, '') ?? null
 // `whose` names a job's thread and what it does, of its session, checkout and line. A pod's `state`: `asking` (not heard
 // yet), `works`, `idle`, `silent` (up, and does not answer), `raising`, `ended`
 export function podsNow (now, whose) {
-  const log = readDay(now)
+  readDay(now)
   const { yes: yeses, raising } = filesNow()
   const up = new Map(upNow().map(pod => [pod.name, pod]))
   const names = new Map()
-  for (const life of livesNow(now, log)) names.set(life.name, [...names.get(life.name) ?? [], life])
+  for (const life of livesNow(now)) if ((life.to ?? now) > now - DAY_MS) names.set(life.name, [...names.get(life.name) ?? [], life])
   for (const name of [...up.keys(), ...raising]) if (!names.has(name)) names.set(name, [])
   const running = []
   const unfetched = []
@@ -166,25 +186,6 @@ function readDay (now) {
     lengths = null
   }
   return day.log
-}
-
-// What landed on master over the day (land.mjs): when, its commit, and whose, the thread that sent the most commands from
-// that checkout, since a dispatcher sends a few from its delegates'
-let landed = { size: -1, all: [] }
-export function landedNow (now, threadOf) {
-  const size = sizeOf('landings.jsonl')
-  if (size !== landed.size) {
-    const sent = new Map()
-    for (const one of readDay(now)) {
-      const names = sent.get(one.checkout) ?? new Map()
-      const name = threadOf(one.session, one.checkout)
-      if (name) names.set(name, (names.get(name) ?? 0) + 1)
-      sent.set(one.checkout, names)
-    }
-    const most = checkout => [...sent.get(checkout) ?? []].sort((a, b) => b[1] - a[1])[0]?.[0] ?? threadOf(null, checkout)
-    landed = { size, all: readLog('landings.jsonl').filter(one => one.outcome === 'landed' && Date.parse(one.ended) > now - DAY_MS).map(one => ({ at: Date.parse(one.ended), hash: one.landed, thread: most(one.checkout) })) }
-  }
-  return landed.all
 }
 
 // How long commands like this one ran: by their script and its first word, else by the script

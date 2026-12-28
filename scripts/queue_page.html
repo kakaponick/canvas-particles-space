@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Поды и задачи</title>
-<link rel="icon" href="data:,">
+<link rel="icon" id="icon" href="data:,">
 <style>
   @font-face { font-family: 'Noto Sans'; font-weight: 100 900; font-display: swap; src: url('fonts/noto-sans-cyrillic-variable.woff2') format('woff2'); unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
   @font-face { font-family: 'Noto Sans'; font-weight: 100 900; font-display: swap; src: url('fonts/noto-sans-latin-variable.woff2') format('woff2'); unicode-range: U+0020-007E, U+00A0-00FF, U+2013-2014, U+2018-201E, U+2026; }
@@ -12,80 +12,108 @@
   :root {
     color-scheme: dark;
     --carbon: #0b0b0b; --surface: #121212; --rule: #2c2c2c; --rule-strong: #4d4d4d;
-    --ink: #e9e7e2; --ink-2: #b4b2ad; --ink-3: #a3a19b; --now: #f1c15b; --danger: #ff6f6f;
+    --ink: #e9e7e2; --ink-2: #b4b2ad; --ink-3: #8f8e8a; --now: #f1c15b; --danger: #ff6f6f;
   }
   * { box-sizing: border-box; margin: 0; }
   ::selection { background: var(--ink); color: var(--carbon); }
   body { background: var(--carbon); color: var(--ink); font: 400 .9375rem/1.375rem 'Noto Sans', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
   main { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
-  /* Two sizes: the verdict, and everything else */
+  /* Two sizes: what is the matter, and everything else */
   h1 { font-size: 1.75rem; line-height: 2.125rem; font-weight: 600; letter-spacing: -.02em; }
-  h2 { font: inherit; font-weight: 600; white-space: nowrap; }
-  #said { margin-top: .375rem; color: var(--ink-2); }
+  h2, h3, h4 { font: inherit; font-weight: 600; }
+  #said p { margin-top: .375rem; color: var(--ink-2); }
   ul, ol { list-style: none; padding: 0; }
-  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+  button, input { font: inherit; color: inherit; background: none; border: 0; padding: 0; }
+  button { text-align: left; cursor: pointer; }
+  a { color: inherit; text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: .1875rem; }
   :focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
   [hidden] { display: none !important; }
-  .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-  /* A section: its name, at the right its sum or its switch, and rows on the one grid of the page */
+  /* A section: its name and count, at the right its sum, and rows on the one grid of the page */
   section { margin-top: 2.25rem; }
-  .title { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 2.25rem; padding-bottom: .375rem; border-bottom: 1px solid var(--rule-strong); }
-  .title p { color: var(--ink-2); text-align: right; }
+  .title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 1rem; min-height: 2.25rem; padding-bottom: .375rem; border-bottom: 1px solid var(--rule-strong); }
+  .title p { color: var(--ink-2); padding-right: 1.25rem; }
   .title b { font-weight: 600; color: var(--ink); }
-  .none { padding: .5rem 0; color: var(--ink-2); }
+  /* The verdict heads the list of the tasks, where there is one */
+  .first { align-items: baseline; }
+  .first:has(p:empty) { border-bottom: 0; }
+  .none { padding: .5rem 0 .5rem 1.375rem; color: var(--ink-2); }
+  input[type=search] { width: 14rem; max-width: 100%; padding: .1875rem .625rem; border: 1px solid var(--rule-strong); border-radius: 0; appearance: none; }
+  input[type=search]::placeholder { color: var(--ink-2); opacity: 1; }
+  input[type=search]:hover { border-color: var(--ink-3); }
+  input[type=search]:focus-visible { outline-offset: 0; }
 
-  fieldset { border: 0; padding: 0; display: flex; }
-  fieldset label { position: relative; padding: .1875rem .625rem; color: var(--ink-2); cursor: pointer; }
-  fieldset label:hover { color: var(--ink); }
-  fieldset label:has(:checked) { background: var(--rule); color: var(--ink); }
-  fieldset label:has(:focus-visible) { outline: 2px solid var(--ink); }
-  fieldset input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-
-  /* The one row: a mark, a name, what it does, one figure. A press opens its details under it */
-  .open { display: grid; grid-template-columns: 1.375rem minmax(0, 1fr) 11.5rem 5.5rem 1.25rem; width: 100%; padding: .5rem 0; align-items: baseline; }
+  /* The one row: a mark, a name, what is to say of it, one figure. A press opens its details under it */
+  .open { display: grid; grid-template-columns: 1.375rem minmax(0, 1fr) 12.5rem 5.5rem 1.25rem; width: 100%; padding: .5rem 0; align-items: baseline; }
   .open:hover { background: var(--surface); }
-  .open::after { content: ''; justify-self: end; align-self: start; width: .375rem; height: .375rem; margin: .5625rem .1875rem 0 0; border: solid var(--ink-3); border-width: 0 1.5px 1.5px 0; transform: translateY(-.125rem) rotate(45deg); }
+  .open::after { content: ''; justify-self: end; align-self: start; width: .375rem; height: .375rem; margin: .5625rem .375rem 0 0; border: solid var(--ink-3); border-width: 0 1.5px 1.5px 0; transform: translateY(-.125rem) rotate(45deg); }
   .open[aria-expanded=true]::after { transform: translateY(.125rem) rotate(225deg); }
   .open:hover::after { border-color: var(--ink); }
-  .name { padding-right: 1.25rem; overflow-wrap: anywhere; }
-  .state, .last { color: var(--ink-2); }
+  .name { grid-column: 2; padding-right: 1.25rem; overflow-wrap: anywhere; }
+  .state, .last { color: var(--ink-2); font-weight: 400; }
   /* With nothing to say of it, its name has the room */
   .name:has(+ .state:empty) { grid-column: 2 / 4; }
   .state:empty { display: none; }
   .last { text-align: right; white-space: nowrap; }
-  .now .state { color: var(--ink); }
-  .needs .name, .needs .state { font-weight: 600; color: var(--ink); }
-  .bad .state { color: var(--danger); }
-  .off .name { color: var(--ink-2); }
+  /* One that another sent stands under it */
+  .sub > .open > .name { padding-left: 1.375rem; }
+  .now > .open > .state { color: var(--ink); }
+  .needs > .open > .name, .needs > .open > .state { font-weight: 600; color: var(--ink); }
+  .bad > .open > .state { color: var(--danger); }
+  /* A day is a row too, by its name from the page's edge */
+  .day > h3 .name { grid-column: 1 / 3; font-weight: 600; }
+  .day > h3 .state, .day > h3 .last { color: var(--ink); }
+  .day + .day { border-top: 1px solid var(--rule); }
+  .day > ul { padding-bottom: .75rem; }
+  .found { padding: .5rem 0; }
+  .total > .open > .name { color: var(--ink-2); }
+
+  /* Told by shape before colour: at work, asks for the reader, out of reach */
   .mark { width: .625rem; height: .625rem; }
-  .now .mark { background: var(--now); }
-  .needs .mark { background: var(--ink); }
-  .bad .mark { background: var(--danger); }
+  .now > .open > .mark { background: var(--now); }
+  .needs > .open > .mark { background: var(--ink); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+  .bad > .open > .mark { background: var(--danger); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 
   /* What a task asks of the reader stands under its row */
   .ask { display: flex; justify-content: space-between; align-items: center; gap: .5rem 1.25rem; padding: 0 1.25rem .75rem 1.375rem; }
+  .sub > .ask, .sub > .panel { padding-left: 2.75rem; }
   .plain { flex: none; border: 1px solid var(--rule-strong); padding: .25rem .75rem; }
   .plain:hover { border-color: var(--ink-3); }
-  .more { padding: .5rem 0 .5rem 1.375rem; color: var(--ink-2); }
-  .more:hover { color: var(--ink); }
+  .more { display: block; padding: .5rem 0 .5rem 1.375rem; color: var(--ink-2); }
+  .panel .more { padding: .25rem 0; }
+  .more:hover, .link:hover { color: var(--ink); }
+  .link { text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: .1875rem; }
+  .link:hover { text-decoration-color: currentcolor; }
 
+  /* What an opened row holds, a task's, a pod's or a day's: a sum, then lists under their names */
   .panel { padding: .25rem 1.25rem 1.25rem 1.375rem; color: var(--ink-2); }
   .panel b { font-weight: 600; color: var(--ink); }
-  .panel h3 { font: inherit; color: var(--ink); margin-top: .875rem; }
-  .panel li { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr) auto; }
-  .panel li span { overflow-wrap: anywhere; }
-  .panel li span:last-child { text-align: right; padding-left: 1rem; }
-  .panel .failed { color: var(--ink); }
-  .panel .plain { margin-top: .5rem; }
-  /* When it computed, each pod a line on one axis */
-  .times { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 1rem; align-items: center; }
-  .times svg { display: block; width: 100%; height: 1rem; }
-  .times > :nth-child(3n) { text-align: right; }
+  .panel h4 { font-weight: 400; color: var(--ink); margin-top: .875rem; }
+  .lines li { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr) auto; }
+  .lines li > :nth-child(2) { overflow-wrap: anywhere; }
+  .lines li > :nth-child(3) { text-align: right; padding-left: 1rem; }
+  .lines .failed { color: var(--danger); }
+  .lines .part { display: block; }
+  .edits li + li { margin-top: .25rem; }
+  .note { margin-top: .875rem; }
+  /* The tasks in a panel are the page's own rows, on its own columns */
+  .panel > ul { margin: 0 -1.25rem 0 -1.375rem; color: var(--ink); }
+  .panel > ul .open { padding-block: .3125rem; }
+  .panel .panel { margin-left: 1.375rem; padding-left: 1.375rem; border-left: 1px solid var(--rule-strong); margin-bottom: .75rem; padding-bottom: .25rem; }
+
+  /* When it computed: a block is a command at work, a line a pod that waited */
+  .strip { display: grid; grid-template: 'name bar words' / 7rem minmax(0, 1fr) 8.25rem; column-gap: 1rem; align-items: center; }
+  .strip > :nth-child(1) { grid-area: name; overflow-wrap: anywhere; }
+  .strip > :nth-child(2) { grid-area: words; text-align: right; }
+  .strip > :nth-child(3) { grid-area: bar; }
+  .long .strip { grid-template: 'name words' 'bar bar' / minmax(0, 1fr) auto; margin-bottom: .375rem; }
+  .strip svg { display: block; width: 100%; height: 1rem; }
   .ticks { position: relative; height: 1.375rem; }
-  .ticks span { position: absolute; transform: translateX(-50%); }
+  .ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .ticks span:first-child { transform: none; }
   .ticks span:last-child { left: 100%; transform: translateX(-100%); }
-  .did { fill: var(--ink-2); } .idle-line { fill: var(--rule-strong); } .going { fill: var(--now); }
+  .did { fill: var(--ink-2); } .idle-line { fill: var(--ink-3); } .going { fill: var(--now); }
 
   /* With no new data nothing here is now */
   .stale { --now: var(--ink-3); }
@@ -93,9 +121,7 @@
   @media (max-width: 38rem) {
     main { padding-inline: 1rem; }
     h1 { font-size: 1.5rem; line-height: 1.875rem; }
-    fieldset label, .plain { padding-block: .6875rem; }
-    fieldset label { padding-inline: .375rem; }
-    .title { gap: .25rem; }
+    .plain, input[type=search] { padding-block: .6875rem; }
     .open { grid-template-columns: 1.375rem minmax(0, 1fr) auto 1.25rem; padding-block: .625rem; }
     .name { grid-column: 2 / 4; padding-right: 0; }
     .state { grid-area: 2 / 2; }
@@ -103,53 +129,58 @@
     .open::after { grid-area: 1 / 4; }
     .name:has(+ .state:empty) { grid-column: 2; padding-right: 1rem; }
     .state:empty + .last { grid-row: 1; }
-    /* A pod's name is short: its row stays one line */
-    #pods .open { grid-template-columns: 1.375rem 5.5rem minmax(0, 1fr) auto 1.25rem; }
-    #pods .open > * { grid-area: auto; }
-    #pods .open::after { grid-area: 1 / 5; }
+    .day > h3 .name { grid-column: 1 / 4; }
+    .day > h3 .state { grid-column: 1 / 3; }
+    .sub > .open > .state { padding-left: 1.375rem; }
+    /* A name known to be short: its row stays one line */
+    .short > .open { grid-template-columns: 1.375rem 6.5rem minmax(0, 1fr) auto 1.25rem; }
+    .short > .open > * { grid-area: auto; }
+    .short > .open::after { grid-area: 1 / 5; }
     .ask { flex-direction: column; align-items: flex-start; }
     .more { padding-block: .8125rem; }
+    .panel .more, .panel > ul .open { padding-block: .625rem; }
+    .panel { padding-inline: 0; }
+    .panel > ul { margin-inline: 0; }
+    .panel .panel { margin-left: .25rem; padding-left: 1rem; }
+    .strip { grid-template: 'name words' 'bar bar' / minmax(0, 1fr) auto; margin-bottom: .375rem; }
   }
   @media (forced-colors: active) {
-    .mark, .times svg, fieldset label:has(:checked) { forced-color-adjust: none; }
-    .now .mark { background: Highlight; }
-    .needs .mark, .bad .mark { background: CanvasText; }
+    .mark, .strip svg { forced-color-adjust: none; }
+    .now > .open > .mark { background: Highlight; }
+    .needs > .open > .mark, .bad > .open > .mark { background: CanvasText; }
     .did { fill: CanvasText; } .idle-line { fill: GrayText; } .going { fill: Highlight; }
-    fieldset label:has(:checked) { background: Highlight; color: HighlightText; }
   }
 </style>
 </head>
 <body>
 <main>
-  <h1 id="head">Смотрю, кто работает…</h1>
-  <div id="said" role="status"></div>
-  <section id="workPart" hidden><div class="title"><h2>Сейчас</h2><p id="workSum"></p></div><ul id="work"></ul></section>
-  <section id="donePart" hidden>
-    <div class="title"><h2 id="doneHead"></h2><fieldset id="range"><legend class="unseen">За сколько показать законченные задачи и деньги</legend></fieldset></div>
-    <ul id="done"></ul><p class="none" id="doneNone">За это время ни одна задача не закончила</p><button class="more" id="doneMore" hidden></button>
+  <div role="status"><div class="title first"><h1 id="head">Загружаю…</h1><p id="sum"></p></div><div id="said"></div></div>
+  <div id="now"></div>
+  <section id="history" hidden>
+    <div class="title"><h2>История</h2><input type="search" id="find" placeholder="Найти задачу или правку" aria-label="Найти задачу или правку" autocomplete="off" spellcheck="false"></div>
+    <div id="days"></div>
   </section>
-  <section id="podsPart" hidden><div class="title"><h2>Поды</h2><p id="podsSum"></p></div><ul id="pods"></ul><button class="more" id="podsMore" hidden></button></section>
 </main>
 <script>
 const SNAPSHOT = /*SNAPSHOT*/null
 const $ = id => document.getElementById(id)
 const MIN = 60e3
 const HOUR = 60 * MIN
-const RANGES = [2, 8, 24]
+const DAY = 24 * HOUR
+const MOSCOW = 3 * HOUR
 // A thread no agent of this machine is known for: it is at work until it has sent no command for so long
 const PAUSE_MS = 5 * MIN
-// An agent that thinks so long without a command is asked after
+// An agent in its turn that has neither written nor computed for so long is asked after
 const LONG_MS = 20 * MIN
 // A command is asked after once it runs so many times its usual length, and so much over it
 const STUCK_TIMES = 3
 const STUCK_MS = 10 * MIN
-// The range chosen is kept so long: whoever comes back after a night finds the night
-const KEPT_MS = 4 * HOUR
 // A command with no usual length is feared for on a pod this near its last moment
 const ENDING_MS = 20 * MIN
-const DONE_SHOWN = 6
-const COMMANDS_SHOWN = 4
-const MORE_COMMANDS = 30
+// How many of a list stand at first, and how many a press adds
+const FIRST = { tasks: 8, helpers: 8, edits: 4, commands: 4, days: 7 }
+const MORE = 30
+const NOUNS = { tasks: ['задача', 'задачи', 'задач'], helpers: ['помощник', 'помощника', 'помощников'], edits: ['правка', 'правки', 'правок'], days: ['день', 'дня', 'дней'] }
 
 const escaped = text => String(text).replace(/[&<>"]/g, sign => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[sign]))
 const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many
@@ -162,80 +193,63 @@ const long = ms => {
 }
 const inMoscow = options => { const format = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', ...options }); return ms => format.format(ms) }
 const hhmm = inMoscow({ hour: '2-digit', minute: '2-digit' })
-const dayOf = inMoscow({ day: 'numeric', month: 'numeric' })
 const longDay = inMoscow({ day: 'numeric', month: 'long' })
+const weekday = inMoscow({ weekday: 'long' })
+const dayOf = ms => new Date(ms + MOSCOW).toISOString().slice(0, 10)
+const startOf = day => Date.parse(`${day}T00:00:00Z`) - MOSCOW
 const sameDay = ms => dayOf(ms) === dayOf(state.now)
-const gone = ms => `${sameDay(ms) ? 'в' : 'вчера в'}\u00a0${hhmm(ms)}`
 const since = ms => sameDay(ms) ? `с\u00a0${hhmm(ms)}` : `со\u00a0вчерашних\u00a0${hhmm(ms)}`
-const coming = ms => `${ms - state.now < 12 * HOUR || sameDay(ms) ? '' : dayOf(ms) === dayOf(state.now + 24 * HOUR) ? 'завтра ' : `${longDay(ms)}, `}${hhmm(ms)}`
+const coming = ms => `${ms - state.now < 12 * HOUR || sameDay(ms) ? '' : dayOf(ms) === dayOf(state.now + DAY) ? 'завтра ' : `${longDay(ms)}, `}${hhmm(ms)}`
 // Cents are summed as they are shown, so the parts make the whole
 const cents = sum => Math.round(sum * 100) / 100
 const dollars = sum => `${sum.toFixed(2).replace('.', ',')}\u00a0$`
 const lower = text => text[0].toLowerCase() + text.slice(1)
-// Written only when it differs, so a text being selected or read is left alone
-const put = (node, html) => { if (node.said !== html) node.innerHTML = node.said = html }
-const NOBODY = 'Задача без названия'
-const nameOf = one => one.thread ?? NOBODY
+const NOBODY = 'Задача неизвестна'
+const HERE = 'этот компьютер'
+const place = machine => machine ?? HERE
+const editsOf = n => n ? count(n, 'правка', 'правки', 'правок') : 'без правок'
+
+// ---- What the page holds ----
 
 let state = null
+// The commands that ended over the last day; the days behind (queue_days.mjs), and those of them opened, whole
 let past = []
-// A browser may refuse its store: the range is then the middle one, which holds a night
-const stored = { get: () => { try { const [value, at] = localStorage.getItem('queue-range').split(' ').map(Number); return Date.now() - at < KEPT_MS ? value : 0 } catch { return 0 } }, set: value => { try { localStorage.setItem('queue-range', `${value} ${Date.now()}`) } catch { /* forgotten with the page */ } } }
-let hours = RANGES.includes(stored.get()) ? stored.get() : 8
-// The rows whose details stand open, `task <name>` or `pod <name>`, each with how many commands it shows
-const opened = new Map()
-let allOff = false
-let allDone = false
-
-// The nodes of a list by their keys, so a row keeps its focus and its place while its words change
-function list (parent, items, keyOf, make, fill) {
-  const old = parent.kids ?? new Map()
-  const focused = parent.contains(document.activeElement) ? document.activeElement : null
-  parent.kids = new Map()
-  let last = null
-  for (const item of items) {
-    const key = keyOf(item)
-    const node = old.get(key) ?? make(key)
-    old.delete(key)
-    parent.kids.set(key, node)
-    if ((last ? last.nextSibling : parent.firstChild) !== node) parent.insertBefore(node, last ? last.nextSibling : parent.firstChild)
-    fill(node, item)
-    last = node
-  }
-  for (const node of old.values()) node.remove()
-  if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true })
-}
-function makeRow (kind, key) {
-  const node = document.createElement('li')
-  const id = `${kind} ${key}`
-  node.innerHTML = '<button class="open" aria-expanded="false"></button><div class="ask" hidden></div><div class="panel" hidden></div>'
-  node.firstChild.addEventListener('click', () => { if (!opened.delete(id)) opened.set(id, COMMANDS_SHOWN); draw() })
-  node.lastChild.addEventListener('click', event => { if (event.target.closest('[data-more]')) { opened.set(id, opened.get(id) + MORE_COMMANDS); draw() } })
-  return node
-}
-function openRow (node, key, tell) {
-  const open = opened.has(key)
-  node.firstChild.setAttribute('aria-expanded', String(open))
-  node.lastChild.hidden = !open
-  if (open) put(node.lastChild, tell(opened.get(key)))
-}
+let days = []
+let parents = new Map()
+const whole = new Map()
+let find = ''
+// What the reader opened: rows by their names, how much of a list stands, lists of failed commands alone, unfolded lines.
+// Kept with the tab, since the page loads itself anew after a landing
+const keeps = { get: () => { try { return JSON.parse(sessionStorage.getItem('queue-open')) } catch { return null } }, set: text => { try { sessionStorage.setItem('queue-open', text) } catch { /* forgotten with the page */ } } }
+const kept = keeps.get() ?? {}
+const opened = new Set(kept.opened)
+const shown = new Map(kept.shown)
+const failedOnly = new Set(kept.failedOnly)
+const unfolded = new Set(kept.unfolded)
+let today = kept.today ?? null
+let copied = null
+const keep = () => keeps.set(JSON.stringify({ opened: [...opened], shown: [...shown], failedOnly: [...failedOnly], unfolded: [...unfolded], today }))
 
 // ---- What is known ----
 
 const silentPod = name => state.machines.find(one => one.name === name && one.state === 'silent')
 // Up to when a command is known to have been at work: on a pod that does not answer, to its last word
 const knownTo = one => one.to ?? (silentPod(one.machine) ? Math.max(one.from, silentPod(one.machine).since) : state.now)
-const allJobs = () => [...past, ...state.unfetched ?? [], ...state.running.map(one => ({ ...one, from: one.since, to: null }))]
-const place = machine => machine === null ? 'этот компьютер' : machine
+const nameOf = one => one.thread ?? NOBODY
+// The task the operator knows: the thread that sent the one that sent this one
+function rootOf (name) {
+  for (let steps = 0; parents.has(name) && steps < 8; steps++) name = parents.get(name)
+  return name
+}
 // How long a command still needs, by how long such ones take; null where nothing tells it
 const leftOf = one => one.machine === null ? (one.left === null ? null : one.left * 1000) : one.usual === null || one.over ? null : Math.max(0, one.usual * 1000 - (state.now - one.since))
 
-// The time within `from`..now under any of the spans
-function spansOf (those, from) {
+// The times of a period under any of the commands or lives
+function spansOf (those, { from, to }) {
   const spans = []
   for (const one of [...those].sort((a, b) => a.from - b.from)) {
     const start = Math.max(from, one.from)
-    const stop = Math.min(knownTo(one), state.now)
+    const stop = Math.min(knownTo(one), to)
     if (stop <= start) continue
     if (spans.length && start <= spans.at(-1).to) spans.at(-1).to = Math.max(spans.at(-1).to, stop)
     else spans.push({ from: start, to: stop })
@@ -243,70 +257,101 @@ function spansOf (those, from) {
   return spans
 }
 const lengthOf = spans => spans.reduce((sum, one) => sum + one.to - one.from, 0)
+// What times of a pod cost: each at the rate of the machine that stood then, since a name is raised many times
+const priceOf = (spans, lives) => spans.reduce((sum, span) => sum + lives.reduce((all, life) => all + Math.max(0, Math.min(span.to, life.to ?? state.now) - Math.max(span.from, life.from)) / HOUR * life.rate, 0), 0)
+const failedOf = jobs => jobs.filter(one => one.to !== null && !['0', null, 'killed'].includes(one.code)).length
+const by = (those, keyOf) => { const map = new Map(); for (const one of those) { const key = keyOf(one); map.set(key, [...map.get(key) ?? [], one]) } return map }
 
-// Every task of the range with its commands, and what it does now:
-// `works` computes, `queued` waits for a place or a card, `thinks` its agent is in its turn, `asks` it waits for a word of
-// the reader, `trouble` its pod does not answer, `done` its agent has answered or is gone
-const born = new Map()
-function tasksOf (jobs, from) {
-  const tasks = new Map()
-  const of = one => {
-    const name = nameOf(one)
-    if (!tasks.has(name)) tasks.set(name, { name, jobs: [], running: [], waiting: [], first: Infinity, last: null })
-    return tasks.get(name)
-  }
-  for (const one of jobs) {
-    if ((one.to ?? state.now) <= from) continue
-    const task = of(one)
-    task.jobs.push(one)
-    task.first = Math.min(task.first, one.from)
-    if (one.to === null) task.running.push(one)
-    else if (!task.last || one.to > task.last.to) task.last = one
-  }
-  for (const one of state.queue) { const task = of(one); task.waiting.push(one); task.first = Math.min(task.first, one.asked) }
-  for (const task of tasks.values()) {
-    const agent = state.agents?.[task.name]
-    const heard = task.running.filter(one => !silentPod(one.machine))
-    task.agent = agent
-    task.state = heard.some(one => one.doing !== 'waits') ? 'works' : heard.length || (task.waiting.length && !task.running.length) ? 'queued'
-      : task.running.length ? 'trouble' : agent?.status === 'waiting' ? 'asks' : agent?.status === 'busy' ? 'thinks'
-        : !agent && task.name === NOBODY && state.now - task.last.to < PAUSE_MS ? 'thinks' : 'done'
-    task.heard = heard
-    // Of the whole day: what it brought is no less true for a shorter range
-    task.landed = (state.landed ?? []).filter(one => one.thread === task.name && one.at <= state.now)
-    task.need = needOf(task)
-  }
-  return [...tasks.values()]
+// A period: its times, how it is told, its commands, its pods' lives, and what landed in it
+const nowPeriod = () => ({ from: state.now - DAY, to: state.now, words: 'За сутки', jobs: allJobs(), lives: livesNow(), landed: state.landed })
+const allJobs = () => [...past, ...state.unfetched ?? [], ...state.running.map(one => ({ ...one, from: one.since, to: null }))]
+const livesNow = () => state.machines.flatMap(one => one.lives.map(life => ({ ...life, name: one.name })))
+const dayWords = day => day === dayOf(state.now) ? 'Сегодня' : day === dayOf(state.now - DAY) ? 'Вчера' : longDay(startOf(day))
+function dayPeriod (day) {
+  const from = startOf(day)
+  const words = dayWords(day)
+  if (day === dayOf(state.now)) return { ...nowPeriod(), from, words, landed: state.landed.filter(one => one.at >= from) }
+  const known = whole.get(day)
+  return known?.jobs ? { from, to: from + DAY, words, jobs: known.jobs, lives: known.lives, landed: known.landed } : null
 }
 
-// ---- The tasks ----
+// Every task of a period: its commands and what it landed there
+function tasksOf ({ from, to, jobs, landed }) {
+  const tasks = new Map()
+  const of = name => { if (!tasks.has(name)) tasks.set(name, { name, jobs: [], landed: [], last: 0 }); return tasks.get(name) }
+  for (const one of jobs) {
+    if (knownTo(one) <= from || one.from >= to) continue
+    const task = of(nameOf(one))
+    task.jobs.push(one)
+    task.last = Math.max(task.last, one.to ?? state.now)
+  }
+  for (const one of landed) { const task = of(nameOf(one)); task.landed.push(one); task.last = Math.max(task.last, one.at) }
+  return tasks
+}
+// The same under the tasks the operator knows, each with those it sent
+function groupsOf (tasks) {
+  return [...by(tasks.values(), one => rootOf(one.name))].map(([name, those]) => {
+    const helpers = those.filter(one => one.name !== name).sort((a, b) => b.last - a.last)
+    return { name, own: those.find(one => one.name === name) ?? null, helpers, jobs: those.flatMap(one => one.jobs), landed: those.flatMap(one => one.landed), last: Math.max(...those.map(one => one.last)) }
+  }).sort((a, b) => b.last - a.last)
+}
+const alone = task => ({ ...task, own: task, helpers: [] })
 
-// How long an agent in its turn has sent no command
-const quietOf = task => task.last ? state.now - task.last.to : 0
-const isSlow = task => task.state === 'thinks' && quietOf(task) > LONG_MS
+// ---- What each does now ----
+
+// The tasks at work, whatever they computed and when: `works` computes, `queued` waits for a place or a card, `thinks` its
+// agent is in its turn, `asks` it waits for a word of the reader, `cut` its process is gone in the middle of a turn,
+// `trouble` its pod does not answer
+let atWork = new Map()
+const born = new Map()
+function workOf (tasks) {
+  const names = new Set([...state.running, ...state.queue].map(nameOf))
+  for (const [name, one] of Object.entries(state.agents)) if (one.ours && one.status !== 'idle') names.add(name)
+  const nobody = tasks.get(NOBODY)
+  if (nobody && state.now - nobody.last < PAUSE_MS) names.add(NOBODY)
+  const work = new Map()
+  for (const name of names) {
+    const agent = state.agents[name]
+    const running = state.running.filter(one => nameOf(one) === name)
+    const heard = running.filter(one => !silentPod(one.machine))
+    const waiting = state.queue.filter(one => nameOf(one) === name)
+    const last = (tasks.get(name)?.jobs ?? []).filter(one => one.to !== null).reduce((a, b) => a && a.to > b.to ? a : b, null)
+    const task = { name, agent, running, heard, waiting, last }
+    task.state = heard.some(one => one.doing !== 'waits') ? 'works' : heard.length || (waiting.length && !running.length) ? 'queued'
+      : running.length ? 'trouble' : agent?.status === 'waiting' ? 'asks' : agent?.status === 'cut' ? 'cut' : 'thinks'
+    task.need = needOf(task)
+    work.set(name, task)
+    if (!born.has(name)) born.set(name, born.size)
+  }
+  return work
+}
 const isStuck = one => one.over && state.now - one.since > STUCK_TIMES * one.usual * 1000 && state.now - one.since - one.usual * 1000 > STUCK_MS
+// Since when it has sent no command, nor begun its turn
+const quietFrom = task => Math.max(task.last?.to ?? 0, task.agent?.since ?? 0)
 // What a task asks of the reader: `state` in its row, `words` under it, `send` what to write to its agent
 function needOf (task) {
   const { now } = state
   if (task.state === 'trouble') {
     const pod = silentPod(task.running[0].machine)
-    return { bad: true, state: 'нет связи', words: `Под ${pod.name} не отвечает ${since(pod.since)}. Если он ещё включён, до ${coming(pod.until)} уйдёт не больше ${dollars((pod.until - now) / HOUR * pod.rate)}.`, send: `Под ${pod.name} не отвечает ${since(pod.since)}. Проверь его и выключи, если он завис.` }
+    return { bad: true, head: `Под ${pod.name} не отвечает`, state: 'нет связи', words: `Под ${pod.name} не отвечает ${since(pod.since)}. Если он ещё включён, до ${coming(pod.until)} уйдёт не больше ${dollars((pod.until - now) / HOUR * pod.rate)}.`, send: `Под ${pod.name} не отвечает ${since(pod.since)}. Проверь его и выключи, если он завис.` }
   }
-  if (task.state === 'asks') return { state: 'ждёт вас', words: 'Агент задал вопрос. Ответьте в чате задачи.' }
+  if (task.state === 'asks') return { head: 'Агент ждёт ответа', state: `ждёт вас ${long(now - task.agent.since)}`, words: 'Агент задал вопрос. Ответьте в чате задачи.', send: task.name, label: 'Скопировать название задачи' }
+  if (task.state === 'cut') return { head: 'Агент закрылся посреди работы', state: 'агент пропал', words: `Агент закрылся посреди работы, последний знак был ${since(task.agent.since).replace(/^со?/, 'в')}.`.replace('в\u00a0вчерашних', 'вчера в'), send: 'Продолжай с того места, где остановился.' }
   // A command its pod will not wait for
   for (const one of task.heard) {
     const pod = state.machines.find(its => its.name === one.machine && its.state === 'works')
     const left = leftOf(one)
     if (!pod || (left === null ? pod.until - now > ENDING_MS : left < pod.until - now)) continue
     const enough = left === null ? 'может не успеть' : `не успеет, нужно ещё около ${long(left)}`
-    return { state: left === null ? 'может не успеть' : 'не успеет', words: `Под ${pod.name} выключится через ${long(pod.until - now)}, а ${lower(one.job)} ${enough}.`, send: `Под ${pod.name} выключится в ${coming(pod.until)}, а ${lower(one.job)} ${enough}. Перенеси на другой под.` }
+    return { head: `Под ${pod.name} выключится раньше времени`, state: left === null ? 'может не успеть' : 'не успеет', words: `Под ${pod.name} выключится через ${long(pod.until - now)}, а ${lower(one.job)} ${enough}.`, send: `Под ${pod.name} выключится в ${coming(pod.until)}, а ${lower(one.job)} ${enough}. Перенеси на другой под.` }
   }
   const stuck = task.heard.find(isStuck)
   if (stuck) {
     const words = `${stuck.job}: идёт ${long(now - stuck.since)}, обычно ${long(stuck.usual * 1000)}.`
-    return { state: 'считает долго', words, send: `${words} Проверь, не зависло ли.` }
+    return { head: `Команда идёт ${long(now - stuck.since)} вместо ${long(stuck.usual * 1000)}`, state: 'считает долго', words, send: `${words} Проверь, не зависло ли.` }
   }
-  if (isSlow(task)) return { state: `молчит ${long(quietOf(task))}`, words: 'Агент работает, но давно не отправлял команд.', send: 'Что делаешь и что мешает?' }
+  const wrote = Math.max(quietFrom(task), task.agent?.wrote ?? now)
+  if (task.state === 'thinks' && now - wrote > LONG_MS) return { head: `Агент молчит ${long(now - wrote)}`, state: `молчит ${long(now - wrote)}`, words: 'Агент в работе, но давно ничего не пишет и не считает.', send: 'Что делаешь и что мешает?' }
   return null
 }
 function stateOf (task) {
@@ -319,192 +364,377 @@ function stateOf (task) {
     const first = task.waiting[0]
     return first ? `в очереди ${state.queue.filter(one => one.machine === first.machine).indexOf(first) + 1}-я` : 'ждёт видеокарту'
   }
-  if (task.state === 'thinks') return `${task.last && failedOf([task.last]) ? 'разбирает ошибку' : 'думает'}${task.last ? ` ${long(quietOf(task))}` : ''}`
-  // Done: only what is out of the ordinary is said
-  return task.landed.length ? '' : 'без правок'
+  // One that has computed nothing since its turn began is at something else
+  const word = !task.last || task.last.to < (task.agent?.since ?? 0) ? 'работает' : failedOf([task.last]) ? 'разбирает ошибку' : 'думает'
+  return `${word} ${long(state.now - quietFrom(task))}`
 }
 // Where it computes, or the pod kept for it
 function podOf (task) {
-  const its = new Set((task.heard.length ? task.heard : task.running.length ? task.running : task.waiting.length ? task.waiting : task.last && state.machines.some(one => one.name === task.last.machine && isUp(one)) ? [task.last] : []).map(one => one.machine))
-  return its.size > 1 ? count(its.size, 'под', 'пода', 'подов') : its.size ? [...its][0] ?? (task.waiting.length && !task.heard.length ? '' : 'компьютер') : ''
+  const its = new Set((task.heard.length ? task.heard : task.running.length ? task.running : task.waiting.length ? task.waiting : task.last && state.machines.some(one => one.name === task.last.machine && one.state !== 'ended') ? [task.last] : []).map(one => one.machine))
+  return its.size > 1 ? count(its.size, 'под', 'пода', 'подов') : its.size ? [...its][0] ?? 'компьютер' : ''
+}
+
+// ---- Rows, and what they hold when opened ----
+
+// `id` names it for good, so it stays open and keeps its focus; `panel` is asked only of an opened one
+function row ({ id, kind = '', name, told = '', figure = '', under = '', panel }) {
+  const open = opened.has(id)
+  return `<li data-key="${escaped(id)}" class="${kind}"><button class="open" data-open="${escaped(id)}" aria-expanded="${open}">${cells(name, told, figure)}</button>${under}${open ? `<div class="panel">${panel()}</div>` : ''}</li>`
 }
 const cells = (name, told, figure) => `<span class="mark"></span><span class="name">${escaped(name)}</span><span class="state">${escaped(told)}</span><span class="last">${escaped(figure)}</span>`
-function commandRow (one, words) {
-  const how = one.to === null ? (silentPod(one.machine) ? 'неизвестно' : long(state.now - one.from)) : `${one.code === null || one.code === '0' ? '' : one.code === 'killed' ? 'прервана, ' : 'ошибка, '}${long(one.to - one.from)}`
-  return `<li><time>${one.to === null ? 'идёт' : hhmm(one.to)}</time><span>${escaped(words)}</span><span${failedOf([one]) ? ' class="failed"' : ''}>${how}</span></li>`
+// A list by its first few, and the one way to have more of it
+function some (id, kind, all, draw) {
+  const first = FIRST[kind]
+  const have = Math.max(first, shown.get(id) ?? 0)
+  // A lone one over the count is shown, not counted
+  const cut = all.length <= have + 1 ? all.length : have
+  const rest = all.length - cut
+  return { html: all.slice(0, cut).map(draw).join(''), more: rest > 0 ? `<button class="more" data-more="${escaped(id)}" data-to="${cut + MORE}">${NOUNS[kind] ? `Ещё ${count(rest, ...NOUNS[kind])}` : 'Показать ещё'}</button>` : cut > first + 1 ? `<button class="more" data-more="${escaped(id)}" data-to="0">Свернуть</button>` : '' }
 }
-const latest = jobs => [...jobs].sort((a, b) => (b.to ?? Infinity) - (a.to ?? Infinity) || b.from - a.from)
-const commandList = (jobs, words, shown) => `<h3>Команды</h3><ol>${latest(jobs).slice(0, shown).map(one => commandRow(one, words(one))).join('')}</ol>${jobs.length > shown ? `<button class="plain" data-more>Ещё ${Math.min(MORE_COMMANDS, jobs.length - shown)} из ${jobs.length}</button>` : ''}`
-const failedOf = jobs => jobs.filter(one => one.to !== null && !['0', null, 'killed'].includes(one.code)).length
-const commandsOf = jobs => `${count(jobs.length, 'команда', 'команды', 'команд')}${failedOf(jobs) ? `, с ошибкой ${failedOf(jobs)}` : ''}`
-function fillTask (node, task) {
-  const { need } = task
-  node.className = need ? `needs${need.bad ? ' bad' : ''}` : task.state === 'works' ? 'now' : ''
-  put(node.firstChild, task.state === 'done' ? cells(task.name, stateOf(task), `${sameDay(endedAt(task)) ? '' : 'вчера '}${hhmm(endedAt(task))}`) : cells(task.name, need?.state ?? stateOf(task), podOf(task)))
-  const ask = node.children[1]
-  ask.hidden = !need
-  put(ask, need ? `<p>${escaped(need.words)}</p>${need.send ? `<button class="plain" data-copy="${escaped(need.send)}" title="${escaped(need.send)}">Скопировать сообщение агенту</button>` : ''}` : '')
-  openRow(node, `task ${task.name}`, shown => {
-    if (!task.jobs.length) return `<p>За ${period()} команд ещё не было.</p>`
-    const where = new Map()
-    for (const one of task.jobs) where.set(one.machine, [...where.get(one.machine) ?? [], one])
-    const computed = jobs => lengthOf(spansOf(jobs, rangeFrom()))
-    const places = [...where].map(([machine, jobs]) => ({ machine, jobs, ms: computed(jobs) })).sort((a, b) => b.ms - a.ms)
-    const price = places.reduce((sum, { machine, ms }) => sum + ms / HOUR * (state.machines.find(one => one.name === machine)?.rate ?? 0), 0)
-    return `<p>За ${period()} считала <b>${long(computed(task.jobs))}</b>, примерно на <b>${dollars(price)}</b>. ${commandsOf(task.jobs)}.</p>
-      ${task.landed.length ? `<h3>Правки в master</h3>${task.landed.map(one => `<p>${escaped(one.title ?? 'Правка')}</p>`).join('')}` : ''}
-      <h3>Когда считала</h3>${timesOf(places.map(({ machine, jobs, ms }) => ({ name: place(machine), lives: state.machines.find(one => one.name === machine)?.lives ?? [], jobs, words: long(ms) })))}
-      ${commandList(task.jobs, one => one.job, shown)}`
+const block = (title, html) => html ? `<h4>${title}</h4>${html}` : ''
+
+function editList (id, landed) {
+  const { html, more } = some(`${id} edits`, 'edits', [...landed].sort((a, b) => b.at - a.at), one => `<li><time>${hhmm(one.at)}</time><span>${state.commits ? `<a href="${state.commits}${one.hash}" target="_blank" rel="noreferrer">${escaped(one.title ?? 'Правка')}</a>` : escaped(one.title ?? 'Правка')}</span></li>`)
+  return html && `<ol class="lines edits">${html}</ol>${more}`
+}
+
+const endOf = one => one.to === null ? 'now' : failedOf([one]) ? 'failed' : one.code === 'killed' ? 'killed' : 'done'
+const HOW = { failed: 'ошибка, ', killed: 'прервана, ', done: '', now: '' }
+// `whose` adds to each the helper it was sent by and its pod
+function commandList (id, jobs, whose = null) {
+  const latest = [...jobs].sort((a, b) => (b.to ?? Infinity) - (a.to ?? Infinity) || b.from - a.from)
+  // Neighbours of one kind and one end are one line
+  const lines = []
+  for (const one of latest) {
+    const last = lines.at(-1)
+    if (last && one.to !== null && last[0].job === one.job && (!whose || (last[0].machine === one.machine && nameOf(last[0]) === nameOf(one))) && endOf(last[0]) === endOf(one) && dayOf(last[0].to) === dayOf(one.to)) last.push(one)
+    else lines.push([one])
+  }
+  const wordsOf = (one, times = '') => `<span>${escaped(one.job)}${times}${whose ? `<span class="part">${escaped([nameOf(one) === whose ? null : nameOf(one), place(one.machine)].filter(Boolean).join(', '))}</span>` : ''}</span>`
+  const line = (one, words, ms) => `<time>${one.to === null ? 'идёт' : hhmm(one.to)}</time>${words}<span${endOf(one) === 'failed' ? ' class="failed"' : ''}>${one.to === null && silentPod(one.machine) ? 'неизвестно' : `${HOW[endOf(one)]}${long(ms)}`}</span>`
+  const lengthFor = one => (one.to ?? state.now) - one.from
+  let day = null
+  const { html, more } = some(`${id} commands`, 'commands', lines, those => {
+    const [one] = those
+    const key = `${id} ${those.at(-1).id}`
+    const its = dayOf(one.to ?? state.now)
+    // A list over midnight says where the day before begins
+    const parted = its !== (day ?? dayOf(latest[0].to ?? state.now)) ? `<li><time></time><span>${lower(dayWords(its))}</span></li>` : ''
+    day = its
+    if (those.length === 1) return `${parted}<li>${line(one, wordsOf(one), lengthFor(one))}</li>`
+    const all = unfolded.has(key)
+    return `${parted}<li>${line(one, wordsOf(one, `, <button class="link" data-unfold="${escaped(key)}" aria-expanded="${all}">${count(those.length, 'раз', 'раза', 'раз')}</button>`), those.reduce((sum, its) => sum + lengthFor(its), 0))}</li>${all ? those.map(its => `<li>${line(its, wordsOf(its), lengthFor(its))}</li>`).join('') : ''}`
   })
+  return html && `<ol class="lines">${html}</ol>${more}`
 }
-const endedAt = task => Math.max(task.agent?.since ?? 0, task.last.to)
-const rangeFrom = () => state.now - hours * HOUR
-// When each line's commands ran, on one axis: a block while something computed, a line while the pod was on without a
-// command, nothing while it was off. `lines`: { name, lives, jobs, words }
-function timesOf (lines) {
+
+// Strips on one axis of time. `lines`: { name, lives, jobs, words }
+const TICKS = [5, 10, 15, 30, 60, 120, 180, 240, 360]
+function strips (lines, { from, to }, wide = false) {
+  const live = to >= state.now - 1000
   // Moves by steps, so what is read is not written anew each second
-  const now = Math.ceil(state.now / 30e3) * 30e3
-  const from = Math.max(rangeFrom(), Math.min(now - HOUR, ...lines.flatMap(one => one.jobs.map(job => job.from - 5 * MIN))))
-  const at = ms => (Math.min(Math.max(ms, from), now) - from) / (now - from) * 100
-  const step = [15, 30, 60, 120, 240, 480].find(minutes => minutes * MIN / (now - from) > 1 / 7) * MIN
-  let ticks = ''
-  // Whole steps of Moscow's day, three hours ahead of UTC's
-  for (let ms = Math.ceil((from + 3 * HOUR) / step) * step - 3 * HOUR; ms < now; ms += step) if (at(ms) > 5 && at(ms) < 80) ticks += `<span style="left:${at(ms).toFixed(1)}%">${hhmm(ms)}</span>`
+  const end = live ? Math.ceil(to / 30e3) * 30e3 : to
+  const at = ms => (Math.min(Math.max(ms, from), end) - from) / (end - from) * 100
+  const phone = innerWidth <= 608
+  const room = Math.min(innerWidth, 832) - (phone ? 32 : wide ? 82 : 82 + 276)
+  const step = (TICKS.find(minutes => minutes * MIN / (end - from) * room > 64) ?? 480) * MIN
+  let ticks = `<span>${hhmm(from)}</span>`
+  for (let ms = Math.ceil((from + MOSCOW) / step) * step - MOSCOW; ms < end; ms += step) if (at(ms) / 100 * room > 66 && at(ms) / 100 * room < room - 76) ticks += `<span style="left:${at(ms).toFixed(1)}%">${hhmm(ms)}</span>`
   const bar = (kind, start, stop, y, tall) => at(stop) > at(start) ? `<rect class="${kind}" x="${at(start).toFixed(2)}%" width="${Math.max(0.3, at(stop) - at(start)).toFixed(2)}%" y="${y}" height="${tall}"/>` : ''
-  const strip = ({ name, lives, jobs, words }) => {
+  const drawn = lines.map(({ name, lives, jobs, words }) => {
     // A pause too short to be seen at this width is not cut out
     const spans = []
-    for (const one of spansOf(jobs, from)) { if (spans.length && one.from - spans.at(-1).to < (now - from) / 130) spans.at(-1).to = one.to; else spans.push(one) }
+    const busy = spansOf(jobs, { from, to: end })
+    for (const one of busy) { if (spans.length && one.from - spans.at(-1).to < (end - from) / 200) spans.at(-1).to = one.to; else spans.push({ ...one }) }
     const going = jobs.filter(one => one.to === null && one.doing !== 'waits' && !silentPod(one.machine))
-    const start = Math.min(...going.map(one => one.from), now - (now - from) / 80)
-    return `<span>${escaped(name)}</span><svg aria-hidden="true">${lives.map(one => bar('idle-line', one.from, one.to ?? now, 7, 2)).join('')}${spans.map(one => bar('did', one.from, one.to, 2, 12)).join('')}${going.length ? bar('going', start, now, 1, 14) : ''}</svg><span>${words}</span>`
+    const start = Math.min(...going.map(one => one.from), end - (end - from) / 80)
+    const told = busy.length ? `считал ${long(lengthOf(busy))}, с ${hhmm(busy[0].from)} до ${going.length ? 'сейчас' : hhmm(busy.at(-1).to)}` : 'не считал'
+    return `<div class="strip"><span>${escaped(name)}</span><span>${words}</span><svg role="img" aria-label="${told}"><title>Толстым: считал. Тонким: включён и ждал.</title>${lives.map(one => bar('idle-line', one.from, one.to ?? end, 7, 2)).join('')}${spans.map(one => bar('did', one.from, one.to, 2, 12)).join('')}${going.length ? bar('going', start, end, 1, 14) : ''}</svg></div>`
+  }).join('')
+  return `<div class="${wide ? 'long' : ''}"><div class="strip"><span></span><span></span><div class="ticks" aria-hidden="true">${ticks}<span>${live && !SNAPSHOT ? 'сейчас' : dayOf(end) !== dayOf(from) && hhmm(end) === '00:00' ? '24:00' : hhmm(end)}</span></div></div>${drawn}</div>`
+}
+// What it was at work from and to, within the period: what is drawn fills its strip
+function workedIn (jobs, period) {
+  const spans = spansOf(jobs, period)
+  const [from, to] = [spans[0].from, spans.at(-1).to]
+  return jobs.some(one => one.to === null) ? { from: Math.min(from, state.now - 10 * MIN), to: state.now } : { from, to: Math.max(to, from + MIN) }
+}
+
+const commandsOf = (id, jobs) => {
+  const failed = failedOf(jobs)
+  return `${count(jobs.length, 'команда', 'команды', 'команд')}${failed ? `, <button class="link" data-failed="${escaped(id)}" aria-pressed="${failedOnly.has(id)}">с ошибкой ${failed}</button>` : ''}.`
+}
+// The list of commands an opened row ends with: its own, or only those that failed
+const commandsIn = (id, own, all, whose) => failedOnly.has(id)
+  ? block(`Команды с ошибкой <button class="link" data-failed="${escaped(id)}">показать все</button>`, commandList(`${id} failed`, all.filter(one => failedOf([one])), whose))
+  : block(own.length < all.length ? 'Команды самой задачи' : 'Команды', commandList(id, own))
+
+// Where the commands ran, how long, and what that time of the pod cost
+const placesOf = (jobs, period) => [...by(jobs, one => one.machine)].map(([machine, its]) => {
+  const spans = spansOf(its, period)
+  const lives = period.lives.filter(one => one.name === machine)
+  return { machine, its, lives, ms: lengthOf(spans), price: priceOf(spans, lives) }
+}).filter(one => one.ms > 0).sort((a, b) => b.ms - a.ms)
+function taskPanel (id, group, period) {
+  const { jobs, landed, helpers, own } = group
+  const inPeriod = jobs.filter(one => knownTo(one) > period.from)
+  const places = placesOf(inPeriod, period)
+  const price = cents(places.reduce((sum, one) => sum + one.price, 0))
+  const rented = places.some(one => one.machine !== null)
+  const sum = places.length ? `${period.words} ${helpers.length ? `с ${count(helpers.length, 'помощником', 'помощниками', 'помощниками')} ` : ''}считала <b>${long(places.reduce((all, one) => all + one.ms, 0))}</b>${places.length > 1 ? ' в сумме по всем подам' : ''}${rented ? `, примерно на <b>${dollars(price)}</b>` : ' на этом компьютере, бесплатно'}. ${commandsOf(id, inPeriod)}` : `${period.words} ничего не считала.`
+  // Under a row of now those at work have rows of their own
+  const those = id.startsWith('now ') ? helpers.filter(one => !atWork.has(one.name)) : helpers
+  const helpersList = some(`${id} helpers`, 'helpers', those, one => taskRow(`${id} › ${one.name}`, alone(one), period))
+  return `<p>${sum}</p>${block('Правки в master', editList(id, landed))}${places.length ? block('Когда считала', strips(places.map(one => ({ name: place(one.machine), lives: one.lives, jobs: one.its, words: long(one.ms) })), workedIn(inPeriod, period))) : ''}${commandsIn(id, own?.jobs.filter(one => knownTo(one) > period.from) ?? [], inPeriod, places.length > 1 || helpers.length ? group.name : null)}${those.length ? `<h4>${those.length < helpers.length ? 'Помощники, которые закончили' : 'Помощники'}</h4><ul>${helpersList.html}</ul>${helpersList.more}` : ''}`
+}
+// A task of a day: what it brought, and when it ended there
+function taskRow (id, group, period, name = group.name) {
+  const going = period.to === state.now && [group, ...group.helpers].some(one => atWork.has(one.name))
+  const price = group.price ??= cents(placesOf(group.jobs, period).reduce((sum, one) => sum + one.price, 0))
+  return row({ id, name, told: [going && !group.landed.length ? '' : editsOf(group.landed.length), price >= 0.005 ? dollars(price) : ''].filter(Boolean).join(', '), figure: going ? 'идёт' : `до ${hhmm(Math.min(group.last, period.to))}`, panel: () => taskPanel(id, group, period) })
+}
+
+// ---- Now ----
+
+function drawWork (period, tasks) {
+  const groups = [...by(atWork.values(), one => rootOf(one.name))].map(([name, those]) => ({ name, own: those.find(one => one.name === name) ?? null, helpers: those.filter(one => one.name !== name).sort((a, b) => rank(a) - rank(b) || born.get(a.name) - born.get(b.name)), first: Math.min(...those.map(one => born.get(one.name))), rank: Math.min(...those.map(rank)) }))
+    // Whoever needs the reader stands first, else as they came
+    .sort((a, b) => a.rank - b.rank || a.first - b.first)
+  const known = new Map(groupsOf(tasks).map(one => [one.name, one]))
+  const draw = (name, task, sub) => {
+    const id = `now ${name}`
+    const need = task?.need
+    const group = sub ? alone(tasks.get(name) ?? { name, jobs: [], landed: [], last: 0 }) : known.get(name) ?? alone({ name, jobs: [], landed: [], last: 0 })
+    return row({
+      id, name, kind: `${sub ? 'sub ' : ''}${need ? `needs${need.bad ? ' bad' : ''}` : task?.state === 'works' ? 'now' : ''}`,
+      told: need?.state ?? (task ? stateOf(task) : 'ждёт помощников'), figure: task ? podOf(task) : '',
+      under: need ? `<div class="ask"><p>${escaped(need.words)}</p><button class="plain" data-copy="${escaped(need.send)}">${copied === need.send ? 'Скопировано' : need.label ?? 'Скопировать сообщение агенту'}</button></div>` : '',
+      panel: () => taskPanel(id, group, period)
+    })
   }
-  return `<div class="times"><span></span><span class="ticks">${ticks}<span>${SNAPSHOT ? hhmm(state.now) : 'сейчас'}</span></span><span></span>${lines.map(strip).join('')}</div>`
+  return atWork.size ? `<ul data-key="work">${groups.map(one => draw(one.name, one.own, false) + one.helpers.map(its => draw(its.name, its, true)).join('')).join('')}</ul>` : ''
 }
-const period = () => hours === 24 ? 'сутки' : count(hours, 'час', 'часа', 'часов')
+const rank = task => task.need?.bad ? 0 : task.need ? 1 : 2
 
-// ---- What it all comes to ----
-
-const isUp = one => one.state !== 'ended'
-const isPaid = one => isUp(one) && one.state !== 'raising'
-// A pod that stands idle and is no working task's: none sent its last command there
-let workNow = []
-const isAlone = pod => pod.state === 'idle' && Boolean(pod.idle) && !workNow.some(one => one.last?.machine === pod.name)
-function drawHead (tasks) {
-  // The words of a lost connection stand (look)
-  if (document.body.className === 'stale') return
-  const { machines } = state
-  const paid = machines.filter(isPaid)
-  const silent = paid.filter(one => one.state === 'silent')
-  const raising = machines.some(one => one.state === 'raising')
-  const needs = workNow.filter(one => one.need).length
-  // One that no task is at work on has no row to tell of it
-  const orphan = silent.find(pod => !workNow.some(one => one.state === 'trouble' && one.running.some(job => job.machine === pod.name)))
-  const lost = silent.length > 1 && silent.length === paid.length
-  const head = lost ? 'Поды не отвечают' : needs > 1 ? `Нужны вы: ${count(needs, 'задача', 'задачи', 'задач')}` : needs ? 'Нужны вы' : orphan ? `Под ${orphan.name} не отвечает`
-    : workNow.length ? 'Работа идёт' : paid.some(one => one.state === 'asking') ? 'Спрашиваю поды…' : paid.length ? 'Работы нет, поды включены' : raising ? 'Под включается' : 'Всё выключено'
-  put($('head'), escaped(head))
-  document.title = head
-  put($('said'), [SNAPSHOT ? `Снимок за ${longDay(state.now)}, ${hhmm(state.now)}, сам он не обновляется.` : '',
-    lost ? 'Молчат сразу все: возможно, на этом компьютере пропал интернет.' : orphan ? 'Напишите любому агенту, чтобы проверил его и выключил, если он завис.' : '',
-    !tasks.length && !machines.length ? 'Задачи и поды появятся здесь с первой командой агента.' : ''].filter(Boolean).map(line => `<p>${escaped(line)}</p>`).join(''))
-  put($('workSum'), paid.length ? `${count(paid.length, 'под', 'пода', 'подов')}, <b>${dollars(cents(paid.reduce((sum, one) => sum + one.rate, 0)))}</b> в час` : '')
-}
-$('work').addEventListener('click', async event => {
-  const button = event.target.closest('[data-copy]')
-  if (!button) return
-  const words = button.textContent
-  try { await navigator.clipboard.writeText(button.dataset.copy); button.textContent = 'Скопировано' } catch { button.textContent = button.dataset.copy; return }
-  setTimeout(() => { button.textContent = words }, 2000)
-})
-
-// ---- The pods ----
-
-const costOf = (pod, from) => cents(pod.lives.reduce((sum, one) => sum + Math.max(0, (one.to ?? state.now) - Math.max(from, one.from)) / HOUR * one.rate, 0))
-function drawPods (pods) {
-  const up = pods.filter(one => isUp(one) && one.name !== null).sort((a, b) => (b.state === 'silent') - (a.state === 'silent') || a.name.localeCompare(b.name))
-  const off = pods.filter(one => !isUp(one)).sort((a, b) => b.since - a.since)
-  $('podsPart').hidden = up.length + off.length === 0
-  const [all, idle] = [cents(pods.reduce((sum, one) => sum + one.cost, 0)), cents(pods.reduce((sum, one) => sum + one.idleCost, 0))]
-  put($('podsSum'), `<b>${dollars(all)}</b> за ${period()}${idle >= 0.01 ? `, простой ${dollars(idle)}` : ''}`)
-  // With none up the ended ones are all there is to show
-  $('podsMore').hidden = off.length === 0 || up.length === 0
-  put($('podsMore'), allOff ? 'Скрыть выключенные' : `Ещё ${count(off.length, 'выключенный', 'выключенных', 'выключенных')}`)
-  list($('pods'), [...up, ...(allOff || !up.length ? off : [])], one => one.name, name => makeRow('pod', name), fillPod)
-}
-function tellPod (pod) {
+const isPaid = one => !['ended', 'raising'].includes(one.state)
+function tellPod (pod, jobs) {
   if (pod.state === 'raising') return 'включается'
   if (pod.state === 'asking') return 'спрашиваю'
   if (pod.state === 'silent') return 'не отвечает'
-  if (pod.state === 'ended') return `выключен ${gone(pod.since)}`
   if (pod.state === 'works') return 'считает'
   if (!pod.idle) return 'простаивает'
-  return pod.idle.ends <= state.now ? 'выключается' : `${isAlone(pod) ? 'без задачи до' : 'выключится в'} ${coming(pod.idle.ends)}`
+  // None of those at work sent its last command
+  const last = jobs.filter(one => one.to !== null).reduce((a, b) => a && a.to > b.to ? a : b, null)
+  return !last || !atWork.has(nameOf(last)) ? `без задачи ${long(state.now - pod.idle.since)}` : pod.idle.ends <= state.now ? 'выключается' : `выключится в ${coming(pod.idle.ends)}`
 }
-function fillPod (node, pod) {
-  node.className = pod.state === 'silent' ? 'bad' : pod.state === 'works' ? 'now' : pod.state === 'ended' ? 'off' : ''
-  put(node.firstChild, cells(pod.name, tellPod(pod), pod.state === 'raising' ? '' : dollars(pod.cost)))
-  openRow(node, `pod ${pod.name}`, shown => {
-    const whose = new Set(pod.jobs.map(nameOf))
-    const facts = [
-      `${[pod.card, `${dollars(pod.rate)} в час`].filter(Boolean).join(', ')}`,
-      pod.state === 'silent' ? `Аренда кончится не позже ${coming(pod.until)}` : pod.idle && pod.state === 'idle' ? `Без новых команд выключится сам в ${coming(pod.idle.ends)}` : isPaid(pod) ? `Выключится сам не позже ${coming(pod.until)}` : '',
-      `За ${period()} ${commandsOf(pod.jobs)}, простой ${dollars(pod.idleCost)}`,
-      pod.spent === null ? '' : `Всего потрачено ${dollars(pod.spent)}${pod.budget ? ` из разрешённых ${dollars(pod.budget)}` : ''}`].filter(Boolean)
-    return `${facts.map(one => `<p>${escaped(one)}</p>`).join('')}<h3>Когда считал</h3>${timesOf([{ name: pod.name, lives: pod.lives, jobs: pod.jobs, words: long(lengthOf(pod.busy)) }])}${commandList(pod.jobs, one => whose.size === 1 ? one.job : `${one.job}, ${nameOf(one)}`, shown)}`
-  })
+function drawPods (period) {
+  const up = state.machines.filter(one => one.state !== 'ended').sort((a, b) => (b.state === 'silent') - (a.state === 'silent') || a.name.localeCompare(b.name))
+  if (!up.length) return ''
+  const rate = cents(up.filter(isPaid).reduce((sum, one) => sum + cents(one.rate), 0))
+  return `<section data-key="pods"><div class="title"><h2>${count(up.length, 'под', 'пода', 'подов')}</h2><p>${rate ? `<b>${dollars(rate)}</b> в час` : ''}</p></div><ul>${up.map(pod => {
+    const id = `pod ${pod.name}`
+    const jobs = period.jobs.filter(one => one.machine === pod.name && knownTo(one) > period.from)
+    return row({ id, kind: `short ${pod.state === 'silent' ? 'bad' : pod.state === 'works' ? 'now' : ''}`, name: pod.name, told: tellPod(pod, jobs), figure: pod.state === 'raising' ? '' : `${dollars(pod.rate)}/ч`, panel: () => podPanel(id, pod, jobs, period) })
+  }).join('')}</ul></section>`
+}
+function podPanel (id, pod, jobs, period) {
+  const lives = pod.lives
+  const stood = spansOf(lives, period)
+  const busy = spansOf(jobs, period)
+  const cost = priceOf(stood, lives)
+  const ends = pod.state === 'silent' ? `Аренда кончится не позже ${coming(pod.until)}.` : pod.idle ? `Без новых команд выключится сам в ${coming(pod.idle.ends)}.` : isPaid(pod) ? `Выключится сам не позже ${coming(pod.until)}.` : ''
+  const whose = [...by(jobs, nameOf)].map(([name, its]) => ({ name, jobs: its, lives: [], ms: lengthOf(spansOf(its, period)) })).filter(one => one.ms > 0).sort((a, b) => b.ms - a.ms)
+  return `<p>${busy.length ? `${period.words} считал <b>${long(lengthOf(busy))}</b>, стоил <b>${dollars(cost)}</b>, из них простой ${dollars(Math.max(0, cost - priceOf(busy, lives)))}. ${commandsOf(id, jobs)}` : `${period.words} ещё не считал, стоил <b>${dollars(cost)}</b>.`}</p>
+    <p>${[pod.card, ends].filter(Boolean).map(escaped).join('. ')}</p>${pod.spent === null || !pod.budget ? '' : `<p>По последнему разрешению потрачено ${dollars(pod.spent)} из ${dollars(pod.budget)}.</p>`}
+    ${whose.length ? block('Чьи задачи считал', strips(whose.map(one => ({ ...one, lives, words: long(one.ms) })), { from: Math.min(stood[0]?.from ?? Infinity, busy[0].from), to: period.to }, true)) : ''}${commandsIn(id, jobs, jobs)}`
 }
 
-let podsNow = []
-// Whoever needs the reader stands first
-const rankOf = task => task.need?.bad ? 0 : task.need ? 1 : 2
-function draw () {
-  const from = rangeFrom()
-  const jobs = allJobs()
-  const byPod = new Map()
-  for (const one of jobs) if ((one.to ?? state.now) > from) byPod.set(one.machine, [...byPod.get(one.machine) ?? [], one])
-  podsNow = state.machines.filter(one => isUp(one) || one.lives.some(life => life.to > from))
-    .map(one => { const its = byPod.get(one.name) ?? []; return { ...one, jobs: its, busy: spansOf(its, from), cost: costOf(one, from) } })
-  // Its paid time without a command, at its own rate
-  for (const one of podsNow) {
-    one.idleCost = cents(one.lives.reduce((sum, life) => {
-      const start = Math.max(from, life.from)
-      const stop = life.to ?? state.now
-      return stop <= start ? sum : sum + (stop - start - lengthOf(spansOf(one.busy.map(span => ({ from: span.from, to: Math.min(span.to, stop) })), start))) / HOUR * life.rate
-    }, 0))
+// ---- The days ----
+
+const dayTitle = day => { const from = startOf(day); return dayWords(day) === longDay(from) ? `${longDay(from)}, ${weekday(from)}` : `${dayWords(day)}, ${longDay(from)}` }
+function dayRow (day, { landed, cost, body }) {
+  const id = `day ${day}`
+  const open = opened.has(id)
+  return `<div class="day" data-key="${id}"><h3><button class="open" data-open="${id}" aria-expanded="${open}"><span class="name">${dayTitle(day)}</span><span class="state">${editsOf(landed)}</span><span class="last">${cost >= 0.005 ? dollars(cost) : ''}</span></button></h3>${open ? body() : ''}</div>`
+}
+function dayBody (day) {
+  const period = dayPeriod(day)
+  if (!period) { load(day); return `<p class="none">${whole.get(day)?.failed ? 'Этот день не загрузился. Закройте его и откройте ещё раз.' : SNAPSHOT ? 'В снимке этого дня нет.' : 'Загружаю…'}</p>` }
+  const groups = groupsOf(tasksOf(period))
+  const { html, more } = some(`day ${day}`, 'tasks', groups, one => taskRow(`${day} ${one.name}`, one, period))
+  const pods = podsOf(period)
+  const [cost, idle] = [costOf(period), cents(pods.reduce((sum, one) => sum + one.idle, 0))]
+  const edits = `${day} · edits`
+  const its = `${day} · pods`
+  return `<ul>${html || '<li class="none" data-key="none">Пока ни одной правки и ни одной команды</li>'}${more ? `<li data-key="more">${more}</li>` : ''}${period.landed.length && groups.length > 1 ? row({ id: edits, kind: 'total', name: 'Все правки', figure: String(period.landed.length), panel: () => editList(edits, period.landed) }) : ''}${pods.length ? row({ id: its, kind: 'total', name: 'Поды', told: idle >= 0.01 ? `простой ${dollars(idle)}` : '', figure: dollars(cost), panel: () => strips(pods.map(one => ({ ...one, words: `${long(one.ms)}, ${dollars(one.cost)}` })), { from: period.from, to: period.to }) + (pods.some(one => one.lives.some(life => life.reckoned)) ? '<p class="note">Когда первые поды включались, не записано: их цена посчитана по времени команд.</p>' : '') }) : ''}</ul>`
+}
+const podsOf = period => [...by(period.lives, one => one.name)].map(([name, lives]) => {
+  const stood = spansOf(lives, period)
+  const jobs = period.jobs.filter(one => one.machine === name)
+  const busy = spansOf(jobs, period)
+  const cost = cents(priceOf(stood, lives))
+  return { name, lives, jobs, ms: lengthOf(busy), cost, idle: Math.max(0, cost - priceOf(busy, lives)) }
+}).filter(one => one.cost > 0 || one.ms > 0).sort((a, b) => b.cost - a.cost)
+const costOf = period => cents(podsOf(period).reduce((sum, one) => sum + one.cost, 0))
+
+// A day that is over is asked for once
+async function load (day) {
+  if (SNAPSHOT || whole.has(day)) return
+  whole.set(day, {})
+  try {
+    const answer = await fetch(`day/${day}`, { signal: AbortSignal.timeout(25000) })
+    if (!answer.ok) throw new Error(await answer.text())
+    whole.set(day, await answer.json())
+  } catch { whole.set(day, { failed: true }) }
+  draw()
+}
+
+function drawDays () {
+  const now = dayOf(state.now)
+  const period = dayPeriod(now)
+  if (!find) {
+    const all = [{ day: now, landed: period.landed.length, cost: costOf(period) }, ...days.map(one => ({ day: one.day, landed: one.landed.length, cost: one.cost }))]
+    const { html, more } = some('days', 'days', all, one => dayRow(one.day, { ...one, body: () => dayBody(one.day) }))
+    return html + more
   }
-  const tasks = tasksOf(jobs, from)
-  const work = tasks.filter(one => one.state !== 'done')
-  for (const name of born.keys()) if (!work.some(one => one.name === name)) born.delete(name)
-  for (const task of [...work].sort((a, b) => a.first - b.first)) if (!born.has(task.name)) born.set(task.name, Math.max(-1, ...born.values()) + 1)
-  // Whoever needs the reader first, else as they came, whatever each does at the moment
-  work.sort((a, b) => rankOf(a) - rankOf(b) || born.get(a.name) - born.get(b.name))
-  workNow = work
-  const done = tasks.filter(one => one.state === 'done').sort((a, b) => b.last.to - a.last.to)
-  // A lone one over the count is shown, not counted
-  const cut = allDone || done.length <= DONE_SHOWN + 1 ? done.length : DONE_SHOWN
-
-  drawHead(tasks)
-  $('workPart').hidden = work.length === 0
-  list($('work'), work, one => one.name, name => makeRow('task', name), fillTask)
-  drawPods(podsNow)
-  $('donePart').hidden = !tasks.length && !podsNow.length
-  put($('doneHead'), done.length ? `Закончено: ${done.length}` : 'Закончено')
-  $('doneNone').hidden = done.length > 0
-  list($('done'), done.slice(0, cut), one => one.name, name => makeRow('task', name), fillTask)
-  $('doneMore').hidden = done.length <= DONE_SHOWN + 1
-  put($('doneMore'), allDone ? 'Свернуть' : `Ещё ${count(done.length - cut, 'задача', 'задачи', 'задач')}`)
+  // Found: the tasks and the edits whose words hold what is asked, day by day
+  const holds = text => (text ?? '').toLowerCase().includes(find)
+  const found = [{ day: now, landed: period.landed, tasks: [...tasksOf(period).values()].map(one => [one.name, one.last]) }, ...days].map(({ day, landed, tasks }) => {
+    const edits = by(landed.filter(one => holds(one.title)), nameOf)
+    return { day, landed, edits, names: [...new Map([...tasks, ...landed.map(one => [one.thread, one.at])].map(([name, at]) => [name ?? NOBODY, at]))].filter(([name]) => holds(name) || edits.has(name)).sort((a, b) => b[1] - a[1]) }
+  }).filter(one => one.names.length)
+  if (!found.length) return '<p class="none">Ничего не нашлось</p>'
+  return found.map(({ day, landed, edits, names }) => `<div class="day" data-key="found ${day}"><h3 class="found">${dayTitle(day)}</h3><ul>${names.map(([name, at]) => {
+    // Its own name, apart from the same row of the day: what was found stands under it, opened or not
+    const id = `found ${day} ${name}`
+    return row({
+      id, name, told: editsOf(landed.filter(one => nameOf(one) === name || rootOf(nameOf(one)) === name).length), figure: `до ${hhmm(at)}`, under: edits.has(name) ? `<div class="panel">${editList(id, edits.get(name))}</div>` : '', panel: () => {
+        const its = dayPeriod(day)
+        if (!its) { load(day); return '<p>Загружаю…</p>' }
+        const task = tasksOf(its).get(name)
+        return taskPanel(id, groupsOf(tasksOf(its)).find(one => one.name === name) ?? alone(task ?? { name, jobs: [], landed: [], last: at }), its)
+      }
+    })
+  }).join('')}</ul></div>`).join('')
 }
 
-put($('range'), $('range').innerHTML + RANGES.map(n => `<label><input type="radio" name="hours" value="${n}"${n === hours ? ' checked' : ''}>${n === 24 ? 'сутки' : count(n, 'час', 'часа', 'часов')}</label>`).join(''))
-$('range').addEventListener('change', event => { hours = Number(event.target.value); stored.set(hours); if (state) draw() })
-$('podsMore').addEventListener('click', () => { allOff = !allOff; draw() })
-$('doneMore').addEventListener('click', () => { allDone = !allDone; draw() })
-addEventListener('keydown', event => { if (event.key === 'Escape') { opened.clear(); if (state) draw() } })
+// ---- The page ----
+
+// Brings the page to the html given and leaves alone whatever did not change: the focus, a text being selected, a row by its
+// key wherever it moved
+function morph (node, html) {
+  if (node.said === html) return
+  node.said = html
+  const wanted = document.createElement('template')
+  wanted.innerHTML = html
+  const focused = node.contains(document.activeElement) ? document.activeElement : null
+  sync(node, wanted.content)
+  if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true })
+}
+function sync (node, wanted) {
+  const keyed = new Map([...node.children].filter(one => one.dataset?.key).map(one => [one.dataset.key, one]))
+  let at = node.firstChild
+  for (const want of [...wanted.childNodes]) {
+    const key = want.dataset?.key
+    const have = key ? keyed.get(key) : at && !at.dataset?.key && at.nodeName === want.nodeName ? at : null
+    if (!have) { node.insertBefore(want, at); continue }
+    if (have === at) at = at.nextSibling
+    else node.insertBefore(have, at)
+    if (have.nodeType !== 1) { if (have.nodeValue !== want.nodeValue) have.nodeValue = want.nodeValue; continue }
+    for (const { name } of [...have.attributes]) if (!want.hasAttribute(name)) have.removeAttribute(name)
+    for (const { name, value } of want.attributes) if (have.getAttribute(name) !== value) have.setAttribute(name, value)
+    sync(have, want)
+  }
+  while (at) { const next = at.nextSibling; at.remove(); at = next }
+}
+
+function drawHead () {
+  const paid = state.machines.filter(isPaid)
+  const silent = paid.filter(one => one.state === 'silent')
+  const needs = [...atWork.values()].map(one => one.need).filter(Boolean)
+  const works = [...atWork.values()].filter(one => one.state === 'works').length
+  const inWork = `${count(atWork.size, 'задача', 'задачи', 'задач')} в работе`
+  // One that no task is at work on has no row to tell of it
+  const orphan = silent.find(pod => !state.running.some(one => one.machine === pod.name))
+  const lost = silent.length > 1 && silent.length === paid.length
+  const head = lost ? 'Поды не отвечают' : needs.length > 1 ? `Проверьте ${count(needs.length, 'задачу', 'задачи', 'задач')}` : needs.length ? needs[0].head : orphan ? `Под ${orphan.name} не отвечает`
+    : atWork.size ? inWork : paid.length ? 'Задач в работе нет, а поды включены' : 'Ничего не запущено'
+  tell(head, [SNAPSHOT ? `Снимок за ${longDay(state.now)}, ${hhmm(state.now)}, сам он не обновляется.` : '',
+    lost ? 'Молчат сразу все: возможно, на этом компьютере пропал интернет.' : orphan ? 'Напишите любому агенту, чтобы проверил его и выключил, если он завис.' : ''].filter(Boolean),
+    [head === inWork || !atWork.size ? '' : inWork, works ? `${works} ${plural(works, 'считает', 'считают', 'считают')}` : ''].filter(Boolean).join(', '))
+  // Beside the other tabs: amber while it computes, white where the reader is needed
+  const sign = needs.length || silent.length ? '#e9e7e2' : state.running.length ? '#f1c15b' : '#4d4d4d'
+  const icon = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" fill="${sign}"/></svg>`)}`
+  if ($('icon').getAttribute('href') !== icon) $('icon').setAttribute('href', icon)
+}
+function tell (head, lines, sum = '') {
+  morph($('sum'), sum)
+  morph($('head'), escaped(head))
+  if (document.title !== head) document.title = head
+  morph($('said'), lines.map(line => `<p>${escaped(line)}</p>`).join(''))
+}
+
+function draw () {
+  // The first day stands open, and so does each new one as it comes
+  const day = dayOf(state.now)
+  if (today !== day) { today = day; opened.add(`day ${day}`); keep() }
+  const period = nowPeriod()
+  const tasks = tasksOf(period)
+  atWork = workOf(tasks)
+  // The words of a lost connection stand (look)
+  if (document.body.className !== 'stale') drawHead()
+  morph($('now'), drawWork(period, tasks) + drawPods(period))
+  $('history').hidden = false
+  morph($('days'), drawDays())
+}
+
+const toggle = (set, key) => { if (!set.delete(key)) set.add(key) }
+document.addEventListener('click', async event => {
+  const button = event.target.closest('button')
+  if (!button || !state) return
+  const { open, more, to, failed, unfold, copy } = button.dataset
+  if (open) { toggle(opened, open); if (whole.get(open.slice(4))?.failed) whole.delete(open.slice(4)) }
+  if (more) {
+    const list = button.previousElementSibling ?? button.closest('ul')
+    const had = list.children.length
+    shown.set(more, Number(to))
+    draw()
+    // On to the first of those that came
+    if (Number(to)) list.children[had]?.querySelector('a, button')?.focus({ preventScroll: true })
+  }
+  if (failed) toggle(failedOnly, failed)
+  if (unfold) toggle(unfolded, unfold)
+  if (copy) {
+    try { await navigator.clipboard.writeText(copy); copied = copy } catch { getSelection().selectAllChildren(button.previousElementSibling) }
+    setTimeout(() => { copied = null; draw() }, 2000)
+  }
+  keep()
+  draw()
+})
+$('find').addEventListener('input', event => { find = event.target.value.trim().toLowerCase(); if (state) draw() })
+document.addEventListener('keydown', event => {
+  const { activeElement: at } = document
+  if (event.key === 'Escape' && at === $('find')) { at.value = find = ''; if (state) draw(); return }
+  // The innermost opened row about the focus
+  if (event.key === 'Escape') {
+    for (let one = at?.closest?.('[data-key]'); one; one = one.parentElement.closest('[data-key]')) {
+      const button = one.querySelector('.open[aria-expanded=true]')
+      if (button && button.closest('[data-key]') === one) { opened.delete(button.dataset.open); keep(); draw(); button.focus(); return }
+    }
+  }
+  if (['ArrowDown', 'ArrowUp'].includes(event.key) && at?.matches('.open')) {
+    const rows = [...document.querySelectorAll('button.open')]
+    rows[rows.indexOf(at) + (event.key === 'ArrowDown' ? 1 : -1)]?.focus()
+    event.preventDefault()
+  }
+})
+let drawnAt = innerWidth
+addEventListener('resize', () => { if (state && Math.abs(innerWidth - drawnAt) > 30) { drawnAt = innerWidth; draw() } })
 
 function take (next) {
   if (next.fresh) past = []
-  past = [...past, ...next.past].filter(one => one.to > next.now - 24 * HOUR)
+  past = [...past, ...next.past].filter(one => one.to > next.now - DAY)
+  if (next.days) { days = next.days; parents = new Map(Object.entries(next.parents)) }
   state = next
 }
 let missed = 0
@@ -519,7 +749,7 @@ async function look () {
   if (looking) return
   looking = true
   try {
-    const answer = await fetch(`state?after=${state ? `${state.boot}-${state.seq}` : ''}`, { signal: AbortSignal.timeout(25000) })
+    const answer = await fetch(`state?after=${state ? `${state.boot}-${state.seq}-${state.version}` : ''}`, { signal: AbortSignal.timeout(25000) })
     if (!answer.ok) throw new Error(await answer.text())
     const next = await answer.json()
     // The page itself was replaced
@@ -535,8 +765,7 @@ async function look () {
       // Said once: the words then stand, to be read and copied
       document.body.className = 'stale'
       if (state) draw()
-      put($('head'), document.title = 'Нет новых данных')
-      put($('said'), `<p>${state ? `Ниже то, что было в ${hhmm(state.now)}. ` : ''}Страница обновится сама.</p><p>Если через минуту этого не случилось, напишите любому агенту: «Запусти node scripts/queue.mjs up».</p>`)
+      tell(state ? `Нет данных с ${hhmm(state.now)}` : 'Нет данных', ['Страница обновится сама, как только они появятся.', 'Если через минуту этого не случилось, напишите любому агенту: «Запусти node scripts/queue.mjs up».'])
     }
   } finally {
     looking = false

@@ -727,7 +727,7 @@ async function land ({ drop }) {
   const lintAlone = files.every(isDoc) && unbuilt(files)
   if (!HERE && !lintAlone && !testChecks() && shared().length === 0 && !podsUp().some(pod => pod.name === 'landing') && !leftOf('landing') && !leftOf('shared')) throw new Error('no pod `landing` or `shared` is up and neither can be raised by a yes that holds, and every check of a landing but lint runs on one: ask the operator for `landing` (the pod-swarm skill, steps 2 and 3)')
 
-  const record = { branch, checkout: root, pid: process.pid, asked: at(Date.now()) }
+  const record = { branch, checkout: root, pid: process.pid, session: process.env.CLAUDE_CODE_SESSION_ID, asked: at(Date.now()) }
   const ticket = takeTicket(record)
   console.log(`land.mjs, process ${process.pid} (stop it with its tree: taskkill /T /F /PID ${process.pid}); the log: ${path.join(LOGS, LANDINGS)}`)
   const stopped = signal => {
