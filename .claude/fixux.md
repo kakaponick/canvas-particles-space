@@ -118,6 +118,17 @@ hundred and keeps an eye on what is changed; done, the scene or the setting stan
 - Decided: «текущая оценка - 5/10» (28.12.2026), of the bar as it stood before. «фикси все находки» (28.12.2026), the counts
   from the preset among them.
 
+## A setting's row under a mouse (a switch, a list, a slider's default)
+
+The operator, at a desktop monitor with a mouse, turns a setting on, tries its number and goes back to where it stood; done, the row
+says what the scene now does.
+
+- 29.12.2026, from Mouse Look and its pace: a switch turned by its name, no answer over 213 of the line's 245 px -> the whole line, in
+  every card, a list's too. The default passed by under a drag (0.99, 1.02) -> held by the notch, Shift lets go. A pace that does nothing
+  while Mouse Look is off, drawn as if it did -> dim, its menu says why.
+- Next: the pace changed while Mouse Look has the mouse (the wheel with Shift), in place of Esc, a drag and a click for each try.
+- Decided: nothing yet.
+
 ## The page of the pods, the card and the work on them
 
 It is a part of the machine's own queue, one page for all that computes («тебе не кажется что вы должны быть одним UI/UX?»,

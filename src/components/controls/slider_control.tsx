@@ -65,6 +65,9 @@ interface SliderControlProps extends RowPart {
 // A slider whose range crosses zero holds on to zero: a drag this close to it, as a share of the
 // range, lands on it. Shift lets go of it, and so do the keys, the wheel and a typed number
 const ZERO_SNAP_SHARE = 0.02
+// A drag this near the default's notch, in pixels of the axis, lands on it: a pixel of a long range is more than a step, and
+// the hand would pass the default by. Shift lets go of it too
+const NOTCH_HOLD_PX = 2
 // Wheel distance in pixels for one step, so a trackpad swipe moves a few steps rather than to the end
 const WHEEL_STEP_PX = 50
 // A press is a drag once it moves this far sideways: a mouse or pen, and a finger, which may be scrolling
@@ -470,7 +473,8 @@ function SliderControl ({
       held.share = Math.min(Math.max(held.share + (event.clientX - held.lastX) / held.width * (fine ? FINE_DRAG : 1), 0), 1)
       held.lastX = event.clientX
       const carried = onStep(valueAtShare(held.share, min, max, curve), min, max, step)
-      const next = fine ? carried : snapToZero(carried)
+      const onNotch = !held.onEnd && markValue !== undefined && Math.abs(held.share - markPosition / 100) * held.width <= NOTCH_HOLD_PX
+      const next = fine ? carried : onNotch ? markValue : snapToZero(carried)
       if (held.onEnd) {
         if (loop && next !== loop.to) setLoopEnd(loop, next)
       } else if (next !== value) onChange(next)

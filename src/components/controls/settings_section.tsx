@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -81,6 +81,18 @@ interface SettingsRowProps extends RowPart {
   copyLabel?: string
 }
 
+// A press anywhere on a row's line is a press on its switch or its list, as a colour's row and a slider's whole axis take
+// theirs. A row that holds a button beside its switch keeps that button's own; the focus goes where the press went
+function pressControl (event: ReactMouseEvent<HTMLDivElement>) {
+  if ((event.target as Element).closest('button, input, textarea, a[href]')) return
+  const line = event.currentTarget
+  const control = line.querySelector<HTMLElement>('[role="switch"]') ?? line.querySelector<HTMLElement>('[aria-haspopup="menu"]')
+  if (!control) return
+  control.focus({ preventScroll: true })
+  // `detail` says a pointer pressed it: a list opened by a key picks its first line (pop_menu.tsx)
+  control.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))
+}
+
 // One line: a name on the left, its control on the right, on the grid every row shares, so a category reads
 // as one even column of rows
 export function SettingsRow ({
@@ -138,9 +150,11 @@ export function SettingsRow ({
       data-pending={pending}
     >
       <RowGrip settingKey={settingKey} name={spokenLabel} menu={help !== undefined} />
+      {/* ui-rules: the button inside is the control, named and reached by the keys; the line only widens a pointer's target */}
       <div
         title={idle === undefined ? undefined : `Changes nothing now: ${idle}`}
-        className="flex h-[1.625rem] min-w-0 items-center justify-between gap-3 border-b border-border px-0.5 max-md:h-11"
+        onClick={pressControl}
+        className="row-line group/switch flex h-[1.625rem] min-w-0 items-center justify-between gap-3 border-b border-border px-0.5 transition-colors duration-100 max-md:h-11"
       >
         <span data-row-name="" className="min-w-0 truncate text-label text-foreground">{label}</span>
         <div className="flex shrink-0 items-center gap-2 self-stretch">

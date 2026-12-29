@@ -63,6 +63,7 @@ function MouseLookRows () {
         formatValue={formatPace}
         resetValue={HAND.mouse}
         description="How far the mouse turns the camera"
+        idle={mouseLook ? undefined : 'Mouse Look is off'}
         onChange={value => setHand({ mouse: value })}
       />
     </>

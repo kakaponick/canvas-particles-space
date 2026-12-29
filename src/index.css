@@ -370,6 +370,16 @@ textarea {
     }
   }
 
+  /* A row whose whole line presses its switch or its list (settings_section.tsx, pressControl) lights up under the pointer, as
+     a slider's axis does */
+  .row-line:has([role='switch'], [aria-haspopup='menu']) {
+    cursor: pointer;
+  }
+
+  .row-line:has([role='switch'], [aria-haspopup='menu']):hover {
+    background: theme('colors.hover');
+  }
+
   /* The mark of a setting off its default, in the colour of the way it moved; its place is kept while it
      is on its default, so nothing in the row moves when it leaves it */
   /* The mark's form says the way a value moved as its hue does: a point up above the default, a point
@@ -601,15 +611,15 @@ textarea {
    does (row_parts.tsx), is dim, as a category that draws nothing is in its menu: its name, and on its default its value
    and its needle, step back to the third ink. It still takes a value, for when what it waits for comes on, and off its
    default it keeps the colour of the way it moved */
-:is([data-inert][data-setting-key], [data-idle][data-setting-key], [data-idle][data-part]) [data-row-name] {
+:is([data-inert][data-setting-key], [data-idle][data-hint]) [data-row-name] {
   color: theme('colors.subtle-foreground');
 }
 
-:is([data-inert][data-setting-key], [data-idle][data-setting-key], [data-idle][data-part]):not([data-changed]) [data-row-value] {
+:is([data-inert][data-setting-key], [data-idle][data-hint]):not([data-changed]) [data-row-value] {
   color: theme('colors.subtle-foreground');
 }
 
-:is([data-inert][data-setting-key], [data-idle][data-setting-key], [data-idle][data-part]):not([data-changed]) :is(.axis-needle, .axis-notch) {
+:is([data-inert][data-setting-key], [data-idle][data-hint]):not([data-changed]) :is(.axis-needle, .axis-notch) {
   background-color: theme('colors.subtle-foreground');
 }
 
@@ -762,8 +772,8 @@ textarea {
 
 @media (forced-colors: active) {
   /* A setting that changes nothing as the scene stands keeps its step back in the system's own dim ink */
-  :is([data-inert][data-setting-key], [data-idle][data-setting-key], [data-idle][data-part]) [data-row-name],
-  :is([data-inert][data-setting-key], [data-idle][data-setting-key], [data-idle][data-part]):not([data-changed]) [data-row-value] {
+  :is([data-inert][data-setting-key], [data-idle][data-hint]) [data-row-name],
+  :is([data-inert][data-setting-key], [data-idle][data-hint]):not([data-changed]) [data-row-value] {
     color: GrayText;
   }
 

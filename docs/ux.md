@@ -155,7 +155,7 @@ A narrow screen is one under 48rem, 768 px at the usual text size: large text ma
   text in `title`; every other row says its value's in its menu alone.
 - **A range of many powers of ten gives each the same room** (`curve: 'log'`, a mass in suns), and the hand sets three figures.
 - **A drag carries the value from where it stands**, anywhere on its axis, a
-  tenth as far with Shift; a range that crosses zero holds on to zero until Shift. On the focused slider an
+  tenth as far with Shift; the default and zero hold it until Shift. On the focused slider an
   arrow moves a hundredth of the range and Page Up or Page Down a tenth, a step at least (`keyed`), with Shift
   one step and ten; Home and End go to the ends; Delete or Backspace puts the row back, as a double click on the axis
   does beside its number and its loop's parts.
@@ -165,6 +165,6 @@ A narrow screen is one under 48rem, 768 px at the usual text size: large text ma
   Escape drops it, the arrows step it; on Enter, text that is no value keeps the field open, edged in
   `destructive`, and the row says its range where its name stands ("Type {min} to {max}", `role="alert"`).
 - **A choice is a list and a two-state number a switch** (`setting_slider.tsx`): a spec with `options` names
-  the option chosen and opens them all; one of the unit `switch` is the row's switch.
+  the option chosen and opens them all; one of the unit `switch` is the row's switch. The whole row presses it.
 - **The wheel turns the slider in focus** under the pointer, any with Shift or Alt; a scroll under way goes on
   past it. A finger moves one only after a sideways slop, and a touch that lands on a scroll does nothing.
