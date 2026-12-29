@@ -60,7 +60,8 @@ The parts of a flight, each a formula of its key:
 
 ```
 a circle that hurries and lingers       cameraYaw        from + 360 * u - 25 * sin(2 * turn)
-climbing over and diving under          cameraPitch      from + 60 * sin(turn)
+climbing over and diving under          cameraPitch      from + 60 * sin(turn)    (the setting itself near -80: the traced
+                                        disc or the sheet is edge on near -90, and from 0 the camera stays on one side)
 a lean into each swing                  cameraRoll       from + 40 * sin(2 * turn)
 one barrel roll, level before and after cameraRoll       from + 360 * ease(2.5 * u - 1)
 a ring drawn by the camera's place      cameraMoveRight  from + 3 * cos(turn)
@@ -72,7 +73,8 @@ cuts between two stands                 u < 0.5 ? -40 : 70, the same shares on e
 ```
 
 - Give every key of a flight one length, or lengths in a whole proportion, and the flight closes. A formula that leaps once a
-  round or runs off its slider is named by the `loops` of what set answers and by a film's check.
+  round or runs off its slider is named by the `loops` of what set answers and by a film's check; the leap of a cut
+  between two stands is named too, and is meant: leave it.
 - A sway laid over a circle turns it back for a moment once its size times its waves passes 57: 25 * sin(2 * turn) lingers,
   40 * sin(2 * turn) goes backwards twice a round. Its sign picks where it hurries: above, where
   the climb rests at its top and foot, so the flight never stands still.
