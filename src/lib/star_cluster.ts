@@ -46,7 +46,7 @@
 // millions of years, light in the Sun's.
 
 import { BLACK_BODY_HEATS, BLACK_BODY_WEIGHTS, LUMA } from './black_body'
-import { centreAhead, layGalaxyView } from './galaxy'
+import { centreAhead, layCentreHole, layGalaxyView, type CentreHole } from './galaxy'
 import type { SimulationSettings } from './simulation_presets'
 import { KPC_MYR_PER_KM_S } from './units'
 
@@ -77,6 +77,8 @@ export interface ClusterFrame extends ClusterCopied {
    *  camera rests */
   centre: number
   across: number
+  /** What the hole there takes of its light (layCentreHole), in the cluster's unit */
+  hole: Float64Array
   /** What a star's light is multiplied by, over the square of its distance (layCluster) */
   exposure: number
   /** How far the cloud of dust has gone past the stars, in the cluster's unit, and the thousands of years its own pace has added */
@@ -519,7 +521,7 @@ export function createClusterFrame (): ClusterFrame {
   const copied = {} as ClusterCopied
   for (const key of CLUSTER_COPIES) copied[key] = 0
   return {
-    ...copied, brightness: 0, view: new Float64Array(12), focal: 1, middleX: 0, middleY: 0, centre: 0, across: 1, exposure: 1, drift: 0, paced: 0, population: createPopulation(),
+    ...copied, brightness: 0, view: new Float64Array(12), focal: 1, middleX: 0, middleY: 0, centre: 0, across: 1, hole: new Float64Array(3), exposure: 1, drift: 0, paced: 0, population: createPopulation(),
     bins: createBins(), laid: new Float64Array(7).fill(NaN)
   }
 }
@@ -539,7 +541,7 @@ interface HolePlace {
  * side across where the resting camera sees the hole. `pose` and `pivot` are the camera's, `dt` the frame's seconds.
  */
 export function layCluster (
-  frame: ClusterFrame, state: SimulationSettings, place: HolePlace, pose: ArrayLike<number>, pivot: number, shortSide: number, dt: number
+  frame: ClusterFrame, state: SimulationSettings, place: HolePlace, pose: ArrayLike<number>, pivot: number, hole: CentreHole, shortSide: number, dt: number
 ) {
   frame.brightness = state.cluster
   frame.paced += state.clusterPace * dt
@@ -567,6 +569,7 @@ export function layCluster (
   frame.across = state.clusterSize / 200 * shortSide
   const unit = frame.across * pivot / place.focal
   frame.centre = centreAhead(pose, pivot, place) / unit
+  layCentreHole(frame.hole, hole, frame.across, state)
   layGalaxyView(frame.view, pose, pivot, place.holeWorldX, place.holeWorldY, place.holeWorldZ, unit, 0, 0, 0)
   // At Exposure Follows 1, exposed as a photograph, for all the light reaching the camera: the cluster as bright on the
   // picture from any distance, a star by the square of its own distance

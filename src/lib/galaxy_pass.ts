@@ -7,7 +7,7 @@
 //   stars of its own, the rays beyond turned by the hole there (PARTED_GLSL), and goes into the bodies' layers (body_layer.ts)
 
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
-import { getUniform, put2, put4, rowUniforms, setUniform2f, setUniform1f } from './gl_uniforms'
+import { getUniform, put2, put3, put4, rowUniforms, setUniform2f, setUniform1f } from './gl_uniforms'
 import { LAID, LEFT, NEVER, createViewSets, type BodyCamera, type BodyLayers, type BodyPass } from './body_layer'
 import { GALAXY_ACROSS, type GalaxyFrame } from './galaxy'
 import { CROWD_AXES, CROWD_BATCH, CROWD_FLOATS, GIANT, createGalaxyCrowd } from './galaxy_crowd'
@@ -193,6 +193,9 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
   function send (u: Uniforms, f: GalaxyFrame, ratio: number, zoom: number, zoomX: number, zoomY: number, trail: number, side: number, which: number, bends: number) {
     const v = f.view
     put4(gl, u.galaxyCentre, 'at.x', f.centreAt[0], 'at.y', f.centreAt[1], 'at.z', f.centreAt[2], 'bends', bends * Math.hypot(v[0] - f.centreAt[0], v[1] - f.centreAt[1], v[2] - f.centreAt[2]))
+    const { hole } = f
+    if (side > 0) put3(gl, u.galaxyHole, 'is.x', hole[0], 'is.y', hole[1], 'is.z', hole[2])
+    else put3(gl, u.galaxyHole, 'is.x', 0, 'is.y', 0, 'is.z', 0)
     // Its layer keeps the picture's top in its first row, as the trails' does
     put4(gl, u.galaxyEye, 'at.x', v[0], 'at.y', v[1], 'at.z', v[2], 'focal', f.focal * ratio)
     put4(gl, u.galaxyRight, 'to.x', v[3], 'to.y', v[4], 'to.z', v[5], 'middleX', f.middleX * ratio)
@@ -346,7 +349,7 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
     layShade(f)
     crowd.lay(f, camera)
     gl.viewport(0, 0, width, height)
-    gather(f, camera, 0, camera.parted && behind ? 2 : 0)
+    gather(f, camera, 0, !camera.parted ? 0 : behind ? 2 : 1)
     if (parted) gather(f, camera, 1, 1)
     gl.useProgram(built.join)
     if (behind) {

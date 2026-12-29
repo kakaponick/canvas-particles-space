@@ -40,7 +40,7 @@
 import { turnOnto } from './camera_pose'
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
 import type { SimulationSettings } from './simulation_presets'
-import { DEGREE, KPC_MYR_PER_KM_S, KPC_PER_KLY } from './units'
+import { DEGREE, KPC_MYR_PER_KM_S, KPC_PER_KLY, SHADOW_RADII } from './units'
 
 /** The Milky Way's disc across, kiloparsecs (Rix and Bovy 2013: some 30), which Galaxy Size gives on the screen */
 export const GALAXY_ACROSS = 30
@@ -79,6 +79,8 @@ export interface GalaxyFrame extends GalaxyCopied {
   across: number
   /** The centre's place in the galaxy's frame, kiloparsecs */
   centreAt: Float64Array
+  /** What the hole there takes of its light (layCentreHole), kiloparsecs */
+  hole: Float64Array
   old: SceneColor
   young: SceneColor
   hydrogen: SceneColor
@@ -133,6 +135,23 @@ export function layGalaxyView (
 export const centreAhead = (pose: ArrayLike<number>, pivot: number, place: Pick<HolePlace, 'holeWorldX' | 'holeWorldY' | 'holeWorldZ'>) =>
   pose[6] * place.holeWorldX + pose[7] * place.holeWorldY + pose[8] * (place.holeWorldZ - pivot) + pose[11]
 
+/** The main hole as it stands: its shadow's radius, CSS pixels where the camera rests, and the surface of a body in its stead in those radii, 0 with none */
+export interface CentreHole {
+  horizon: number
+  starAt: number
+}
+
+/**
+ * Lays what the hole at the centre takes of the light of a body it parts (`climbsOut` of galaxy_shaders.ts), the body's unit being
+ * `across` CSS pixels where the camera rests: its Schwarzschild radius, the radius nothing is seen from within, its horizon's or
+ * the surface's of what stands in its stead, and the power of 1 - r_s / r light keeps, Beaming of a shift by Redshift.
+ */
+export function layCentreHole (into: Float64Array, { horizon, starAt }: CentreHole, across: number, state: Pick<SimulationSettings, 'gravityRedshift' | 'particleBeam'>) {
+  into[0] = horizon / SHADOW_RADII / across
+  into[1] = Math.max(horizon * starAt / across, into[0])
+  into[2] = 0.5 * state.gravityRedshift * state.particleBeam
+}
+
 /** How far the arms have turned at a clock, radians, from `asked` degrees */
 export const galaxyTurned = (clock: number, asked: number) => (GALAXY_PATTERN * clock + asked * DEGREE) % (2 * Math.PI)
 
@@ -140,7 +159,7 @@ export function createGalaxyFrame (): GalaxyFrame {
   const copied = {} as GalaxyCopied
   for (const key of GALAXY_COPIES) copied[key] = 0
   return {
-    ...copied, brightness: 0, clock: 0, paced: 0, view: new Float64Array(12), focal: 1, middleX: 0, middleY: 0, centre: 0, across: 1, centreAt: new Float64Array(3),
+    ...copied, brightness: 0, clock: 0, paced: 0, view: new Float64Array(12), focal: 1, middleX: 0, middleY: 0, centre: 0, across: 1, centreAt: new Float64Array(3), hole: new Float64Array(3),
     old: createSceneColor(), young: createSceneColor(), hydrogen: createSceneColor(), flash: createSceneColor()
   }
 }
@@ -158,10 +177,10 @@ interface HolePlace {
 /**
  * Lays a frame's galaxy at the main hole's place, or Galaxy Across, Galaxy Down and Galaxy Away off it, Galaxy Size of
  * the frame's short side across where the resting camera sees the hole, turned by the time that has passed. `pose`,
- * `pivot`: the camera's; `dt`: the frame's seconds.
+ * `pivot`: the camera's; `hole`: the main hole as it stands; `dt`: the frame's seconds.
  */
 export function layGalaxy (
-  frame: GalaxyFrame, state: SimulationSettings, place: HolePlace, pose: ArrayLike<number>, pivot: number, shortSide: number, dt: number
+  frame: GalaxyFrame, state: SimulationSettings, place: HolePlace, pose: ArrayLike<number>, pivot: number, hole: CentreHole, shortSide: number, dt: number
 ) {
   frame.brightness = state.galaxy
   frame.paced += state.galaxyPace * dt
@@ -177,6 +196,7 @@ export function layGalaxy (
   frame.across = state.galaxySize / 100 * shortSide / GALAXY_ACROSS
   const unit = frame.across * pivot / place.focal
   frame.centre = centreAhead(pose, pivot, place) / unit
+  layCentreHole(frame.hole, hole, frame.across, state)
   layGalaxyView(
     frame.view, pose, pivot, place.holeWorldX + state.galaxyAcross * KPC_PER_KLY * unit,
     place.holeWorldY + state.galaxyDown * KPC_PER_KLY * unit, place.holeWorldZ + state.galaxyAway * KPC_PER_KLY * unit, unit,

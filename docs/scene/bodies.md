@@ -53,17 +53,20 @@ corona goes over a world behind it.
 ## A galaxy and a cluster are parted by what stands at the centre
 
 - **With nothing there** the whole of it lies under the field's trails, in their stead for the composite, which dims the sky by its dust.
-- **With something there** each side is gathered by itself: a ray up to the place it passes the centre nearest, and on from there, turned by the hole (`PARTED_GLSL` of `galaxy_shaders.ts`). So matter right behind a hole is hardly moved, and the far side of a disc seen edge on is drawn out into rings.
+- **With something there** each side is gathered by itself: a ray up to the place it passes the centre nearest, and on from there, turned by the hole and as far off it as it came (`PARTED_GLSL` of `galaxy_shaders.ts`). So matter right behind a hole is hardly moved, and the far side of a disc seen edge on is drawn out into rings.
+- **Nothing is seen from within the hole**, or the body in its stead (`layCentreHole` of `galaxy.ts`): a ray ends where it goes in (`untilCentre`), a star inside is not drawn, and what stands outside keeps (1 - r_s / r)^2 of its light at the real Redshift and Beaming (`climbsOut`, `climbsOver`). So a hole as large as a galaxy leaves next to nothing of it.
 - **The picture's curve works on both together** (`galaxyJoinFragmentShaderSource`): each side takes its share of the light shown, so with no bend the two are the whole.
 - **Dust reddens what it dims**, by the share of the green in the alpha (`pastDust`), behind either half; the exception and its yes stand at the head of `src/lib/body_layer.ts`.
 - **The far half is laid after Light Absorption**, a look of the composite's lens, whose light this is not (`LAYERS_WIDE_MAIN`).
 - **On the page it lies behind the hole whole** until the driver has the variant that lays the layers (`partsAtHole`).
 
-A simplification, its three facts and its yes over `PARTED_GLSL`: the whole turn is taken at one place, by a still hole's series.
+Two simplifications, their three facts and their yeses over `PARTED_GLSL`: the whole turn is taken at one place, by a still hole's series; the matter near a hole stands at rest and its light keeps its colour.
 
-Checked: `scripts/laws/centre.mjs`, the turn against light's own integral and a star's image against its ray.
+Changes with it: a new light of either body takes `climbsOver` on a ray or `climbsOut` at a place.
 
-Gated: a galaxy with nothing at the centre is marched once; parted, twice (`docs/frame_cost.md`, "The galaxy").
+Checked: `scripts/laws/centre.mjs`, the turn against light's own integral, a star's image against its ray, where a ray goes into the hole and the share of its light a step keeps.
+
+Gated: a galaxy with nothing at the centre is marched once; parted, twice, some 0.3 ms of an RTX 3070 of it the climb (`docs/frame_cost.md`, "The galaxy").
 
 ## An opaque ball at the centre hides matter
 

@@ -22,6 +22,7 @@ import {
 } from './galaxy_crowd'
 import { dustDims, SCREEN_DIMMED } from './nebula'
 import { SCREEN_GAMMA } from './shift_light'
+import { LEAST_CLIMB } from './units'
 import { declareRows, type UniformRows } from './uniform_rows'
 
 /** The disc's map: rows are rings from the middle out, columns places round */
@@ -64,6 +65,9 @@ export const GALAXY_ROWS = {
   // Where the centre parts the galaxy: its place in the galaxy's frame, and the Schwarzschild radius of the hole there, kiloparsecs, 0
   // with none or no lens
   galaxyCentre: ['at.x', 'at.y', 'at.z', 'bends'],
+  // What the hole there takes of the light (climbsOut), all 0 where the centre parts nothing: its Schwarzschild radius, the radius nothing
+  // is seen from within, the power of 1 - r_s / r light keeps
+  galaxyHole: ['is.x', 'is.y', 'is.z'],
   // Which side of the centre is gathered: 0 both, 1 before it, 2 beyond it; and which part the join lays: 0 all of it, under the
   // trails; into the bodies' layers, whose first row is the picture's foot, 1 what lies beyond, 2 what lies before, 3 all of it
   galaxyPart: ['side', 'which'],
@@ -93,13 +97,22 @@ const HEAD = `#version 300 es
 
 /**
  * A body the centre parts, a galaxy or a cluster, along the camera's rays: a ray goes straight to where it passes the centre
- * nearest, and past it on by the angle the hole there turns light by.
+ * nearest, and past it on by the angle the hole there turns light by, as far off the hole as it came (its angular momentum over its
+ * energy), so never through it.
  *
  * A simplification (the operator's standing word of 09.12.2026, taken 28.12.2026): the whole turn is taken at that one place, by the
  * first four terms of a still hole's series (Keeton and Petters 2005). Left out: the turn's length along the way, the last of the
- * series, a spin's drag and a second hole's pull. It is 0.1 % short of the angle at four shadow radii, 2 % at two
+ * series, a spin's drag and a second hole's pull, and that the way round lies nearer the hole than the ray came, by half of r_s
+ * and up to all of it. It is 0.1 % short of the angle at four shadow radii, 2 % at two
  * and 7 % at 1.5; within that it stops holding, where the shadow's ring stands. Nature's is each ray stepped through the hole's field, 48 steps more
  * a pixel, about 1 ms of an RTX 3070 at 1080p.
+ *
+ * Nothing is seen from within the hole, and what stands near it climbs out dimmer (`climbsOut`), on this side of it as beyond.
+ * A second simplification (the same word, taken 29.12.2026): the matter there stands at rest by a still hole, and its light keeps its
+ * colour. Left out: its motion round the hole and the reddening of its light, by half where it keeps a sixteenth of itself, a third of r_s
+ * over the horizon. It stops holding within some 5 r_s, which shows only where the hole is a good share of the body's own
+ * size, millions of times a galaxy's own. Nature's: matter there falls in or goes round in a disc, the field's and the flows' to
+ * draw; the reddening alone would be a black body's colour looked up at each step, by estimate some 5 % of the march.
  */
 export const PARTED_GLSL = `
   // The angle a ray is turned by that passes a hole at "near" of its Schwarzschild radii, one over
@@ -107,7 +120,8 @@ export const PARTED_GLSL = `
     float m = 0.5 * min(near, 0.385);
     return m * (4.0 + m * (11.7810 + m * (42.6667 + m * 170.0884)));
   }
-  // The ray past the centre: where along it that begins, its direction from there on, and the camera it would have come from
+  // The ray past the centre: where along it that begins, its direction from there on, and the camera it would have come from. The way
+  // round the hole, an arc as long as the angle is wide, is laid straight before the place it then passes the hole nearest
   float pastCentre (inout vec3 eye, inout vec3 way, vec4 centre) {
     vec3 to = centre.xyz - eye;
     float along = dot(to, way);
@@ -115,11 +129,37 @@ export const PARTED_GLSL = `
     float near = length(miss);
     if (centre.w > 0.0 && near > 0.0) {
       float angle = turnedPast(centre.w / near);
-      vec3 at = eye + along * way;
-      way = normalize(way * cos(angle) + miss * (sin(angle) / near));
-      eye = at - along * way;
+      vec3 on = way;
+      way = normalize(on * cos(angle) + miss * (sin(angle) / near));
+      eye = centre.xyz - miss * cos(angle) + on * (near * sin(angle)) - (along + near * angle) * way;
     }
     return along;
+  }
+  // How far along a ray what stands before the centre is seen: to where it passes that nearest, or to the ball round it nothing is seen
+  // from within
+  float untilCentre (vec3 eye, vec3 way, vec3 centre, float ball) {
+    vec3 to = centre - eye;
+    float along = dot(to, way);
+    vec3 miss = to - along * way;
+    return along - sqrt(max(ball * ball - dot(miss, miss), 0.0));
+  }
+  // The share of its light matter at rest "far" from the hole's middle keeps as it climbs out; "hole": galaxyHole's three
+  float climbsOut (float far, vec3 hole) {
+    if (hole.x <= 0.0) return 1.0;
+    return far <= hole.y ? 0.0 : pow(max(1.0 - hole.x / far, ${LEAST_CLIMB}), hole.z);
+  }
+  // The same over a stretch of a ray, by the mean of 1 - r_s / r along it
+  float climbsOver (vec3 eye, vec3 way, vec3 centre, vec3 hole, float from, float to) {
+    if (hole.x <= 0.0) return 1.0;
+    vec3 off = centre - eye;
+    float along = dot(off, way);
+    vec3 miss = off - along * way;
+    float near = max(length(miss), 1e-4 * hole.x);
+    vec2 ends = (vec2(from, to) - along) / near;
+    vec2 far = abs(ends);
+    // asinh by its positive half, whose sum loses no figure
+    vec2 turns = sign(ends) * log(far + sqrt(far * far + 1.0));
+    return pow(max(1.0 - hole.x * (turns.y - turns.x) / max(to - from, 1e-6 * near), ${LEAST_CLIMB}), hole.z);
   }
   // A star "off" the camera, beyond the centre: where its brighter image is seen, and in "swells" how much brighter
   vec3 seenPast (vec3 eye, vec3 off, vec4 centre, inout float swells) {
@@ -857,8 +897,11 @@ ${CROWD_GLSL}
     float from = max(max((-b - root) / wayAcross, faceIn), 0.0);
     float to = min((-b + root) / wayAcross, faceOut);
     if (u_galaxyPart_side > 1.5) from = max(from, past);
-    else if (u_galaxyPart_side > 0.5) to = min(to, past);
+    else if (u_galaxyPart_side > 0.5) to = min(to, untilCentre(eye, way, u_galaxyCentre_at, u_galaxyHole_is.y));
     if (to <= from) return;
+    // A thousand of its radii off the hole dims by a level of the picture at most
+    vec3 aside = cross(u_galaxyCentre_at - eye, way);
+    bool climbs_out = u_galaxyHole_is.x > 0.0 && dot(aside, aside) < 1e6 * u_galaxyHole_is.x * u_galaxyHole_is.x;
 
     // Old stars of the middle as a multi-Gaussian expansion (Emsellem, Monnet and Bacon 1994), each one's light over
     // any stretch of the ray exact. A: the middle itself, the bulge in two, the bar. B: the bar's long thin part, the
@@ -1048,6 +1091,7 @@ ${CROWD_GLSL}
             * smoothstep(-0.25, 0.25, since) * exp(-max(since, 0.0) / u_galaxyFront_depth - met * u_galaxyFlash_dim));
         }
       }
+      if (climbs_out) gives *= climbsOver(eye, way, u_galaxyCentre_at, u_galaxyHole_is, t0, t1);
       // The light of a step is mixed through its dust
       vec3 let_by = exp(-dims);
       vec3 out_of = mix((1.0 - let_by) / max(dims, 1e-4), vec3(1.0), step(dims, vec3(1e-4)));
@@ -1106,6 +1150,8 @@ const STAR_GLSL = `
       // Which side of the centre it stands on, along its own ray
       bool beyond = dot(off, off) > dot(u_galaxyCentre_at - u_galaxyEye_at, off);
       if (beyond != (u_galaxyPart_side > 1.5)) return false;
+      shines *= climbsOut(distance(u_galaxyEye_at + off, u_galaxyCentre_at), u_galaxyHole_is);
+      if (shines <= 0.0) return false;
       if (beyond) seen = seenPast(u_galaxyEye_at, off, vec4(u_galaxyCentre_at, u_galaxyCentre_bends), shines);
     }
     float ahead = dot(seen, u_galaxyAhead_to);

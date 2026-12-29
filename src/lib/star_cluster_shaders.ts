@@ -43,7 +43,9 @@ export const CLUSTER_ROWS = {
   // The light it throws: a star's over the square of the way to the dust, and how much bluer
   clusterThrown: ['light', 'blue'],
   // Where the centre, the cluster's own middle, parts it, as the galaxy's (galaxyPart and galaxyCentre of galaxy_shaders.ts)
-  clusterPart: ['side', 'which', 'bends']
+  clusterPart: ['side', 'which', 'bends'],
+  // What the hole there takes of the light, as the galaxy's (galaxyHole)
+  clusterHole: ['is.x', 'is.y', 'is.z']
 } as const satisfies UniformRows
 
 const HEAD = `#version 300 es
@@ -234,7 +236,11 @@ export const CLUSTER_GLOW_GLSL = `  uniform vec4 u_clusterMore[${CLUSTER_KINDS}]
   // The glow between two places of a ray, all of it as far as its place nearest the cluster's middle
   float glowBetween (vec3 eye, vec3 way, float from, float to) {
     float far = clamp(-dot(eye, way), 0.5 * from + 0.5 * min(to, from + 1.0), to);
-    return max(kingAlong(eye + from * way, way) - kingAlong(eye + to * way, way), 0.0) * inGlow(max(far, 1e-3));
+    float glows = max(kingAlong(eye + from * way, way) - kingAlong(eye + to * way, way), 0.0) * inGlow(max(far, 1e-3));
+    if (u_clusterHole_is.x <= 0.0) return glows;
+    // Of a long way, what stands within three units of the middle, where the light is
+    vec2 lies = clamp(vec2(from, to) + dot(eye, way), -3.0, 3.0) - dot(eye, way);
+    return glows * climbsOver(eye, way, vec3(0.0), u_clusterHole_is, lies.x, lies.y);
   }
 
   // The same over a long way, piece by piece, closer where the stars stand closer
@@ -397,7 +403,7 @@ ${CLUSTER_SHEETS_GLSL}
     float past = u_clusterPart_side > 1.5 ? pastCentre(eye, way, vec4(vec3(0.0), u_clusterPart_bends)) : -dot(eye, way);
     // This side of the centre, and the stretch of the ray where there is dust to see
     float begins = u_clusterPart_side > 1.5 ? max(past, 0.0) : 0.0;
-    float ends = u_clusterPart_side > 0.5 && u_clusterPart_side < 1.5 ? past : ENDLESS;
+    float ends = u_clusterPart_side > 0.5 && u_clusterPart_side < 1.5 ? untilCentre(eye, way, vec3(0.0), u_clusterHole_is.y) : ENDLESS;
     light = vec4(0.0, 0.0, 0.0, 1.0);
     if (ends <= begins) return;
     vec2 span = cloudSpan(eye, way);
@@ -446,6 +452,7 @@ ${CLUSTER_SHEETS_GLSL}
       float t0 = from + float(k) * deep;
       float t = t0 + 0.5 * deep;
       float clouded = cloudAt(eye + (t0 + deep) * way);
+      float climbs = climbsOver(eye, way, vec3(0.0), u_clusterHole_is, t0, t0 + deep);
       vec3 before = through;
       vec4 next1 = atan((t0 + deep - past1) / near1);
       vec4 next2 = atan((t0 + deep - past2) / near2);
@@ -454,7 +461,7 @@ ${CLUSTER_SHEETS_GLSL}
         vec4 lit1 = give1 * (next1 - done1) * turned(past1 - t, near1);
         vec4 lit2 = give2 * (next2 - done2) * turned(past2 - t, near2);
         vec3 dims = depth * deep * DIMS;
-        sum += through * exp(-0.5 * dims) * depth * vec3(dot(lit1, red1) + dot(lit2, red2), dot(lit1, vec4(1.0)) + dot(lit2, vec4(1.0)), dot(lit1, blue1) + dot(lit2, blue2));
+        sum += through * exp(-0.5 * dims) * (depth * climbs) * vec3(dot(lit1, red1) + dot(lit2, red2), dot(lit1, vec4(1.0)) + dot(lit2, vec4(1.0)), dot(lit1, blue1) + dot(lit2, blue2));
         through *= exp(-dims);
       }
       done1 = next1;
@@ -463,10 +470,10 @@ ${CLUSTER_SHEETS_GLSL}
       if (u_clusterCloud_streaks > 0.0) for (int half_k = 0; half_k < 2; half_k++) {
         float t1 = t0 + 0.5 * float(half_k) * deep;
         float over = sheetAt(inCloud(eye + (t1 + 0.5 * deep) * way));
-        float climbs = over - under;
+        float rises = over - under;
         // Along a sheet its density itself, and never a way of no levels
-        if (abs(climbs) < 1e-3) climbs = climbs < 0.0 ? -1e-3 : 1e-3;
-        float share = (sheeted(under + climbs) - sheeted(under)) / climbs;
+        if (abs(rises) < 1e-3) rises = rises < 0.0 ? -1e-3 : 1e-3;
+        float share = (sheeted(under + rises) - sheeted(under)) / rises;
         float middle = 0.5 * (under + over);
         under = over;
         if (share <= 0.0) continue;
@@ -474,7 +481,7 @@ ${CLUSTER_SHEETS_GLSL}
         // are read at one place by every step in it. Where the ray runs along the sheet that place is the step's own
         // middle, come to smoothly: a bare quotient leaps from end to end there, and draws a cross in the dust
         float sheet = floor(middle + 0.5);
-        float met = max(t1 + 0.5 * deep * (0.5 + (sheet - middle) * climbs / (climbs * climbs + GRAZES * GRAZES * deep * deep)), 0.0);
+        float met = max(t1 + 0.5 * deep * (0.5 + (sheet - middle) * rises / (rises * rises + GRAZES * GRAZES * deep * deep)), 0.0);
         float at = clamp(met, t1, t1 + 0.5 * deep);
         float depth = u_clusterCloud_streaks * mix(cloud, clouded, (at - t0) / deep) * share * 0.5 * deep;
         vec4 off1 = (at - past1) * (at - past1) + near1 * near1;
@@ -483,9 +490,9 @@ ${CLUSTER_SHEETS_GLSL}
         vec4 lit2 = give2 * near2 / off2 * turned(past2 - at, near2);
         // Threads are cut where they show: in dust that dims by a thousandth, or throws a thousandth of white
         if (depth > 0.001 || depth * (dot(lit1, vec4(1.0)) + dot(lit2, vec4(1.0))) * u_clusterCurve_lifts > 0.001) {
-          depth *= threadsAt(eye + met * way, way, sheet, met / u_clusterEye_focal, min(STRAND * SHEETS * deep / abs(climbs), ALONG_MOST));
+          depth *= threadsAt(eye + met * way, way, sheet, met / u_clusterEye_focal, min(STRAND * SHEETS * deep / abs(rises), ALONG_MOST));
           vec3 dims = depth * DIMS;
-          sum += through * exp(-0.5 * dims) * depth * vec3(dot(lit1, red1) + dot(lit2, red2), dot(lit1, vec4(1.0)) + dot(lit2, vec4(1.0)), dot(lit1, blue1) + dot(lit2, blue2));
+          sum += through * exp(-0.5 * dims) * (depth * climbs) * vec3(dot(lit1, red1) + dot(lit2, red2), dot(lit1, vec4(1.0)) + dot(lit2, vec4(1.0)), dot(lit1, blue1) + dot(lit2, blue2));
           through *= exp(-dims);
         }
       }
@@ -532,6 +539,8 @@ ${CLOUD_GLSL}
       // Which side of the centre it stands on, along its own ray
       bool beyond = dot(at, off) > 0.0;
       if (beyond != (u_clusterPart_side > 1.5)) return;
+      swells = climbsOut(length(at), u_clusterHole_is);
+      if (swells <= 0.0) return;
       if (beyond) seen = seenPast(u_clusterEye_at, off, vec4(vec3(0.0), u_clusterPart_bends), swells);
       ahead = dot(seen, u_clusterAhead_to);
       if (ahead < 1e-4) return;
@@ -632,7 +641,7 @@ ${CLUSTER_GLOW_GLSL}
       vec3 on = way;
       float past = pastCentre(eye, on, vec4(vec3(0.0), u_clusterPart_bends));
       nearer = texelFetch(u_clusterRays, ivec3(texel, 1), 0);
-      nearer.rgb += v_glow * glowOver(u_clusterEye_at, way, 0.0, max(past, 0.0));
+      nearer.rgb += v_glow * glowOver(u_clusterEye_at, way, 0.0, max(untilCentre(u_clusterEye_at, way, vec3(0.0), u_clusterHole_is.y), 0.0));
       light.rgb = nearer.rgb + (light.rgb + v_glow * glowOver(eye, on, max(past, 0.0), ENDLESS)) * nearer.a;
     } else light.rgb += v_glow * glowOver(eye, way, 0.0, ENDLESS);
     vec3 all = min(light.rgb, 65504.0);

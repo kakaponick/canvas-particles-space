@@ -4,7 +4,7 @@
 // other on the picture is judged by stills.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
-import { AT_REST, frameOf, sceneOf } from './stand_in.mjs'
+import { AT_REST, frameOf, sceneOf, steadStar } from './stand_in.mjs'
 
 const add = (a, b, by = 1) => a.map((v, k) => v + by * b[k])
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -112,6 +112,7 @@ export default function centre ({ law }, m) {
     const vec = v => `vec3(${v.map(c => c.toFixed(6)).join(', ')})`
     let widest = 0
     let faintest = Infinity
+    let shifted = 0
     const chance = chances(5)
     for (let k = 0; k < 40; k++) {
       const [far, r] = [100 + 100 * chance(), 0.02]
@@ -120,16 +121,105 @@ export default function centre ({ law }, m) {
       if (Math.hypot(star[0], star[1]) < 0.4) continue
       const seen = run({}, `float swells = 1.0; vec3 seen = seenPast(${vec(eye)}, ${vec(add(star, eye, -1))}, vec4(vec3(0.0), ${r}), swells);
         vec3 eye = ${vec(eye)}; vec3 way = normalize(seen); float past = pastCentre(eye, way, vec4(vec3(0.0), ${r}));`,
-      ['eye.x', 'eye.y', 'eye.z', 'way.x', 'way.y', 'way.z', 'past', 'swells'])
+      ['eye.x', 'eye.y', 'eye.z', 'way.x', 'way.y', 'way.z', 'past', 'swells', 'seen.x', 'seen.y', 'seen.z'])
       const from = seen.slice(0, 3)
       const way = seen.slice(3, 6)
       const to = add(star, from, -1)
       const miss = Math.hypot(...add(to, way, -dot(to, way)))
+      // The impact parameter the ray came with is the one it leaves with
+      const came = unit(seen.slice(8, 11))
+      const [before, after] = [[eye, came], [from, way]].map(([start, on]) => Math.hypot(...add(start, on, -dot(start, on))))
+      shifted = Math.max(shifted, Math.abs(after / before - 1))
       widest = Math.max(widest, miss / Math.hypot(star[0], star[1]))
       faintest = Math.min(faintest, seen[7])
     }
     t.below('the widest miss of a star\'s ray, over its way aside', widest, 0.01)
     t.above('the least a star is brightened by', faintest, 0.999)
+    // Past a hole close by, where the turn is wide
+    for (const b of [2.7, 3.5, 8]) {
+      const out = run({}, `vec3 eye = ${vec([b, 0, -40])}; vec3 way = vec3(0.0, 0.0, 1.0); float past = pastCentre(eye, way, vec4(vec3(0.0), 1.0));`, ['eye.x', 'eye.y', 'eye.z', 'way.x', 'way.y', 'way.z'])
+      const [start, on] = [out.slice(0, 3), out.slice(3)]
+      t.within(`a ray that comes ${b} r_s off the hole leaves as far off`, Math.hypot(...add(start, on, -dot(start, on))), b, 1e-4)
+    }
+    t.below('and one that shows a star: how much farther or nearer, over that', shifted, 0.01)
+  })
+
+  law('Nothing of a galaxy or a cluster is seen from within the hole at its centre or the star in its stead, and what stands outside is dimmed as its light climbs out', t => {
+    const { PARTED_GLSL } = m.galaxy_shaders
+    const { SHADOW_RADII } = m.units
+    // The hole's radius in the body's own unit, off the shadow drawn
+    const still = { ...AT_REST, fieldEnabled: false, lensingEnabled: false, galaxy: 1, galaxySize: 16, cluster: 1, clusterStars: 500, blackHoleSize: 13.5 }
+    const { galaxy, cluster } = frameOf(m, still)
+    const shadow = 0.135 * 1080
+    t.within('r_s in a galaxy, kiloparsecs', galaxy.hole[0], shadow / SHADOW_RADII / (0.16 * 1080 / 30), 1e-6)
+    t.within('and in a cluster, its half-light radii', cluster.hole[0] * cluster.across, shadow / SHADOW_RADII, 1e-6)
+    t.is('a hole is dark from its horizon in', galaxy.hole[1], galaxy.hole[0])
+    t.is('its light keeps the square of 1 - r_s / r at the real Redshift and Beaming', galaxy.hole[2], 2)
+    const stead = frameOf(m, { ...still, ...steadStar(m, 1.5) }).galaxy
+    t.above('a star in its stead is dark from its surface in', stead.hole[1] / stead.hole[0], 1.5)
+    t.is('with no hole there is nothing to take light', frameOf(m, { ...still, blackHoleSize: 0 }).galaxy.hole[0], 0)
+
+    const names = ['untilCentre', 'climbsOut', 'climbsOver']
+    const run = readGlsl(names.map(name => cutFunction(PARTED_GLSL, name).text).join('\n'), CARD)
+    const vec = v => `vec3(${v.map(c => c.toFixed(6)).join(', ')})`
+    const chance = chances(23)
+    const eye = [2, -3, -166]
+    let [ends, dims, wrong] = [0, 0, 0]
+    for (const size of [14.6, 1, 0.05]) {
+      const hole = [size, size, 2]
+      for (let k = 0; k < 30; k++) {
+        // A ray that passes within a few radii of the hole
+        const aim = [0, 1, 2].map(() => 5 * size * (chance() - 0.5))
+        const way = unit(add(aim, eye, -1))
+        const far = t => Math.hypot(...add(eye, way, t))
+        const nearest = -dot(eye, way)
+        // Where it goes in, by halves, or its nearest place
+        let [out, into] = [0, nearest]
+        if (far(nearest) < size) for (let half = 0; half < 60; half++) {
+          const at = 0.5 * (out + into)
+          if (far(at) < size) into = at; else out = at
+        }
+        const [until] = run({}, '', [`untilCentre(${vec(eye)}, ${vec(way)}, vec3(0.0), ${size.toFixed(6)})`])
+        // (a ray that all but grazes the ball ends anywhere on a chord of no length to speak of)
+        if (Math.abs(far(nearest) / size - 1) > 0.01) ends = Math.max(ends, Math.abs(until - into) / size)
+        // The light kept over the last step before it, a tenth of r_s to three of them long, against its own sum
+        const deep = size * 0.1 * 30 ** chance()
+        const [a, b] = [into - deep, into]
+        let sum = 0
+        for (let part = 0; part < 2000; part++) sum += Math.max(1 - size / far(a + (part + 0.5) / 2000 * deep), 0) ** 2 / 2000
+        const [kept] = run({}, '', [`climbsOver(${vec(eye)}, ${vec(way)}, vec3(0.0), ${vec(hole)}, ${a.toFixed(6)}, ${b.toFixed(6)})`])
+        dims = Math.max(dims, Math.abs(kept - sum))
+        const place = size * 3 * chance()
+        const [one] = run({}, '', [`climbsOut(${place.toFixed(6)}, ${vec(hole)})`])
+        if (Math.abs(one - (place <= size ? 0 : (1 - size / place) ** 2)) > 1e-3) wrong++
+      }
+    }
+    t.below('the widest miss of where a ray goes into the hole, over r_s', ends, 0.01)
+    t.below('of the share of light a step of the ray keeps', dims, 0.06)
+    t.is('stars dimmed otherwise than 1 - r_s / r squared, none within', wrong, 0)
+  })
+
+  // The composite's variant is the sum of what a frame shows, so a part left out of the sum is left out of the picture. How many samplers
+  // each reads, `lab.mjs shaders` counts on the card
+  law('No body of the layers puts out the traced disc or a moving pair\'s echo: the composite\'s variant beside them holds every part the frame shows, whatever stands beside', t => {
+    const { compositeVariant } = m.particle_renderer
+    const { compositeVariantSource } = m.composite_shader
+    const PARTS = { layers: 'SUPERNOVA', disc: 'TRACED_DISC', echo: 'BLAST_ECHO', moving: 'ECHO_MOVING', kerr: 'SPUN', telescope: 'TELESCOPE', pair: 'PAIR_RAYS' }
+    let wrong = ''
+    for (let sum = 0; sum < 128; sum++) {
+      const shows = Object.fromEntries(Object.keys(PARTS).map((part, bit) => [part, (sum >> bit & 1) > 0]))
+      const text = compositeVariantSource(compositeVariant(shows.telescope, false, shows.layers, shows.disc, shows.echo, shows.moving, shows.kerr, shows.pair))
+      for (const [part, name] of Object.entries(PARTS)) {
+        // A pair's motion is the echo's own
+        const asked = shows[part] && (part !== 'moving' || shows.echo)
+        if (text.includes(`#define ${name}\n`) !== asked) wrong ||= `${name} of ${JSON.stringify(shows)}`
+      }
+    }
+    t.is('the first part told otherwise', wrong, '')
+    // And a film waits for that variant: a galaxy round a pair that turns, a blast's dust between, a disc round the main hole
+    const { settingsPrograms } = m.scene_programs
+    const settings = { ...m.particle_store.useParticleStore.getState(), companionSize: 0.7, companionDistance: 8, blast: 0.4, dustDepth: 2, galaxy: 1, flowA: 1, flowTrace: 1 }
+    t.is('whether a film of a galaxy, a traced disc and a moving pair\'s echo waits for the one that holds all', settingsPrograms(settings).variants.includes(compositeVariant(false, false, true, true, true, true, true, true)), true)
   })
 
   law('The matter front bends the sky at its edge as the near camera sees a ball: where the ray grazes it, wherever the blast stands on the picture', t => {
@@ -162,29 +252,6 @@ function nearPhase (m, pair) {
     if (turn[2] < least) [best, least] = [phase, turn[2]]
   }
   return best
-
-  // The composite's variant is the sum of what a frame shows, so a part left out of the sum is left out of the picture. How many samplers
-  // each reads, `lab.mjs shaders` counts on the card
-  law('No body of the layers puts out the traced disc or a moving pair\'s echo: the composite\'s variant beside them holds every part the frame shows, whatever stands beside', t => {
-    const { compositeVariant } = m.particle_renderer
-    const { compositeVariantSource } = m.composite_shader
-    const PARTS = { layers: 'SUPERNOVA', disc: 'TRACED_DISC', echo: 'BLAST_ECHO', moving: 'ECHO_MOVING', kerr: 'SPUN', telescope: 'TELESCOPE' }
-    let wrong = ''
-    for (let sum = 0; sum < 64; sum++) {
-      const shows = Object.fromEntries(Object.keys(PARTS).map((part, bit) => [part, (sum >> bit & 1) > 0]))
-      const text = compositeVariantSource(compositeVariant(shows.telescope, false, shows.layers, shows.disc, shows.echo, shows.moving, shows.kerr))
-      for (const [part, name] of Object.entries(PARTS)) {
-        // A pair's motion is the echo's own
-        const asked = shows[part] && (part !== 'moving' || shows.echo)
-        if (text.includes(`#define ${name}\n`) !== asked) wrong ||= `${name} of ${JSON.stringify(shows)}`
-      }
-    }
-    t.is('the first part told otherwise', wrong, '')
-    // And a film waits for that variant: a galaxy round a pair that turns, a blast's dust between, a disc round the main hole
-    const { settingsPrograms } = m.scene_programs
-    const settings = { ...m.particle_store.useParticleStore.getState(), companionSize: 0.7, companionDistance: 8, blast: 0.4, dustDepth: 2, sun: 1, flowA: 1, flowTrace: 1 }
-    t.is('whether a film of a near star, a traced disc and a moving pair\'s echo waits for the one that holds all', settingsPrograms(settings).variants.includes(compositeVariant(false, false, true, true, true, true, true)), true)
-  })
 }
 
 // A neighbour star that feeds the hole from 14 of its radii off

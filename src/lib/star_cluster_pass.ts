@@ -169,6 +169,10 @@ function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBuilt) {
     // Depth through the middle is Dust: a bell of dust holds 1.447 of its reach there. A grain throws a share of the
     // light it stops over the whole sphere round it; on the picture, over a star's own (TELESCOPE_SPREAD)
     put3(gl, u.clusterPart, 'side', side, 'which', which, 'bends', bends * Math.hypot(v[0], v[1], v[2]))
+    const { hole } = f
+    // The join is told the parts it lays by `which`, 1 and 2 of a parted one
+    if (side > 0 || which === 1 || which === 2) put3(gl, u.clusterHole, 'is.x', hole[0], 'is.y', hole[1], 'is.z', hole[2])
+    else put3(gl, u.clusterHole, 'is.x', 0, 'is.y', 0, 'is.z', 0)
     const reach = f.clusterDustSize
     put4(gl, u.clusterCloud, 'depth', f.clusterDust / (1.447 * reach), 'reach', 1 / (reach * reach), 'streaks', f.clusterStreaks, 'from', f.clusterSeed)
     put2(gl, u.clusterThrown, 'light', f.clusterDustLight * GRAINS_THROW * spread * point * point * f.exposure / (4 * Math.PI * focal * focal), 'blue', f.clusterDustColor)
@@ -231,7 +235,7 @@ function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBuilt) {
     gl.disable(gl.BLEND)
     if (f.clusterDust > 0) layNoise()
     gl.viewport(0, 0, width, height)
-    gather(f, camera, 0, camera.parted && behind ? 2 : 0)
+    gather(f, camera, 0, !camera.parted ? 0 : behind ? 2 : 1)
     if (parted) gather(f, camera, 1, 1)
     gl.useProgram(built.join)
     sendTables(joinUniforms, f, 'join')
