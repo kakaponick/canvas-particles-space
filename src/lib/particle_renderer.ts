@@ -4082,7 +4082,7 @@ export function createParticleRenderer (
     // The exposure dims the screen's numbers by its share, so the light they stand for by its power the gamma: the
     // composite works in light (F22)
     setUniform1f(gl, u.exposure, settings.exposure ** SCREEN_GAMMA)
-    if (layers.shown) put4(gl, u.bodyFar, 'wide', layers.wide ? 1 : 0, 'straight', layers.straight ? 1 : 0, 'bent', layers.bent ? 1 : 0, 'share', layers.share)
+    if (layers.shown) put4(gl, u.bodyFar, 'wide', (layers.wide ? 1 : -1) * (layers.dusty ? 2 : 1), 'straight', layers.straight ? 1 : 0, 'bent', layers.bent ? 1 : 0, 'share', layers.share)
     setUniform1f(gl, u.lightRadius, settings.lightRadius * ratio)
     setUniform1f(gl, u.lightWidth, Math.max(settings.lightWidth * ratio, 1))
     setUniform1f(gl, u.lightPowerNow, settings.lightPowerNow)

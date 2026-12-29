@@ -45,7 +45,7 @@ export interface MomentParts {
   streams: { stars: Random, starColours: Random }
   hole: Spring2D
   pointer: { x: number, y: number }
-  frame: { fieldSeed: number, flows: FlowSettings[], galaxy: object, meeting: object, system: { sun: object }, earth: object, marks: { turned: Float64Array } }
+  frame: { fieldSeed: number, flows: FlowSettings[], galaxy: object, cluster: object, meeting: object, system: { sun: object }, earth: object, marks: { turned: Float64Array } }
 }
 
 // The objects that are always there, each with the clocks it holds
@@ -57,6 +57,7 @@ const clocksOf = (p: MomentParts): readonly [string, object, readonly string[]][
   ['nebula', { turn: p.nebulaTurn }, ['turn']],
   ['ring', p.ringEnergy, ['phase', 'fed', 'bins']],
   ['galaxy', p.frame.galaxy, ['paced']],
+  ['cluster', p.frame.cluster, ['paced']],
   ['meeting', p.frame.meeting, ['paced']],
   ['sun', p.frame.system.sun, ['pacedDays', 'pacedLives']],
   ['earth', p.frame.earth, ['run', 'returns', 'aimed']],

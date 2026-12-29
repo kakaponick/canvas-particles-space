@@ -19,15 +19,15 @@
 //   at Age 12 and 40 with Metals 0 and -0.7, and at 12 500 and 13 000 with -0.85 and -2; between those ages only
 //   against the Hyades' giants (scripts/laws/star_cluster.mjs), past Metals 0.15 against none. Stellar evolution tables
 //   read between their tracks: a megabyte or two, fetched when a cluster is first shown.
-// - The stars stand still. In the core a star crosses a cluster in a hundred thousand years, which no film's time
+// - The stars stand still among themselves, and the cloud of dust goes by them. In the core a star crosses a cluster in a hundred thousand years, which no film's time
 //   holds. Their orbits under their own gravity: some 10 ms a step on the card.
 // - Dust throws a star's light once and dims it on its way to the camera, not from the star: true while the cloud is
 //   thin, as the Pleiades' is, a depth under 1. A march to every star from every step: ten times the pass.
 // - The eight brightest stars alone light the dust: half of all the stars' light in the Pleiades, a twenty-fifth in a
 //   cluster of thousands like NGC 290, whose dust would stay too dark. Eight more would add a third to the dust's pass.
-// - The glow of the stars too faint to be drawn is King's law round the middle, one for them all. Left out: their
-//   clumps and how the heavy have sunk, so it stops holding with Clumps or Heavy Stars Sink above 0 at a small Depth,
-//   where much of the light is undrawn. A law for each clump: nine more a pixel of the join.
+// - The glow of the stars too faint to be seen one by one is King's law round the middle, one for them all. Left out:
+//   their clumps and how the heavy have sunk, so it stops holding with Clumps or Heavy Stars Sink above 0 far from the
+//   cluster, where much of the light is the glow's. A law for each clump: nine more a pixel of the join.
 // - A star is dimmed by the cloud's veils, not by the threads before it: true at Streaks 0, and at any while the dust
 //   is thin. A search for every sheet on its way: the dust's march again for each star, a hundred thousand times.
 // - The threads of the dust bend round a star as a stream's lines round a ball, a closed form. Left out: the grains'
@@ -37,6 +37,10 @@
 //   Left out: how threads at two depths of one sheet slide past each other as the camera moves; it holds while a sheet
 //   is met steeply, and along one the threads are run together. A read for each thread's own thickness on the way: some
 //   ten times the reads, by estimate.
+// - The cloud is a chain of thicker and thinner places along its way past the stars, without an end, a pattern laid by
+//   hand (by the same word, 29.12.2026), and only what lies within some 3 Dust Sizes of the middle along that way is
+//   drawn, thinning toward it. Left out: the farther dust, which no star here lights and which would dim the sky alone;
+//   it stops holding where the camera looks along the way. The whole of it: as many more steps as it is longer.
 //
 // Lengths are in the radius that holds half the cluster's stars as seen on the sky (some 3 parsecs in nature), times in
 // millions of years, light in the Sun's.
@@ -44,6 +48,7 @@
 import { BLACK_BODY_HEATS, BLACK_BODY_WEIGHTS, LUMA } from './black_body'
 import { centreAhead, layGalaxyView } from './galaxy'
 import type { SimulationSettings } from './simulation_presets'
+import { KPC_MYR_PER_KM_S } from './units'
 
 export const CLUSTER_STARS_MOST = 600000
 /** Points of the tables the programs draw stars from */
@@ -74,6 +79,9 @@ export interface ClusterFrame extends ClusterCopied {
   across: number
   /** What a star's light is multiplied by, over the square of its distance (layCluster) */
   exposure: number
+  /** How far the cloud of dust has gone past the stars, in the cluster's unit, and the thousands of years its own pace has added */
+  drift: number
+  paced: number
   population: ClusterPopulation
   /** What the population was last laid from, and the scratch it is laid in */
   laid: Float64Array
@@ -172,16 +180,34 @@ const born = (mass: number) => mass < 0.5 ? 2 * mass ** -1.3 : mass ** -2.3
 const BINS_SEQUENCE = 260
 const BINS = BINS_SEQUENCE + 400
 
+/** Points of the table of what shows star by star (fadedAt) */
+const FADES = CLUSTER_KINDS
+/** A star whose light is this many times the least that is seen is drawn whole; down to that least it passes into the glow */
+export const SHOWN_WHOLE = 3
+/** The share of a star's light its own picture holds, at its light over the least that is seen; the glow holds the rest */
+export function shownOf (over: number) {
+  const at = Math.min(Math.max((over - 1) / (SHOWN_WHOLE - 1), 0), 1)
+  return at * at * (3 - 2 * at)
+}
+
 /** What the programs draw a cluster's stars from (layPopulation) */
 export interface ClusterPopulation {
   /** For each rank by brightness (rankOf): the logarithm of the light seen, the heat of the stars on the cool side of the
    *  diagram and on the hot side, the share on the hot side */
   kinds: Float32Array
-  /** For each: the way out that holds its share of the stars (shareWithin), their mass over the middle rank's */
+  /** For each: the way out that holds its share of the stars (shareWithin), their mass over the middle rank's; and of
+   *  evenly spaced logarithms of light, `low` the first and `span` points to each e-fold, the share of all the cluster's
+   *  light that lies in the glow where that is the least light seen, and the heat of the stars it comes from */
   more: Float32Array
-  /** The light of all stars too faint to be drawn, over that of the drawn ones */
+  low: number
+  span: number
+  /** How many stars have a number of their own: all down to the least that burns hydrogen, or CLUSTER_STARS_MOST */
+  count: number
+  /** The table's points for each e-fold of a rank */
+  ranks: number
+  /** The light of the stars fainter than Depth asks for, over that of the others */
   unseen: number
-  /** The mean light of a drawn star over the faintest's */
+  /** The mean light of a star down to Depth over the faintest's of them */
   mean: number
   /** The core over the length unit; the edge over the core, squared, and one over its root */
   core: number
@@ -196,7 +222,7 @@ export interface ClusterPopulation {
 export const rankOf = (point: number, stars: number) => (1 + stars) ** (point / (CLUSTER_KINDS - 1)) - 1
 
 const createPopulation = (): ClusterPopulation => ({
-  kinds: new Float32Array(4 * CLUSTER_KINDS), more: new Float32Array(4 * CLUSTER_KINDS), unseen: 0, mean: 1, core: 1, edge: 1, turnoff: 1, version: 0
+  kinds: new Float32Array(4 * CLUSTER_KINDS), more: new Float32Array(4 * CLUSTER_KINDS), low: 0, span: 1, count: 1, ranks: 1, unseen: 0, mean: 1, core: 1, edge: 1, turnoff: 1, version: 0
 })
 
 // Scratch of layPopulation, made with the scene
@@ -214,8 +240,8 @@ const createBins = (): Bins => ({
 })
 
 /**
- * Lays into `into`'s tables a cluster `age` million years old with `metals` over the Sun's: `stars` of them, down to
- * `depth` magnitudes under the turn of its sequence, `giants` times as many past it as nature leaves, `stragglers` blue
+ * Lays into `into`'s tables a cluster `age` million years old with `metals` over the Sun's: `stars` of them down to
+ * `depth` magnitudes under the turn of its sequence and as many fainter ones as were born with those, `giants` times as many past it as nature leaves, `stragglers` blue
  * stragglers for each star of the horizontal branch. Its core and edge by `concentration`, the log of their ratio
  */
 export function layPopulation (into: ClusterPopulation, bins: Bins, age: number, metals: number, stars: number, depth: number, giants: number, stragglers: number, concentration: number) {
@@ -328,16 +354,21 @@ export function layPopulation (into: ClusterPopulation, bins: Bins, age: number,
     } else dark += gives
   }
   into.unseen = dark / shines
-  into.mean = shines / all / 10 ** light[at(drawn - 1)]
+  const faintest = light[at(drawn - 1)]
+  into.mean = shines / all / 10 ** faintest
+  let every = 0
+  for (let i = 0; i < used; i++) every += weight[i]
+  into.count = Math.max(Math.min(Math.round(stars * every / all), CLUSTER_STARS_MOST), Math.round(stars))
+  into.ranks = (CLUSTER_KINDS - 1) / Math.log(1 + into.count)
   let k = 0
   let before = 0
   for (let point = 0; point < CLUSTER_KINDS; point++) {
     // The stars between this point's neighbours: the light of the one it stands for, the mean heat of either side
-    const share = (p: number) => Math.min(rankOf(Math.max(p, 0), stars) / stars, 1) * all
+    const share = (p: number) => Math.min(rankOf(Math.max(p, 0), into.count) / stars * all, every)
     const from = share(point - 0.5)
     const to = Math.max(share(point + 0.5), from + 1e-12 * all)
     const middle = share(point)
-    while (k < drawn - 1 && before + weight[at(k)] <= from) before += weight[at(k++)]
+    while (k < used - 1 && before + weight[at(k)] <= from) before += weight[at(k++)]
     let sumCool = 0
     let coolHeat = 0
     let sumHot = 0
@@ -345,7 +376,7 @@ export function layPopulation (into: ClusterPopulation, bins: Bins, age: number,
     let heavy = 0
     let seen = light[at(k)]
     let under = before
-    for (let j = k; j < drawn && under < to; j++) {
+    for (let j = k; j < used && under < to; j++) {
       const i = at(j)
       const over = Math.min(under + weight[i], to) - Math.max(under, from)
       if (over > 0) {
@@ -359,7 +390,7 @@ export function layPopulation (into: ClusterPopulation, bins: Bins, age: number,
         heavy += over * mass[i]
       }
       if (under <= middle && under + weight[i] >= middle) {
-        const next = j + 1 < drawn ? light[at(j + 1)] : light[i]
+        const next = j + 1 < used ? light[at(j + 1)] : light[i]
         seen = light[i] + (next - light[i]) * (middle - under) / weight[i]
       }
       under += weight[i]
@@ -373,16 +404,42 @@ export function layPopulation (into: ClusterPopulation, bins: Bins, age: number,
     into.kinds[o + 3] = sumHot / Math.max(sumHot + sumCool, 1e-30)
     into.more[o + 1] = heavy / Math.max(sumHot + sumCool, 1e-30)
   }
-  // Light over the faintest drawn, mass over the one of the middle rank
-  const least = into.kinds[4 * CLUSTER_KINDS - 4]
-  const middle = Math.min(Math.round(Math.log(1 + 0.5 * stars) / Math.log(1 + stars) * (CLUSTER_KINDS - 1)), CLUSTER_KINDS - 1)
+  // Light over the faintest down to Depth, mass over the one of the middle rank of those
+  const least = faintest * Math.LN10
+  const middle = Math.min(Math.round(Math.log(1 + 0.5 * stars) * into.ranks), CLUSTER_KINDS - 1)
   const typical = into.more[4 * middle + 1]
   for (let point = 0; point < CLUSTER_KINDS; point++) {
     into.kinds[4 * point] -= least
     into.more[4 * point + 1] /= typical
   }
+  layFades(into, bins, used, faintest, Math.min(into.count / stars * all, every), at)
   layPlaces(into, concentration)
   into.version++
+}
+
+// What the glow holds where each light is the least that is seen: every star its share not drawn (shownOf), the stars past
+// `numbered` of them, which have no number, whole. `faintest`: the log of the light the tables' unit is
+function layFades (into: ClusterPopulation, { weight, light, kelvin }: Bins, used: number, faintest: number, numbered: number, at: (k: number) => number) {
+  into.low = (light[at(used - 1)] - faintest) * Math.LN10 - Math.log(SHOWN_WHOLE)
+  into.span = (FADES - 1) / ((light[at(0)] - faintest) * Math.LN10 - into.low)
+  for (let point = 0; point < FADES; point++) {
+    const least = into.low + point / into.span
+    let whole = 0
+    let kept = 0
+    let heat = 0
+    let before = 0
+    for (let k = 0; k < used; k++) {
+      const i = at(k)
+      const gives = weight[i] * 10 ** (light[i] - faintest)
+      const drawn = Math.min(Math.max((numbered - before) / weight[i], 0), 1) * shownOf(Math.exp((light[i] - faintest) * Math.LN10 - least))
+      whole += gives
+      kept += gives * (1 - drawn)
+      heat += gives * (1 - drawn) * Math.log(kelvin[i])
+      before += weight[i]
+    }
+    into.more[4 * point + 2] = kept / whole
+    into.more[4 * point + 3] = kept > 0 ? Math.exp(heat / kept) : kelvin[at(used - 1)]
+  }
 }
 
 const PLACE_STEPS = 1500
@@ -446,6 +503,13 @@ export function clusterNearness (population: ClusterPopulation, away: number) {
   return sum
 }
 
+/** Kilometres a second the Pleiades and the cloud they pass through go by each other (IC 349 at Merope; Herbig and Simon 2001) */
+const CLOUD_KM_S = 11
+/** The cluster's unit in nature, kiloparsecs: the radius that holds half an open cluster's stars as seen */
+const UNIT_KPC = 0.003
+/** How far the cloud goes in a thousand years, in the cluster's unit */
+export const CLOUD_DRIFT = CLOUD_KM_S * KPC_MYR_PER_KM_S / UNIT_KPC / 1000
+
 /** The distance a cluster is exposed for while Exposure Follows is 0, in its radii */
 const EXPOSED_FROM = 20
 /** The light of the faintest star drawn, seen from afar, of the light that makes the picture white */
@@ -455,7 +519,7 @@ export function createClusterFrame (): ClusterFrame {
   const copied = {} as ClusterCopied
   for (const key of CLUSTER_COPIES) copied[key] = 0
   return {
-    ...copied, brightness: 0, view: new Float64Array(12), focal: 1, middleX: 0, middleY: 0, centre: 0, across: 1, exposure: 1, population: createPopulation(),
+    ...copied, brightness: 0, view: new Float64Array(12), focal: 1, middleX: 0, middleY: 0, centre: 0, across: 1, exposure: 1, drift: 0, paced: 0, population: createPopulation(),
     bins: createBins(), laid: new Float64Array(7).fill(NaN)
   }
 }
@@ -472,12 +536,13 @@ interface HolePlace {
 
 /**
  * Lays a frame's cluster: at the main hole's place, the circle that holds half its stars Cluster Size of the frame's short
- * side across where the resting camera sees the hole. `pose` and `pivot` are the camera's.
+ * side across where the resting camera sees the hole. `pose` and `pivot` are the camera's, `dt` the frame's seconds.
  */
 export function layCluster (
-  frame: ClusterFrame, state: SimulationSettings, place: HolePlace, pose: ArrayLike<number>, pivot: number, shortSide: number
+  frame: ClusterFrame, state: SimulationSettings, place: HolePlace, pose: ArrayLike<number>, pivot: number, shortSide: number, dt: number
 ) {
   frame.brightness = state.cluster
+  frame.paced += state.clusterPace * dt
   if (state.cluster <= 0) return
   for (let i = 0; i < CLUSTER_COPIES.length; i++) {
     const key = CLUSTER_COPIES[i]
@@ -495,6 +560,7 @@ export function layCluster (
     laid[6] = state.clusterConcentration
     layPopulation(frame.population, frame.bins, state.clusterAge, 10 ** state.clusterMetals, Math.max(Math.round(state.clusterStars), 1), state.clusterDepth, state.clusterGiants, state.clusterStragglers, state.clusterConcentration)
   }
+  frame.drift = (state.clusterClock + frame.paced) * CLOUD_DRIFT
   frame.focal = place.focal
   frame.middleX = place.vanishX
   frame.middleY = place.vanishY

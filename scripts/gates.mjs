@@ -206,7 +206,7 @@ const SCENES = {
   galaxyNode: { galaxyTilt: 50 },
   // The picture of a cluster shows its heavy stars' place, clumps, dust and a telescope's rays where its stars are few and
   // bright, as the Pleiades; from outside, one exposure and that of the light where the camera stands differ
-  ...Object.fromEntries(['clusterClumps', 'clusterSegregation', 'clusterDustLight', 'clusterStreaks', 'clusterDustSize', 'clusterDustColor'].map(key => [key,
+  ...Object.fromEntries(['clusterClumps', 'clusterSegregation', 'clusterDustLight', 'clusterStreaks', 'clusterDustSize', 'clusterDustColor', 'clusterClock', 'clusterPace'].map(key => [key,
     { cluster: 12, clusterStars: 260, clusterAge: 110, clusterDepth: 9, clusterSize: 60 }])),
   // At its top the front has long left the disc: what it lit shows where it lingers
   galaxyFront: { galaxyFrontDepth: 100, galaxyFrontLight: 100 },

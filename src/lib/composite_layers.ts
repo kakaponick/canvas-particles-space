@@ -1,11 +1,13 @@
 // The composite's SUPERNOVA variant: lays the bodies drawn by passes of their own (body_layer.ts) over the scene: what lies
 // beyond the centre, straight and then through a share of the holes' lens, and what lies before it, straight, each over what it
 // lets through
+import { SCREEN_DIMMED } from './nebula'
 import { declareRows, type UniformRows } from './uniform_rows'
 
 export const LAYERS_ROWS = {
   // Whether each part beyond the centre holds a body: the far half of a galaxy or a cluster, one whose pass bent its own rays as
-  // theirs did, and one read through the lens; and the share of the sky's bend that shows, being so near behind it (bentShare)
+  // theirs did, and one read through the lens; and the share of the sky's bend that shows, being so near behind it (bentShare).
+  // "wide" is above 0 where that half is there, and 2 either way where all before the centre is dimmed by dust alone
   bodyFar: ['wide', 'straight', 'bent', 'share']
 } as const satisfies UniformRows
 
@@ -16,6 +18,10 @@ ${declareRows(LAYERS_ROWS)}
   vec4 bodyLayer (vec2 layerPx, float side) {
     vec2 at = 1.0 - abs(1.0 - mod(layerPx / u_resolution, 2.0));
     return texture(u_bodyLayers, vec3(at.x, 1.0 - at.y, side));
+  }
+  // Of the light behind dust, by the share of the green it lets through: the red more, the blue less (skyThrough)
+  vec3 pastDust (float green) {
+    return pow(vec3(clamp(green, 0.0, 1.0)), vec3(${SCREEN_DIMMED.map(times => (times / SCREEN_DIMMED[1]).toFixed(4)).join(', ')}));
   }
 #endif`
 
@@ -28,7 +34,7 @@ export const LAYERS_FAR_MAIN = `#ifdef SUPERNOVA
     if (u_bodyFar_wide > 0.0) {
       vec4 beyond = bodyLayer(layerPoint(frag), 3.0);
       wideLight = beyond.rgb * climbed;
-      emitted *= beyond.a;
+      emitted *= pastDust(beyond.a);
     }
     if (u_bodyFar_straight > 0.0) {
       vec4 beyond = bodyLayer(layerPoint(frag), 0.0);
@@ -53,6 +59,6 @@ export const LAYERS_WIDE_MAIN = `#ifdef SUPERNOVA
 export const LAYERS_NEAR_MAIN = `#ifdef SUPERNOVA
     {
       vec4 before = bodyLayer(layerPoint(frag), 2.0);
-      color = color * before.a + before.rgb * (climbed * u_exposure);
+      color = color * (abs(u_bodyFar_wide) > 1.5 ? pastDust(before.a) : vec3(before.a)) + before.rgb * (climbed * u_exposure);
     }
 #endif`

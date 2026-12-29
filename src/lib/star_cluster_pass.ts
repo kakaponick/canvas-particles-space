@@ -41,6 +41,8 @@ const GRAINS_THROW = 0.67
 // The level a star's halo fills up to, in light and as the picture shows it (telescopeStar, the green)
 const HALO_LIGHT = 0.42
 const HALO_SHOWN = HALO_LIGHT ** (1 / SCREEN_GAMMA)
+// The light under which nothing of a star shows on the picture
+const leastSeen = ({ clusterRange }: ClusterFrame) => SEEN_STEP * Math.asinh(clusterRange) / clusterRange
 // No light, all the light behind let by
 const DARK = new Float32Array([0, 0, 0, 1])
 
@@ -91,8 +93,8 @@ function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBuilt) {
   const starUniforms = uniformsOf(built.stars)
   const joinUniforms = uniformsOf(built.join)
   // The tables a program was last sent, by their count
-  const sent = { stars: -1, dust: -1 }
-  function sendTables (u: Uniforms, f: ClusterFrame, program: 'stars' | 'dust') {
+  const sent = { stars: -1, dust: -1, join: -1 }
+  function sendTables (u: Uniforms, f: ClusterFrame, program: 'stars' | 'dust' | 'join') {
     if (sent[program] === f.population.version) return
     sent[program] = f.population.version
     gl.uniform4fv(u.kinds, f.population.kinds)
@@ -132,7 +134,7 @@ function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBuilt) {
   const corners = gl.createBuffer()
   let cornersFor = 0
 
-  function send (u: Uniforms, f: ClusterFrame, ratio: number, zoom: number, zoomX: number, zoomY: number, trail: number, side: number, which: number, bends: number) {
+  function send (u: Uniforms, f: ClusterFrame, ratio: number, zoom: number, zoomX: number, zoomY: number, trail: number, side: number, which: number, bends: number, glows = true) {
     const v = f.view
     const p = f.population
     const focal = f.focal * zoom
@@ -143,8 +145,8 @@ function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBuilt) {
     put4(gl, u.clusterRight, 'to.x', v[3], 'to.y', v[4], 'to.z', v[5], 'middleX', zoomX + (f.middleX - zoomX) * zoom)
     put4(gl, u.clusterDown, 'to.x', v[6], 'to.y', v[7], 'to.z', v[8], 'middleY', zoomY + (f.middleY - zoomY) * zoom)
     put4(gl, u.clusterAhead, 'to.x', v[9], 'to.y', v[10], 'to.z', v[11], 'seed', f.clusterSeed)
-    put4(gl, u.clusterLight, 'stars', f.clusterStars, 'ranks', (CLUSTER_KINDS - 1) / Math.log(1 + f.clusterStars), 'exposure', f.exposure, 'least', SEEN_STEP / (scale * lifts))
-    put2(gl, u.clusterCrowd, 'clumps', f.clusterClumps, 'segregation', f.clusterSegregation)
+    put4(gl, u.clusterLight, 'stars', f.clusterStars, 'ranks', p.ranks, 'exposure', f.exposure, 'least', leastSeen(f))
+    put3(gl, u.clusterCrowd, 'clumps', f.clusterClumps, 'segregation', f.clusterSegregation, 'drift', f.drift)
     // One telescope for these stars and the sky's. Its halo's fill level is on the picture's own scale, which this
     // picture's curve lifts, so it is handed over as the light the curve brings to that level
     const point = f.clusterPoint * f.starsSize / STAR_SIZE
@@ -155,14 +157,15 @@ function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBuilt) {
       if (key === 'starMap') setUniform1f(gl, u.telescope[i], 0)
       else setUniform1f(gl, u.telescope[i], key === 'starHalo' ? f.starHalo * Math.sinh(HALO_SHOWN / scale) / lifts / HALO_LIGHT : f[key])
     }
-    put2(gl, u.clusterTint, 'white', f.clusterWhite, 'deep', f.clusterColor)
+    put4(gl, u.clusterTint, 'white', f.clusterWhite, 'deep', f.clusterColor, 'low', p.low, 'span', p.span)
     put4(gl, u.clusterCurve, 'lifts', lifts, 'scale', scale, 'trail', trail, 'ratio', ratio)
     const spread = TELESCOPE_SPREAD[f.starTelescope]
     // A star puts TELESCOPE_SPREAD of its flux over the picture, and a unit of sky at a distance covers focal /
     // distance pixels a side, so distance cancels from a crowd's light
-    const undrawn = f.clusterStars * p.mean * p.unseen * spread * point * point
-    const crowd = undrawn / (Math.PI * p.core * p.core * kingWithin(p.edge, p.edge)) * f.exposure / (focal * focal)
-    put4(gl, u.clusterKing, 'core', 1 / (p.core * p.core), 'edge', 1 / Math.sqrt(1 + p.edge), 'light', crowd, 'kelvin', p.kinds[4 * CLUSTER_KINDS - 3])
+    const shines = f.clusterStars * p.mean * (1 + p.unseen) * spread * point * point
+    const crowd = shines / (Math.PI * p.core * p.core * kingWithin(p.edge, p.edge)) * f.exposure / (focal * focal)
+    // With dust its march lays the glow, each piece behind the dust before it, and the join none
+    put3(gl, u.clusterKing, 'core', 1 / (p.core * p.core), 'edge', 1 / Math.sqrt(1 + p.edge), 'light', glows ? crowd : 0)
     // Depth through the middle is Dust: a bell of dust holds 1.447 of its reach there. A grain throws a share of the
     // light it stops over the whole sphere round it; on the picture, over a star's own (TELESCOPE_SPREAD)
     put3(gl, u.clusterPart, 'side', side, 'which', which, 'bends', bends * Math.hypot(v[0], v[1], v[2]))
@@ -171,8 +174,21 @@ function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBuilt) {
     put2(gl, u.clusterThrown, 'light', f.clusterDustLight * GRAINS_THROW * spread * point * point * f.exposure / (4 * Math.PI * focal * focal), 'blue', f.clusterDustColor)
   }
 
+  // The numbers of the stars that can be seen: the brightest first, down to one that would be lost at the cluster's near rim
+  function seenCount ({ population, view, exposure, clusterSegregation }: ClusterFrame, least: number) {
+    const { kinds, more, count, ranks, core, edge } = population
+    const lightest = more[4 * CLUSTER_KINDS - 3]
+    const rim = core * Math.sqrt(edge) * Math.max(lightest ** (-0.5 * clusterSegregation), 1)
+    const near = Math.hypot(view[0], view[1], view[2]) - rim
+    if (near <= 0) return count
+    const faintest = Math.log(least * near * near / exposure)
+    let point = CLUSTER_KINDS - 1
+    while (point > 0 && kinds[4 * point - 4] < faintest) point--
+    return Math.min(Math.ceil(Math.expm1(point / ranks)) + 1, count)
+  }
+
   function drawStars (f: ClusterFrame) {
-    const count = Math.min(Math.round(f.clusterStars), CLUSTER_STARS_MOST)
+    const count = Math.min(seenCount(f, leastSeen(f)), CLUSTER_STARS_MOST)
     if (count <= 0) return
     gl.bindVertexArray(starArray)
     if (count > cornersFor) {
@@ -218,15 +234,17 @@ function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBuilt) {
     gather(f, camera, 0, camera.parted && behind ? 2 : 0)
     if (parted) gather(f, camera, 1, 1)
     gl.useProgram(built.join)
+    sendTables(joinUniforms, f, 'join')
+    const glows = f.clusterDust <= 0
     if (behind) {
       if (camera.parted) layers.openWide()
       else layers.openBehind()
-      send(joinUniforms, f, ratio, zoom, zoomX, zoomY, trail, 0, parted ? 1 : camera.parted ? 3 : 0, camera.bends)
+      send(joinUniforms, f, ratio, zoom, zoomX, zoomY, trail, 0, parted ? 1 : camera.parted ? 3 : 0, camera.bends, glows)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
     }
     if (before) {
-      layers.openNear()
-      send(joinUniforms, f, ratio, zoom, zoomX, zoomY, 0, 0, parted ? 2 : 3, camera.bends)
+      layers.openNear(true)
+      send(joinUniforms, f, ratio, zoom, zoomX, zoomY, 0, 0, parted ? 2 : 3, camera.bends, glows)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
     }
     layers.close()
@@ -289,7 +307,7 @@ export function createClusterBody (gl: WebGL2RenderingContext, parallel: KHR_par
     },
     nearest ({ cluster: { view, centre, across, population, clusterDust, clusterDustSize } }, camera) {
       // Out to its last stars, and to where its dust is too thin to see (the dust's own bound)
-      const reaches = Math.max(population.core * Math.sqrt(population.edge), clusterDust > 0 ? Math.sqrt(2.8) * clusterDustSize : 0)
+      const reaches = Math.max(population.core * Math.sqrt(population.edge), clusterDust > 0 ? 3 * clusterDustSize : 0)
       const middle = -(view[0] * view[9] + view[1] * view[10] + view[2] * view[11])
       halved = camera.parted
       const parted = halved && centre > 0

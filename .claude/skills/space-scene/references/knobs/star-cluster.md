@@ -3,7 +3,7 @@
 Keys: `cluster`; where it stands `clusterSize`; its stars `clusterStars`, `clusterDepth`, `clusterAge`, `clusterMetals`,
 `clusterGiants`, `clusterStragglers`, `clusterSeed`; how they stand `clusterConcentration`, `clusterClumps`,
 `clusterSegregation`; its dust `clusterDust`, `clusterDustLight`, `clusterStreaks`, `clusterDustSize`,
-`clusterDustColor`; the picture `clusterFollows`, `clusterRange`, `clusterColor`, `clusterWhite`, `clusterPoint`. Its stars
+`clusterDustColor`, its time `clusterClock`, `clusterPace`; the picture `clusterFollows`, `clusterRange`, `clusterColor`, `clusterWhite`, `clusterPoint`. Its stars
 are drawn through the sky's telescope: `starTelescope`, `starHalo`, `starNeedles`, `starSpikes`, `starSpikeTurn`, `starsSize`,
 `starGhost`, `starGhostSize`, `starGhostShift` (stars.md).
 A said look. It stands at the main hole's place and is a globular cluster at the defaults; the presets `Globular Cluster`,
@@ -18,7 +18,7 @@ A said look. It stands at the main hole's place and is a globular cluster at the
 | The Pleiades | the preset |
 
 - **`clusterStars` and `clusterDepth` go together**: the count is of the brightest, `clusterDepth` says how faint the last
-  of them is. More depth at the same count is a crowd of dwarfs with few giants; more stars at the same depth, a richer
+  of them is. The fainter ones born with them are there too, and show where the camera is near or `cluster` high. More depth at the same count is a crowd of dwarfs with few giants; more stars at the same depth, a richer
   cluster.
 - **Bright and faint apart**: `clusterRange` low leaves the giants alone on black, high lifts the dwarfs to them. Move it
   before `cluster`, which is the exposure.
@@ -34,8 +34,13 @@ A said look. It stands at the main hole's place and is a globular cluster at the
 - **The eight brightest stars alone light the dust**, so it is for a cluster of hundreds: in one of thousands it stays dark.
   `clusterDust` 0.3 to 0.6 with `clusterDustLight` 30 to 50 is a long exposure of the Pleiades; past 1 the law no longer
   holds (light is not dimmed on its way from star to dust), past 2 the cloud hides the stars behind it.
+- **The dust drifts by itself**: `clusterPace` 2, the default, moves it by a radius of the cluster in some two minutes; 20 to 60
+  shows it within a shot, its threads (`clusterStreaks` above 0) bending round the eight brightest stars alone.
+  `clusterClock`, in thousands of years, chooses which part of the cloud the cluster stands in, some 270 to a radius; a
+  track on it, or a cut that must come back to the same dust, takes `clusterPace` 0.
 - `clusterClumps` past 0.3 in a cluster of thousands stands beside it as a second one; in one of hundreds it is the
   groups of a young cluster.
 - Needles, noise and fringe: stars.md, "A telescope's photograph".
-- It costs by its stars, and dust over the whole frame costs thirteen times the default's stars: `clusterStars` past the default
-  is for a camera that flies in among them.
+- It costs by the stars that show, and dust over the whole frame costs thirteen times the default's stars. A camera that
+  flies in among them keeps the default `clusterStars`: with the fainter ones, which come out there by themselves, they are
+  600 000 already, the most drawn. More `clusterStars` is for a richer cluster.

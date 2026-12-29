@@ -53,6 +53,8 @@ export const SETTING_UNITS = {
   gyr: 'billions of years',
   myr: 'millions of years',
   myrPerSecond: 'millions of years a second',
+  kyr: 'thousands of years',
+  kyrPerSecond: 'thousands of years a second',
   lightYears: 'thousands of light years',
   gauss: 'a magnetic field in gauss, as the power of ten it is',
   rsPower: 'a length in Schwarzschild radii of the main black hole, as the power of ten it is',
@@ -175,6 +177,8 @@ const UNIT_FORMATS: Record<SettingUnit, (value: number, digits: number) => strin
   gyr: (value, digits) => `${fix(value, digits)} Gyr`,
   myr: (value, digits) => `${fix(value, digits)} Myr`,
   myrPerSecond: (value, digits) => `${fix(value, digits)} Myr/s`,
+  kyr: (value, digits) => `${fix(value, digits)} kyr`,
+  kyrPerSecond: (value, digits) => `${fix(value, digits)} kyr/s`,
   lightYears: (value, digits) => `${fix(value, digits)} kly`,
   // Shown with a caret, and said in words (gaussSaid)
   gauss: (value, digits) => `10^${power(value, digits)} G`,
@@ -227,6 +231,8 @@ const kelvin = measure('kelvin')
 const gyr = measure('gyr')
 const myr = measure('myr')
 const myrPerSecond = measure('myrPerSecond')
+const kyr = measure('kyr')
+const kyrPerSecond = measure('kyrPerSecond')
 const lightYears = measure('lightYears')
 const lightSpeeds = measure('lightSpeeds')
 const em = measure('em')
@@ -2367,7 +2373,7 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 1, the frame: a cluster ten pixels across; 100 000, precision: a thousandth of its radius to a pixel of 1080p
     clusterSize: curved(spoken(spec('Size', 1, 100000, 0.5, percent(1), 'Circle of half its stars, % of short side', { default: 24, gate: ['cluster'] }), 'Star Cluster Size'), 5),
     // Ends: 1, a star; 600 000, frame time
-    clusterStars: curved(spoken(spec('Stars', 1, 600000, 1, count, 'How many are bright enough to be drawn', { default: 120000, gate: ['cluster'] }), 'Star Cluster Stars'), 4),
+    clusterStars: curved(spoken(spec('Stars', 1, 600000, 1, count, 'How many reach down to Depth', { default: 120000, gate: ['cluster'] }), 'Star Cluster Stars'), 4),
     // Ends: 1, a cluster whose first stars have just lit; 13 500, nature's: the oldest clusters of the Milky Way
     clusterAge: curved(spoken(spec('Age', 1, 13500, 1, myr(0), 'Old: red giants; young: blue stars', { default: 12500, gate: ['cluster'] }), 'Star Cluster Age'), 4),
     // Ends: nature's range: the poorest globular cluster, the richest open one
@@ -2403,6 +2409,10 @@ export const SIMULATION_SETTING_SPECS = {
     clusterStreaks: spoken(spec('Streaks', 0, 1, 0.01, share(0), 'Dust combed into fine threads', { default: 0.6, gate: ['cluster', 'clusterDust'] }), 'Star Cluster Streaks'),
     // Ends: 0.2, a cloud inside the core; 6, past the edge of a loose cluster (4 at Concentration 0.7)
     clusterDustSize: spoken(spec('Dust Size', 0.2, 6, 0.05, times(2), 'The cloud, against its stars', { default: 1.6, gate: ['cluster', 'clusterDust'] }), 'Star Cluster Dust Size'),
+    // Ends: 0 and 10 000, precision: past it the threads' place in the turbulence is a texel off
+    clusterClock: curved(spoken(spec('Clock', 0, 10000, 0.1, kyr(1), 'The dust\'s time as it passes the stars', { default: 0, gate: ['cluster', 'clusterDust'] }), 'Star Cluster Clock'), 3),
+    // Ends: 0, still; 300, where the picture stops: the cloud goes by in a second
+    clusterPace: curved(spoken(spec('Pace', 0, 300, 0.1, kyrPerSecond(1), 'How fast the dust drifts by; 0 = still', { default: 2, gate: ['cluster', 'clusterDust'] }), 'Star Cluster Pace'), 3),
     // Ends: 0, the stars' own colour; 6, where the picture stops: blue alone
     clusterDustColor: spoken(spec('Dust Blue', 0, 6, 0.05, times(2), 'How much more blue than red it throws', { default: 1.3, real: 1.3, gate: ['cluster', 'clusterDust', 'clusterDustLight'] }), 'Star Cluster Dust Blue')
   }),

@@ -356,7 +356,7 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
     }
     if (before) {
-      layers.openNear()
+      layers.openNear(true)
       send(joinUniforms, f, ratio, zoom, zoomX, zoomY, 0, 0, parted ? 2 : 3, 0)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
     }

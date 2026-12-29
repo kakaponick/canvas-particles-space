@@ -1486,6 +1486,7 @@ function SettingsBody () {
             <SettingSlider field="clusterDust" />
             <SettingSlider field="clusterDustLight" />
             <SettingSlider field="clusterStreaks" />
+            <SettingSlider field="clusterPace" />
           </SettingsGroup>
           <SettingsGroup label="Photograph">
             <SettingSlider field="clusterDepth" />
@@ -1505,6 +1506,7 @@ function SettingsBody () {
             <SettingsGroup label="Dust">
               <SettingSlider field="clusterDustSize" />
               <SettingSlider field="clusterDustColor" />
+              <SettingSlider field="clusterClock" />
             </SettingsGroup>
             <SettingsGroup label="Exposure">
               <SettingSlider field="clusterWhite" />

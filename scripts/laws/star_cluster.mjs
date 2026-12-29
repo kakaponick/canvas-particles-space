@@ -26,7 +26,7 @@ vec3 lawPlace (float n, float seed) {
   uint word = uint(seed) * 131u;
   return starPlace(int(n), chance(uvec4(uint(n), 1u, word, 5u)), 1.0, word);
 }`)
-    let sent = { u_clusterKinds: [...population.kinds], u_clusterMore: [...population.more], u_clusterLight: [stars, (KINDS - 1) / Math.log(1 + stars), 1, 0], u_clusterCrowd: [0, 0] }
+    let sent = { u_clusterKinds: [...population.kinds], u_clusterMore: [...population.more], u_clusterLight: [stars, population.ranks, 1, 0], u_clusterCrowd: [0, 0] }
     return (n, seed, gives) => {
       const got = run({ n, seed }, '', gives, sent)
       sent = {}
@@ -119,6 +119,27 @@ vec3 lawPlace (float n, float seed) {
     scene.advance(1 / 60, input)
     const { view, focal } = scene.frame.cluster
     t.near('Cluster Size 40: across, CSS pixels of a 1080p frame', 2 * focal / Math.hypot(view[0], view[1], view[2]), 0.4 * 1080, 0.01)
+  })
+
+  law('However near or far a star cluster is seen, the light of the stars that show one by one and of the glow under them is all its stars\' light, and the fainter ones are as many as nature makes', t => {
+    // The Pleiades' stars, down to the least that burns hydrogen
+    const stars = 260
+    const { population: p } = laid(110, 1, stars, 9.5, 0, 0.75)
+    const above = mass => (mass > 0.5 ? 0 : 2 * (mass ** -0.3 - 0.5 ** -0.3) / 0.3) + (Math.max(mass, 0.5) ** -1.3 - p.turnoff ** -1.3) / 1.3
+    // A star of 5 Suns leaves the sequence at an absolute magnitude of some -1 to -1.7: 9.5 under it lie a K5 dwarf's
+    // 7.28 of 0.7 Suns and an M0's 8.8 of 0.57 (Pecaut and Mamajek 2013), one to either side
+    t.below('stars there are for one down to Depth, under the births over 0.08 Suns for one over 0.7', p.count / stars, above(0.08) / above(0.7))
+    t.above('and over those for one over 0.57', p.count / stars, above(0.08) / above(0.57))
+    const draw = shapes(p, stars)
+    const light = Array.from({ length: p.count }, (_, n) => draw(n, 5, kind)[0])
+    const all = stars * p.mean * (1 + p.unseen)
+    for (const least of [0.003, 0.03, 0.3, 3, 30, 300]) {
+      const at = Math.min(Math.max((Math.log(least) - p.low) * p.span, 0), KINDS - 1)
+      const j = Math.min(Math.floor(at), KINDS - 2)
+      const glow = p.more[4 * j + 2] + (p.more[4 * j + 6] - p.more[4 * j + 2]) * (at - j)
+      const drawn = light.reduce((sum, one) => sum + one * C.shownOf(one / least), 0)
+      t.near(`the least light seen ${least} of Depth's last star: both over all`, drawn / all + glow, 1, 0.12)
+    }
   })
 
   law('The sheets a cluster\'s dust lies in face every way alike, and a ray meets as much dust in them from any side as if it were spread evenly', t => {

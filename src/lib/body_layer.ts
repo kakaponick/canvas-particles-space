@@ -24,6 +24,11 @@
 // lies before the centre lies within the disc's reach (Flow Trace's flows): a neighbour's gas that falls onto it, a small galaxy or
 // cluster. Nature's would cost the layer parted once more at the disc's own plane: a fifth layer of the array, some 17 MB at 1080p, each
 // body's pass gathering its ray in three pieces for two, and a read more in the composite.
+//
+// A third, by the same word, taken 29.12.2026: what lies behind the layer before the centre is reddened by its dust only while that
+// layer holds a galaxy's or a cluster's dust and nothing else (`dusty`). It leaves out the reddening where the Earth, a neighbour's gas
+// or a blast's shares the layer: there all behind is dimmed as the green is, up to a third too blue behind a depth of 1. Nature's would
+// be a share for each of the three colours: a second texture of the layers, some 66 MB at 1080p, and a read more for each layer.
 
 import type { EarthPainter } from './earth_painter'
 import { ARRAY_UNITS, TEXTURE_UNITS } from './texture_units'
@@ -129,6 +134,8 @@ export interface BodyLayers {
   share: number
   /** Whether the far half of what reaches past the centre is there, read straight */
   wide: boolean
+  /** Whether all that lies before the centre is a galaxy's or a cluster's, so its alpha is dust's alone, which reddens */
+  dusty: boolean
   /** Begins a frame of this size with nothing laid; `parts`: whether it may lay such a far half */
   begin: (width: number, height: number, parts: boolean) => void
   /**
@@ -138,8 +145,8 @@ export interface BodyLayers {
   open: (share: number) => void
   /** Binds the far half of what reaches past the centre, the same way */
   openWide: () => void
-  /** Binds the layer before the centre alone, the same way */
-  openNear: () => void
+  /** Binds the layer before the centre alone, the same way; `dust`: what it lets by is dimmed by dust and nothing else */
+  openNear: (dust?: boolean) => void
   /** Binds the layer under the trails, blending over what it holds */
   openBehind: () => void
   /** Binds the layer of a star system's own bodies, blending over what it holds, for a body that goes among them (system_pass.ts); whether it is to be laid there */
@@ -223,8 +230,9 @@ export function createBodyLayers (gl: WebGL2RenderingContext, pointed: Pointed, 
     bent: false,
     share: 0,
     wide: false,
+    dusty: false,
     begin (across, high, parts) {
-      layers.shown = layers.behind = layers.straight = layers.bent = layers.wide = nearLaid = false
+      layers.shown = layers.behind = layers.straight = layers.bent = layers.wide = layers.dusty = nearLaid = false
       nearFresh = true
       layers.share = 0
       const wanted = parts ? WIDE + 1 : depth
@@ -242,7 +250,7 @@ export function createBodyLayers (gl: WebGL2RenderingContext, pointed: Pointed, 
       if (!laid) gl.clearBufferfv(gl.COLOR, 0, CLEAR)
       if (!nearLaid) gl.clearBufferfv(gl.COLOR, 1, CLEAR)
       over(!laid && nearFresh)
-      nearFresh = false
+      nearFresh = layers.dusty = false
       if (far === BENT) {
         layers.bent = true
         layers.share = share
@@ -261,11 +269,12 @@ export function createBodyLayers (gl: WebGL2RenderingContext, pointed: Pointed, 
       nearLaid = true
       gl.bindFramebuffer(gl.FRAMEBUFFER, targets[WIDE])
     },
-    openNear () {
+    openNear (dust = false) {
       size()
       gl.bindFramebuffer(gl.FRAMEBUFFER, targets[NEAR])
       if (!nearLaid) gl.clearBufferfv(gl.COLOR, 0, CLEAR)
       over(nearFresh)
+      layers.dusty = dust && (nearFresh || layers.dusty)
       nearFresh = false
       layers.shown = nearLaid = true
     },

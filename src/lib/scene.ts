@@ -2654,7 +2654,7 @@ function layWaves (
   // The galaxy, a body of the scene at the holes' place (galaxy.ts)
   layGalaxy(frame.galaxy, state, settings, p.pose, pivotOf(state), shortSide, dt)
   // and a star cluster there (star_cluster.ts)
-  layCluster(frame.cluster, state, settings, p.pose, pivotOf(state), shortSide)
+  layCluster(frame.cluster, state, settings, p.pose, pivotOf(state), shortSide, dt)
   // and two galaxies that meet (galaxies_meet.ts)
   layMeeting(frame.meeting, state, settings, p.pose, pivotOf(state), shortSide, dt)
   readSceneColor(composite.colorFlash, state.colorFlash)

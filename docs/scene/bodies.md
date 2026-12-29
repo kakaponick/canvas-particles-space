@@ -55,6 +55,7 @@ corona goes over a world behind it.
 - **With nothing there** the whole of it lies under the field's trails, in their stead for the composite, which dims the sky by its dust.
 - **With something there** each side is gathered by itself: a ray up to the place it passes the centre nearest, and on from there, turned by the hole (`PARTED_GLSL` of `galaxy_shaders.ts`). So matter right behind a hole is hardly moved, and the far side of a disc seen edge on is drawn out into rings.
 - **The picture's curve works on both together** (`galaxyJoinFragmentShaderSource`): each side takes its share of the light shown, so with no bend the two are the whole.
+- **Dust reddens what it dims**, by the share of the green in the alpha (`pastDust`), behind either half; the exception and its yes stand at the head of `src/lib/body_layer.ts`.
 - **The far half is laid after Light Absorption**, a look of the composite's lens, whose light this is not (`LAYERS_WIDE_MAIN`).
 - **On the page it lies behind the hole whole** until the driver has the variant that lays the layers (`partsAtHole`).
 
