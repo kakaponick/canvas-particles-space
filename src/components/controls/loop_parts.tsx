@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { ChevronDown, Repeat, Square } from 'lucide-react'
-import { hasEnd, loopSeen, loopSpec, watchLoops, type KnobLoop } from '../../lib/knob_loops'
+import { hasEnd, loopReach, loopSeen, loopSpec, watchLoops, type KnobLoop } from '../../lib/knob_loops'
 import { loopWords } from '../../lib/loop_words'
 import { shareOf, valueAtShare } from '../../lib/slider_track'
 import { leadsCamera } from '../../lib/camera_loops'
@@ -59,9 +59,15 @@ export function LoopTrack ({ loop, value: start, position, min, max, curve }: Lo
   }, [key])
   useSet(start, loop.to, draw)
   const end = hasEnd(loop.way) && loop.to !== undefined ? shareOf(loop.to, min, max, curve) * 100 : null
+  // A formula has no other end to drag: its stretch is as far as it goes either way, the whole axis where that is over an angle's seam
+  const [low, high] = useMemo(() => {
+    const spec = loop.way === 'formula' ? loopSpec(loop.key) : null
+    const reach = spec && loopReach(loop, spec, start)
+    return reach ? reach.map(each => shareOf(each, min, max, curve) * 100) : [0, 100]
+  }, [loop, start, min, max, curve])
   return (
     <>
-      <span aria-hidden="true" className="axis-loop" style={end === null ? { left: 0, width: '100%' } : { left: `${Math.min(position, end)}%`, width: `${Math.abs(position - end)}%` }} />
+      <span aria-hidden="true" className="axis-loop" style={end === null ? { left: `${low}%`, width: `${high - low}%` } : { left: `${Math.min(position, end)}%`, width: `${Math.abs(position - end)}%` }} />
       <span ref={ref} aria-hidden="true" className="axis-runner" style={{ left: `${position}%` }} />
       {/* The keyboard and a screen reader have the same in the editor's To (loop_editor.tsx) */}
       {end !== null && <span aria-hidden="true" data-loop-end="" title={`The loop's other end, ${loopSpec(key)?.format(loop.to ?? 0) ?? ''}. Drag to move it`} className="axis-loop-end" style={{ left: `${end}%` }} />}

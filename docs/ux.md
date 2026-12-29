@@ -129,8 +129,7 @@ A narrow screen is one under 48rem, 768 px at the usual text size: large text ma
   by one press in its row (`loop_parts.tsx`). The sign beside the number under the pointer, R on the slider or Loop in its menu starts one
   from where the row stands, as its last one went, and opens the editor. While it loops the row has one number, the value now, with a choice's
   chevron, a press on which opens and closes the editor (the menu has no line for it), and before it, always in sight, the square that stops the
-  loop. On the axis the
-  needle is the loop's start and a hollow square its other end, dragged there; what runs is written past React. The editor is three more lines of the row
+  loop (the axis: the head of `loop_parts.tsx`). The editor is more lines of the row
   (the head of `loop_editor.tsx`). While a hand sets either end the loop stands at that end (`holdLoop`). Stop leaves the camera where it is drawn, and
   any other setting at the loop's start. A hand that moves the camera takes what it moves from its loops (`takeFromLoops`), said, and
   Backspace brings them back. Playback's Loops row names them all, goes to each and stops them. A reset of a row, a category

@@ -175,13 +175,15 @@ export default function film ({ law }, m) {
 
   // Red where loopTracks lays a round's seam elsewhere than loopValue wraps, eases a swing as a camera's key, or misses a
   // power of ten: the page and a film of the same preset would then move apart
-  law('A slider\'s loop goes in a film as on the page: a swing, a start over, a circle each way, a swing over a circle\'s seam, a zoom and a range of powers of ten, at every second of three rounds, a round of a hundredth of a second among them, and a setting the film moves itself is left to it', t => {
+  law('A slider\'s loop goes in a film as on the page: a swing, a start over, a circle each way, a swing over a circle\'s seam, a zoom and a range of powers of ten, at every second of three rounds, a round of a hundredth of a second among them, a formula that turns twice a round, trembles or leaps, and a setting the film moves itself is left to it', t => {
     const { loopSpec, loopValue, loopsText, readLoops } = m.knob_loops
     const loops = [
       { key: 'cameraPitch', way: 'round', seconds: 7 }, { key: 'cameraYaw', way: 'back', seconds: 5 }, { key: 'cameraRoll', way: 'swing', to: -120, seconds: 6 },
       { key: 'bloom', way: 'again', to: 3, seconds: 4 }, { key: 'blackHoleMass', way: 'swing', to: 1e6, seconds: 8 },
       { key: 'cameraLookYaw', way: 'swing', to: 200, seconds: 9 }, { key: 'cameraZoom', way: 'swing', to: 20, seconds: 6 },
-      { key: 'lensFringe', way: 'swing', to: 154, seconds: 0.01 }
+      { key: 'lensFringe', way: 'swing', to: 154, seconds: 0.01 },
+      { key: 'cameraFallLook', formula: 'from - 720 * u + 30 * sin(turn)', seconds: 11 }, { key: 'cameraMoveRight', formula: 'from + 2 * noise(9, 4) + path(0, 1, -2)', seconds: 10 },
+      { key: 'cameraMoveUp', formula: 'u < 0.37 ? 1.5 : u % 0.23', seconds: 5 }
     ]
     const own = { cameraPitch: 94, cameraYaw: -109, cameraRoll: 30, bloom: 1, blackHoleMass: 10, cameraLookYaw: 150, cameraZoom: 2, lensFringe: 111 }
     const plan = planFilm({ duration: 24, settings: { ...own, loops } })
@@ -191,18 +193,78 @@ export default function film ({ law }, m) {
       const spec = loopSpec(loop.key)
       const track = plan.tracks.find(each => each.key === loop.key)
       const drawn = spec.curve === 'log' || loop.key === 'cameraZoom'
+      const circled = loop.key === 'cameraLookYaw' || loop.key === 'cameraFallLook'
       for (let second = 0.13; second < 24; second += 0.37) {
         const page = loopValue(loop, spec, plan.settings[loop.key], second / loop.seconds % 1)
         const film = m.film_track.trackValue(track, second)
         // Between two of the keys a curved way is drawn through a track goes evenly: 0.24% off at the most here
         const at = `${loop.key} at ${second.toFixed(2)} s`
         // Two sides of a circle's seam are one direction
-        if (loop.key === 'cameraLookYaw') t.near(at, ((film - page) % 360 + 540) % 360 - 180, 0, 0.01)
+        if (circled) t.near(at, ((film - page) % 360 + 540) % 360 - 180, 0, 0.01)
+        else if (loop.formula) t.near(at, film, page, 0.002)
         else t.near(at, drawn ? film / page : film, drawn ? 1 : page, drawn ? 0.003 : 1e-6)
       }
     }
     const led = planFilm({ duration: 10, settings: { loops: [loops[0]] }, tracks: { cameraPitch: [[0, 0], [10, 50]] } })
     t.is('the film\'s own track stands', led.tracks.filter(track => track.key === 'cameraPitch').map(track => track.values[1]).join(), '50')
+  })
+
+  // Red where a sign binds otherwise than arithmetic has it, a word's round does not close, what is no formula is let through, or a
+  // script's loop leaves another value behind it than its last round came to
+  law('A loop\'s formula is arithmetic: its signs bind as written by hand, its words close their round, what cannot be read is refused by its letter, and a script\'s loop() plays its rounds and hands the value on', t => {
+    const { formulaFault, formulaLeap, formulaLike, loopSpec, loopValue, loopsText } = m.knob_loops
+    const { readFormula } = m.loop_formula
+    const TURN = 2 * Math.PI
+    const right = [
+      ['2 + 3 * 4 - 6 / 2', () => 11], ['-2 ^ 2 + 2 ^ -1', () => -3.5], ['2 ^ 3 ^ 2', () => 512], ['-1 % 3', () => 2], ['1 < 2 ? u > 0.5 ? 7 : 8 : 9', u => u > 0.5 ? 7 : 8],
+      ['from + 40 * sin(turn) - cos(3 * turn)', (u, from) => from + 40 * Math.sin(TURN * u) - Math.cos(3 * TURN * u)], ['mix(from, 10, ease(u))', (u, from) => from + (10 - from) * u * u * (3 - 2 * u)],
+      ['clamp(9 * u, 2, 5) + max(1, u, 3)', u => Math.min(Math.max(9 * u, 2), 5) + 3], ['keys(0, 1, 0.5, 3, 1, 1)', u => 1 + 2 * (v => v * v * (3 - 2 * v))(1 - Math.abs(2 * u - 1))]
+    ]
+    for (const [text, value] of right) for (const u of [0, 0.21, 0.5, 0.83]) t.near(`${text} at ${u}`, readFormula(text)(u, -7), value(u, -7), 1e-12)
+    for (const text of ['noise(7)', 'noise(12, 3)', 'path(1, 5, -2, 0.5)']) {
+      const formula = readFormula(text)
+      t.near(`${text} closes`, formula(1 - 1e-9, 0), formula(0, 0), 1e-6)
+      let step = 0
+      for (let index = 1; index <= 2000; index++) step = Math.max(step, Math.abs(formula(index / 2000, 0) - formula((index - 1) / 2000, 0)))
+      t.below(`${text} goes on with no leap`, step, 0.03)
+    }
+    t.near('a path passes its third place', readFormula('path(1, 5, -2, 0.5)')(0.5, 0), -2, 1e-12)
+    const refused = (text) => {
+      try {
+        loopsText([{ key: 'cameraRoll', formula: text, seconds: 5 }])
+        return 'taken'
+      } catch (error) {
+        return error.message
+      }
+    }
+    for (const [text, says] of [['', 'empty'], ['from +', 'at its end'], ['sin(u', '")"'], ['alert(1)', '"alert"'], ['constructor', '"constructor"'], ['u.x', 'letter 2'], ['2 u', 'letter 3'], ['mix(1, 2)', 'mix() takes'], ['keys(0, 1, 2, 3, 4)', 'pairs']]) {
+      t.is(`"${text}" is refused with ${says}`, refused(text).includes(says), true)
+    }
+    for (const loop of [{ key: 'cameraRoll', way: 'swing', to: 70, seconds: 5 }, { key: 'cameraYaw', way: 'back', seconds: 5 }, { key: 'cameraZoom', way: 'swing', to: 9, seconds: 5 }, { key: 'bloom', way: 'again', to: 2, seconds: 5 }]) {
+      const spec = loopSpec(loop.key)
+      const like = { ...loop, way: 'formula', formula: formulaLike(loop, spec) }
+      for (const u of [0, 0.3, 0.77]) t.near(`the formula of a ${loop.way} of ${loop.key} at ${u}`, loopValue(like, spec, 1.5, u), loopValue(loop, spec, 1.5, u), 1e-9)
+    }
+    const roll = formula => ({ key: 'cameraRoll', way: 'formula', formula, seconds: 5 })
+    t.is('a closed round is told nothing', [formulaFault(roll('from + 720 * u'), 170), formulaLeap(roll('from + 720 * u'), 170)].join(), ',')
+    t.is('one that leaps is told', formulaLeap(roll('from + 90 * u'), 0)?.includes('leaps'), true)
+    t.is('and one with no number', formulaFault(roll('1 / (u - 0.5)'), 0)?.includes('no number at u = 0.5'), true)
+    t.is('and one past its slider', formulaFault({ key: 'cameraZoom', way: 'formula', formula: 'from - 5 * u', seconds: 5 }, 1)?.includes('is held'), true)
+
+    const { film } = m.film_script.writeFilm("film({ settings: { cameraRoll: 10, cameraYaw: 0, cameraPitch: 0 } })\nwait(1)\nconst lap = loop({ cameraRoll: (u, from) => from + 360 * u, cameraYaw: 'from + 30 * sin(turn)' }, 2, 3)\nloop({ cameraPitch: 'from + 720 * u' }, 4)\nwait(lap)\nto({ cameraRoll: 40 }, 1)", {})
+    const plan = planFilm(film)
+    const at = (key, second) => trackValue(plan.tracks.find(track => track.key === key), second)
+    t.is('an angle over its seam is told as no leap', plan.notes.filter(({ code }) => code === 'jump' || code === 'round').length, 0)
+    const told = text => m.film_script.writeFilm(`wait(1)\nloop({ cameraRoll: '${text}' }, 2, 2)\nwait(4)`, {}).notes.map(({ message }) => message).join()
+    t.is('a loop begun away from its value is told', told('from + 30 * cos(turn)').includes('leaps there at 1 s'), true)
+    t.is('and one that leaps between its rounds', told('from + 30 * u').includes('leaps once a round'), true)
+    t.is('and one that does neither is not', told('from + 30 * sin(turn) + 360 * u'), '')
+    t.near('the film lasts as long as its rounds and the move after them', plan.duration, 8, 1e-9)
+    t.near('a turn, half a round in', at('cameraRoll', 4), -170, 0.01)
+    t.near('the turn ends where it began', at('cameraRoll', 7), 10, 1e-6)
+    t.near('and the move goes on from there', at('cameraRoll', 8), 40, 1e-6)
+    t.near('a sway, a quarter of its second round in', at('cameraYaw', 3.5), 30, 0.01)
+    t.near('a loop with no count goes on to the film\'s end', at('cameraPitch', 7.5), ((6.5 / 4 * 720) % 360 + 540) % 360 - 180, 0.05)
   })
 
   law('A film\'s own value of a setting "powers" moves is the film\'s, set or on a track, key by key: its own web\'s and plasma\'s strength, hole, cell, wall and depth stand at every second, and every other key goes as in a film that gives none', t => {

@@ -7,13 +7,15 @@ import { COLORS, FILMED_KEYS, SETTING_KEYS, SHAPES, SLIDERS, SYSTEMS, TEXTS, asC
 import { EASES, MAX_DURATION, MAX_SPEED, MIN_DURATION, MIN_FPS, TRACK_SWITCHES, frameTrack, planFilm, startingSetting, trackValue } from './film'
 import { FILM_EVENTS, findEvents, readEvent, type FilmEvent } from './film_events'
 import { PULSAR_KEYS, readPulsar, type PulsarObserver } from './film_pulsar'
+import { LOOP_SECONDS, isCircle, loopSpec, onSlider, roundKeys } from './knob_loops'
+import { readFormula, type Formula } from './loop_formula'
 import { createRandom, nextRandom } from './random'
 import { note, type PlanNote } from './plan_notes'
 
 export const SCRIPT_WORDS = [
   'film', 'shot', 'wait', 'now', 'mark', 'at', 'meanwhile', 'together', 'set', 'to', 'drive', 'slow',
   'blast', 'ringdown', 'title', 'caption', 'draw', 'random', 'pick', 'spring', 'input',
-  'breathe', 'powers', 'speak', 'pulsar', 'secondCamera'
+  'breathe', 'powers', 'speak', 'pulsar', 'secondCamera', 'loop'
 ] as const
 
 // Keys a moving value gets for each second when its path is a function: the rate the scene is stepped at
@@ -69,6 +71,8 @@ interface Op {
   path?: Path
   // A breath: the value swings between two ends from this second to the film's end
   breath?: Breath
+  // A round of a function's, played over and over: so many times, or to the film's end
+  loop?: Round
   // A clock that runs to the film's end, at this many of its seconds a second: its length is known last
   untilEnd?: number
 }
@@ -82,6 +86,13 @@ interface Breath {
   hold: number
   out: number
   rest: number
+}
+
+interface Round {
+  // The value at a share of the round, from where it stood as the loop began
+  valueAt: Formula
+  seconds: number
+  times?: number
 }
 
 const isObject = (value: unknown): value is Patch => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -179,7 +190,7 @@ function writeKeys (key: string, kind: KeyKind, ops: Op[], start: unknown, notes
 
   for (const op of [...ops].sort((a, b) => a.at - b.at)) {
     if (every !== undefined) {
-      fail(`line ${op.line}: ${key} breathes from ${busyUntil} s to the film's end (line ${busyLine}); a breath is a value's last move, so write this one before it`)
+      fail(`line ${op.line}: ${key} goes round and round from ${busyUntil} s to the film's end (line ${busyLine}); a breath, or a loop with no count of rounds, is a value's last move, so write this one before it`)
     }
     if (op.at < busyUntil - 1e-6) {
       fail(`line ${op.line}: ${key} is still moving until ${busyUntil} s (line ${busyLine}); two moves of one value cannot overlap, start this one at that second or later`)
@@ -208,6 +219,40 @@ function writeKeys (key: string, kind: KeyKind, ops: Op[], start: unknown, notes
       }
       every = fine(last - roundStarts)
       busyUntil = op.at
+      busyLine = op.line
+      continue
+    }
+    if (op.loop) {
+      const { valueAt, seconds, times } = op.loop
+      const from = value as number
+      const spec = loopSpec(key) ?? undefined
+      const at = (share: number) => {
+        const next = valueAt(share, from)
+        // An angle goes on over its seam; any other value is held at its ends, and the script told
+        return spec && isCircle(spec) && Number.isFinite(next) ? onSlider(next, spec, from) : held(next, op, state)
+      }
+      const round = roundKeys(at, seconds, spec)
+      const begins = fine(round[0][1])
+      if (keys.length === 0 && op.at === 0) {
+        changed = true
+        value = first = begins
+        anchor(0)
+      } else {
+        anchor(op.at)
+        if (begins !== value) push(op.at, begins, 'hold')
+      }
+      // Said of a loop alone: its first value and its last come out of arithmetic, where no one reads them off
+      const away = (one: unknown, other: number) => Math.abs((one as number) - other) > 1e-3 * Math.max(1, Math.abs(other))
+      if (away(from, begins) && op.at > 0) notes.push(note('script', key, `line ${op.line}: ${key} stands at ${tidy(from)} and its loop starts at ${tidy(begins)}: it leaps there at ${op.at} s; write a formula that is "from" at u = 0, or bring the value there first with to()`))
+      const ends = fine(round[round.length - 1][1])
+      if (times !== undefined && times > 1 && away(ends, begins)) notes.push(note('script', key, `line ${op.line}: ${key}'s round ends at ${tidy(ends)} and starts at ${tidy(begins)}: it leaps once a round`))
+      for (let turn = 0; turn < (times ?? 1); turn++) {
+        // A round that ends elsewhere than it starts leaps there, at one second
+        if (turn > 0 && begins !== value) push(fine(op.at + turn * seconds), begins, 'hold')
+        for (let index = 1; index < round.length; index++) push(fine(op.at + turn * seconds + round[index][0]), fine(round[index][1]), 'linear')
+      }
+      if (times === undefined) every = seconds
+      busyUntil = times === undefined ? op.at : tidy(op.at + times * seconds)
       busyLine = op.line
       continue
     }
@@ -509,6 +554,32 @@ function playScript (source: unknown, input: unknown) {
       }
       end = Math.max(end, time)
       return breath.in + breath.hold + breath.out + breath.rest
+    },
+
+    loop (source: unknown, seconds: unknown, rounds?: unknown) {
+      begin()
+      const line = here()
+      const length = span('loop()', seconds)
+      if (length < LOOP_SECONDS.min) fail(`loop() takes the seconds of one round, ${LOOP_SECONDS.min} or more: loop({ cameraRoll: 'from + 30 * sin(turn)' }, 8)`)
+      if (rounds !== undefined && !(Number.isInteger(rounds) && (rounds as number) > 0)) fail('loop(): the third word is how many rounds it goes, a whole number; leave it out for a loop to the film\'s end')
+      const times = rounds as number | undefined
+      const whole = length * (times ?? 1)
+      if (times !== undefined && time + whole > MAX_DURATION) fail(`loop(): ${times} rounds of ${length} s run past ${MAX_DURATION} s, the longest a film can be`)
+      for (const [key, way] of values('loop()', source)) {
+        if (filmKindOf(key).kind !== 'number') fail(`${key} cannot go round in a loop: only a number can`)
+        let valueAt: Formula
+        if (typeof way === 'function') valueAt = way as Formula
+        else if (typeof way === 'string') {
+          try {
+            valueAt = readFormula(way)
+          } catch (error) {
+            fail(`loop(): the formula of ${key}: ${error instanceof Error ? error.message : String(error)}`)
+          }
+        } else fail(`loop(): ${key} takes a formula, 'from + 30 * sin(turn)', or a function of the share of the round and of the value it starts from: (u, from) => from + 360 * u`)
+        record(key, { at: time, line, seconds: times === undefined ? 0 : whole, loop: { valueAt, seconds: length, times } })
+      }
+      end = Math.max(end, times === undefined ? time : tidy(time + whole))
+      return whole
     },
 
     slow (rate: unknown, play: unknown, ramp: unknown = 0.5) {
@@ -964,6 +1035,15 @@ is the film above. It is plain JavaScript: functions, loops, Math. The same scri
                              0 make a plain sway. A value away from its first end breathes in from where it
                              stands for the first round. Moves of the value written before it are its lead-in;
                              a move of it after it is refused
+  const lap = loop({ cameraYaw: 'from + 360 * u', cameraRoll: 'from + 25 * sin(2 * turn)', cameraPitch: (u, from) => from + 20 * Math.sin(4 * Math.PI * u) }, 12)
+                             values go round and round from now to the film's end, each round 12 s: by a formula,
+                             the language of the setting "loops" (its description tells it: u the share of the
+                             round, turn a whole circle of it, from the value it stands at, noise() a trembling
+                             hand, path() a curve through places), or by a function of u and from. An angle goes on over
+                             its seam, so 360 * u is a circle and 1080 * u three in a round. A round ends where it
+                             starts, or leaps. It takes no time and returns its seconds. A third word is how
+                             many rounds: loop({ ... }, 12, 2) ends after them, the film is at least that long, and the
+                             value moves on from there; with none it is the value's last move, as a breath is
   const scale = powers({ keys: [[0, 27.3], [8, 21], [16, 7.4], [26, -10]] })
                              the journey through the powers of ten, as "powers" takes it, once. It returns the
                              frame's size as the film will play it: scale.L(t) the log of the short side in
@@ -1013,7 +1093,7 @@ is the film above. It is plain JavaScript: functions, loops, Math. The same scri
                              0.5 s (a third argument); 0 is a still frame. The seconds stay film seconds
   set({ fade: 1 }); to({ fade: 0 }, 1.5)   "fade" and "speed" are values like any other
 
-Captions, speech, shapes, titles, blasts, rings, switches and breaths take no time: they are laid at the current second. What takes time
+Captions, speech, shapes, titles, blasts, rings, switches, breaths and loops take no time: they are laid at the current second. What takes time
 is wait, to, drive and what is played inside shot and slow. Inside at, shot and slow a to moves that
 function's own second on too, so what is written after it starts when the move ends: put a move that should run
 beside the rest in meanwhile. The seconds of a caption's or a shape's own numbers (values, a function of its

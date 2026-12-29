@@ -13,6 +13,7 @@
 // sets or a law it leans on changes.
 import type { SimulationSettings } from './simulation_presets'
 import { EARTH_MATTER_MASS } from './earth'
+import { loopsText } from './knob_loops'
 import { starSystemText, type SystemBody } from './star_system'
 
 // The headings the Presets pane sets the built-in presets under, in their order
@@ -33,6 +34,24 @@ export interface ScenePreset {
 // ring's inner circle runs the other way round, so it is a hole in the fill
 const STAR_PATH = 'path:M50 0 Q56 44 100 50 Q56 56 50 100 Q44 56 0 50 Q44 44 50 0 Z'
 const RING_PATH = 'path:M0 50 A50 50 0 1 1 100 50 A50 50 0 1 1 0 50 Z M10 50 A40 40 0 1 0 90 50 A40 40 0 1 0 10 50 Z'
+
+// A disc of flowing matter drawn as light sees it, bent over the shadow and under it
+const TRACED_FLOW = {
+  flowA: 1,
+  flowACount: 30000,
+  flowAFrom: 4.5,
+  flowATo: 1.2,
+  flowASpread: 2,
+  flowASwirl: 0.6,
+  flowALife: 40,
+  flowATrail: 3,
+  flowASize: 1,
+  flowAThick: 0,
+  flowTrace: 1,
+  flowTraceHeat: 0.25,
+  bloom: 2,
+  bloomThreshold: 0.22
+} as const
 
 // The sky a near star is photographed against: nothing else of the scene, the camera still
 const STAR_ALONE = {
@@ -203,20 +222,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       cameraZoom: 4,
       cameraYaw: 0,
       cameraPitch: -80,
-      flowA: 1,
-      flowACount: 30000,
-      flowAFrom: 4.5,
-      flowATo: 1.2,
-      flowASpread: 2,
-      flowASwirl: 0.6,
-      flowALife: 40,
-      flowATrail: 3,
-      flowASize: 1,
-      flowAThick: 0,
-      flowTrace: 1,
-      flowTraceHeat: 0.25,
-      bloom: 2,
-      bloomThreshold: 0.22
+      ...TRACED_FLOW
     }
   },
   // The Milky Way as a telescope far off sees it (knobs/galaxy.md): small in the scene and zoomed, so its near side is
@@ -1415,6 +1421,32 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       lensFringe: 3,
       gradeShadows: '#061420',
       gradeTint: '#ffd9b0'
+    }
+  },
+  // A flight no hand flies, all of it loops by formulas (loop_formula.ts): the traced disc's own look (Traced Disc above), the
+  // camera round it once in 18 seconds, over the disc and under it, rolled right over between two sways, in and out by a
+  // path. Every formula closes, so the round has no seam
+  {
+    id: 'barrel-roll',
+    name: 'Barrel Roll',
+    group: 'Show',
+    description: 'A dizzy flight over and under a glowing disc, the camera led by formulas in one endless round',
+    sets: {
+      fieldEnabled: false,
+      starsBrightness: 1.5,
+      blackHoleSize: 2.5,
+      cameraZoom: 4,
+      cameraYaw: 0,
+      cameraPitch: -80,
+      cameraFloat: 0,
+      ...TRACED_FLOW,
+      loops: loopsText([
+        { key: 'cameraYaw', formula: 'from + 360 * u - 25 * sin(2 * turn)', seconds: 18 },
+        { key: 'cameraPitch', formula: 'from + 60 * sin(turn)', seconds: 18 },
+        { key: 'cameraRoll', formula: 'from + 360 * ease(2.5 * u - 1) + 35 * sin(2 * turn)', seconds: 18 },
+        { key: 'cameraMoveIn', formula: 'path(-3, 4, 0, 6)', seconds: 18 },
+        { key: 'cameraLookYaw', formula: 'from + 12 * sin(3 * turn)', seconds: 18 }
+      ])
     }
   },
   // A shape of the field: the matter seen near a four-pointed star falls into it as toward a hole and

@@ -40,6 +40,45 @@ Keys: the circle `cameraYaw`, `cameraPitch`, `cameraSpin`; off the circle `camer
   distance, `cameraLookYaw` turning up to 180 to keep the hole in frame, so once past it looks back at it.
 - A blast that bears the field (`blastBirth`) reveals it in a sphere growing from the blast.
 
+## The camera flown by formulas
+
+`loops` leads any slider by a line of arithmetic, on the page, in a preset and in a film alike; its description is the
+language. In a film script the word is loop(), which starts at any second, goes so many rounds or to the film's end, and takes
+a function of your own too. The `Barrel Roll` preset is this flight:
+
+```json
+{ "duration": 18, "warmup": 0, "preset": "Traced Disc", "settings": { "cameraFloat": 0, "starsBrightness": 1.5, "loops": [
+  { "key": "cameraYaw", "formula": "from + 360 * u - 25 * sin(2 * turn)", "seconds": 18 },
+  { "key": "cameraPitch", "formula": "from + 60 * sin(turn)", "seconds": 18 },
+  { "key": "cameraRoll", "formula": "from + 360 * ease(2.5 * u - 1) + 35 * sin(2 * turn)", "seconds": 18 },
+  { "key": "cameraMoveIn", "formula": "path(-3, 4, 0, 6)", "seconds": 18 },
+  { "key": "cameraLookYaw", "formula": "from + 12 * sin(3 * turn)", "seconds": 18 }
+] } }
+```
+
+The parts of a flight, each a formula of its key:
+
+```
+a circle that hurries and lingers       cameraYaw        from + 360 * u - 25 * sin(2 * turn)
+climbing over and diving under          cameraPitch      from + 60 * sin(turn)
+a lean into each swing                  cameraRoll       from + 40 * sin(2 * turn)
+one barrel roll, level before and after cameraRoll       from + 360 * ease(2.5 * u - 1)
+a ring drawn by the camera's place      cameraMoveRight  from + 3 * cos(turn)
+                                        cameraMoveUp     from + 3 * sin(turn)    (2 * turn: a figure of eight)
+a plunge and a climb                    cameraMoveIn     path(-3, 4, 0, 6)
+a trembling hand, on any of them        + 3 * noise(24) on an angle, tenths on a move, which is in radii;
+                                        another seed for each key: noise(24, 2)
+cuts between two stands                 u < 0.5 ? -40 : 70, the same shares on every key
+```
+
+- Give every key of a flight one length, or lengths in a whole proportion, and the flight closes. A formula that leaps once a
+  round or runs off its slider is named by the `loops` of what set answers and by a film's check.
+- A sway laid over a circle turns it back for a moment once its size times its waves passes 57: 25 * sin(2 * turn) lingers,
+  40 * sin(2 * turn) goes backwards twice a round. Its sign picks where it hurries: above, where
+  the climb rests at its top and foot, so the flight never stands still.
+- What makes one dizzy is the roll against something level: a disc or the sheet reads at every angle, where a
+  lattice nine cells deep seen from inside is a frame full of lines.
+
 ## The sheet seen by the camera
 
 The camera sees the sheet where space-grid.md lays it, with the parallax of its near and far parts.

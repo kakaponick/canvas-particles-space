@@ -47,8 +47,8 @@ its default, nature's value or its end where the words say so.
 | Bloom, Grade, Film Look | [bloom.md](knobs/bloom.md), [grade.md](knobs/grade.md), [film.md](knobs/film.md) | the finish, a telescope's noise |
 
 **Playback.** `frameRateCap`, `fpsCounter`, `renderScale`, `antialiasing`, `cameraTrails`, `settleField` (a device's, in
-no preset) and `scrollSpeedStep` act on the live page alone. `loops`, sliders that move by themselves, holds in a film
-too. A whole circle of `cameraPitch` or `cameraYaw` round a body in the middle takes a round of about 20 s, and where the zoomed
+no preset) and `scrollSpeedStep` act on the live page alone. `loops`, sliders that move by themselves, by a
+formula too (a camera's flights: three-d.md), holds in a film. A whole circle of `cameraPitch` or `cameraYaw` round a body in the middle takes a round of about 20 s, and where the zoomed
 body is larger than the frame, as many times longer as it is larger: a hundredth of `cameraZoom` × `blackHoleSize` (a star
 cluster's `clusterSize`), where that is above 1. Where the sky is the subject, and for `cameraLookYaw`, about 20 s times
 `cameraZoom`: a zoomed camera sees as many times fewer degrees, and on a quicker round the view flies by.

@@ -25,6 +25,7 @@ export function loopWords (loop: KnobLoop) {
   const length = roundWords(loop.seconds)
   if (loop.way === 'round') return `full circle up in ${length}`
   if (loop.way === 'back') return `full circle down in ${length}`
+  if (loop.way === 'formula') return `by a formula in ${length}`
   const to = loop.to === undefined ? '' : loopSpec(loop.key)?.format(loop.to) ?? String(loop.to)
   return loop.way === 'swing' ? `to ${to} and back in ${length}` : `to ${to} one way in ${length}`
 }

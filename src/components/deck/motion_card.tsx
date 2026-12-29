@@ -155,7 +155,7 @@ function Parameter ({ of: key }: { of: CameraLoopKey }) {
   )
 }
 
-const shortWords = (way: string, to: string) => way === 'round' ? 'circle up' : way === 'back' ? 'circle down' : way === 'swing' ? `to ${to} and back` : `to ${to} one way`
+const shortWords = (way: string, to: string) => way === 'round' ? 'circle up' : way === 'back' ? 'circle down' : way === 'formula' ? 'formula' : way === 'swing' ? `to ${to} and back` : `to ${to} one way`
 
 // The same copy, opening where it is pasted with less over the scene: each a press of its own, no setting to leave on
 function CopyWith () {

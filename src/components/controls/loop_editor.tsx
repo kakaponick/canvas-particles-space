@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MENU, SEGMENT, SEGMENTS } from '@/components/ui/looks'
 import { cn } from '@/lib/utils'
-import { LOOP_SECONDS, firstEnd, hasEnd, isCircle, loopSpec, type KnobLoop, type LoopWay } from '../../lib/knob_loops'
+import { LOOP_SECONDS, firstEnd, formulaLike, hasEnd, isCircle, loopSpec, type KnobLoop, type LoopWay } from '../../lib/knob_loops'
+import { FORMULA_LONGEST, readFormula } from '../../lib/loop_formula'
 import { readRound, roundWords } from '../../lib/loop_words'
 import { entryText, typedValue } from '../../lib/setting_entry'
 import { settingName } from '../../lib/setting_names'
@@ -14,7 +15,8 @@ import SliderControl from './slider_control'
 
 // The editor of a slider's loop (knob_loops.ts), one for the page: more lines of the row it was opened from, on that row's own
 // columns and as wide. The row above names it, shows the value the scene has now and stays in work; here are the way it goes, where
-// from and where to in one line, or which way round where it has no other end, and how long a round takes.
+// from and where to in one line, or which way round where it has no other end, or the formula it goes by in a line of its own, and
+// how long a round takes.
 // The row and the editor are one raised block over the card (data-loop-open in index.css), so neither reads as the card's own rows.
 // The loop goes on while it is changed, and stands at the end the hand is setting. Escape, a press elsewhere or the row
 // scrolled out of its card, or wholly under what is stuck at its card's top, closes the editor and the loop stays;
@@ -34,8 +36,9 @@ interface Choice<Value extends string> {
 }
 
 const SWING: Choice<'swing'> = { value: 'swing', label: 'Back and forth', title: 'Moves between the two values, slowing at each' }
-const LINE_WAYS: readonly Choice<LoopWay>[] = [SWING, { value: 'again', label: 'One way', title: 'Moves evenly to the second value, then jumps back to the first' }]
-const ANGLE_WAYS: readonly Choice<'swing' | 'circle'>[] = [SWING, { value: 'circle', label: 'Circle', title: 'Turns all the way round, with no jump' }]
+const FORMULA: Choice<'formula'> = { value: 'formula', label: 'Formula', title: 'Goes wherever a line of arithmetic says, from what it does now' }
+const LINE_WAYS: readonly Choice<LoopWay>[] = [SWING, { value: 'again', label: 'One way', title: 'Moves evenly to the second value, then jumps back to the first' }, FORMULA]
+const ANGLE_WAYS: readonly Choice<'swing' | 'circle' | 'formula'>[] = [SWING, { value: 'circle', label: 'Circle', title: 'Turns all the way round, with no jump' }, FORMULA]
 const TURNS: readonly Choice<'round' | 'back'>[] = [
   { value: 'round', label: 'Up', title: 'The angle grows all the way round' },
   { value: 'back', label: 'Down', title: 'The angle falls all the way round' }
@@ -96,6 +99,79 @@ function Choices<Value extends string> ({ name, choices, value, onTake, classNam
   )
 }
 
+// What is wrong with a formula, or null
+function problemOf (text: string) {
+  try {
+    readFormula(text)
+    return null
+  } catch (error) {
+    // Said on its own here, and after a colon by the agent's door
+    const said = error instanceof Error ? error.message : String(error)
+    return said.charAt(0).toUpperCase() + said.slice(1)
+  }
+}
+
+interface FormulaRowProps {
+  name: string
+  value: string
+  onTake: (formula: string) => void
+  // Escape with nothing left to put back
+  onLeave: () => void
+}
+
+// The formula as a text row of a card has its words (setting_shape.tsx): Enter or leaving the field sets it, Escape puts it back, and one
+// that cannot be read is not set. The line under it says why, and else what the formula is written with, since nothing on the screen does
+function FormulaRow ({ name, value, onTake, onLeave }: FormulaRowProps) {
+  const [draft, setDraft] = useState(value)
+  const noteId = useId()
+  useEffect(() => setDraft(value), [value])
+  const problem = problemOf(draft)
+  const commit = () => { if (problem === null && draft.trim() !== value) onTake(draft.trim()) }
+  return (
+    <>
+      <div className="row">
+        <span aria-hidden="true" />
+        <label
+          className="flex min-h-[1.625rem] min-w-0 items-center gap-3 border-b border-border px-0.5 transition-colors duration-100 hover:bg-foreground/[0.05] max-md:min-h-11
+            focus-within:bg-muted/50 focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring"
+        >
+          <span className="shrink-0 text-label text-foreground">Formula</span>
+          <input
+            type="text"
+            name="loop-formula"
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={FORMULA_LONGEST}
+            value={draft}
+            title={draft}
+            aria-label={`${name}, the loop's formula`}
+            aria-describedby={noteId}
+            aria-invalid={problem !== null}
+            onChange={event => setDraft(event.target.value)}
+            onBlur={commit}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                commit()
+              } else if (event.key === 'Escape') {
+                event.preventDefault()
+                if (draft !== value) setDraft(value)
+                else onLeave()
+              }
+            }}
+            className={cn('min-w-0 flex-1 text-ellipsis bg-transparent text-right font-mono text-data font-medium leading-4 [outline:none] max-md:text-base', problem === null ? 'text-foreground' : 'text-destructive')}
+          />
+        </label>
+        <span aria-hidden="true" />
+      </div>
+      <p id={noteId} role="status" title={problem ?? undefined} className={cn('mx-6 line-clamp-2 min-h-8 px-0.5 text-micro leading-4', problem === null ? 'text-muted-foreground' : 'text-destructive')}>
+        {problem ?? 'u goes from 0 to 1 over a round, turn is a full circle of it, from is where the slider stands'}
+      </p>
+    </>
+  )
+}
+
 function LoopEditor () {
   const open = useLoopEditor(state => state.open)
   const loop = useLoop(open?.key)
@@ -124,8 +200,9 @@ function Editor ({ row, loop, spec }: { row: HTMLElement, loop: KnobLoop, spec: 
   const from = useParticleStore(state => (state as unknown as Record<string, number>)[loop.key])
   const ends = hasEnd(loop.way)
   // What each way was last set to, so a look at the other way loses nothing
-  const kept = useRef<{ to?: number, turn: 'round' | 'back' }>({ turn: 'round' })
+  const kept = useRef<{ to?: number, turn: 'round' | 'back', formula?: string }>({ turn: 'round' })
   if (ends) kept.current.to = loop.to
+  else if (loop.way === 'formula') kept.current.formula = loop.formula
   else kept.current.turn = loop.way === 'back' ? 'back' : 'round'
 
   // Under the row, or over it where the window ends, and with it as its card scrolls or the window changes
@@ -156,7 +233,7 @@ function Editor ({ row, loop, spec }: { row: HTMLElement, loop: KnobLoop, spec: 
       window.removeEventListener('resize', stand)
       delete row.dataset.loopOpen
     }
-  }, [row, paused])
+  }, [row, paused, loop.way])
   // Hidden until it stands at its place, and a hidden element takes no focus
   const placed = place !== null
   useLayoutEffect(() => {
@@ -228,7 +305,8 @@ function Editor ({ row, loop, spec }: { row: HTMLElement, loop: KnobLoop, spec: 
   }
   const take = (way: LoopWay) => {
     const { key, seconds } = loop
-    changeLoop(hasEnd(way) ? { key, way, to: kept.current.to ?? firstEnd(spec, valueOf(key)), seconds } : { key, way, seconds })
+    if (way === 'formula') changeLoop({ key, way, formula: kept.current.formula ?? formulaLike(loop, spec), seconds })
+    else changeLoop(hasEnd(way) ? { key, way, to: kept.current.to ?? firstEnd(spec, valueOf(key)), seconds } : { key, way, seconds })
   }
 
   return createPortal(
@@ -242,7 +320,7 @@ function Editor ({ row, loop, spec }: { row: HTMLElement, loop: KnobLoop, spec: 
     >
       <div className="flex pb-1 pl-6">
         {isCircle(spec)
-          ? <Choices name="How it goes" choices={ANGLE_WAYS} value={ends ? 'swing' : 'circle'} onTake={way => take(way === 'circle' ? kept.current.turn : way)} className="h-6 px-1.5 max-md:h-[2.625rem]" />
+          ? <Choices name="How it goes" choices={ANGLE_WAYS} value={ends ? 'swing' : loop.way === 'formula' ? 'formula' : 'circle'} onTake={way => take(way === 'circle' ? kept.current.turn : way)} className="h-6 px-1.5 max-md:h-[2.625rem]" />
           : <Choices name="How it goes" choices={LINE_WAYS} value={loop.way} onTake={take} className="h-6 px-1.5 max-md:h-[2.625rem]" />}
       </div>
       <div className="row">
@@ -251,10 +329,21 @@ function Editor ({ row, loop, spec }: { row: HTMLElement, loop: KnobLoop, spec: 
           <SliderControl {...axis} id="loop-from" part="loopFrom" label="From" ariaLabel={`${name}, the loop goes from`} value={from} onChange={value => setLoopStart(loop, value)} />
           {ends
             ? <SliderControl {...axis} id="loop-to" part="loopTo" label="To" ariaLabel={`${name}, the loop goes to`} value={loop.to ?? from} onChange={to => setLoopEnd(loop, to)} />
-            : <Choices name="Which way the angle goes" choices={TURNS} value={kept.current.turn} onTake={take} className="h-6 min-w-12 px-1.5 max-md:h-[2.625rem]" />}
+            : loop.way !== 'formula' && <Choices name="Which way the angle goes" choices={TURNS} value={kept.current.turn} onTake={take} className="h-6 min-w-12 px-1.5 max-md:h-[2.625rem]" />}
         </div>
         <span aria-hidden="true" />
       </div>
+      {loop.way === 'formula' && (
+        <FormulaRow
+          name={name}
+          value={loop.formula ?? ''}
+          onTake={formula => changeLoop({ ...loop, formula })}
+          onLeave={() => {
+            closeLoopEditor()
+            focusRow(row)
+          }}
+        />
+      )}
       <SliderControl
         id="loop-seconds"
         part="loopSeconds"

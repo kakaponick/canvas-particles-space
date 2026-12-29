@@ -4,12 +4,14 @@
 // loops are one setting, `loops`, a JSON text of the list ('' for none), so a preset, a link and a film carry them;
 // a film turns them into tracks that repeat (loopTracks). The page and a film take a value from the same loopValue
 import { easeShare, type Ease, type FilmTrack } from './film_track'
+import { formulaOf, readFormula } from './loop_formula'
 import { SIMULATION_SETTING_SPECS, type SimulationSettingSpec } from './simulation_specs'
 import { shareOf, valueAtShare } from './slider_track'
 
 // swing: from the row's value to `to` and back, resting at both; again: evenly to `to`, then from the start anew; round and
-// back: an angle's whole circle, one way and the other, which has no seam
-export const LOOP_WAYS = ['swing', 'again', 'round', 'back'] as const
+// back: an angle's whole circle, one way and the other, which has no seam; formula: wherever its line of arithmetic says
+// (loop_formula.ts)
+export const LOOP_WAYS = ['swing', 'again', 'round', 'back', 'formula'] as const
 export type LoopWay = typeof LOOP_WAYS[number]
 
 export interface KnobLoop {
@@ -17,6 +19,8 @@ export interface KnobLoop {
   way: LoopWay
   // The other end, for swing and again; a circle's may lie past the slider's end, on the way over it (camera_loops.ts)
   to?: number
+  // The line of arithmetic, for a formula
+  formula?: string
   // One round
   seconds: number
 }
@@ -36,7 +40,7 @@ export function loopSpec (key: string): SimulationSettingSpec | null {
 
 /** Whether a slider's two ends are one direction, so a full circle of it has no seam */
 export const isCircle = (spec: SimulationSettingSpec) => spec.unit === 'deg' && spec.min === -180 && spec.max === 180
-export const waysOf = (spec: SimulationSettingSpec): readonly LoopWay[] => isCircle(spec) ? ['swing', 'round', 'back'] : ['swing', 'again']
+export const waysOf = (spec: SimulationSettingSpec): readonly LoopWay[] => isCircle(spec) ? ['swing', 'round', 'back', 'formula'] : ['swing', 'again', 'formula']
 export const hasEnd = (way: LoopWay) => way === 'swing' || way === 'again'
 /** How far into its round a loop stands at its other end: a hair short of the whole for one that begins again from there */
 export const endShare = (way: LoopWay) => way === 'swing' ? 0.5 : 1 - 1e-6
@@ -44,9 +48,11 @@ export const endShare = (way: LoopWay) => way === 'swing' ? 0.5 : 1 - 1e-6
 function readLoop (value: unknown, index: number): KnobLoop {
   const where = `loop ${index + 1}`
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error(`${where} is no object: { "key": "cameraPitch", "way": "round", "seconds": 60 }`)
-  const { key, way, to, seconds, ...rest } = value as Record<string, unknown>
+  const { key, to, formula, seconds, ...others } = value as Record<string, unknown>
+  // A formula says the way by itself
+  const { way = formula === undefined ? undefined : 'formula', ...rest } = others
   const strange = Object.keys(rest)[0]
-  if (strange !== undefined) throw new Error(`${where} has an unknown key "${strange}"; it takes key, way, to, seconds`)
+  if (strange !== undefined) throw new Error(`${where} has an unknown key "${strange}"; it takes key, way, to, formula, seconds`)
   const spec = typeof key === 'string' ? loopSpec(key) : null
   if (typeof key !== 'string' || !spec) throw new Error(`${where}: ${JSON.stringify(key)} is no slider a loop can lead`)
   const ways = waysOf(spec)
@@ -58,6 +64,15 @@ function readLoop (value: unknown, index: number): KnobLoop {
     const past = isCircle(spec) ? 360 : 0
     loop.to = Math.min(Math.max(to, spec.min - past), spec.max + past)
   }
+  if (loop.way === 'formula') {
+    if (typeof formula !== 'string') throw new Error(`${where}: "formula" takes a line of arithmetic, "from + 40 * sin(turn)", got ${JSON.stringify(formula)}`)
+    try {
+      readFormula(formula)
+    } catch (error) {
+      throw new Error(`${where}: the formula of ${key}: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    loop.formula = formula.trim()
+  } else if (formula !== undefined) throw new Error(`${where}: a formula is a way of its own, and "way" for ${key} says "${loop.way}"; give one of them`)
   return loop
 }
 
@@ -80,7 +95,7 @@ export function loopsText (value: unknown): string {
 }
 
 const writeLoops = (loops: readonly KnobLoop[]) =>
-  loops.length === 0 ? '' : JSON.stringify(loops.map(({ key, way, to, seconds }) => to === undefined ? { key, way, seconds } : { key, way, to, seconds }))
+  loops.length === 0 ? '' : JSON.stringify(loops.map(({ key, way, to, formula, seconds }) => ({ key, way, to, formula, seconds })))
 
 const NONE: readonly KnobLoop[] = []
 // The last text read: every row asks for its loop at each change of the store
@@ -123,10 +138,19 @@ const byFactors = (key: string, spec: SimulationSettingSpec) => spec.curve === '
 
 const wrapped = (degrees: number) => degrees - 360 * Math.ceil((degrees - 180) / 360)
 
+/** What a slider takes of a number worked out for it: an angle goes round and round, any other stops at its end; its own where it is no number */
+export function onSlider (value: number, spec: SimulationSettingSpec, from: number) {
+  if (!Number.isFinite(value)) return from
+  if (isCircle(spec)) return wrapped(value)
+  const held = Math.min(Math.max(value, spec.min), spec.max)
+  return spec.unit === 'count' ? Math.round(held) : held
+}
+
 /** A loop's value, `from` the setting's own, at a share of its round, 0 to 1 */
 export function loopValue (loop: KnobLoop, spec: SimulationSettingSpec, from: number, share: number) {
   if (loop.way === 'round') return wrapped(from + 360 * share)
   if (loop.way === 'back') return wrapped(from - 360 * share)
+  if (loop.way === 'formula') return onSlider(formulaOf(loop.formula ?? '')(share, from), spec, from)
   const to = loop.to ?? from
   const along = loop.way === 'again' ? share : easeShare(1 - Math.abs(2 * share - 1), 'ease')
   const value = byFactors(loop.key, spec) ? from * (to / from) ** along : from + (to - from) * along
@@ -204,6 +228,96 @@ export function createLoopRunner<Settings extends { loops: string }> (shares: Re
 // The keys a way that is not even is drawn through on a film's track, which goes evenly between two: over ten powers of ten
 // there and back it then stays within 1% of the page's
 const DRAWN_KEYS = 256
+// A formula turns as sharply as it likes, so a long round has a key for every frame of a film of 60 a second
+const KEYS_A_SECOND = 60
+// How near its start a round ends for the two to be one, as a share of the slider's track
+const CLOSED = 1e-4
+// The rounds of halving that close on the moment of a leap, to a millionth of the gap between two keys
+const LEAP_ROUNDS = 20
+
+/**
+ * The keys a round of any function is drawn through, evenly between each two: [second, value]. A leap, an angle's way over its
+ * seam among them, is two keys at one second, so no frame shows the way between
+ */
+export function roundKeys (valueAt: (share: number) => number, seconds: number, spec?: SimulationSettingSpec): [number, number][] {
+  const count = Math.max(DRAWN_KEYS, Math.ceil(seconds * KEYS_A_SECOND))
+  const first = valueAt(0)
+  const keys: [number, number][] = [[0, first]]
+  let before = first
+  for (let index = 1; index <= count; index++) {
+    let low = (index - 1) / count
+    let high = index === count ? endShare('formula') : index / count
+    const after = valueAt(high)
+    const step = Math.abs(after - before)
+    let left = before
+    let right = after
+    // Halved, a smooth way's step halves with it; a leap's stays
+    for (let round = 0; round < LEAP_ROUNDS && Math.abs(right - left) > 0.75 * step; round++) {
+      const middle = (low + high) / 2
+      const value = valueAt(middle)
+      if (Math.abs(value - left) > Math.abs(right - value)) [high, right] = [middle, value]
+      else [low, left] = [middle, value]
+    }
+    if (Math.abs(right - left) > 0.75 * step && step > 0) keys.push([low * seconds, left], [low * seconds, right])
+    keys.push([index / count * seconds, after])
+    before = after
+  }
+  // A round that closes ends on the very value it starts with, over an angle's seam if they stand to either side of it
+  const near = CLOSED * (spec ? spec.max - spec.min : Math.max(Math.abs(first), 1))
+  const last = keys[keys.length - 1]
+  if (Math.abs(last[1] - first) < near) last[1] = first
+  else if (spec && isCircle(spec) && 360 - Math.abs(last[1] - first) < near) {
+    last[1] = last[1] < 0 ? -180 : 180
+    keys.push([seconds, first])
+  }
+  return keys
+}
+
+// How many places of a round are looked at for where it goes
+const LOOKED_AT = 256
+
+/** The lowest and the highest a loop takes its slider to; null for one that goes over an angle's seam, or all the way round */
+export function loopReach (loop: KnobLoop, spec: SimulationSettingSpec, from: number): [number, number] | null {
+  if (loop.way === 'round' || loop.way === 'back') return null
+  let [low, high, before] = [Infinity, -Infinity, loopValue(loop, spec, from, 0)]
+  for (let index = 0; index < LOOKED_AT; index++) {
+    const value = loopValue(loop, spec, from, index / LOOKED_AT)
+    if (isCircle(spec) && Math.abs(value - before) > 180) return null
+    low = Math.min(low, value)
+    high = Math.max(high, value)
+    before = value
+  }
+  return [low, high]
+}
+
+const shown = (value: number) => String(Number(value.toPrecision(4)))
+
+/** Where a formula gives what its slider cannot take, told to whoever set it; null where it does nowhere */
+export function formulaFault (loop: KnobLoop, from: number): string | null {
+  const spec = loopSpec(loop.key)
+  if (loop.way !== 'formula' || !spec) return null
+  const formula = formulaOf(loop.formula ?? '')
+  const at = (share: number) => `at u = ${shown(share)}`
+  for (let index = 0; index < LOOKED_AT; index++) {
+    const share = index / LOOKED_AT
+    const value = formula(share, from)
+    if (!Number.isFinite(value)) return `its formula gives no number ${at(share)}: ${loop.key} stands at its own ${shown(from)} there`
+    const past = value < spec.min ? spec.min : value > spec.max ? spec.max : null
+    if (past !== null && !isCircle(spec)) return `its formula comes to ${shown(value)} ${at(share)}, past the slider's ${spec.min} to ${spec.max}: ${loop.key} is held at ${past} there`
+  }
+  return null
+}
+
+/** The leap of a formula whose round ends elsewhere than it starts, told to whoever set it; null where the round closes */
+export function formulaLeap (loop: KnobLoop, from: number): string | null {
+  const spec = loopSpec(loop.key)
+  if (loop.way !== 'formula' || !spec) return null
+  const [begins, ends] = [loopValue(loop, spec, from, 0), loopValue(loop, spec, from, endShare('formula'))]
+  const gap = isCircle(spec)
+    ? Math.abs(wrapped(ends - begins)) / 360
+    : Math.abs(shareOf(ends, spec.min, spec.max, spec.curve ?? 1) - shareOf(begins, spec.min, spec.max, spec.curve ?? 1))
+  return gap < CLOSED ? null : `its round ends at ${shown(ends)} and starts at ${shown(begins)}: it leaps once a round`
+}
 
 /** The loops as a film's tracks, from its second 0 to its end, but for the settings the film moves itself (`moved`) */
 export function loopTracks (text: string, settings: Record<string, unknown>, moved: (key: string) => boolean): FilmTrack[] {
@@ -216,6 +330,10 @@ export function loopTracks (text: string, settings: Record<string, unknown>, mov
       const end = way === 'round' ? 180 : -180
       const seam = Math.abs(end - from) / 360 * seconds
       keys.push([seam, end, 'linear'], [seam, -end, 'linear'], [seconds, from, 'linear'])
+    } else if (way === 'formula') {
+      const drawn = roundKeys(share => loopValue(loop, spec, from, share), seconds, spec)
+      keys[0][1] = drawn[0][1]
+      for (let index = 1; index < drawn.length; index++) keys.push([...drawn[index], 'linear'])
     } else if (byFactors(loop.key, spec) || (isCircle(spec) && Math.abs(loop.to ?? 0) > 180)) {
       for (let index = 1; index <= DRAWN_KEYS; index++) {
         const [time, value] = [index / DRAWN_KEYS * seconds, loopValue(loop, spec, from, index / DRAWN_KEYS)]
@@ -251,6 +369,15 @@ const NEAR_SHARE = 0.02
 export function firstLoop (key: string, spec: SimulationSettingSpec, value: number, times: number): KnobLoop {
   if (isCircle(spec)) return { key, way: 'round', seconds: Math.min(Math.round(CIRCLE_SECONDS * times / 5) * 5, LOOP_SECONDS.max) }
   return { key, way: 'swing', to: firstEnd(spec, value), seconds: Math.min(Math.round(SWING_SECONDS * times), LOOP_SECONDS.max) }
+}
+
+/** The formula that goes as this loop does, for a hand that writes on from there */
+export function formulaLike (loop: KnobLoop, spec: SimulationSettingSpec) {
+  if (loop.formula !== undefined) return loop.formula
+  if (loop.way === 'round') return 'from + 360 * u'
+  if (loop.way === 'back') return 'from - 360 * u'
+  const along = loop.way === 'again' ? 'u' : 'ease(1 - abs(2 * u - 1))'
+  return byFactors(loop.key, spec) ? `from * (${loop.to} / from) ^ ${along}` : `mix(from, ${loop.to}, ${along})`
 }
 
 /** The other end a swing starts with */

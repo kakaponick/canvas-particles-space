@@ -44,9 +44,9 @@ the scene as an agent" keeps the rules.
   setting the title's words are drawn from (its face, its size, its glow's reach) is also a field of
   `TitleStyle` (`title_sprite.ts`, read by `titleStyleOf`) and a key of `TITLE_DRAWN_KEYS` (`title_life.ts`):
   the page and a film's render draw the sprite from it (`title_draw.ts`), and the scene never reads it.
-- **The loops of the sliders are one setting, `loops`** (`knob_loops.ts`), a JSON text with no spec. The page lays the led values
-  over a copy of the settings it hands the scene (`createLoopRunner` in `readInput`), and the store is not written; a film's plan
-  makes them tracks that repeat (`loopTracks`). Both take a value from `loopValue`.
+- **The loops of the sliders are one setting, `loops`** (`knob_loops.ts`), a JSON text with no spec. The page lays them over a
+  copy of what it hands the scene (`createLoopRunner`), a film's plan makes them tracks (`loopTracks`); both take a value
+  from `loopValue`, a formula's from `loop_formula.ts`, never run as code.
 - **A key that is gone is passed over** in what was kept or shared (`readSimulationSettings`); a film names
   it as a mistake.
 - **A built-in preset owes its still** (`preset_store.ts`, `preset_scenes.ts`): `public/presets/<id>.webp`,

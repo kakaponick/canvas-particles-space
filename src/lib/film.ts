@@ -33,7 +33,7 @@ import { hasFace, readStarSystem } from './star_system'
 import { HOLE_SPRING, gateKeysOf, inertThroughout, needsOf, type Inert } from './setting_gates'
 import { noteDescent } from './film_descent'
 import { SUN_KELVIN } from './units'
-import { loopTracks } from './knob_loops'
+import { formulaFault, loopTracks, readLoops } from './knob_loops'
 import { NEAR_MOST } from './globe_near'
 import type { GlobePhotoPlace } from './globe_photo'
 import { ORBIT_LEAST } from './globe_view'
@@ -751,7 +751,7 @@ export function readTracks (source: unknown, length: FilmLength, notes: PlanNote
       return { key, target: 'settings' as const, color: false, toggle: true, words, ...keys }
     }
     if (key === 'colorPalette') fail('tracks.colorPalette: the palette cannot move along keyframes; set it in settings')
-    if (key === 'loops') fail('tracks.loops: the loops of the sliders hold for the whole film; set them in settings, or give the setting a track that repeats ("every")')
+    if (key === 'loops') fail('tracks.loops: the loops of the sliders hold for the whole film; set them in settings, or give the setting a track that repeats ("every"), which a script writes with loop()')
     refuseCursor(key, `${where}.${key}`)
     return unknownKey(key, known)
   }
@@ -1626,7 +1626,8 @@ function noteJumps (tracks: FilmTrack[], notes: PlanNote[]) {
     const jumps: number[] = []
     for (let k = 1; k < values.length; k++) {
       const step = Math.abs(values[k] - values[k - 1])
-      if (eases[k] === 'hold' || times[k] - times[k - 1] > JUMP_SPAN || step < 0.25 * range) continue
+      // Two keys at one second have no frame between them: an angle over its seam, a loop's leap (roundKeys)
+      if (eases[k] === 'hold' || times[k] === times[k - 1] || times[k] - times[k - 1] > JUMP_SPAN || step < 0.25 * range) continue
       const before = k > 1 ? Math.abs(values[k - 1] - values[k - 2]) : 0
       const after = k < values.length - 1 ? Math.abs(values[k + 1] - values[k]) : 0
       if (before < 0.1 * step && after < 0.1 * step) jumps.push(k)
@@ -1878,7 +1879,12 @@ function readPlan (source: Patch, events: FilmEvent[]): FilmPlan {
   noteJumps(tracks, notes)
   // The loops of the sliders are tracks that repeat, but for what the film moves itself; the settings then hold none, so a
   // page that plays the film leads nothing twice. After the notes of jumps: a circle's seam is none
-  tracks.push(...loopTracks(settings.loops, settings as unknown as Record<string, unknown>, key => tracks.some(track => track.key === key)))
+  const own = settings as unknown as Record<string, number>
+  for (const loop of readLoops(settings.loops)) {
+    const fault = tracks.some(track => track.key === loop.key) ? null : formulaFault(loop, own[loop.key])
+    if (fault) notes.push(note('range', loop.key, `settings.loops: ${fault}`))
+  }
+  tracks.push(...loopTracks(settings.loops, own, key => tracks.some(track => track.key === key)))
   settings.loops = ''
   const inset = attempt(() => readInset(source.inset, { width, height }, length, notes, clamped, attempt), null)
   if (inset) noteJumps(inset.tracks, notes)

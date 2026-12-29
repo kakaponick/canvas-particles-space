@@ -32,9 +32,13 @@ lengths are still changing: a shot made a second longer moves everything after i
   picture: a shot whose storyboard frame does not say what it is for is two shots, or none.
 - A part used twice is a function with what changes as its arguments; a rhythm is a loop:
   `const beat = 60 / 96; for (...) { ringdown(beat); wait(beat) }`.
-- `drive` is for a path no ease draws (a circle, a pulse, numbers from data). Begin it where the value
+- `drive` is for a path no ease draws, gone once (an arc, numbers from data). Begin it where the value
   already is (grow a radius from 0), so its first frame continues the last. It writes 60 keys a second:
   keep it to the seconds that need it and use `to` with an ease wherever a curve will do.
+- `loop` is for what goes round and round: a camera's flight by formulas (knobs/three-d.md, "The camera flown by
+  formulas"), for so many rounds or to the film's end. Begun after second 0 it goes to the formula's first
+  value at once, a cut the check names: write one that is `from` at u = 0 (`sin(turn)`, not
+  `cos(turn)`), or bring the value there first with `to` (to -3 before `path(-3, 4, 0, 6)`).
 - `'spring'` runs about an eighth past its target before it settles, so a value near its range's end is
   held at the end (the check says so): move such a value with `'out'`.
 - A shot, a word or a cut that answers what the bodies do hangs on it: `wait('torn')`, `at('merger', 0.5, ...)`

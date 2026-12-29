@@ -35,7 +35,8 @@ preset.list() on the page gives every preset's line and what it sets; describe w
     `Triple` (a star round two holes) and `Flyby` (a heavy star passes once and drags the hole along), star-system.md.
   - Earth: `Nile Delta`, `Red Sea`, `Pacific Dawn`, `Orbital Sunrise` and `Whole Earth`, the real Earth from a spacecraft (earth.md);
     `Earth` under Bodies is a planet of the list with a map.
-  - Show: `Title Card` (the title, the film look and the grade), `Particle Figure` (a shape of the field).
+  - Show: `Title Card` (the title, the film look and the grade), `Barrel Roll` (the camera flown by formulas, three-d.md),
+    `Particle Figure` (a shape of the field).
 - Title fonts: `unbounded`, `orbitron` (no Cyrillic: Russian falls to `system`), `geistMono`; the first and the
   last follow `titleWeight`.
 - Caption fonts: those three, `noto` (plain, for sentences and formulas) and `system` (the machine's own, so it

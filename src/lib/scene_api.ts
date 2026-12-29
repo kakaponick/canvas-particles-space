@@ -8,6 +8,7 @@ import { useParticleStore, type ParticleColor, type ParticleState } from '../sto
 import { BUILT_IN_PRESETS, DEFAULT_PRESET, usePresetStore } from '../store/preset_store'
 import { ALL_SETTING_KEYS, SETTING_KEYS, fail, findPreset, parseSettings, pickKeys, type Patch } from './agent_values'
 import { describeSettings, type DescribeQuery } from './describe_settings'
+import { formulaFault, formulaLeap, readLoops } from './knob_loops'
 import { inertIn } from './setting_gates'
 import { openingControl } from './opening'
 import { checkFilm, filmGuide, listPresets, readFilm, writeFilm } from './film_reading'
@@ -35,7 +36,8 @@ const HELP = `window.space: the scene for agents. Every call returns plain JSON-
   get(keys?) / set(patch) / reset(keys?)    read, change in one batch, back to defaults. set answers { applied,
                            clamped: [{ key, asked, set, why }] for a value moved onto its slider (why 'range' or
                            'step'), inert: [{ key, because }] for a setting that changes nothing as the scene
-                           stands, its gate shut ('needs ringing') }; a view copied from the scene's menu
+                           stands, its gate shut ('needs ringing'), and loops: the same for a loop's
+                           formula that leaves its slider or leaps once a round }; a view copied from the scene's menu
                            ("Copy the view") is taken whole: its preset, changes, camera, loops, seed and moment,
                            and the interface it opens with ("interface": "none" or "bench", with its "bench" keys)
   pause() / play()         freeze or run the whole scene
@@ -127,7 +129,14 @@ function setSettings (patch: Patch) {
   useParticleStore.setState(next)
   const state = useParticleStore.getState() as unknown as Record<string, unknown>
   const applied = Object.keys(next)
-  return { applied, clamped, inert: inertIn(applied, key => state[key]) }
+  // What a formula does that its writer may not have meant, of the loops this patch set or moved the start of
+  const loops = readLoops(state.loops as string).flatMap((loop) => {
+    if (!applied.includes('loops') && !applied.includes(loop.key)) return []
+    const from = state[loop.key] as number
+    const because = formulaFault(loop, from) ?? formulaLeap(loop, from)
+    return because ? [{ key: loop.key, because }] : []
+  })
+  return { applied, clamped, inert: inertIn(applied, key => state[key]), ...(loops.length > 0 ? { loops } : {}) }
 }
 
 function resetSettings (keys?: string | string[]) {
