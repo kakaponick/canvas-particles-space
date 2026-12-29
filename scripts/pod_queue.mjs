@@ -230,12 +230,12 @@ export function inTurn (all) {
 // How long a line like this one runs, seconds: the median of the last day's of its script and the script's word, else of
 // its script. Undefined where none was run
 let usual = null
+const kinds = words => {
+  const at = words.findIndex(word => !/^(node|env|bash|-.*|\w+=.*)$/.test(word))
+  const script = (words[at] ?? '').split('/').at(-1)
+  return [`${script} ${words[at + 1] ?? ''}`, script]
+}
 function usually (line) {
-  const kinds = words => {
-    const at = words.findIndex(word => !/^(node|env|bash|-.*|\w+=.*)$/.test(word))
-    const script = (words[at] ?? '').split('/').at(-1)
-    return [`${script} ${words[at + 1] ?? ''}`, script]
-  }
   if (!usual) {
     usual = new Map()
     for (const one of podsLog(Date.now() - 24 * 3600e3)) {
@@ -244,6 +244,19 @@ function usually (line) {
   }
   const those = kinds(line).map(kind => usual.get(kind)).find(Boolean)?.sort((a, b) => a - b)
   return those?.[those.length >> 1]
+}
+// How long a line like this one may be at work there, seconds, its waits for the card left out (pod_run.sh): LIMIT_TIMES what
+// 95 of 100 runs of its script that passed took, LIMIT_LEAST at least; LIMIT_NEW where fewer than LIMIT_RUNS passed. Never by
+// its longest: a run that stood behind a hung one would lift the limit of all after it. A hung command holds the card, and every other stands behind it: of 5 500 commands of four days 22 were stopped by hand after
+// 15 minutes to 3.4 hours, 19 hours of places in all, while 99.5% of those that passed took under 14 minutes
+const LIMIT_TIMES = 4
+const LIMIT_LEAST = 15 * 60
+const LIMIT_NEW = 20 * 60
+const LIMIT_RUNS = 5
+export function limitOf (line, log = podsLog(0)) {
+  const script = kinds(line)[1]
+  const passed = log.filter(one => one.code === '0' && kinds(one.what.split(' '))[1] === script).map(one => (Date.parse(one.ended) - Date.parse(one.began)) / 1000).sort((a, b) => a - b)
+  return passed.length < LIMIT_RUNS ? LIMIT_NEW : Math.round(Math.max(LIMIT_LEAST, LIMIT_TIMES * passed[Math.floor(0.95 * (passed.length - 1))]))
 }
 // When the next place comes, as words: by how long the commands at work usually run. Empty where nothing tells it
 export function expected (said) {

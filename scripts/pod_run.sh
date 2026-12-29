@@ -9,6 +9,8 @@
 #   beside its output, for the client to fetch: the folder's next command may lay it out anew before that.
 # - Two words of a job go to the log beside its code: `ready`, the seconds it took to come to its command (the packages, the
 #   page, a wait for its folder), and `browser`, cold or warm, which the film server (mcp/space_mcp.mjs) writes into POD_JOB.
+# - A command at work for POD_LIMIT seconds is stopped, and ends with 124: a hung one holds the card, and all behind it
+#   wait. What it wrote until then goes back like any other's.
 # - POD_KEPT is the pod's folder for what outlives a job and its checkout: a cache, a browser that stays up. Each keeps to
 #   a folder of its own there, and clears it itself.
 BEGAN=$EPOCHREALTIME
@@ -149,10 +151,49 @@ for WORD in "$@"; do [[ $WORD =~ ^[A-Za-z0-9_][A-Za-z0-9._/-]*/[A-Za-z0-9._-]+$ 
 # A rehearsal's pod names a browser of its own
 export CHROME_PATH=${CHROME_PATH:-/usr/local/bin/chrome-card} POD_JOB=$JOB POD_KEPT=$W/kept
 mkdir -p "$POD_KEPT"
+# The processes of $1 and of all it started, itself first
+tree () {
+  ps -e -o pid=,ppid= | awk -v top="$1" '{ of[$2] = of[$2] " " $1 }
+    END { n = split(top, all); for (i = 1; i <= n; i++) { print all[i]; m = split(of[all[i]], kids); for (j = 1; j <= m; j++) all[++n] = kids[j] } }'
+}
+# Whether those of $1 only wait for the card, which another job holds (turn.mjs): its time is not theirs
+waits_for_card () {
+  local HOLDS WAITER
+  HOLDS=$(head -1 /tmp/space-chrome-turn 2> /dev/null | cut -d' ' -f1)
+  [[ -z $HOLDS || " $1 " == *" $HOLDS "* ]] && return 1
+  for WAITER in $(ls /tmp/space-chrome-queue 2> /dev/null | cut -d- -f2 | sed 's/^0*//'); do [[ " $1 " == *" $WAITER "* ]] && return; done
+  return 1
+}
+watch_limit () { # of the process $1
+  local ALL WORKED=0 SEEN=$SECONDS
+  while sleep 5; do
+    ALL=$(tree "$1" | tr '\n' ' ')
+    waits_for_card "$ALL" || WORKED=$((WORKED + SECONDS - SEEN))
+    SEEN=$SECONDS
+    [ "$WORKED" -lt "$POD_LIMIT" ] && continue
+    : > "$JOB/late"
+    echo "pod: stopped at its limit, $((POD_LIMIT / 60)) min at work, its waits for the card left out. See why it hangs before you send it again. Meant to run longer: pod.mjs run --limit <minutes>, or SPACE_POD_LIMIT=<minutes> before a script that sends itself"
+    kill -TERM $ALL 2> /dev/null
+    sleep 5
+    kill -KILL $ALL 2> /dev/null
+    return
+  done
+}
+
 touch "$AT.start"
 awk "BEGIN { printf \"%.1f\", ${EPOCHREALTIME/,/.} - ${BEGAN/,/.} }" > "$JOB/ready"
-"$@" 9>&-
+"$@" 9>&- &
+COMMAND=$!
+watch_limit "$COMMAND" 9>&- &
+WATCH=$!
+wait "$COMMAND"
 CODE=$?
+if [ -f "$JOB/late" ]; then
+  CODE=124
+  wait "$WATCH"
+else
+  kill "$WATCH" 2> /dev/null
+fi
 tell_full ' after the command'
 mkdir -p "$JOB/new"
 kept () {

@@ -11,7 +11,7 @@ import { api, deletePod, get } from './drama3_pod.mjs'
 import { findFfmpeg } from './ffmpeg.mjs'
 import { billByName, podLog, settleYes } from './pod_facts.mjs'
 import { LOGS, alive } from './turn.mjs'
-import { DIR, ROOM, TOLD_ROOM, expected, folder, inTurn, isGone, isShared, jobAt, jobEver, jobsAt, keyFile, logJob, login, look, quoted, readJson, rootOf, slashes, sshOptions, standing, takePlace, tickets, waits } from './pod_queue.mjs'
+import { DIR, ROOM, TOLD_ROOM, expected, folder, inTurn, isGone, isShared, jobAt, jobEver, jobsAt, keyFile, limitOf, logJob, login, look, quoted, readJson, rootOf, slashes, sshOptions, standing, takePlace, tickets, waits } from './pod_queue.mjs'
 import { DISK_GB, addPod, allOf, endPod, giveYes, hourly, leftOf } from './pod_yes.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -851,9 +851,9 @@ async function untilRaised (name) {
 }
 
 async function run (words) {
-  const { with: extra = [], back = [], bare, 'no-page': pageless, 'base-page': based, detach, pod: name = process.env.SPACE_POD } = options(words, { with: Array, back: Array, bare: Boolean, 'no-page': Boolean, 'base-page': Boolean, detach: Boolean, pod: String })
+  const { with: extra = [], back = [], bare, 'no-page': pageless, 'base-page': based, detach, limit = Number(process.env.SPACE_POD_LIMIT), pod: name = process.env.SPACE_POD } = options(words, { with: Array, back: Array, bare: Boolean, 'no-page': Boolean, 'base-page': Boolean, detach: Boolean, limit: Number, pod: String })
   if (words[0] === '--') words.shift()
-  if (words.length === 0) throw new Error('pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page | --base-page] [--with <path>]... [--back <folder>]... -- <command...>')
+  if (words.length === 0) throw new Error('pod.mjs run [--pod <pod>] [--detach] [--limit <minutes>] [--bare | --no-page | --base-page] [--with <path>]... [--back <folder>]... -- <command...>')
   const top = path.resolve(git(['rev-parse', '--show-toplevel'], { cwd: process.cwd() }))
   if (path.resolve(process.cwd()).toLowerCase() !== top.toLowerCase()) throw new Error(`run it from the checkout's root, ${top}`)
   // A path is told as git and the pod tell it; a word of JSON is no path
@@ -912,7 +912,7 @@ async function run (words) {
   const { id } = job
   try {
     const at = `${rootOf(pod)}/jobs/${id}`
-    const env = [`POD_ROOT=${rootOf(pod)}`, `POD_KIN=${standing().filter(one => one.id !== pod.id).map(one => one.id).join(' ')}`, `POD_BACK=${job.back.join(' ')}`, `POD_BASE_PAGE=${based ? 1 : ''}`, `SPACE_STREAM=${films.length > 0 ? 1 : 0}`, 'SPACE_HERE=1', `SPACE_BASE=${baseOf(top)}`]
+    const env = [`POD_ROOT=${rootOf(pod)}`, `POD_KIN=${standing().filter(one => one.id !== pod.id).map(one => one.id).join(' ')}`, `POD_BACK=${job.back.join(' ')}`, `POD_BASE_PAGE=${based ? 1 : ''}`, `POD_LIMIT=${limit > 0 ? Math.ceil(limit * 60) : limitOf(line)}`, `SPACE_STREAM=${films.length > 0 ? 1 : 0}`, 'SPACE_HERE=1', `SPACE_BASE=${baseOf(top)}`]
     const inner = ['env', ...env, 'bash', `${at}/run.sh`, job.folder, commit, bare ? 'bare' : pageless ? 'packages' : 'page', ...line].map(quoted).join(' ')
     // Written before it runs: whoever looks at the pod reads there whose job it is. What runs it goes along, so a pod raised
     // from another checkout runs it as this one says

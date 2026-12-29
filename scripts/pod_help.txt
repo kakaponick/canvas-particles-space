@@ -1,7 +1,7 @@
 Runs commands on pods, rented machines with an NVIDIA card each: a pod gets a copy of the working tree, runs the command in
 it and gives back what the command wrote. The `pod-swarm` skill cuts a task among pods.
 
-  node scripts/pod.mjs run [--pod <pod>] [--detach] [--bare | --no-page | --base-page] [--with <path>]... [--back <folder>]... -- <command...>
+  node scripts/pod.mjs run [--pod <pod>] [--detach] [--limit <minutes>] [--bare | --no-page | --base-page] [--with <path>]... [--back <folder>]... -- <command...>
   node scripts/pod.mjs wait [--any] [--most 9] [<job>...]   waits for every job this checkout sent, or for those named
   node scripts/pod.mjs follow <job>         one job's output from its start, to its end
   node scripts/pod.mjs stop <job>...        ends them
@@ -38,6 +38,9 @@ SENDING A COMMAND
   (`shared`, `shared-2`, ...) means the first shared pod with a free place; any other is a pod of one task's own, which
   starts all it is sent at once. Unnamed, with no shared pod up, a command goes to another pod that is, maybe another
   task's. One for a pod that is being raised waits for it.
+- A command has a limit, so a hung one does not hold the card for all: four times what its script usually takes at
+  the most, 15 minutes at least, 20 for a script that passed fewer than five times. Its waits for the card do not count. One
+  meant to run longer says so: `--limit <minutes>`, or SPACE_POD_LIMIT=<minutes> before a script that sends itself.
 - `waiting for a place`: the tree goes as the place comes, so leave the checkout as it is until then.
 - A call has ten minutes, an hour at most by its own timeout parameter. A longer job goes by --detach, which waits for its
   place too, then prints the job and returns. Take it up by `wait` or `follow`: its files stand on the pod for twice --idle
@@ -53,6 +56,8 @@ HOW IT ENDED: a command that ran ends on the line `pod: <job> on <pod> ended wit
   1, 2    without that line pod.mjs refused the call (a wrong folder, option or pod name) and nothing ran: mend the call
   90      the pod could not lay the tree out: send it again
   91, 92  the packages or the page of your tree do not build, as the lines above tell: mend the tree
+  124     stopped at its limit: what it wrote until then came back. See why it hangs before you send it again; one meant to run
+          longer goes with --limit
   137     `was killed`: by `stop`, or the pod's memory ran out, and nothing comes back. `ended with 137`: the command alone
           was killed, most often for memory. Give it less to hold, or a pod with more
   other   the command's own, as 1 and 2 are on that line
