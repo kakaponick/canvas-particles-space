@@ -49,7 +49,7 @@ function MouseLookRows () {
 
   return (
     <>
-      <SettingsRow label="Mouse Look" help="Mouse turns the camera; Esc frees it">
+      <SettingsRow label="Mouse Look" help="Mouse turns the camera; a click frees it">
         {(describedBy) => <SettingsSwitch on={mouseLook} onToggle={() => setHand({ mouseLook: !mouseLook })} label="Mouse Look" describedBy={describedBy} />}
       </SettingsRow>
       <SliderControl

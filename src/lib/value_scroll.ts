@@ -79,3 +79,12 @@ if (typeof window !== 'undefined') {
   window.addEventListener('pointerdown', () => landValue(), { capture: true, passive: true })
   window.addEventListener('keydown', () => landValue(), { capture: true, passive: true })
 }
+
+// A notch of the wheel, 100 px, turns a pace by 16%: 15 of them make it ten times as fast, or a tenth
+const PACE_PER_PIXEL = 0.0015
+
+/** A pace of the hand a turn of the wheel on, `pixels` toward the hand: slower. One that would pass its default (`own`) lands on it */
+export function wheelPace (pace: number, pixels: number, min: number, max: number, own: number) {
+  const next = Math.min(Math.max(pace * Math.exp(-pixels * PACE_PER_PIXEL), min), max)
+  return (pace - own) * (next - own) < 0 ? own : next
+}

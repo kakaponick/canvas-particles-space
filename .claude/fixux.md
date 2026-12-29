@@ -126,7 +126,9 @@ says what the scene now does.
 - 29.12.2026, from Mouse Look and its pace: a switch turned by its name, no answer over 213 of the line's 245 px -> the whole line, in
   every card, a list's too. The default passed by under a drag (0.99, 1.02) -> held by the notch, Shift lets go. A pace that does nothing
   while Mouse Look is off, drawn as if it did -> dim, its menu says why.
-- Next: the pace changed while Mouse Look has the mouse (the wheel with Shift), in place of Esc, a drag and a click for each try.
+- 29.12.2026, Mouse Look itself: left by Esc alone, a key, though a click enters it -> by a click too, on either button. Its pace tried, 3
+  actions a try (Esc, a drag, a click) -> 1, the wheel with the left button held, the camera turning meanwhile.
+- Next: the pace has one way back, to its default: no step of the undo holds it, so the pace before the last is lost.
 - Decided: nothing yet.
 
 ## The page of the pods, the card and the work on them

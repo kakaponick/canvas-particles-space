@@ -93,7 +93,7 @@ const FOOT = { region: sceneFoot, clearOf: '[data-card], [data-scene-nav]', also
 // where these stand, so they fade out while it plays; and they give way to the line that tells what the scene
 // waits for while it waits (scene_waits.tsx): they leave at once and come back once that line has faded, as
 // the two stand in one place. A card over their place sends them clear of it (useClearPlace). While Mouse Look has
-// the mouse nothing stands there: the browser says itself how to free it
+// the mouse its own two stand there, till each is used
 function InteractionHints () {
   const openingOver = useParticleStore(state => state.openingOver)
   const filmInScene = useFilmStore(state => state.inScene)
@@ -168,34 +168,36 @@ function InteractionHints () {
     'Home resets the view'
   ]
   // The hand on the hole speaks before the keys: a mouse resting on it is about to use it
-  const phrases = handling
-    ? (isTouchScreen ? ['Lift to set it'] : ['Release to set it', 'Esc puts it back'])
-    : handle === 'axis'
-      ? planet ? ['Drag the tip to lean the planet\'s axis', 'Its length is Facing Latitude'] : ['Drag the tip to lay the spin\'s axis', 'Its length is Spin Tilt']
-      : handle === 'depth'
-        ? [`Drag the knob for the ${name}'s depth`]
-        : handle === 'start'
-          ? ['Drag to move where particles start', 'Shift keeps to one line']
-          : handle === 'spread'
-            ? ['Drag the rim to widen the start']
-            : placing
-              ? ['Drag the ring\'s middle to move the start', 'Its rim to widen it', isTouchScreen ? 'Tap beside it when done' : 'Esc when done']
-              : carrying
-                ? (isTouchScreen ? ['Lift to drop'] : ['Release to drop', 'Esc puts it back'])
-                : second
-                  ? ['Drag to place the second hole']
-                  : overEdge
-                    ? [`Drag the rim to size the ${name}`, `${SIZING} sizes it too`]
-                    : overHole
-                      ? [`Drag to move the ${name}`, `Its rim or ${SIZING} sizes it`, ...(mouseLook ? ['Click to look round'] : ['Click to let it follow', 'Double-click to frame it'])]
-                      : keyboard
-                        ? look ? [look, ...keys] : keys
-                        : hints.filter((hint): hint is string => Boolean(hint)).slice(0, HINTS_AT_ONCE)
+  const phrases = looking
+    ? [!used.lookFree && 'Click to free the mouse', !used.lookPace && 'Hold and scroll to turn faster or slower'].filter((hint): hint is string => Boolean(hint))
+    : handling
+      ? (isTouchScreen ? ['Lift to set it'] : ['Release to set it', 'Esc puts it back'])
+      : handle === 'axis'
+        ? planet ? ['Drag the tip to lean the planet\'s axis', 'Its length is Facing Latitude'] : ['Drag the tip to lay the spin\'s axis', 'Its length is Spin Tilt']
+        : handle === 'depth'
+          ? [`Drag the knob for the ${name}'s depth`]
+          : handle === 'start'
+            ? ['Drag to move where particles start', 'Shift keeps to one line']
+            : handle === 'spread'
+              ? ['Drag the rim to widen the start']
+              : placing
+                ? ['Drag the ring\'s middle to move the start', 'Its rim to widen it', isTouchScreen ? 'Tap beside it when done' : 'Esc when done']
+                : carrying
+                  ? (isTouchScreen ? ['Lift to drop'] : ['Release to drop', 'Esc puts it back'])
+                  : second
+                    ? ['Drag to place the second hole']
+                    : overEdge
+                      ? [`Drag the rim to size the ${name}`, `${SIZING} sizes it too`]
+                      : overHole
+                        ? [`Drag to move the ${name}`, `Its rim or ${SIZING} sizes it`, ...(mouseLook ? ['Click to look round'] : ['Click to let it follow', 'Double-click to frame it'])]
+                        : keyboard
+                          ? look ? [look, ...keys] : keys
+                          : hints.filter((hint): hint is string => Boolean(hint)).slice(0, HINTS_AT_ONCE)
   // What the pointer is on, or the hand holds: its words come at once, where the idle hints come slowly
   const pointed = carrying || overHole || overEdge || handle !== '' || handling || second || placing
   // The way to every control ends the line while the line has a hint or the keys to end, a button for a
   // finger, which has no question mark
-  const sheet = !pointed && (keyboard || hints.some(Boolean))
+  const sheet = !pointed && !looking && (keyboard || hints.some(Boolean))
 
   // The viewer's own switch of the hole on the scene (a click, Enter), said in this line in
   // place of the hints for a moment: never a preset, saved settings or a film, which switch it with no word
@@ -237,7 +239,7 @@ function InteractionHints () {
   // taken back, a value moved) still shows, over the line of a wait where the scene waits
   const sayable = openingOver && !filmInScene
   const shown = sayable && !waiting && !hidden && !(narrow && carded)
-  const lineShown = shown && !looking && !confirming && !saying && (phrases.length > 0 || sheet)
+  const lineShown = shown && !confirming && !saying && (phrases.length > 0 || sheet)
   const holeSaid = `${capital(fullName)} ${following ? 'follows the pointer' : 'anchored'}`
   return (
     <>

@@ -246,16 +246,7 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   Escape puts it back with the drag. What it had turned on top of Orbit Angle, which the scene carries and no
   setting holds, the scene says (`scene.spun`), and it is counted in the turn and in a side's
   angle. A slide, a zoom, Home and the hole framed leave it turning.
-- **Mouse Look is a game's camera** (`takeMouse`, `lookTurn`): under the pointer's lock, the cursor gone, every move of
-  the mouse turns Orbit Angle and Elevation at once and with no end, 0.12° a pixel times Mouse Look Pace, and moves
-  no other setting but Auto Orbit, which gives way. The camera looks the way the mouse goes, down in the hole too, where
-  a drag takes the sky the other way; Invert Vertical Drag turns up and down round.
-  - The switch turned on takes the mouse, and with it on so does any click on the scene, in place of what a click does
-    there. Escape, the switch, a pause, the window left and the focus gone from the scene (the palette, a card) free it.
-    The browser refuses it for 1.25 s after Escape: the page asks again by itself once that is over.
-  - While it has the mouse a hole that follows the cursor goes to the middle of the view, the wheel zooms about the
-    middle, the scene's keys work, a press does nothing and no hint stands over the picture.
-  - One hold of the mouse is one step of the view's history, however long it rests.
+- **Mouse Look, the camera as in a game**, has a file of its own: `docs/ux_mouse_look.md`.
 - **Looking round is the view's own history, apart from the setup's** (`byHand`, `viewBack` and `viewAgain` of
   `setting_history.ts`). What the hand on the scene writes into the view's settings (`VIEW_KEYS`,
   `setting_changes.ts`: those Home puts back, and Auto Orbit) is a step of the view, however it came: a drag,

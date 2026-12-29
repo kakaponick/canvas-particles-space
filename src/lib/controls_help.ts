@@ -76,7 +76,10 @@ const VIEW = ({ trackpad, mouseLook, narrow, turn, flies, starts }: ControlState
   group: 'The view',
   rows: [
     { does: capital(turn), mouse: ['(drag)'], keys: ARROWS, touch: ['(swipe)'], act: 'orbit' },
-    ...(mouseLook ? [{ does: 'Look with the mouse, till Esc', mouse: ['(click)'] }] : []),
+    ...(mouseLook ? [
+      { does: 'Mouse Look: take and free the mouse', mouse: ['(click)'], act: 'lookFree' } as const,
+      { does: 'Mouse Look Pace', mouse: ['(hold and wheel)'], act: 'lookPace' } as const
+    ] : []),
     { does: 'Zoom', mouse: [trackpad ? '(pinch)' : '(wheel)'], keys: ['+', '−'], touch: ['(pinch)'], act: 'zoom' },
     { does: 'Zoom in on a point', mouse: ['(double-click)'], touch: ['(double-tap)'], act: 'point' },
     { does: 'Slide', mouse: [trackpad ? '(two fingers)' : '(right-drag or Shift-drag)'], keys: ['I', 'J', 'K', 'L'], touch: ['(two fingers)'], act: 'pan' },

@@ -39,7 +39,8 @@ import {
   cancelLook, dragLookBy, leaveDescent, lookBy, lookInDescent, pinchDescent, playDescent, pressLook, scrollLook, stepDescent, stepLook, stopDescent, toggleDescent,
   wheelDescent
 } from '../store/descent_hand'
-import { useWorkspace } from '../store/workspace_store'
+import { wheelPace } from '../lib/value_scroll'
+import { HAND, HAND_PACE, useWorkspace } from '../store/workspace_store'
 import { useFilmStore } from '../store/film_store'
 import { afterFilm } from '../lib/film_first'
 import { opensOnFilm } from '../lib/film_page'
@@ -211,6 +212,8 @@ const onStep = (value: number, spec: { min: number, max: number, step: number })
   Math.min(Math.max(Number((Math.round(value / spec.step) * spec.step).toFixed(6)), spec.min), spec.max)
 // A browser gives the pointer's lock again only so long after its user took it back with Escape, ms (Chrome: 1 250)
 const RELOCK_MS = 1300
+// Under Mouse Look a press lifted this soon is a click, which frees the mouse; a longer one is a hold, ms
+const LOOK_CLICK_MS = 400
 // A turn of the wheel this long after the last is a gesture of its own, ms, which says a limit once again
 const WHEEL_PAUSE_MS = 300
 // A move held at its slider's end differs from the one asked for by more than the hand's grain (half of
@@ -493,6 +496,8 @@ function ParticleCanvas () {
     const lookAt = { cameraYaw: 0, cameraPitch: 0 }
     const lookWrote = { cameraYaw: NaN, cameraPitch: NaN, cameraSpin: 0 }
     let lookRelease: (() => void) | null = null
+    // A button held under Mouse Look: when it was pressed, whether the wheel has turned the pace since, and the pace finer than it is written
+    let lookPress: { at: number, paced: boolean, pace: number } | null = null
     // The reach the wheel heads for, the frame its tween runs in, when it last ran and the reach it last wrote:
     // a zoom or a move in that stands elsewhere was moved by another hand, and the tween ends. The reach is
     // the zoom above 1; below 1 the camera backs off along its line of sight, the distance of its
@@ -1306,8 +1311,10 @@ function ParticleCanvas () {
       if (!lookAsked) return
       lookAsked = false
       const wait = lookTakenAt + RELOCK_MS - performance.now()
-      if (wait > 0) lookAgainId = window.setTimeout(takeMouse, wait)
-      else sayOverScene('Mouse Look did not start', 'Click the scene to try again')
+      if (wait > 0) {
+        lookAgainId = window.setTimeout(takeMouse, wait)
+        say('Taking the mouse\u2026', '', wait)
+      } else sayOverScene('Mouse Look did not start', 'Click the scene to try again')
     }
     const beginLook = () => {
       lookAsked = false
@@ -1325,10 +1332,11 @@ function ParticleCanvas () {
       canvas.focus({ preventScroll: true })
       // The ring of the keyboard's focus would frame the whole view
       canvas.style.outline = 'none'
-      if (statusRef.current) statusRef.current.textContent = 'The mouse turns the camera; Escape frees it'
+      if (statusRef.current) statusRef.current.textContent = 'The mouse turns the camera; a click or Escape frees it'
     }
     const endLook = () => {
       looking = false
+      lookPress = null
       lookRelease?.()
       lookRelease = null
       canvas.style.outline = ''
@@ -1342,6 +1350,16 @@ function ParticleCanvas () {
       endLook()
       document.exitPointerLock()
       return true
+    }
+    // The wheel with the left button held turns Mouse Look Pace, so it is tried as it is set
+    const turnLookPace = (pixels: number) => {
+      if (!lookPress || pixels === 0) return
+      lookPress.paced = true
+      lookPress.pace = wheelPace(lookPress.pace, pixels, HAND_PACE.min, HAND_PACE.max, HAND.mouse)
+      const mouse = Math.round(lookPress.pace * 100) / 100
+      useWorkspace.getState().setHand({ mouse })
+      sayValue('Mouse Look Pace', `${mouse.toFixed(2)}\u00d7`)
+      markUsed('lookPace')
     }
     // A move of the mouse, at once and at Mouse Look Pace. A view's ease has the camera to itself
     const lookMoved = (event: PointerEvent) => {
@@ -2317,6 +2335,7 @@ function ParticleCanvas () {
     }
 
     const handlePointerDown = (event: PointerEvent) => {
+      if (looking && event.pointerType === 'mouse' && event.button !== 1) lookPress = { at: event.timeStamp, paced: false, pace: useWorkspace.getState().hand.mouse }
       if (!sceneIsLive() || looking) return
       dropRetake()
       const touch = event.pointerType === 'touch'
@@ -2614,6 +2633,17 @@ function ParticleCanvas () {
     }
 
     const handlePointerUp = (event: PointerEvent) => {
+      // Mouse Look is left as it is entered, by a click
+      if (lookPress && event.pointerType === 'mouse') {
+        const clicked = !lookPress.paced && event.timeStamp - lookPress.at < LOOK_CLICK_MS
+        lookPress = null
+        if (!clicked) return
+        // The browser asks for a menu after the right button's lift: this one only frees
+        if (event.button === 2) rightUpAt = event.timeStamp
+        freeMouse()
+        markUsed('lookFree')
+        return
+      }
       if (gesture === 'pinch') {
         // The pinch is over with its first finger lifted; the other ends nothing when it lifts
         if (event.pointerId !== gestureId && event.pointerId !== pinchId) return
@@ -2913,6 +2943,11 @@ function ParticleCanvas () {
     const handleWheel = (event: WheelEvent) => {
       if (!sceneIsLive()) return
       event.preventDefault()
+      if (lookPress && (event.buttons & 1) !== 0) {
+        const turn = wheelTurn(event)
+        turnLookPace(turn.y || turn.x)
+        return
+      }
       stopMotion(false)
       // A turn of the wheel after a pause is a gesture of its own, which says a limit once again
       if (gesture === 'none' && event.timeStamp - wheelAt > WHEEL_PAUSE_MS) {

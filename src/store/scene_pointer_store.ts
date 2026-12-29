@@ -34,6 +34,9 @@ export interface InteractionsUsed {
   // Sized the hole by its edge or the square brackets, or by Alt with the wheel
   size: boolean
   sizeWheel: boolean
+  // Under Mouse Look: freed the mouse by a click; turned its pace by the wheel with the button held
+  lookFree: boolean
+  lookPace: boolean
   // Looked from the front, the side or the top: the gizmo over the scene, 1 3 7
   views: boolean
   // Looked from the side opposite one of those: the gizmo's hollow ends, 1 3 7 with Shift
@@ -138,7 +141,7 @@ const USED_KEY = 'scene-used-v1'
 const NOT_USED: InteractionsUsed = {
   move: false, click: false, drag: false, scroll: false, orbit: false, zoom: false, pan: false, menu: false, centre: false, frame: false, point: false, size: false, views: false,
   opposite: false, reset: false, previous: false, next: false, deck: false, handle: false, depth: false, start: false, second: false, descent: false, descend: false, play: false, gaze: false, look: false,
-  undo: false, redo: false, compare: false, hide: false, dragLine: false, dragFree: false, sizeWheel: false
+  undo: false, redo: false, compare: false, hide: false, dragLine: false, dragFree: false, sizeWheel: false, lookFree: false, lookPace: false
 }
 // A hint speaks of a gesture whatever it lands on: a double click, a handle, a hole dragged, a way down. The act that
 // one of these is retires the hint with the act the hint is kept by (interaction_hints.tsx)
