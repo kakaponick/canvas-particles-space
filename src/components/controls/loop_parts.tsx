@@ -10,33 +10,47 @@ import { pressLoop, stopLoop } from '../../store/loop_store'
 // that starts one. While one leads it: on the axis, the stretch it goes over, a mark of where it is now, beside the needle, which
 // stands where the loop starts, and a handle on its other end; in the number's place the value the scene has now, a press on
 // which opens the loop's editor, so a row never shows two numbers of one kind; and before it, always in sight, the one press that ends
-// the loop. What runs is written straight to the elements as a
-// frame is drawn, never through React
+// the loop. What runs is written straight to the elements as a frame is drawn, never through React
+
+// What the hand sets of a loop, its start or its other end, is where the loop then stands (holdLoop): told at once, for a paused scene
+// draws no frame that would tell it. `tell` is handed the one that moved, and nothing as the row is first drawn
+function useSet (start: number, to: number | undefined, tell: (value: number) => void) {
+  const last = useRef({ start, to })
+  useLayoutEffect(() => {
+    const { start: from, to: end } = last.current
+    last.current = { start, to }
+    if (start !== from) tell(start)
+    else if (to !== end && to !== undefined && end !== undefined) tell(to)
+  })
+}
 
 interface LoopTrackProps {
   loop: KnobLoop
-  // Where the needle stands, percent of the axis
+  // The row's own, where the loop starts, and where its needle stands, percent of the axis
+  value: number
   position: number
   min: number
   max: number
   curve: number | 'log'
 }
 
-export function LoopTrack ({ loop, position, min, max, curve }: LoopTrackProps) {
+export function LoopTrack ({ loop, value: start, position, min, max, curve }: LoopTrackProps) {
   const ref = useRef<HTMLSpanElement>(null)
   const { key } = loop
+  const drawn = useRef('')
+  const draw = (value: number | undefined) => {
+    if (value === undefined || !ref.current) return
+    const share = shareOf(value, min, max, curve) * 100
+    const left = `calc(${share.toFixed(2)}% - ${(share / 100 * 2).toFixed(2)}px)`
+    if (left !== drawn.current) ref.current.style.left = drawn.current = left
+  }
+  const live = useRef(draw)
+  live.current = draw
   useLayoutEffect(() => {
-    let drawn = ''
-    const draw = () => {
-      const value = loopSeen[key]
-      if (value === undefined || !ref.current) return
-      const share = shareOf(value, min, max, curve) * 100
-      const left = `calc(${share.toFixed(2)}% - ${(share / 100 * 2).toFixed(2)}px)`
-      if (left !== drawn) ref.current.style.left = drawn = left
-    }
-    draw()
-    return watchLoops(draw)
-  }, [key, min, max, curve])
+    live.current(loopSeen[key])
+    return watchLoops(() => live.current(loopSeen[key]))
+  }, [key])
+  useSet(start, loop.to, draw)
   const end = hasEnd(loop.way) && loop.to !== undefined ? shareOf(loop.to, min, max, curve) * 100 : null
   return (
     <>
@@ -86,18 +100,19 @@ interface LoopNowProps {
 export function LoopNow ({ loop, name, value: start, min, max, format, open }: LoopNowProps) {
   const ref = useRef<HTMLSpanElement>(null)
   const { key } = loop
-  const row = useRef({ format, start })
-  row.current = { format, start }
+  const written = useRef('')
+  const write = (value: number) => {
+    const text = format(value)
+    if (ref.current && text !== written.current) ref.current.textContent = written.current = text
+  }
+  const live = useRef({ write, start })
+  live.current = { write, start }
   useLayoutEffect(() => {
-    let written = ''
-    const write = () => {
-      if (!ref.current) return
-      const text = row.current.format(loopSeen[key] ?? row.current.start)
-      if (text !== written) ref.current.textContent = written = text
-    }
-    write()
-    return watchLoops(write)
+    const tell = () => live.current.write(loopSeen[key] ?? live.current.start)
+    tell()
+    return watchLoops(tell)
   }, [key])
+  useSet(start, loop.to, write)
   // As wide as the longer of the range's ends, so the row holds still as the value goes
   const letters = Math.max(format(min).length, format(max).length)
   return (

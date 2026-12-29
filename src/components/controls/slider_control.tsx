@@ -602,7 +602,7 @@ function SliderControl ({
             style={{ left: `${Math.min(position, markPosition)}%`, width: `${Math.abs(position - markPosition)}%` }}
           />
         )}
-        {loop && <LoopTrack loop={loop} position={position} min={min} max={max} curve={curve} />}
+        {loop && <LoopTrack loop={loop} value={value} position={position} min={min} max={max} curve={curve} />}
         <span aria-hidden="true" className="axis-needle" style={{ left: along(position, 2), background: tinted?.needle }} />
         {/* The slider itself carries the name and the value for screen readers */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-between gap-3 px-0.5 pb-[0.4375rem]">
