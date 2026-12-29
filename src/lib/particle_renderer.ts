@@ -53,6 +53,8 @@ import { FACE_NEUTRON, FACE_PLANET, type SystemFrame } from './system_light'
 import { createSteadyTrails } from './steady_trails'
 import { createSystemHand, sendStrokeOrder, strokeOrderUniforms, systemNear, type SystemHand, type SystemLayers, type SystemSeen, type SystemView } from './system_pass'
 import { createNebulaCube, createNebulaMaps, startNebulaPrograms, type NebulaMaps, type NebulaPrograms } from './nebula_map'
+import { FREE_LENS_KEYS, sendFreeLens } from './free_lens'
+import { sendHoleLens, type HoleLens } from './hole_lens'
 import { MOTION_EYE_ROWS, MOTION_ROWS, motionPlace, sendMotion } from './camera_motion'
 import { PAIR_RAYS } from './pair_rays_glsl'
 import { createPairRays, type PairRaysPass } from './pair_rays_pass'
@@ -173,7 +175,7 @@ export const TITLE_COPIES = [
   'titleBurnEdge'
 ] as const
 export const COMPOSITE_COPIES = [
-  ...COMPOSITE_SENT, 'lensingFormed', 'discKelvin', 'gridHorizonCells', 'gridHorizonLine', 'gridHorizonHaze',
+  ...COMPOSITE_SENT, ...FREE_LENS_KEYS, 'lensingFormed', 'discKelvin', 'gridHorizonCells', 'gridHorizonLine', 'gridHorizonHaze',
   'gridHorizonHazeFrom', 'gridHorizonHazeTo', 'gridHorizonCellsAround', 'gridHorizonShift', 'gridHorizonCompanion',
   'threeDFrontWaves', 'ringWidthMin', 'ringOffset', 'ringSoftness', 'ringGlowCore',
   'ringGlowSkirt', 'ringGlowCoreShare', 'ringGlowSkirtShare',
@@ -316,6 +318,9 @@ export interface CompositeSettings extends Record<CompositeCopy, number>, PairRa
   horizon: number
   holeProjected: number
   einstein: number
+  // The ring by the hole's mass alone, and the lens's knobs (hole_lens.ts)
+  einsteinMass: number
+  holeLens: HoleLens
   // The Ray Traced lens: 1 / the camera's distance in Schwarzschild radii (0 = no lens), the camera's
   // focal length (a direction theta from the hole lies traceScale * tan(theta) from it, on the plane square to
   // the hole's direction); the share of the bend shown is lensingFormed
@@ -3788,7 +3793,7 @@ export function createParticleRenderer (
     if (count === 0) return
     bodyCamera.parted = centred || partsAtHole(c, count)
     // The ring of what stands behind it far off, whose square is 2 r_s over the distance
-    bodyCamera.bends = c.horizon > 0 ? 0.5 * (c.einstein / skyCamera[2]) ** 2 : 0
+    bodyCamera.bends = c.horizon > 0 ? 0.5 * (c.einsteinMass / skyCamera[2]) ** 2 : 0
     // The farthest first; of two as far, by their rows
     let last = -1
     let halves = false
@@ -4000,6 +4005,8 @@ export function createParticleRenderer (
     }
     setUniform1f(gl, u.einstein, settings.einstein * ratio)
     put4(gl, u.trace, 'camera', settings.traceU, 'scale', settings.traceScale * ratio, 'share', settings.lensingFormed, '', 0)
+    sendFreeLens(gl, u, settings, width, height)
+    sendHoleLens(gl, u, settings.holeLens, ratio)
     put2(gl, u.traceGrowth, 'growth', settings.traceGrowth, 'horizon', settings.traceHorizon)
     put4(gl, u.disc,
       'share', settings.discShare,

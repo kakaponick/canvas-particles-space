@@ -3,20 +3,26 @@
 Needs something behind the hole to bend: `gridSky`, the stars, the nebula, the field. A said look: a film's
 warmup 0. The bodies of `starSystem` bend the sky by their own mass, a hole or none (star-system.md).
 
-Keys: `lensingEnabled` on; `lensingAbsorption`, its one knob (the dark zone round the shadow, 0 nature's);
-`lensingFormed` fades it in. `Nature` and `Schwarzschild` (presets.md) are the faithful setups.
+Keys: `lensingEnabled` on; `lensingRing`, `lensingFalloff` and `lensingTwist` shape it, each 1, 1 and 0 the real thing;
+`lensingAbsorption` (the dark zone round the shadow, 0 nature's); `lensingFormed` fades it in. A lens that needs no hole,
+anywhere on the frame: "The Free Lens" below. `Nature` and `Schwarzschild` (presets.md) are the faithful setups.
 
 - The lens bends the finished picture (particles, stars, grids), not the particles' paths, so the particles
   are seen as if they lay behind the hole: matter falling to the shadow is drawn pushed out to the Einstein
   ring and mirrored inside it, with a dark band between ring and shadow. A fall or a ring that must reach the
   shadow's edge is drawn with `lensingEnabled` false, or near a hole by `threeDImage` (below); with the lens
   on, the band is the lens's own picture and reads as one.
-- The ring is not set: the lens sees the hole from where the camera stands, as far off as the frame draws it,
+- The real ring is not set: the lens sees the hole from where the camera stands, as far off as the frame draws it,
   so `blackHoleSize` sets it: at `blackHoleSize` 8%, the default, 3.34 shadow radii (28.9 Schwarzschild radii
   away on a 16:9 frame), 2.09 at 30% (7.7), 6.19 at 2% (115). `cameraMoveIn` brings the camera nearer (a
-  smaller ring, a wider warp); `cameraZoom` is a longer lens and leaves the ring alone. measure() reports it
-  (lens.einstein, lens.camera, and lens.secondEinstein, lens.secondCamera for a second hole); a film reads the
-  main ring as `einsteinRadius`.
+  smaller ring, a wider warp); `cameraZoom` is a longer lens and leaves the ring alone. measure() reports the
+  ring drawn, `lensingRing` counted in (lens.einstein, lens.camera, and lens.secondEinstein, lens.secondCamera for a
+  second hole); a film reads the main one as `einsteinRadius`. A caption that claims the real ring reads it at
+  `lensingRing` 1.
+- `lensingRing` draws it wider or narrower at the same shadow, `lensingFalloff` above 1 ends the bend near the ring and
+  below 1 carries it over the frame, `lensingTwist` winds the sky round the hole. They move what is seen as the sky: with
+  `threeDImage` at its default the particles keep the real rays, so set it to 0 for the particles to follow the ring. A
+  second hole (`companionSize`) makes all three inert.
 - A shape behind the hole is drawn twice, pushed out past the Einstein ring and mirrored inside it, and a
   point exactly behind the hole's middle as the whole ring. A letter makes one joined ring only where a stroke
   lies behind that middle (a stem, a bar): a round letter centred on it, an О, draws two thin rings with black
@@ -43,6 +49,22 @@ Keys: `lensingEnabled` on; `lensingAbsorption`, its one knob (the dark zone roun
 - Particles next to the hole look dim: lower `lensingAbsorption` first, before any brightness.
 - The equator's flows can be traced (`flowTrace`, flows.md): the lens reads them where each ray crosses the
   equator.
+
+## The Free Lens
+
+An unseen mass before the whole picture (`freeLens` above 0, a category of its own), which bends all the composite draws:
+the holes and their shadows, the particles, the sky, the title. No hole and no `lensingEnabled` needed; a said look. The
+space sheet with its marks and photons is drawn over it, unbent.
+
+- Its place is `freeLensX`, `freeLensY` (shares of the frame, past 0 and 1 outside it), its ring `freeLensRadius`. A pass
+  before a star, a hole or a title is a track of `freeLensX`; `freeLens` itself fades the lens in.
+- The mass: `freeLensFalloff` 1 a point, 0 a galaxy's halo; `freeLensCore` its soft middle, 0 a point whose middle shows
+  the whole frame squeezed and mirrored; `freeLensStretch` with `freeLensAngle` breaks the ring into arcs and a small
+  bright thing right behind the middle into an Einstein cross. `freeLensTwist`, and `freeLensFalloff` above 1 (a compact
+  bubble), are looks no mass gives.
+- The layers of the particles hold the frame alone, so a ray bent past the frame's edge shows them mirrored there: at
+  the default `freeLensCore` a ring wider than some 0.4 of the way to the nearest edge shows it, at 0 a point mass's ring
+  of any size does in its middle, and a softer core allows a wider one. The sky, drawn along the ray, does not show it.
 
 ## Matter where the rays show it
 

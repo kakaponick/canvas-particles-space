@@ -1,11 +1,13 @@
 // Where a pixel of the screen looks: through the zoomed and jolted camera, turned back to a camera at rest where it moves
-// (camera_motion.ts) or stands in a ringing hole's field (camera_wave.ts). One text for the composite and for the pass that
+// (camera_motion.ts) or stands in a ringing hole's field (camera_wave.ts), and through the Free Lens (free_lens.ts). One text for the composite and for the pass that
 // follows a pair's rays before it (pair_rays_pass.ts), so both read one direction. It takes `fc`, the pixel, and gives
 // `screen`, `frag`, and outside the falling camera's variant `restLook` and `wider`
 import { CAMERA_WAVE_VECTORS } from './camera_wave'
 
 export const SEEN_MAIN = `    vec2 screen = vec2(fc.x, u_resolution.y - fc.y);
     vec2 frag = u_zoomCenter + (screen - u_zoomCenter) / u_cameraZoom + u_shake;
+    // The Free Lens stands on the screen, before the zoom and all the picture holds (free_lens.ts)
+    if (u_freeLens_share > 0.0) frag = u_zoomCenter + (freeLensSeen(screen) - u_zoomCenter) / u_cameraZoom + u_shake;
 #ifndef FALLING
     // A camera in motion sees each direction where one at rest sees another (camera_motion.ts): the whole picture is read
     // from there. "wider": how many pixels of that one's picture lie under one of this

@@ -1,5 +1,5 @@
 import {
-  Aperture, Atom, AudioWaveform, Blend, BookMarked, Camera, ChartScatter, Cloud, Disc3, DraftingCompass, Droplet, Earth, Eclipse, Film, Flame, Gauge, Grid3x3, Lightbulb, Merge,
+  Aperture, Atom, AudioWaveform, Blend, BookMarked, Camera, ChartScatter, Cloud, Disc3, DraftingCompass, Droplet, Earth, Eclipse, Film, Flame, Focus, Gauge, Grid3x3, Lightbulb, Merge,
   Network, Orbit, Palette, Satellite, Shapes, Sparkle, Sparkles, Star, Sun, SunDim, SunMoon, Torus, Type, Wind, Zap, type LucideIcon
 } from 'lucide-react'
 import { isGraded } from './grade'
@@ -164,6 +164,7 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
     { id: 'black-hole', title: 'Black Hole', icon: Eclipse, help: 'The hole, its spin, its pull and its place' },
     { id: 'photon-ring', title: 'Photon Ring', icon: Torus, help: 'The thin ring of light round the shadow', on: state => state.ringEnabled, turn: 'ringEnabled' },
     { id: 'lensing', title: 'Gravitational Lensing', icon: Aperture, help: 'How the hole bends the light behind it', on: state => state.lensingEnabled, turn: 'lensingEnabled' },
+    { id: 'free-lens', title: 'Free Lens', icon: Focus, help: 'An unseen mass that bends all behind it', on: state => state.freeLens > 0, turn: { key: 'freeLens', on: 1 } },
     { id: 'companion', title: 'Second Black Hole', icon: Blend, help: 'A second hole in orbit, and the merger', on: state => state.companionSize > 0, turn: { key: 'companionSize', on: 0.8 } },
     { id: 'star-system', apart: true, title: 'Star System', icon: SunMoon, help: 'Stars, planets and moons on their orbits', on: state => state.starSystem !== '', turn: { list: 'starSystem', on: starterOf } },
     { id: 'sun', title: 'Sun', icon: SunDim, help: 'The look of a star seen near: the Sun, a giant', on: state => hasFace(state.starSystem, 'sun'), turn: { face: 'sun' } },

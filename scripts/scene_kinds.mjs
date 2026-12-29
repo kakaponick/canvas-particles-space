@@ -54,7 +54,7 @@ const LAWS = {
   ],
   'the picture of matter: a particle\'s stroke, the lines': ['step_picture.ts', 'step_mcvittie.ts', 'step_past.ts', 'step_retarded.ts', 'step_disc.ts', 'step_ball.ts', 'step_seen.ts', 'step_stroke.ts', 'stroke_shaders.ts', 'line_shaders.ts'],
   'light: one shift of light, the lens, the disc, the ring, a black body, what the list\'s stars lay on a world, a blast\'s echo': [
-    'world_light.ts', 'shift_light.ts', 'black_body.ts', 'lens_trace.ts', 'falling_camera.ts', 'falling_spin.ts', 'fall_light.ts', 'gas_light.ts', 'blast_echo.ts', 'pair_light_field.ts', 'blast_echo_moving.ts', 'ray_image.ts', 'light_time.ts', 'disc_trace.ts', 'disc_kerr.ts', 'disc_heat.ts', 'disc_glsl.ts', 'ring_energy.ts', 'behind_glsl.ts', 'composite_lens.ts', 'composite_seen.ts', 'pair_rays_glsl.ts', 'pair_rays_pass.ts',
+    'world_light.ts', 'shift_light.ts', 'black_body.ts', 'lens_trace.ts', 'falling_camera.ts', 'falling_spin.ts', 'fall_light.ts', 'gas_light.ts', 'blast_echo.ts', 'pair_light_field.ts', 'blast_echo_moving.ts', 'ray_image.ts', 'light_time.ts', 'disc_trace.ts', 'disc_kerr.ts', 'disc_heat.ts', 'disc_glsl.ts', 'ring_energy.ts', 'behind_glsl.ts', 'composite_lens.ts', 'lens_shape.ts', 'hole_lens.ts', 'free_lens.ts', 'composite_seen.ts', 'pair_rays_glsl.ts', 'pair_rays_pass.ts',
     'composite_bodies.ts'
   ],
   'space and light on the sheet': [

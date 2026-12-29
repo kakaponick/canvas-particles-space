@@ -30,7 +30,7 @@ its default, nature's value or its end where the words say so.
 | Sun | [sun.md](knobs/sun.md) | a star seen near: the Sun, its far ultraviolet, an eclipse; a red giant |
 | Second Black Hole | [companion.md](knobs/companion.md) | its orbit, waves and merger |
 | Photon Ring | [photon-ring.md](knobs/photon-ring.md) | the ring round the shadow |
-| Gravitational Lensing | [lensing.md](knobs/lensing.md) | the lens and the Einstein ring; matter drawn where the rays show it (Ray Image) |
+| Gravitational Lensing, Free Lens | [lensing.md](knobs/lensing.md) | the Einstein ring; matter where the rays show it (Ray Image) |
 | Orbiting Stars | [orbiting-stars.md](knobs/orbiting-stars.md) | stars on orbits; a star torn into the field |
 | Star System | [star-system.md](knobs/star-system.md) | stars, planets and moons you place one by one: stable orbits, a flyby, a list changed along a film |
 | Neighbour Star | [neighbour-star.md](knobs/neighbour-star.md) | an X-ray binary: Roche lobe, accretion disc |
@@ -85,7 +85,7 @@ which a shot is made of. The `Nature` preset puts every knob below at nature's v
 | The clock near a hole | `gravityFarClock` 1, a far camera's: matter never crosses the horizon | 0, the falling matter's own clock |
 | Frame dragging | `frameDrag` 1, `frameDragFalloff` 0, the field's and the orbiting stars' | `frameDragFalloff` above 0, a vortex held near the shadow |
 | Capture | `horizonScale` 1, the horizon's own sphere | |
-| The lens | every pixel's ray traced, `lensingAbsorption` 0; matter near a hole at its primary image (`threeDImage` 1) | |
+| The lens | each ray traced, `lensingRing` 1, `lensingFalloff` 1, `lensingAbsorption` 0; matter at its primary image (`threeDImage` 1) | `lensingTwist`, `freeLensTwist` |
 | The photon ring | its outline, and its bright side from the spin (`ringSpinFollow` 1) | its light from infall (`ringFeed`): a real ring is hot matter's light squeezed by the lens |
 | A pair | `companionInspiral` 1, `companionWaves` 1, `companionSpin` 1, `companionPrecession` 1 | a gap moved by a track (`companionDistance`); waves made to be seen (`companionWaves` above 1, as Default has it); an inspiral sped up to a film's seconds |
 | Curved space | Flamm's paraboloid, round a spin along the sheet's normal Kerr's equator: `gridWellShape` 1, `gridDepth` 1, `gridWellWidth` 1 | the well as slowed time (`gridWellShape` 0), whose depth is the scene's unit; the lensed grid's pull (`gridSkyPull`) |

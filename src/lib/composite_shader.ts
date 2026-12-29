@@ -28,6 +28,9 @@ import { SYSTEM_UNIFORMS, SYSTEM_GLSL, SYSTEM_FAR_MAIN, SYSTEM_NEAR_MAIN } from 
 import { SYSTEM_LENS_GLSL, SYSTEM_LENS_MAIN } from './system_lens'
 import { CAMERA_WAVE_GLSL } from './camera_wave'
 import { SEEN_MAIN } from './composite_seen'
+import { FREE_LENS_GLSL, FREE_LENS_ROWS } from './free_lens'
+import { HOLE_LENS_GLSL, HOLE_LENS_ROWS } from './hole_lens'
+import { LENS_SHAPE_GLSL } from './lens_shape'
 import { PAIR_READ_GLSL } from './pair_rays_pass'
 import { MOTION_EYE_ROWS, MOTION_GLSL, MOTION_ROWS } from './camera_motion'
 import { SHIFT_GLSL } from './shift_light'
@@ -63,7 +66,7 @@ const LAYER_ROWS = {
 // Every packed uniform of the pass: each part's table is declared where its part's plain uniforms are, and
 // the renderer makes its uniforms from this one (rowUniforms in particle_renderer.ts)
 export const COMPOSITE_ROWS = {
-  ...LAYER_ROWS, ...MOTION_ROWS, ...MOTION_EYE_ROWS, ...LAYERS_ROWS, ...LENS_ROWS, ...FALL_ROWS, ...FALL_SPUN_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...ECHO_ROWS, ...ECHO_MOVING_ROWS, ...SHOW_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
+  ...LAYER_ROWS, ...MOTION_ROWS, ...MOTION_EYE_ROWS, ...LAYERS_ROWS, ...LENS_ROWS, ...HOLE_LENS_ROWS, ...FREE_LENS_ROWS, ...FALL_ROWS, ...FALL_SPUN_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...ECHO_ROWS, ...ECHO_MOVING_ROWS, ...SHOW_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
 }
 
 // The settings the pass reads as they are, by the store's keys: each is a float of its own, u_<key>, declared
@@ -120,6 +123,8 @@ ${SENT_GLSL}
   uniform float u_horizon;       // shadow radius; 0 before the black hole forms
   uniform float u_einstein;      // Einstein ring radius; 0 turns the lens off
 ${declareRows(LENS_ROWS)}
+${declareRows(HOLE_LENS_ROWS)}
+${declareRows(FREE_LENS_ROWS)}
 #ifdef FALLING
 ${declareRows(FALL_ROWS)}
 ${declareRows(FALL_SPUN_ROWS)}
@@ -323,7 +328,13 @@ ${SYSTEM_GLSL}
 
 ${LENS_GLSL}
 
+${LENS_SHAPE_GLSL}
+
+${HOLE_LENS_GLSL}
+
 ${SYSTEM_LENS_GLSL}
+
+${FREE_LENS_GLSL}
 
 ${CAMERA_WAVE_GLSL}
 

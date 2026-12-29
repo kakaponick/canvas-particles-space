@@ -73,9 +73,10 @@ function ringAngle (u: number) {
   return 0.5 * (lo + hi)
 }
 
-// The Einstein ring's radius on the picture in the shadow's, for a camera at 1 / u
+// The Einstein ring's radius on the picture over the focal length, and in the shadow's radii, for a camera at 1 / u
+export const ringTangent = (u: number) => Math.tan(ringAngle(u))
 export function ringRatio (u: number) {
-  return Math.tan(ringAngle(u)) / Math.tan(shadowAngle(u))
+  return ringTangent(u) / Math.tan(shadowAngle(u))
 }
 
 // Shadow radius on the picture over the focal length, static camera at 1 / u: where it sees the photon sphere's rays,
@@ -727,6 +728,8 @@ export interface LensLaid {
   horizon: number
   holeProjected: number
   einstein: number
+  // The ring the hole's mass alone draws, which matter's images go by whatever Einstein Radius draws
+  einsteinMass: number
   traceU: number
   traceScale: number
   traceGrowth: number
@@ -759,6 +762,7 @@ export function layLensTrace (
   const lensShare = state.lensingEnabled ? state.lensingFormed : 0
   // The main ring is by its own mass where a planet lighter than the hole stands there
   composite.einstein = lensShare * shadowSeenPx * bodyRatio
+  composite.einsteinMass = composite.einstein
   if (composite.einstein > 0) {
     // The rays are the scene camera's, for a planet's own mass (lensU)
     composite.traceU = lensU

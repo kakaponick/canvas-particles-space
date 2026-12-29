@@ -2995,6 +2995,45 @@ export default function rays ({ law, waiting }, m) {
     t.within('far off, 10 000 r_s, that is the point mass\'s root of the mass', ring(0.25e-4) / ring(1e-4), 0.5, 0.01)
   })
 
+  law('Einstein Radius draws the ring it asks for at the same shadow, the ray followed directly from the lens\'s own camera coming there from straight behind the hole, and at nature\'s values the lens has no knob\'s numbers', t => {
+    const scene = { fieldEnabled: false, cameraFloat: 0, companionSize: 0 }
+    const nature = frameOf(m, scene).composite
+    t.is('the knobs\' ring at nature\'s values, which shuts their block', nature.holeLens.ring, 0)
+    const { einstein, horizon } = nature
+    for (const wider of [0.2, 0.6, 1.5, 4]) {
+      const { composite } = frameOf(m, { ...scene, lensingRing: wider })
+      t.is(`Einstein Radius ${wider}: the shadow, pixels`, composite.horizon, horizon)
+      t.within(`Einstein Radius ${wider}: the ring handed, over nature's`, composite.einstein / einstein, wider, 1e-5)
+      t.within(`Einstein Radius ${wider}: the ring of the ray followed directly from the lens's camera, pixels`, 960 / composite.holeLens.aim * ringThrough(composite.holeLens.camera), composite.einstein, 1e-5)
+      t.is(`Einstein Radius ${wider}: the ring matter's images go by`, composite.einsteinMass, einstein)
+      t.is(`Einstein Radius ${wider}: the camera the disc and the grid are seen from`, composite.traceU, nature.traceU)
+    }
+    const most = frameOf(m, { ...scene, blackHoleSize: 2, lensingRing: 9 }).composite
+    t.near('the widest ring round a hole of Size 2% is held at the farthest camera, r_s', 1 / most.holeLens.camera, 3000, 1)
+    t.is('no knob beside a second hole', frameOf(m, { ...scene, companionSize: 0.5, lensingRing: 2 }).composite.holeLens.ring, 0)
+    t.is('Einstein Radius 0 is no lens', frameOf(m, { ...scene, lensingRing: 0 }).composite.einstein, 0)
+  })
+
+  law('The Free Lens shows what lies right behind it on its ring, whatever its core and falloff, a point mass\'s two images where the lens equation puts them, and a stretched mass\'s cross on its axes', t => {
+    const run = readGlsl(cutFunction(m.composite_shader.compositeFragmentShaderSource, 'freeLensSeen').text)
+    // Round a middle at (500, 300), its ring 100 pixels: where the light of a pixel comes from, both from the middle
+    const seen = ({ power = 1, core = 0, stretch = 0, twist = 0 }, at) => run({ x: 500 + at[0], y: 300 + at[1] }, 'vec2 from = freeLensSeen(vec2(x, y));', ['from.x', 'from.y'],
+      { u_freeLens: [500, 300, 100, 1], u_freeLensShape: [power, core, stretch, twist], u_freeLensWay: [1, 0, 0, 0] }).map((value, c) => value - [500, 300][c])
+    for (const [name, over] of [['a point mass', {}], ['a soft core', { core: 0.25 }], ['a halo', { power: 0.5 }], ['a bubble', { power: 4, core: 0.04 }]]) {
+      for (const turn of [0.3, 2, 4]) {
+        const from = seen(over, [100 * Math.cos(turn), 100 * Math.sin(turn)])
+        t.near(`${name}, ${turn} radians round its ring: how far from its middle the light comes from, pixels`, Math.hypot(...from), 0, 0.01)
+      }
+    }
+    // y = x - 1 / x: a thing half a ring off is seen at (0.5 +- sqrt(4.25)) / 2 rings
+    for (const sign of [1, -1]) t.near('a point mass\'s image of a thing half a ring off, pixels', seen({}, [50 * (0.5 + sign * Math.sqrt(4.25)), 0])[0], 50, 0.01)
+    // On an axis of a stretched point mass x^2 = 1: all four images of what lies behind its middle stand on the ring
+    for (const at of [[100, 0], [-100, 0], [0, 100], [0, -100]]) t.near(`a stretched mass: the light at ${at}, pixels from the middle`, Math.hypot(...seen({ stretch: 0.4 }, at)), 0, 0.01)
+    t.above('and off its axes the ring is broken: the light there comes from beside the middle, pixels', Math.hypot(...seen({ stretch: 0.4 }, [70.7, 70.7])), 20)
+    const wound = seen({ twist: 0.5 }, [300, 0])
+    t.near('Twist: the turn three rings out, a fifth of the ring\'s, radians', Math.atan2(wound[1], wound[0]), 0.1, 1e-3)
+  })
+
   law('The traced disc\'s ray stands where the ray followed directly does, at every angle round the hole', t => {
     for (const [name, theta] of RAYS) {
       const ray = discRay(Math.tan(theta / 2), CAMERA)

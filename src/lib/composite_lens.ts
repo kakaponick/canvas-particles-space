@@ -351,8 +351,23 @@ export const LENS_MAIN = `    // The lens maps the background behind the hole in
           theta = atan(psi.x, psi.y);
         }
         vec2 side = offset / max(length(offset), 0.0001);
-        vec3 look = tracedLook(psi, theta, side, u_holeAhead, u_holeRight, u_holeDown, vec4(u_spin_a, u_spin_cos, u_spin_sin, u_spin_turn),
-          u_trace_camera, u_traceGrowth_growth, u_trace_share, fallen);
+        vec2 aimed = psi;
+        float camera = u_trace_camera;
+        float growth = u_traceGrowth_growth;
+        float share = u_trace_share;
+        // The lens's knobs (hole_lens.ts) choose the camera the ray is followed from and the share of its bend
+        if (u_holeLens_ring > 0.0) {
+          camera = u_holeLens_camera;
+          growth = 0.0;
+          aimed = holeLensAim(psi, u_holeLens_aim);
+          theta = holeLensAngle(aimed);
+          share *= pow(max(dist / u_holeLens_ring, 1.0), u_holeLens_slope);
+        }
+        vec3 look = tracedLook(aimed, theta, side, u_holeAhead, u_holeRight, u_holeDown, vec4(u_spin_a, u_spin_cos, u_spin_sin, u_spin_turn),
+          camera, growth, share, fallen);
+        if (u_holeLens_ring > 0.0) {
+          look = holeLensBack(look, u_holeAhead, u_holeRight, u_holeDown, u_holeLens_aim, u_trace_share * u_holeLensTwist_turn, dist / u_holeLens_ring);
+        }
         // A ringing hole's quadrupole turns the way out further, by Lens Formed's share too, far from the shadow
         // (ringLet), unless the ray fell in
         if (ringLet > 0.0 && fallen == 0.0) look = ringBent(look, psi, side, ringLet * u_trace_share);

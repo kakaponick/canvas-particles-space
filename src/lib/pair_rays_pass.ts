@@ -24,6 +24,8 @@ import { holeFrame } from './camera_pose'
 import { CAMERA_WAVE_GLSL, CAMERA_WAVE_VECTORS } from './camera_wave'
 import { MOTION_EYE_ROWS, MOTION_GLSL, MOTION_ROWS, sendMotion } from './camera_motion'
 import { SEEN_MAIN } from './composite_seen'
+import { LENS_SHAPE_GLSL } from './lens_shape'
+import { FREE_LENS_GLSL, FREE_LENS_ROWS, sendFreeLens, type FreeLensSettings } from './free_lens'
 import { CAMERA_RAY_GLSL } from './composite_lens'
 import { getUniform, getUniforms, put2, put4, rowUniforms, setUniform1f, setUniform2f, setUniform3f } from './gl_uniforms'
 import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProgram, type ProgramBuild } from './gl_program'
@@ -92,10 +94,15 @@ export const pairRaysFragment = (spun: boolean, closing: boolean, steps: PairRay
 ${declareRows(PASS_ROWS)}
 ${declareRows(MOTION_ROWS)}
 ${declareRows(MOTION_EYE_ROWS)}
+${declareRows(FREE_LENS_ROWS)}
   const float TRACE_FAR = 64.0;
   float seenTone = 0.0;
 
 ${CAMERA_RAY_GLSL}
+
+${LENS_SHAPE_GLSL}
+
+${FREE_LENS_GLSL}
 
 ${CAMERA_WAVE_GLSL}
 
@@ -223,7 +230,7 @@ const VERTEX = `#version 300 es
 `
 
 /** What the pass reads of a frame, with the composite's own numbers of the camera */
-export interface PairRaysView {
+export interface PairRaysView extends FreeLensSettings {
   pairRays: Float32Array
   pairRaysOn: number
   pairSines: ArrayLike<number>
@@ -280,6 +287,7 @@ export function createPairRays (gl: WebGL2RenderingContext, parallel: KHR_parall
     ...rowUniforms(gl, program, PASS_ROWS),
     ...rowUniforms(gl, program, MOTION_ROWS),
     ...rowUniforms(gl, program, MOTION_EYE_ROWS),
+    ...rowUniforms(gl, program, FREE_LENS_ROWS),
     cameraWave: getUniform(gl, program, 'u_cameraWave'),
     pairRays: gl.getUniformLocation(program, 'u_pairRays'),
     pairCoarse: gl.getUniformLocation(program, 'u_pairCoarse')
@@ -361,6 +369,7 @@ export function createPairRays (gl: WebGL2RenderingContext, parallel: KHR_parall
     put4(gl, u.skyLens, 'centre.x', sky[0], 'centre.y', sky[1], 'focal', sky[2], 'radius', 0)
     put2(gl, u.pairSines, 'first', view.pairSines[0], 'second', view.pairSines[1])
     sendMotion(gl, u, view.cameraMotion, view.motionEye[0], view.motionEye[1], view.motionEye[2], 0)
+    sendFreeLens(gl, u, view, width, height)
     const inWave = view.cameraWave[4 * CAMERA_WAVE_VECTORS - 1] > 0
     if (inWave || u.cameraWave.x !== 0) {
       gl.uniform4fv(u.cameraWave.location, view.cameraWave)

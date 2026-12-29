@@ -603,13 +603,31 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="lensing">
-          {/* The light the lens takes round the shadow, then matter near a hole drawn where the hole's rays
+          {/* The lens's ring and shape, the light it takes round the shadow, then matter near a hole drawn where the hole's rays
             show it; the lens's camera is the scene's own */}
+          <SettingSlider field="lensingRing" />
+          <SettingSlider field="lensingFalloff" />
+          <SettingSlider field="lensingTwist" />
           <SettingSlider field="lensingAbsorption" />
           <SettingSlider field="threeDImage" />
           <SettingsFine>
             <SettingSlider field="lensingFormed" />
           </SettingsFine>
+        </SettingsSection>
+
+        <SettingsSection id="free-lens">
+          {/* How much it bends, how large and where, then the mass that bends */}
+          <SettingSlider field="freeLens" />
+          <SettingSlider field="freeLensRadius" />
+          <SettingSlider field="freeLensX" />
+          <SettingSlider field="freeLensY" />
+          <SettingsGroup label="Mass">
+            <SettingSlider field="freeLensFalloff" />
+            <SettingSlider field="freeLensCore" />
+            <SettingSlider field="freeLensStretch" />
+            <SettingSlider field="freeLensAngle" />
+            <SettingSlider field="freeLensTwist" />
+          </SettingsGroup>
         </SettingsSection>
 
         <SettingsSection id="orbiting-stars">

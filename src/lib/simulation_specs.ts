@@ -19,7 +19,7 @@ import { COSMIC_KELVIN, LIGHT_SPEED, REFERENCE_FPS, SUN_KM, lifeSize } from './u
 // The categories of the Settings panel by id, in the rail's order (settings_categories.ts gives each its name,
 // its icon and its state): the thing of the scene a setting changes, and the pane its row stands in
 export const SETTINGS_CATEGORY_IDS = [
-  'presets', 'playback', 'camera', 'particles', 'shape', 'lighting', 'black-hole', 'photon-ring', 'lensing', 'companion',
+  'presets', 'playback', 'camera', 'particles', 'shape', 'lighting', 'black-hole', 'photon-ring', 'lensing', 'free-lens', 'companion',
   'star-system', 'sun', 'planet', 'earth', 'neutron-star', 'neighbour-star', 'orbiting-stars', 'flows', 'supernova', 'ringdown', 'title', 'space-grid', 'sheet-light', 'sheet-marks',
   'stars', 'nebula', 'galaxy', 'galaxies', 'star-cluster', 'web', 'plasma', 'bloom', 'grade', 'film'
 ] as const
@@ -1149,13 +1149,37 @@ export const SIMULATION_SETTING_SPECS = {
     flowRingFlicker: spoken(spec('Flow Flicker', 0, 1, 0.01, share(0), 'How unevenly a flow\'s light is spread', { default: FLOW_STATE.flowRingFlicker, gate: ['ringEnabled', 'ringFeedEnabled', anyFlow] }), 'Ring Flow Flicker')
   }),
   ...within('lensing', {
-    // Ends: 0, no lens; 30, precision: a camera 3 000 Schwarzschild radii out, past which the graphics card's
-    // floats no longer trace a hole that does not spin cleanly
+    // Ends: 0, no lens; 9, precision: round the default hole a ring of 30 shadow radii, a lens seen from 3 000 Schwarzschild
+    // radii off, past which the graphics card's floats no longer trace a hole that does not spin cleanly (FARTHEST_RING of hole_lens.ts)
+    lensingRing: curved(spec('Einstein Radius', 0, 9, 0.01, times(2), 'Its ring, times the real one; 0 = no lens', { default: 1, real: 1, gate: ['lensingEnabled', 'blackHoleSize', '!companionSize'] }), 2),
+    // Ends: 0, a bend the same at every distance, as a galaxy's halo gives; 8, where the picture stops: half a ring past
+    // the ring 4% of the bend is left
+    lensingFalloff: curved(spoken(spec('Falloff', 0, 8, 0.05, plain(2), 'Higher: the bend ends nearer the ring', { default: 1, real: 1, gate: ['lensingEnabled', 'lensingRing', 'blackHoleSize', '!companionSize'] }), 'Lens Falloff'), 2),
+    // Ends: two turns on the ring either way, where the picture stops: more only winds the sky finer than a pixel beside it
+    lensingTwist: curved(spoken(spec('Twist', -720, 720, 1, deg(0), 'Sky wound round the hole, by its ring', { default: 0, real: 0, gate: ['lensingEnabled', 'lensingRing', 'blackHoleSize', '!companionSize'] }), 'Lens Twist'), 2),
     // Ends: 0, nature's: a lens moves light and keeps its surface brightness; 10, where the picture stops: 20
     // moves the frame 17% as much as the default to 5 does
     lensingAbsorption: curved(spec('Light Absorption', 0, 10, 0.05, plain(2), 'Dark zone around the shadow; 0 = none', { default: 0.25, real: 0, gate: ['lensingEnabled'] }), 4),
     lensingFormed: spoken(spec('Formed', 0, 1, 0.01, share(0), 'Share of its strength the lens has', { default: 1, gate: ['lensingEnabled'] }), 'Lens Formed'),
     threeDImage: spoken(spec('Ray Image', 0, 1, 0.01, share(0), 'Matter seen where a hole\'s rays show it', { default: 1, real: 1, gate: ['lensingEnabled'] }), 'Lens Ray Image')
+  }),
+  ...within('free-lens', {
+    freeLens: spoken(spec('Strength', 0, 1, 0.01, share(0), 'Share of its bend; 0 = no lens', { default: 0 }), 'Free Lens Strength'),
+    // Ends: 0, none; 102, a ring round the whole of a 16:9 frame from its middle
+    freeLensRadius: curved(spoken(spec('Einstein Radius', 0, 102, 0.1, percent(1), 'Its ring, % of the short side', { default: 12, gate: ['freeLens'] }), 'Free Lens Einstein Radius'), 2),
+    // Ends: half a frame past either edge, where the default ring is long out of the frame: a lens can come in and leave
+    freeLensX: spoken(spec('Position X', -0.5, 1.5, 0.001, share(1), 'Its middle, left to right', { default: 0.28, gate: ['freeLens'] }), 'Free Lens Position X'),
+    freeLensY: spoken(spec('Position Y', -0.5, 1.5, 0.001, share(1), 'Its middle, top to bottom', { default: 0.42, gate: ['freeLens'] }), 'Free Lens Position Y'),
+    // Ends: 0, a galaxy's halo, whose bend is the same at every distance; 8, where the picture stops: half a ring past the
+    // ring 4% of the bend is left
+    freeLensFalloff: curved(spoken(spec('Falloff', 0, 8, 0.05, plain(2), '1 = a point mass · 0 = a galaxy\'s halo', { default: 1, real: 1, gate: ['freeLens'] }), 'Free Lens Falloff'), 2),
+    // Ends: 0, a point mass; 2, where the picture stops: the middle shows one place alone, a quarter past flat
+    freeLensCore: curved(spoken(spec('Core', 0, 2, 0.01, share(0), 'Soft middle, % of the ring; 0 = a point', { default: 0.2, gate: ['freeLens'] }), 'Free Lens Core'), 2),
+    // Ends: 0, round; 0.9, where the picture stops: a mass ten times as long as it is wide, its two ends near a line
+    freeLensStretch: spoken(spec('Stretch', 0, 0.9, 0.01, share(0), 'A long mass: arcs and crosses for a ring', { default: 0, gate: ['freeLens'] }), 'Free Lens Stretch'),
+    freeLensAngle: spoken(spec('Angle', -90, 90, 1, deg(0), 'Way it is stretched; 0° = level', { default: 0, gate: ['freeLens', 'freeLensStretch'] }), 'Free Lens Angle'),
+    // Ends: two turns on the ring either way, where the picture stops: more only winds what is seen finer than a pixel
+    freeLensTwist: curved(spoken(spec('Twist', -720, 720, 1, deg(0), 'What is seen wound round it, by its ring', { default: 0, real: 0, gate: ['freeLens'] }), 'Free Lens Twist'), 2)
   }),
   ...within('orbiting-stars', {
     // Ends: 0, none; 128, frame time: the main thread steps every star each frame (MAX_ORBITERS)

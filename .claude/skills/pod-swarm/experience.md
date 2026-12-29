@@ -39,6 +39,8 @@ command is called stands in `node scripts/pod.mjs --help`.
   them held the card too long (a globe in 4K at `fine` 6), and the browser closed the page's drawing. The heavy one goes
   in a call of its own, smaller or less fine. A page of your own that loses its first context some 2.5 s after the start
   is not too heavy: the header of `scripts/lab.mjs` says how it waits.
+- **A bench beside other threads' jobs on a shared pod tells nothing**: one build's composite read 105 to 455 us on an A40 whose
+  card three jobs shared. Read the change by `lab.mjs hlsl` first, and bench on a pod with nobody else on it.
 - **Variants that all come out the same** were perhaps never drawn: put beside them one that must change the picture, a
   whole layer taken out. Where that one looks the same too, another build was drawn: drop the results, and draw again
   with `SPACE_DIST=dist` after the build.

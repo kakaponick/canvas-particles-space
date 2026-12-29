@@ -31,6 +31,48 @@ Checked (`pnpm test`):
 - `scripts/laws/kerr.mjs`: the Kerr ray against Kerr's own stepped in Mino time to a millionth of a radian (ten rays round spin 0.9, two within 1% of the shadow's edge), the camera's frame built there from the metric's components (`kerrSky`); and from the camera at rest 3 and 29 r_s off in the equator of spin 0.9, eight rays each from 1.02 of the shadow's edge out and facing away, within 2.7e-8 radians (the bar 1e-4, where the turning observer's sky stood 0.033 to 0.25 radians off at 3 r_s and 4.4e-4 to 8.4e-3 at 29); at spin 0 the outline is a circle of sqrt(27) / 2 r_s. A ray through the spin's axis has lambda 0, held a millionth off it (`ELL_FLOOR`), which leaves its direction within 1e-4 radians.
 - The shader's own texts, read in Node (`scripts/mirrors/glsl_run.mjs`) in a card's 32-bit floats, and on the machine's card (`node scripts/lab.mjs mirrors`), say what their twins say: the sweep for a camera 2 to 100 000 r_s away, the Kerr ray, and the traced disc's crossings, each within its mirror row's bound.
 
+## The hole's lens has knobs
+
+Einstein Radius, Falloff and Twist change what is seen as the sky through the main hole's lens, never matter (`src/lib/hole_lens.ts`, whose head gives each one's law).
+
+- The ray is followed by the one text the hole has (`tracedLook`): the knobs choose the camera it is followed from and the share of its bend before it (`holeLensAim`, `holeLensAngle`), and carry its way out back to the scene's camera after it (`holeLensBack`).
+- Matter's images, the traced disc, the horizon's grid and a struck hole's bend keep the hole's own camera and mass (`einsteinMass`). With a second hole the three do nothing: its light is followed round both.
+- In a growing space the camera sought is a static one.
+
+Checked (`pnpm test`): `scripts/laws/rays.mjs`, the ring Einstein Radius asks for against the ray followed directly from the lens's own camera, at the same shadow.
+
+Gated: `u_holeLens_ring` 0, at nature's values.
+
+## The Free Lens
+
+A mass that is not drawn stands before the whole picture and bends it (`src/lib/free_lens.ts`, whose head gives its equation): where a pixel looks is turned once, in `SEEN_MAIN`, before a camera's motion and a hole's lens, so all the composite reads is seen through it.
+
+- It stands on the screen, in shares of the frame, with no depth and no mass in the scene: the camera's zoom does not magnify it, and matter does not feel it.
+- `SEEN_MAIN` is the pair's pass's too, which follows a pair's rays from where the pixel looks through the lens; each program that reads it is sent `sendFreeLens`.
+
+Changes with it: a new pass that finds a pixel's way by `SEEN_MAIN` declares `FREE_LENS_ROWS` and sends them. What is drawn over the composite (the sheet, its marks, the photons) is not bent.
+
+Checked (`pnpm test`): `scripts/laws/rays.mjs`, the lens's text read in Node: its ring, its two images and its cross.
+
+Gated: `u_freeLens_share` 0.
+
+## How a lens joins
+
+Light passes the lenses in one order, each a stage of the composite that takes where the light is seen and gives where it comes from:
+
+1. the screen's, `SEEN_MAIN`: the Free Lens, then the camera's motion and wave. It turns the pixel, so all that is read after it goes through it.
+2. the hole's, `LENS_MAIN`: the ray followed past the hole or the pair, with its knobs. It gives the sky's way and leaves the pixel to what stands in front.
+3. the sky's, `SYSTEM_LENS_MAIN`: the bodies of a star system, for the sky alone.
+
+A new lens is a module of its own that joins one stage:
+
+- its uniforms are a table, `<NAME>_ROWS`, one component of which is 0 while it is off, and its call stands under that one;
+- its GLSL is functions of their arguments; uniforms are read in the one that joins the stage, or at the call. A shape two lenses share (a turn, a thin lens's equation) stands in `src/lib/lens_shape.ts`;
+- `lay<Name>` works its numbers out of the settings where they need the scene, and `send<Name>` is the one place that sends its rows, called for every program that declares them;
+- its settings are knobs of one category, each 1 or 0 at nature's, and a law of `scripts/laws/rays.mjs` reads its text for the ring it promises.
+
+To draw several of one kind, its thin lens is summed over an array in its own function: the bend of each is taken at the point the pixel is at, not after the one before.
+
 ## The White Hole
 
 The White Hole (`u_whiteHole`, its colour `u_whiteColor`) lights the shadow instead of blacking it.

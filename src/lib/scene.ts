@@ -17,6 +17,7 @@ import {
 import { LEAST_MARGIN } from './step_bounds'
 import { rayImageTable } from './ray_image'
 import { lightTimeComing, lightTimeTable } from './light_time'
+import { createHoleLens, createRingSought, layHoleLens } from './hole_lens'
 import { massCamera, massEinstein, layStead } from './hole_stead'
 import { starFrame, turnNeutron } from './star_surface'
 import { heatScale, layFlightTint } from './shift_light'
@@ -547,6 +548,7 @@ function createSceneParts (seed: number, input: SceneInput) {
   const shadowShape = createShadowShape()
   // The Einstein ring of the main hole from where the camera stands (createRingRatio)
   const einsteinRatioAt = createRingRatio()
+  const ringSought = createRingSought()
   // The outline of the second hole's shadow, for its own spin, and its Einstein ring from where it stands
   const companionShape = createShadowShape()
   const companionRatioAt = createRingRatio()
@@ -698,10 +700,12 @@ function createSceneParts (seed: number, input: SceneInput) {
       horizon: 0,
       holeProjected: 0,
       einstein: 0,
+      einsteinMass: 0,
       traceU: 0,
       traceScale: 1,
       traceGrowth: 0,
       traceHorizon: 0,
+      holeLens: createHoleLens(),
       discShare: 0,
       discHide: 1,
       discSurface: 0,
@@ -1121,7 +1125,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     marksView, marksWork, starTurn, blast, titleLife, ringTiming, mergerRing, struck, ringNow, mergerFits, merged,
     mergerAsked, mergerFrom, kickAsked, kickFrom, pairOval, holeShape, struckShape, struckQuad, sheetLaid, ringRead,
     echoLined, streams, ringEnergy, nebulaTurn, field, orbiters, orbitTuning, starIndexTable, starBodies, system, systemHoles, systemTuning,
-    starDraw, carryEarth: (laid: Parameters<typeof carryCamera>[1], later = 0) => carryCamera(frame.earth, laid, later), pair, shadowShape, einsteinRatioAt, companionShape, companionRatioAt, spawn, settings, world, view, pose,
+    starDraw, carryEarth: (laid: Parameters<typeof carryCamera>[1], later = 0) => carryCamera(frame.earth, laid, later), pair, shadowShape, einsteinRatioAt, ringSought, companionShape, companionRatioAt, spawn, settings, world, view, pose,
     equator, pairPlane, holeMotion, climbPair, climbPlace, climbMetric, flowLeaned, flowBase, lonePlane,
     spins, turned, discAxis, flowAxis, flowOrbits, sceneClock, holesStood, mainBeside, secondBeside, seen, background, frameRest, frame, sheetAsked, made
   }
@@ -1144,7 +1148,7 @@ const PARTS_KEPT = {
   marksWork: 'anew', starTurn: 'anew', struck: 'anew', ringNow: 'anew', mergerFits: 'anew', merged: 'anew', mergerAsked: 'anew',
   mergerFrom: 'anew', kickAsked: 'anew', kickFrom: 'anew', held: 'anew', pairOval: 'anew', holeShape: 'anew', struckShape: 'anew',
   struckQuad: 'anew', ringRead: 'anew', echoLined: 'anew', starBodies: 'anew', systemHoles: 'anew', systemTuning: 'anew',
-  starDraw: 'anew', carryEarth: 'anew', einsteinRatioAt: 'anew', companionRatioAt: 'anew', climbPair: 'anew', climbPlace: 'anew',
+  starDraw: 'anew', carryEarth: 'anew', einsteinRatioAt: 'anew', ringSought: 'anew', companionRatioAt: 'anew', climbPair: 'anew', climbPlace: 'anew',
   climbMetric: 'anew', discAxis: 'anew', flowAxis: 'anew', flowOrbits: 'anew', sceneClock: 'anew', holesStood: 'anew',
   mainBeside: 'anew', secondBeside: 'anew', frameRest: 'anew', sheetAsked: 'anew', made: 'anew',
   handed: 'handed',
@@ -2488,6 +2492,7 @@ function layLens (
   const { ringPower } = fronts
   const { cameraZoom } = zoomed
   const lensShare = layLensTrace(composite, state, settings, sights, animationTime, horizon, lighter, lensHorizon)
+  layHoleLens(composite.holeLens, composite, state, sights, settings.focal, massShare, companionRadius > 0, p.ringSought)
   // The light followed round a pair (pair_rays.ts), at the places and by the clock the holes are drawn by
   layPairRays(
     composite, settings, p.pose, camera.pivot, pair, p.pairPlane, p.mainBeside, p.secondBeside, p.spins, world.light * camera.pivot / settings.focal,
