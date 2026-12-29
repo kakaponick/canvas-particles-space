@@ -294,8 +294,8 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
 ## The controls over the scene
 
 - **The view's controls are one cluster** (`scene_nav.tsx`), a toolbar named "The camera and the hole" at the
-  foot of the scene's right side, clear of a docked stack (`--dock-right`); under 48rem a column under the
-  bar at the right, clear of the sheet. Its buttons do through `sceneHand` (`scene_pointer_store.ts`) what
+  foot of the scene's right side, clear of a docked stack (`--dock-right`); under 48rem a column at an edge,
+  clear of the bar and the sheet ("Under 48rem the cluster is carried"). Its buttons do through `sceneHand` (`scene_pointer_store.ts`) what
   the gestures do, for a single pointer, a finger and the keyboard alike. It is one Tab stop: the arrows go
   along it, Home and End to its ends, and the control last in focus keeps the stop. Nothing in it moves or
   changes size when a state changes. It comes when the opening hands the scene over, and leaves while a film
@@ -327,6 +327,11 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
 - **Under 48rem the cluster stands folded**, so the picture keeps the screen: the gizmo and the
   hole's following, and at its foot a button that brings out the steps, the zoom and the views and folds
   them again (`data-more`), which is no part of a wider screen.
+- **Under 48rem the cluster is carried by its grip** (`useCarry`), at its foot beside the button that folds it, since a drag
+  on the gizmo turns the camera. It stands at the left edge's foot, by the thumb, until it is let go elsewhere: then at
+  the nearer edge at the height it was left at, kept with the deck as a share of the free height (`nav`,
+  `workspace_store.ts`), so it stays in the free frame folded or not, with a sheet or without. A press on the grip sends it to
+  the other edge; Escape takes the drag back.
 - **A button of the cluster says its name** to the keyboard's focus and a finger's long press, as the bar's
   tools do (`deck/tips.tsx`).
 
@@ -414,7 +419,7 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   leave free, 2rem up (5rem under 640 px). Where a peek, a floating card, a phone's sheet or the cluster
   stands there, it goes to the free side of them, the one that holds the middle or else the wider, wide
   enough for its widest phrase whole and no
-  narrower than 240 px; where neither side has room, above them. What is said and the line of a wait stand
+  narrower than 200 px; where neither side has room, above them, and where that is off the screen, in the wider side all the same. What is said and the line of a wait stand
   where the line stands. The place is measured when the deck, the window or the line's words change, never a
   frame.
 - **The hints leave while a film plays in the scene, while the scene waits, with the deck put away, and under

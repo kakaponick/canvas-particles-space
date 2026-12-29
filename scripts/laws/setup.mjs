@@ -167,10 +167,10 @@ export default function setup ({ law }, m) {
     t.is('a blocked storage, read', readUnder(blocked, defaults, 'default'), null)
   })
 
-  law('Two tabs write one deck: what a tab changed is written, and what the other wrote since stays, each Bench, fold and pace of the hand on its own and the cards as one', t => {
+  law('Two tabs write one deck: what a tab changed is written, and what the other wrote since stays, each Bench, fold and pace of the hand on its own the cards as one and the place of the view\'s controls', t => {
     const { mergedDeck } = m.deck_merge
-    const base = { open: ['camera'], places: { camera: { dock: 'left' } }, benches: { kerr: ['a'], old: ['b'] }, folded: ['x', 'y'], hand: { orbit: 1, zoom: 1 } }
-    const other = { open: ['camera', 'ring'], places: { camera: { dock: 'left' }, ring: { dock: 'right' } }, benches: { kerr: ['a', 'c'], old: ['b'], mine: ['d'] }, folded: ['y', 'z'], hand: { orbit: 2, zoom: 1 } }
+    const base = { open: ['camera'], places: { camera: { dock: 'left' } }, benches: { kerr: ['a'], old: ['b'] }, folded: ['x', 'y'], hand: { orbit: 1, zoom: 1 }, nav: { side: 'left', at: 1 } }
+    const other = { open: ['camera', 'ring'], places: { camera: { dock: 'left' }, ring: { dock: 'right' } }, benches: { kerr: ['a', 'c'], old: ['b'], mine: ['d'] }, folded: ['y', 'z'], hand: { orbit: 2, zoom: 1 }, nav: { side: 'right', at: 0.5 } }
     t.is('nothing changed here', text(mergedDeck(base, base, other)), text(other))
     t.is('nothing written there', text(mergedDeck(base, other, base)), text(other))
     const own = { ...base, benches: { kerr: ['a'], nature: ['e'] }, folded: ['x', 'y', 'w'], hand: { orbit: 1, zoom: 3 } }
@@ -178,6 +178,8 @@ export default function setup ({ law }, m) {
     t.is('its Bench, one it took away, and the other tab\'s two', text(merged.benches), text({ kerr: ['a', 'c'], mine: ['d'], nature: ['e'] }))
     t.is('the folds of both', text(merged.folded), text(['y', 'z', 'w']))
     t.is('the hand of both', text(merged.hand), text({ orbit: 2, zoom: 3 }))
+    t.is('the controls where the other tab put them', text(merged.nav), text(other.nav))
+    t.is('the controls put elsewhere in both: here', text(mergedDeck(base, { ...own, nav: { side: 'left', at: 0 } }, other).nav), text({ side: 'left', at: 0 }))
     t.is('the cards of the tab that moved them', text([merged.open, merged.places]), text([other.open, other.places]))
     t.is('one Bench changed in both is the one written last, touched last', text(mergedDeck(base, { ...base, benches: { ...base.benches, kerr: ['f'] } }, other).benches), text({ old: ['b'], mine: ['d'], kerr: ['f'] }))
   })

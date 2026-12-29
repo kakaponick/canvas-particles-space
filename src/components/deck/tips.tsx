@@ -61,6 +61,8 @@ function Tips () {
     let long = false
     // It showed a tip: the click that ends it is not a press of the control
     let swallow = false
+    // Where it was pressed: a control carried from there leaves its tip
+    let from = { x: 0, y: 0 }
     let leaving = 0
     // Awake only while a tip shows: what its control says changes under it (Undo's step taken back), and it is read again
     const watch = new MutationObserver(([{ target }]) => { show(target as Element) })
@@ -109,6 +111,7 @@ function Tips () {
         timer: window.setTimeout(() => {
           press = null
           long = true
+          from = { x: event.clientX, y: event.clientY }
           // With no tip to read the press is a press, however long
           swallow = show(control)
         }, LONG_PRESS_MS)
@@ -116,6 +119,7 @@ function Tips () {
     }
     const handlePointerMove = (event: PointerEvent) => {
       if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > LONG_PRESS_SLOP) endPress()
+      if (long && swallow && Math.hypot(event.clientX - from.x, event.clientY - from.y) > LONG_PRESS_SLOP) hide()
     }
     const handlePointerUp = () => {
       endPress()

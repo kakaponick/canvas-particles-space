@@ -73,6 +73,16 @@ export const HAND: Hand = { orbit: 1, zoom: 1, look: 1, descent: 1, mouseLook: f
 // notch runs through the whole zoom
 export const HAND_PACE = { min: 0.01, max: 20, step: 0.01 }
 
+// Where the view's controls (scene_nav.tsx) stand on a narrow screen: the edge they hold to, and how far down the free
+// frame between the bar and the screen's foot, 0 its top and 1 its foot, where a thumb reaches them
+export interface NavPlace {
+  side: 'left' | 'right'
+  at: number
+}
+const NAV_PLACE: NavPlace = { side: 'left', at: 1 }
+// How long they take to the edge they are let go by, ms
+export const NAV_GLIDE_MS = 180
+
 // How much of a narrow screen the one card takes: its header alone, under the hole, or nearly all of it
 export type SheetSize = 'low' | 'half' | 'full'
 
@@ -121,6 +131,7 @@ interface WorkspaceState {
   // The floating cards from the one behind to the one in front: a press on one brings it forward
   front: readonly CardId[]
   hand: Hand
+  nav: NavPlace
   // The deck put away, so the picture is judged with nothing over it (H)
   hidden: boolean
   // Of the deck put away the Bench alone stays, where it stood (Shift+H, a view copied with it)
@@ -154,6 +165,7 @@ interface WorkspaceState {
   // A floating card the stacks pushed onto another takes a free place, or joins the stack it is nearer
   settle: (id: CardId) => void
   setHand: (hand: Partial<Hand>) => void
+  setNav: (nav: NavPlace) => void
   setHidden: (hidden: boolean) => void
   setSheet: (sheet: SheetSize) => void
   // Empties the Bench, and puts back what the last emptying, or the last Bench laid over it, took
@@ -232,6 +244,11 @@ function readHand (stored: unknown): Hand {
   }
 }
 
+function readNav (stored: unknown): NavPlace {
+  if (!isRecord(stored) || (stored.side !== 'left' && stored.side !== 'right') || typeof stored.at !== 'number' || !Number.isFinite(stored.at)) return NAV_PLACE
+  return { side: stored.side, at: Math.min(Math.max(stored.at, 0), 1) }
+}
+
 function read () {
   let stored: Record<string, unknown> = {}
   try {
@@ -252,11 +269,12 @@ function read () {
     pinned: readBench(stored.pinned),
     benches: isRecord(stored.benches) ? Object.fromEntries(Object.entries(stored.benches).map(([id, keys]) => [id, readBench(keys)])) : {},
     folded: [...new Set(strings(stored.folded).map(nameNow))],
-    hand: readHand(stored.hand)
+    hand: readHand(stored.hand),
+    nav: readNav(stored.nav)
   }
 }
 
-type StoredDeck = Pick<WorkspaceState, 'open' | 'places' | 'benches' | 'folded' | 'hand'>
+type StoredDeck = Pick<WorkspaceState, 'open' | 'places' | 'benches' | 'folded' | 'hand' | 'nav'>
 
 // The deck as this page and the storage last had it alike: what this page changed since is what a write changes
 // there, and what another page of this browser wrote stays. The Benches come in from there too; the cards, the
@@ -264,8 +282,7 @@ type StoredDeck = Pick<WorkspaceState, 'open' | 'places' | 'benches' | 'folded' 
 let alike: StoredDeck | null = null
 
 function write (state: WorkspaceState) {
-  const { open, places, benches, folded, hand } = state
-  const own: StoredDeck = { open, places, benches, folded, hand }
+  const own = partsOf(state)
   try {
     const next = window.localStorage.getItem(STORAGE_KEY) === null ? own : mergedDeck(alike ?? own, own, partsOf(read()))
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
@@ -276,7 +293,7 @@ function write (state: WorkspaceState) {
   }
 }
 
-const partsOf = ({ open, places, benches, folded, hand }: StoredDeck): StoredDeck => ({ open, places, benches, folded, hand })
+const partsOf = ({ open, places, benches, folded, hand, nav }: StoredDeck): StoredDeck => ({ open, places, benches, folded, hand, nav })
 
 // Scrolls a stack by the least that shows a card's header where the card begins: the header stays in sight at
 // the stack's top by itself, so asked where it is, it may be at the card's end
@@ -335,7 +352,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
   // The Bench that stands, written as its preset's own
   const bench = (pinned: readonly string[], benchBefore: readonly string[] = []) =>
     save({ pinned, benchBefore, benches: withBench(get().benches, get().benchOf, pinned) })
-  const first = typeof window === 'undefined' ? { open: [], places: {}, pinned: [], benches: {}, folded: [], hand: HAND } : read()
+  const first = typeof window === 'undefined' ? { open: [], places: {}, pinned: [], benches: {}, folded: [], hand: HAND, nav: NAV_PLACE } : read()
   alike = partsOf(first)
   // What opened each peek, for the focus to go back to: what was named, or what held the focus as it opened. Where that is gone, or nothing held it, the focus goes to the
   // picture (pictureOnShow)
@@ -641,6 +658,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       save({ places: { ...places, [id]: { ...place, dock: middle < window.innerWidth / 2 ? 'left' : 'right', rolled: false } } })
     },
     setHand: (hand) => save({ hand: { ...get().hand, ...hand } }),
+    setNav: (nav) => save({ nav }),
     setHidden: (hidden) => {
       set({ hidden, benchAlone: false })
       if (hidden) markUsed('hide')

@@ -362,7 +362,8 @@ plate of 75% `background`, in a place it keeps. Under a mouse the steps show whi
 holds the focus. Under 48rem, and under a finger, a button and a step are 2.75rem tall. Under 48rem the
 strip is two buttons wide, as the gizmo's block over it, a group's third button takes a row, and the
 cluster is folded to the gizmo and the first row until a 2.75rem button of two chevrons under them brings
-out the steps and the other rows.
+out the steps and the other rows; beside it the grip, a row's own sign, carries the cluster along the left or the right edge, 0.5rem
+off it, the left one's foot its place at first. Let go, it goes to the edge in 180 ms, at once under reduced motion.
 
 **The gizmo** draws the scene's three axes as the camera sees them: a 1.5 px `muted-foreground` line from the hole, a
 dot, to each of three ends that carry the axis's letter (X, Y, Z: 1rem `muted-foreground` discs, the letter in

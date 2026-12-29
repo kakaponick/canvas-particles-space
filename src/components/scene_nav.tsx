@@ -1,12 +1,13 @@
+import { flushSync } from 'react-dom'
 import { useLayoutEffect, useRef, useState, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
-import { Anchor, ArrowDownToDot, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsDown, ChevronsUp, Focus, History, House, Minus, MousePointer2, Plus, Repeat } from 'lucide-react'
+import { Anchor, ArrowDownToDot, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsDown, ChevronsUp, Focus, GripVertical, History, House, Minus, MousePointer2, Plus, Repeat } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { markUsed, sceneHand, type ViewSide } from '../store/scene_pointer_store'
 import { useParticleStore } from '../store/particle_store'
 import { useFilmStore } from '../store/film_store'
 import { activePresetOf, usePresetStore } from '../store/preset_store'
 import { byHand, useHistory, viewBack } from '../store/setting_history'
-import { CLEAR_SHARE, COLUMN_REM, MOTION_CARD, cardShown, useWorkspace } from '../store/workspace_store'
+import { CLEAR_SHARE, COLUMN_REM, MOTION_CARD, NAV_GLIDE_MS, cardShown, useWorkspace, type NavPlace } from '../store/workspace_store'
 import { cameraLoops } from '../lib/camera_loops'
 import { hasHole, enterDescent } from '../store/descent_hand'
 import { useBesideCards } from '../hooks/use_beside_cards'
@@ -18,11 +19,13 @@ import { cameraPose, POSE_SLOTS } from '../lib/camera_pose'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
 import { NOTHING_PLACED, capital, circledOf, placeMoves, placedOf, steadOf, whyNoHole } from '../lib/stead_words'
 import { DEGREE } from '../lib/units'
+import { reducedMotion } from '../lib/scroll_motion'
 import { loopSeen, watchLoops } from '../lib/knob_loops'
 
 // The view's controls over the scene: what a drag, the wheel and the keys do to the camera, for a single pointer, a
 // finger and the keyboard alike.
-// - At the foot of its right side, clear of the docked stack; on a phone a column under the bar, clear of the sheet
+// - At the foot of its right side, clear of the docked stack; on a phone a column at an edge, the left one's foot until
+//   its grip is dragged elsewhere, clear of the sheet
 // - Top to bottom: the gizmo (the scene's axes as the camera sees them; an end looks from that side, a drag anywhere on
 //   it turns the camera), the hole's following, the zoom, the hole framed, the camera brought home
 // - Nothing moves or changes size when a state changes
@@ -41,6 +44,8 @@ const SLOP = 4
 const FINGER_SLOP = 10
 // Half an end's target, CSS pixels
 const END_HALF = 12
+// The nearest a drag brings the controls to a screen's side, where they come to stand (left-2, right-2)
+const NAV_EDGE = 8
 // CSS pixels, half a target's width: an end this close behind a nearer one goes, its letter being under that one's 16
 // px disc. Farther off both read, as in the opening view, the right end 15 px from the front one
 const END_CLEAR = END_HALF
@@ -119,6 +124,10 @@ function useRoving (ref: RefObject<HTMLElement | null>) {
 
 const turn = (yaw: number, pitch: number, eased = true) => sceneHand.turnBy?.(yaw, pitch, eased)
 
+// A finger's press is captured by what it lands on, a mark inside the control, whose loss of it to the control as a drag
+// begins is heard here too and ends nothing
+const isOwn = (event: ReactPointerEvent) => event.target === event.currentTarget
+
 // What a turn of the camera writes, which a drag taken back gives back
 const viewNow = () => {
   const { cameraYaw, cameraPitch, cameraMoveRight, cameraMoveUp, cameraMoveIn, cameraSpin, loops } = useParticleStore.getState()
@@ -139,6 +148,109 @@ function besideCluster (cluster: HTMLElement) {
   const middle = window.innerWidth / 2
   const clear = CLEAR_SHARE * Math.min(window.innerWidth, window.innerHeight)
   return beside >= middle + clear ? beside : Math.min(beside, middle - clear - width)
+}
+
+// Carries the controls over a narrow screen by their grip: they follow the pointer inside the free frame, and let go they
+// go to the nearer edge at the height they were left at. A press alone sends them to the other edge, for one who cannot
+// drag. Written straight to the element, a render only as they are let go
+function useCarry (ref: RefObject<HTMLDivElement | null>) {
+  const held = useRef<{ id: number, fromX: number, fromY: number, slop: number, dragging: boolean, startX: number, startY: number, home: DOMRect, frame: DOMRect } | null>(null)
+  // The click that ends a drag presses nothing
+  const dragged = useRef(false)
+  const glide = useRef<Animation | null>(null)
+
+  // Chrome takes a finger's quick drag for a flick of the page, touch-action none or not, and the next tap for the one
+  // that stops it, which clicks nothing: a drag the page keeps to itself is no flick
+  const grip = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    const keep = (event: TouchEvent) => { if (event.cancelable) event.preventDefault() }
+    const button = grip.current
+    button?.addEventListener('touchmove', keep, { passive: false })
+    return () => button?.removeEventListener('touchmove', keep)
+  })
+
+  // From where the controls are seen to where they now stand
+  const glideFrom = (from: DOMRect) => {
+    const nav = ref.current
+    if (!nav) return
+    nav.style.translate = ''
+    glide.current?.cancel()
+    if (reducedMotion()) return
+    const to = nav.getBoundingClientRect()
+    glide.current = nav.animate([{ translate: `${from.left - to.left}px ${from.top - to.top}px` }, { translate: '0px 0px' }], { duration: NAV_GLIDE_MS, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' })
+  }
+  const stand = (place: NavPlace) => {
+    const from = ref.current?.getBoundingClientRect()
+    flushSync(() => useWorkspace.getState().setNav(place))
+    if (from) glideFrom(from)
+  }
+  const letBack = () => {
+    const was = held.current
+    held.current = null
+    if (was?.dragging && ref.current) glideFrom(ref.current.getBoundingClientRect())
+  }
+
+  return {
+    ref: grip,
+    onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => {
+      dragged.current = false
+      const nav = ref.current
+      const frame = nav?.parentElement?.getBoundingClientRect()
+      if (event.button !== 0 || !nav || !frame) return
+      // Caught on its way, it is taken from where it is seen
+      const seen = nav.getBoundingClientRect()
+      glide.current?.cancel()
+      const home = nav.getBoundingClientRect()
+      const [startX, startY] = [seen.left - home.left, seen.top - home.top]
+      nav.style.translate = `${startX}px ${startY}px`
+      held.current = {
+        id: event.pointerId, fromX: event.clientX, fromY: event.clientY, slop: event.pointerType === 'touch' ? FINGER_SLOP : SLOP,
+        dragging: false, startX, startY, home, frame
+      }
+    },
+    onPointerMove: (event: ReactPointerEvent<HTMLButtonElement>) => {
+      const now = held.current
+      const nav = ref.current
+      if (!now || !nav || now.id !== event.pointerId || event.buttons === 0) return
+      const [movedX, movedY] = [event.clientX - now.fromX, event.clientY - now.fromY]
+      if (!now.dragging) {
+        if (Math.hypot(movedX, movedY) < now.slop) return
+        now.dragging = dragged.current = true
+        event.currentTarget.setPointerCapture(event.pointerId)
+        watchCancel(letBack)
+      }
+      const { home, frame } = now
+      const x = Math.min(Math.max(home.left + now.startX + movedX, NAV_EDGE), window.innerWidth - NAV_EDGE - home.width)
+      const y = Math.max(Math.min(home.top + now.startY + movedY, frame.bottom - home.height), frame.top)
+      nav.style.translate = `${x - home.left}px ${y - home.top}px`
+    },
+    onPointerUp: () => {
+      const now = held.current
+      held.current = null
+      const nav = ref.current
+      if (!now || !nav) return
+      if (!now.dragging) {
+        if (now.startX !== 0 || now.startY !== 0) glideFrom(nav.getBoundingClientRect())
+        return
+      }
+      const seen = nav.getBoundingClientRect()
+      const room = now.frame.height - seen.height
+      stand({
+        side: seen.left + seen.width / 2 < window.innerWidth / 2 ? 'left' : 'right',
+        at: room > 0 ? Math.min(Math.max((seen.top - now.frame.top) / room, 0), 1) : useWorkspace.getState().nav.at
+      })
+    },
+    onPointerCancel: letBack,
+    onLostPointerCapture: (event: ReactPointerEvent) => { if (isOwn(event)) letBack() },
+    onClick: () => {
+      if (dragged.current) {
+        dragged.current = false
+        return
+      }
+      const { side, at } = useWorkspace.getState().nav
+      stand({ side: side === 'left' ? 'right' : 'left', at })
+    }
+  }
 }
 
 type LedAngle = 'cameraYaw' | 'cameraPitch' | 'cameraRoll' | 'cameraLookYaw' | 'cameraLookPitch'
@@ -253,7 +365,7 @@ function Gizmo () {
       onPointerMove={handlePointerMove}
       onPointerUp={() => { press.current = null }}
       onPointerCancel={() => { press.current = null }}
-      onLostPointerCapture={() => { press.current = null }}
+      onLostPointerCapture={(event) => { if (isOwn(event)) press.current = null }}
       className="nav-gizmo relative cursor-grab touch-none select-none border border-input bg-background/85 active:cursor-grabbing"
     >
       <svg aria-hidden="true" className="nav-gizmo-art pointer-events-none absolute inset-0 size-full overflow-visible">
@@ -355,7 +467,7 @@ function Step ({ area, label, title, keys, yaw, pitch, children }: { area: strin
 
 // The zoom's factor while not 1, written straight to the element so a wheel's zoom renders no React; its place is kept
 // while hidden
-function ZoomFactor () {
+function ZoomFactor ({ side }: { side: NavPlace['side'] }) {
   const ref = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
     const element = ref.current
@@ -369,7 +481,7 @@ function ZoomFactor () {
       if (state.cameraZoom !== previous.cameraZoom) write(state.cameraZoom)
     })
   }, [])
-  return <span ref={ref} aria-hidden="true" className="pointer-events-none absolute right-full top-1/2 mr-2 -translate-y-1/2 whitespace-nowrap rounded-sm bg-background/75 px-1.5 font-mono text-data font-medium tabular-nums text-foreground forced-colors:bg-[Canvas]" />
+  return <span ref={ref} aria-hidden="true" className={cn('pointer-events-none absolute right-full top-1/2 mr-2 -translate-y-1/2 whitespace-nowrap rounded-sm bg-background/75 px-1.5 font-mono text-data font-medium tabular-nums text-foreground forced-colors:bg-[Canvas]', side === 'left' && 'max-md:left-full max-md:right-auto max-md:ml-2 max-md:mr-0')} />
 }
 
 function SceneNav () {
@@ -387,6 +499,8 @@ function SceneNav () {
   // On a narrow screen only the gizmo and the hole's following until more is asked (index.css): the picture is small,
   // and a finger turns, zooms and slides it anyway
   const [more, setMore] = useState(false)
+  const { side, at } = useWorkspace(state => state.nav)
+  const carry = useCarry(ref)
   // While the camera goes down into the hole, descent_panel.tsx takes its place
   const descending = useParticleStore(isDescending)
   const enterable = useParticleStore(hasHole)
@@ -400,126 +514,147 @@ function SceneNav () {
   useBesideCards(ref, shown)
   if (!shown) return null
 
+  // On a narrow screen the free frame, from the bar to the foot or the sheet, holds the controls at an edge: the room over
+  // them and the room under them share what they leave, so they stay inside it folded or not
   return (
     <div
-      ref={ref}
-      role="toolbar"
-      aria-label={`The camera and the ${name}`}
-      aria-orientation="vertical"
-      data-scene-nav=""
-      data-more={more ? '' : undefined}
-      onFocusCapture={roving.onFocusCapture}
-      onKeyDown={roving.onKeyDown}
-      className="nav-cluster fixed bottom-3 right-[calc(var(--dock-right,0px)_+_0.75rem_+_var(--nav-shift,0px))] z-30 flex flex-col items-center gap-1
-        max-md:bottom-auto max-md:right-2 max-md:top-[calc(var(--bar)_+_0.5rem)] max-md:items-end max-md:gap-2"
+      className={cn('contents max-md:pointer-events-none max-md:fixed max-md:bottom-[calc(var(--sheet-foot)_+_0.5rem)] max-md:top-[calc(var(--bar)_+_0.5rem)] max-md:z-30 max-md:flex max-md:flex-col',
+        side === 'left' ? 'max-md:left-2' : 'max-md:right-2')}
     >
-      <div className="nav-turn">
-        <div style={{ gridArea: 'gizmo' }} className="flex">
-          <Gizmo />
+      <span aria-hidden="true" className="hidden max-md:block" style={{ flexGrow: at }} />
+      <div
+        ref={ref}
+        role="toolbar"
+        aria-label={`The camera and the ${name}`}
+        aria-orientation="vertical"
+        data-scene-nav=""
+        data-more={more ? '' : undefined}
+        onFocusCapture={roving.onFocusCapture}
+        onKeyDown={roving.onKeyDown}
+        className="nav-cluster fixed bottom-3 right-[calc(var(--dock-right,0px)_+_0.75rem_+_var(--nav-shift,0px))] z-30 flex flex-col items-center gap-1
+        max-md:static max-md:shrink-0 max-md:gap-2"
+      >
+        <div className="nav-turn">
+          <div style={{ gridArea: 'gizmo' }} className="flex">
+            <Gizmo />
+          </div>
+          <Step area="up" label="Turn up" title={`Turn the camera ${TURN_STEP}° up, to see more from above (↑)`} keys="ArrowUp" yaw={0} pitch={TURN_STEP}>
+            <ChevronUp aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </Step>
+          <Step area="left" label="Turn left" title={`Turn the camera ${TURN_STEP}° left${round} (←)`} keys="ArrowLeft" yaw={-TURN_STEP} pitch={0}>
+            <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </Step>
+          <Step area="right" label="Turn right" title={`Turn the camera ${TURN_STEP}° right${round} (→)`} keys="ArrowRight" yaw={TURN_STEP} pitch={0}>
+            <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </Step>
+          <Step area="down" label="Turn down" title={`Turn the camera ${TURN_STEP}° down, to see more from below (↓)`} keys="ArrowDown" yaw={0} pitch={-TURN_STEP}>
+            <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </Step>
         </div>
-        <Step area="up" label="Turn up" title={`Turn the camera ${TURN_STEP}° up, to see more from above (↑)`} keys="ArrowUp" yaw={0} pitch={TURN_STEP}>
-          <ChevronUp aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
-        </Step>
-        <Step area="left" label="Turn left" title={`Turn the camera ${TURN_STEP}° left${round} (←)`} keys="ArrowLeft" yaw={-TURN_STEP} pitch={0}>
-          <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
-        </Step>
-        <Step area="right" label="Turn right" title={`Turn the camera ${TURN_STEP}° right${round} (→)`} keys="ArrowRight" yaw={TURN_STEP} pitch={0}>
-          <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
-        </Step>
-        <Step area="down" label="Turn down" title={`Turn the camera ${TURN_STEP}° down, to see more from below (↓)`} keys="ArrowDown" yaw={0} pitch={-TURN_STEP}>
-          <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
-        </Step>
+        <div className="nav-strip border border-input bg-background/85">
+          <div className="nav-group">
+            <NavButton
+              label={`${capital(name)} follows the pointer`}
+              title={!placed ? NOTHING_PLACED : following ? `The ${name} follows the pointer. Press to anchor it where it is (Enter)` : `The ${name} is anchored. Press to let it follow the pointer (Enter)`}
+              keys="Enter"
+              pressed={following}
+              disabled={!placed}
+              onPress={() => sceneHand.switchHole?.()}
+            >
+              {following
+                ? <MousePointer2 aria-hidden="true" className={ICON} strokeWidth={1.75} />
+                : <Anchor aria-hidden="true" className={ICON} strokeWidth={1.75} />}
+            </NavButton>
+          </div>
+          <div className="nav-group relative">
+            <ZoomFactor side={side} />
+            <NavButton label="Zoom in" title="Zoom in (+)" keys="+" onPress={() => sceneHand.zoomBy?.(ZOOM_FACTOR)}>
+              <Plus aria-hidden="true" className={ICON} strokeWidth={1.75} />
+            </NavButton>
+            <NavButton label="Zoom out" title="Zoom out (−)" keys="-" onPress={() => sceneHand.zoomBy?.(1 / ZOOM_FACTOR)}>
+              <Minus aria-hidden="true" className={ICON} strokeWidth={1.75} />
+            </NavButton>
+          </div>
+          <div className="nav-group">
+            <NavButton
+              label={`Frame the ${name}`}
+              title={stead ? `Frame the ${name}: bring it to the middle at a size that shows what is round it (F)` : `No hole to frame: ${why}`}
+              keys="F"
+              disabled={!stead}
+              onPress={() => {
+                markUsed('frame')
+                sceneHand.frameHole?.()
+              }}
+            >
+              <Focus aria-hidden="true" className={ICON} strokeWidth={1.75} />
+            </NavButton>
+            <NavButton
+              label="Previous view"
+              title={views > 0 ? 'Back to the view before this one (Backspace)' : 'No view before this one (Backspace)'}
+              keys="Backspace"
+              disabled={views === 0}
+              onPress={() => { viewBack() }}
+            >
+              <History aria-hidden="true" className={ICON} strokeWidth={1.75} />
+            </NavButton>
+            <NavButton
+              label="Reset view"
+              title={atHome ? 'The camera is where the preset has it (Home)' : 'Put the camera back where the preset has it (Home)'}
+              keys="Home"
+              disabled={atHome}
+              onPress={() => sceneHand.resetView?.()}
+            >
+              <House aria-hidden="true" className={ICON} strokeWidth={1.75} />
+            </NavButton>
+          </div>
+          <div className="nav-group">
+            <NavButton
+              label={moves > 0 ? 'Camera motion, moving' : 'Camera motion'}
+              title={moves > 0 ? 'The camera moves by itself: its pace, its ways, and Stop' : 'Make the camera move by itself: between two views, or round and round'}
+              expanded={motion}
+              onPress={button => useWorkspace.getState().toggle(MOTION_CARD, besideCluster(ref.current!), button)}
+            >
+              <Repeat aria-hidden="true" className={ICON} strokeWidth={1.75} />
+              {moves > 0 && <span aria-hidden="true" className="absolute right-[calc(50%-0.875rem)] top-1.5 size-1.5 bg-primary forced-colors:bg-[CanvasText]" />}
+            </NavButton>
+            <NavButton
+              label="Go down into the hole"
+              title={enterable ? 'Go down into the hole and see the sky from there (G)' : `No black hole to go down to: ${why}`}
+              keys="G"
+              disabled={!enterable}
+              onPress={enterDescent}
+            >
+              <ArrowDownToDot aria-hidden="true" className={ICON} strokeWidth={1.75} />
+            </NavButton>
+          </div>
+          <div className="nav-foot border-t border-input text-muted-foreground">
+            <button
+              type="button"
+              data-roving=""
+              aria-label="Move the controls of the camera"
+              title="Drag this grip to move them along the left or right edge of the screen; tap it to switch edges"
+              {...carry}
+              className="flex h-11 flex-1 cursor-grab touch-none select-none items-center justify-center border-r border-input active:cursor-grabbing"
+            >
+              <GripVertical aria-hidden="true" className={ICON} strokeWidth={1.75} />
+            </button>
+            <button
+              type="button"
+              data-roving=""
+              aria-expanded={more}
+              aria-label={more ? 'Fewer controls of the camera' : 'More controls of the camera'}
+              title={more ? 'Fold the steps, the zoom and the views away' : `The steps of a turn, the zoom, framing the ${name} and the views before`}
+              onClick={() => setMore(!more)}
+              className="flex h-11 flex-1 items-center justify-center"
+            >
+              {more
+                ? <ChevronsUp aria-hidden="true" className={ICON} strokeWidth={1.75} />
+                : <ChevronsDown aria-hidden="true" className={ICON} strokeWidth={1.75} />}
+            </button>
+          </div>
+        </div>
       </div>
-      <div className="nav-strip border border-input bg-background/85">
-        <div className="nav-group">
-          <NavButton
-            label={`${capital(name)} follows the pointer`}
-            title={!placed ? NOTHING_PLACED : following ? `The ${name} follows the pointer. Press to anchor it where it is (Enter)` : `The ${name} is anchored. Press to let it follow the pointer (Enter)`}
-            keys="Enter"
-            pressed={following}
-            disabled={!placed}
-            onPress={() => sceneHand.switchHole?.()}
-          >
-            {following
-              ? <MousePointer2 aria-hidden="true" className={ICON} strokeWidth={1.75} />
-              : <Anchor aria-hidden="true" className={ICON} strokeWidth={1.75} />}
-          </NavButton>
-        </div>
-        <div className="nav-group relative">
-          <ZoomFactor />
-          <NavButton label="Zoom in" title="Zoom in (+)" keys="+" onPress={() => sceneHand.zoomBy?.(ZOOM_FACTOR)}>
-            <Plus aria-hidden="true" className={ICON} strokeWidth={1.75} />
-          </NavButton>
-          <NavButton label="Zoom out" title="Zoom out (−)" keys="-" onPress={() => sceneHand.zoomBy?.(1 / ZOOM_FACTOR)}>
-            <Minus aria-hidden="true" className={ICON} strokeWidth={1.75} />
-          </NavButton>
-        </div>
-        <div className="nav-group">
-          <NavButton
-            label={`Frame the ${name}`}
-            title={stead ? `Frame the ${name}: bring it to the middle at a size that shows what is round it (F)` : `No hole to frame: ${why}`}
-            keys="F"
-            disabled={!stead}
-            onPress={() => {
-              markUsed('frame')
-              sceneHand.frameHole?.()
-            }}
-          >
-            <Focus aria-hidden="true" className={ICON} strokeWidth={1.75} />
-          </NavButton>
-          <NavButton
-            label="Previous view"
-            title={views > 0 ? 'Back to the view before this one (Backspace)' : 'No view before this one (Backspace)'}
-            keys="Backspace"
-            disabled={views === 0}
-            onPress={() => { viewBack() }}
-          >
-            <History aria-hidden="true" className={ICON} strokeWidth={1.75} />
-          </NavButton>
-          <NavButton
-            label="Reset view"
-            title={atHome ? 'The camera is where the preset has it (Home)' : 'Put the camera back where the preset has it (Home)'}
-            keys="Home"
-            disabled={atHome}
-            onPress={() => sceneHand.resetView?.()}
-          >
-            <House aria-hidden="true" className={ICON} strokeWidth={1.75} />
-          </NavButton>
-        </div>
-        <div className="nav-group">
-          <NavButton
-            label={moves > 0 ? 'Camera motion, moving' : 'Camera motion'}
-            title={moves > 0 ? 'The camera moves by itself: its pace, its ways, and Stop' : 'Make the camera move by itself: between two views, or round and round'}
-            expanded={motion}
-            onPress={button => useWorkspace.getState().toggle(MOTION_CARD, besideCluster(ref.current!), button)}
-          >
-            <Repeat aria-hidden="true" className={ICON} strokeWidth={1.75} />
-            {moves > 0 && <span aria-hidden="true" className="absolute right-[calc(50%-0.875rem)] top-1.5 size-1.5 bg-primary forced-colors:bg-[CanvasText]" />}
-          </NavButton>
-          <NavButton
-            label="Go down into the hole"
-            title={enterable ? 'Go down into the hole and see the sky from there (G)' : `No black hole to go down to: ${why}`}
-            keys="G"
-            disabled={!enterable}
-            onPress={enterDescent}
-          >
-            <ArrowDownToDot aria-hidden="true" className={ICON} strokeWidth={1.75} />
-          </NavButton>
-        </div>
-        <button
-          type="button"
-          data-roving=""
-          aria-expanded={more}
-          aria-label={more ? 'Fewer controls of the camera' : 'More controls of the camera'}
-          title={more ? 'Fold the steps, the zoom and the views away' : `The steps of a turn, the zoom, framing the ${name} and the views before`}
-          onClick={() => setMore(!more)}
-          className="nav-more h-11 w-full items-center justify-center border-t border-input text-muted-foreground"
-        >
-          {more
-            ? <ChevronsUp aria-hidden="true" className={ICON} strokeWidth={1.75} />
-            : <ChevronsDown aria-hidden="true" className={ICON} strokeWidth={1.75} />}
-        </button>
-      </div>
+      <span aria-hidden="true" className="hidden max-md:block" style={{ flexGrow: 1 - at }} />
     </div>
   )
 }

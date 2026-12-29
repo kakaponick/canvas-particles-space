@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
-import { useWorkspace } from '../store/workspace_store'
+import { barPx, useWorkspace } from '../store/workspace_store'
 
 // The line's room from its region's sides and from what it moves clear of, and the narrowest it is put in
-// beside a card before it goes past it instead, CSS pixels
+// beside a card, or the view's controls on a phone, before it goes past it instead, CSS pixels
 const SIDE_ROOM = 16
 const CLEAR_ROOM = 12
-const NARROWEST = 240
+const NARROWEST = 200
 // The nearest the line's plate comes to the window's edge, CSS pixels
 const EDGE_ROOM = 8
 // How long a card takes to come in (card-in, index.css), ms: the place is measured again once it stands
@@ -57,7 +57,8 @@ export function useClearPlace (refs: readonly RefObject<HTMLElement | null>[], {
       return
     }
     const { left, right, from } = within
-    const natural = Math.min(0.84 * width, right - left - 2 * SIDE_ROOM, 40 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16))
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+    const natural = Math.min(0.84 * width, right - left - 2 * SIDE_ROOM, 40 * rem)
     const middle = (left + right) / 2
     // What stands in the line's place may be taller than the line
     const lineHeight = Math.max(...refs.map(({ current }) => current?.offsetHeight ?? 0))
@@ -97,14 +98,17 @@ export function useClearPlace (refs: readonly RefObject<HTMLElement | null>[], {
       // A place beside them holds the line's widest phrase whole, which never breaks: narrower, the phrase
       // would run out of the plate and under the card (large text)
       const roomy = spans.filter(([start, end]) => end - start >= Math.max(Math.min(NARROWEST, natural), widest))
-      const span = roomy.find(([start, end]) => start <= middle && middle <= end) ?? roomy.sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0]
+      const past = Math.max(...hits.map(box => box.far)) + CLEAR_ROOM
+      // Past them it may be out of the window or under the bar: then it is folded into the widest place there is
+      const seen = past + lineHeight <= height - (edge === 'bottom' ? barPx(rem) : 0)
+      const span = roomy.find(([start, end]) => start <= middle && middle <= end) ?? (seen ? roomy : spans).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0]
       if (span) {
         const spanWidth = Math.min(span[1] - span[0], natural)
         const centre = Math.min(Math.max(middle, span[0] + spanWidth / 2), span[1] - spanWidth / 2)
         spot = { centre: Math.max(centre, EDGE_ROOM + spanWidth / 2), width: spanWidth }
         break
       }
-      off = Math.max(...hits.map(box => box.far)) + CLEAR_ROOM
+      off = past
     }
     const elements = refs.map(ref => ref.current)
     for (const element of [...elements, also ? document.querySelector<HTMLElement>(also) : null]) {

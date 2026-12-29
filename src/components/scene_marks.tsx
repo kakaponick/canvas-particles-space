@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { markUsed, sceneHand, sceneSeen, useScenePointerStore } from '../store/scene_pointer_store'
-import { useWorkspace } from '../store/workspace_store'
+import { NAV_GLIDE_MS, useWorkspace } from '../store/workspace_store'
 import type { HandlesSeen } from '../lib/hole_handles'
 import type { StartSeen } from '../lib/start_sight'
 import { placedOf } from '../lib/stead_words'
@@ -341,14 +341,18 @@ function SceneMarks () {
         state.second !== previous.second || state.handles !== previous.handles || state.handle !== previous.handle ||
         state.handling !== previous.handling || state.start !== previous.start || state.snapX !== previous.snapX || state.snapY !== previous.snapY) sync()
     })
-    const unsubscribeDeck = useWorkspace.subscribe((state) => {
+    const placeAnew = () => {
+      measure()
+      arrowX = NaN
+      if (arrowShown) placeArrow()
+    }
+    const unsubscribeDeck = useWorkspace.subscribe((state, previous) => {
       hiddenDeck = state.hidden
       sync()
-      if (arrowShown) requestAnimationFrame(() => {
-        measure()
-        arrowX = NaN
-        placeArrow()
-      })
+      if (!arrowShown) return
+      requestAnimationFrame(placeAnew)
+      // The view's controls may be on their way to another edge
+      if (state.nav !== previous.nav) window.setTimeout(placeAnew, NAV_GLIDE_MS)
     })
     const handleResize = () => {
       measure()

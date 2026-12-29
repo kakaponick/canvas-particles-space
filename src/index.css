@@ -979,8 +979,8 @@ textarea {
   flex: 1 0 1.75rem;
 }
 
-/* What folds the cluster on a narrow screen and brings it out again: no part of a wide one */
-.nav-more {
+/* What moves the cluster on a narrow screen, and what folds it and brings it out again: no part of a wide one */
+.nav-foot {
   display: none;
 }
 
@@ -1023,7 +1023,7 @@ textarea {
     flex: 1 0 2.75rem;
   }
 
-  .nav-more {
+  .nav-foot {
     display: flex;
   }
 

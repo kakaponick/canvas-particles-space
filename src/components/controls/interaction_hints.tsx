@@ -235,7 +235,8 @@ function InteractionHints () {
   const lineRef = useRef<HTMLDivElement>(null)
   const sayRef = useRef<HTMLParagraphElement>(null)
   const [refs] = useState(() => [lineRef, sayRef] as const)
-  useClearPlace(refs, FOOT)
+  // The view's controls come and go with these, and a thing that came since is watched for its size
+  useClearPlace(refs, { ...FOOT, key: [openingOver, filmInScene, hidden, descending].join() })
 
   // The line of hints leaves with the deck put away, which is for judging the picture with nothing over it,
   // and on a narrow screen while a card stands: there is no room for both over the hole. A word said (a step

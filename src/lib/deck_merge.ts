@@ -10,6 +10,7 @@ interface Deck {
   benches: Benches
   folded: readonly string[]
   hand: object
+  nav: object
 }
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
@@ -38,6 +39,7 @@ export function mergedDeck<Own extends Deck> (base: Own, own: Own, stored: Own):
       ...stored.folded.filter(id => own.folded.includes(id) || !base.folded.includes(id)),
       ...own.folded.filter(id => !base.folded.includes(id) && !stored.folded.includes(id))
     ]),
-    hand: { ...stored.hand, ...Object.fromEntries(mine) }
+    hand: { ...stored.hand, ...Object.fromEntries(mine) },
+    nav: either(base.nav, own.nav, stored.nav, () => own.nav)
   }
 }
