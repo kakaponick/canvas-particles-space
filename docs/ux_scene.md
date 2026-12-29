@@ -396,8 +396,9 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   card of controls ends the line, a button, while a hint or the keys stand in it: once every hint has
   retired nothing stands over the picture, and the bar's … menu and the ? key open the sheet.
 - **The words over the scene stand on a plate**, the ground at 75%, so they hold over the brightest picture:
-  the hints, the line of a wait, the zoom's factor; what is said for a moment has its own, edged, a value in
-  the numbers' face and a note of three words or more in the text's (`isNote`). Under
+  the hints, the line of a wait, the zoom's factor; what is said for a moment has its own, edged. What
+  happened is a line (`sayWords`), a value after it in the numbers' face and a note of three words or more in the
+  text's (`isNote`); the settings the hand moves are a column each, the name over the number (`sayValues`). Under
   forced colours the plate is the system's ground.
 - **A finger's words are chosen once, as the page's script loads** (`isTouchScreen`, a coarse pointer): its
   hints name a swipe, a pinch and a press held, and the way to the sheet names no key.

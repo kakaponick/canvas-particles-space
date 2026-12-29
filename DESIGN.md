@@ -380,9 +380,11 @@ off the frame has an arrow at the frame's edge, turned to it: an `muted-foregrou
 
 **The hints** are Label words on a plate of 75% `background`, one line at a desktop's widths, the way to the sheet
 of controls underlined at the line's end; the line of what the scene waits for stands on the same plate, after the turning ring. What is
-said for a moment in their place, or a line above a wait (the hole's switch, by a filled or a hollow dot; a
-value the hand moves; a limit it met; a step taken back), is one line on 85% `background` with a strong hairline,
-its number in Data, a note that follows it (the way back) in Label `muted-foreground`.
+said for a moment in their place, or a line above a wait, stands on 85% `background` with a strong hairline. What
+happened (the hole's switch, by a filled or a hollow dot; a limit the hand met; a step taken back) is one line, its
+number in Data, a note that follows it (the way back) in Label `muted-foreground`. The settings the hand moves are
+columns, one to a setting: its name in Label `muted-foreground` over its number in Title, 1.5rem between columns.
+A gap parts what stands side by side on these plates, never a dot or a rule.
 
 **The scene's menu** is a row's menu: `popover`, a Micro line that names what it is for, items with an `subtle-foreground`
 icon and, at the right, the key that does the same in Micro JetBrains Mono.

@@ -59,7 +59,8 @@ export function useClearPlace (refs: readonly RefObject<HTMLElement | null>[], {
     const { left, right, from } = within
     const natural = Math.min(0.84 * width, right - left - 2 * SIDE_ROOM, 40 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16))
     const middle = (left + right) / 2
-    const lineHeight = line.offsetHeight
+    // What stands in the line's place may be taller than the line
+    const lineHeight = Math.max(...refs.map(({ current }) => current?.offsetHeight ?? 0))
     // Its widest phrase with the plate's own padding
     const style = getComputedStyle(line)
     let widest = 0

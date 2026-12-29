@@ -33,7 +33,7 @@ import {
 import { createStartSeen, offRim } from '../lib/start_sight'
 import { NOTHING_FLIES, NOTHING_PLACED, capital, fullNameOf, placeMoves, placedOf, steadOf, whyNoHole } from '../lib/stead_words'
 import KeysHelp from './keys_help'
-import { markUsed, sayOverScene, sceneHand, sceneSeen, useScenePointerStore, type ViewSide } from '../store/scene_pointer_store'
+import { markUsed, sayOverScene, sayValues, sayWords, sceneHand, sceneSeen, useScenePointerStore, type SaidValue, type ViewSide } from '../store/scene_pointer_store'
 import { byHand, holdStep, lastStep, recordAs, sealStep, undo, viewAgain, viewBack } from '../store/setting_history'
 import {
   cancelLook, dragLookBy, leaveDescent, lookBy, lookInDescent, pinchDescent, playDescent, pressLook, scrollLook, stepDescent, stepLook, stopDescent, toggleDescent,
@@ -1044,12 +1044,14 @@ function ParticleCanvas () {
     }
     // The viewer switched the hole between following and anchored on the scene itself: the indicator says so
     const tellSwitched = () => useScenePointerStore.setState(state => ({ switched: state.switched + 1 }))
-    // A value the hand moved that the picture does not show as a number, said for a moment where the hints stand
-    const say = (said: string, saidValue = '', ms = LIMIT_STANDS_MS) => useScenePointerStore.setState(state => ({ said, saidValue, saidFor: ms, spoken: false, told: state.told + 1 }))
-    // A number the hand moves, said as it moves it; a limit said a moment ago stands meanwhile
-    const sayValue = (said: string, saidValue: string) => {
-      if (performance.now() >= quietUntil) say(said, saidValue)
+    // What became of the scene, said for a moment where the hints stand
+    const say = (said: string, saidValue = '', ms = LIMIT_STANDS_MS) => sayWords(said, saidValue, ms, false)
+    // The settings the hand moves, said as it moves them; a limit said a moment ago stands meanwhile
+    const sayMoved = (...values: SaidValue[]) => {
+      if (performance.now() >= quietUntil) sayValues(values, LIMIT_STANDS_MS)
     }
+    // A setting as it is said: its row's name and the number as its slider writes it
+    const saidOf = ({ label, format }: { label: string, format: (value: number) => string }, value: number): SaidValue => [label, format(value)]
     // A limit the gesture met, said once a gesture and left standing for a moment over the numbers
     const sayLimit = (said: string, saidValue = '', ms = LIMIT_STANDS_MS) => {
       if (limitSaid === said) return
@@ -1057,15 +1059,9 @@ function ParticleCanvas () {
       quietUntil = performance.now() + ms
       say(said, saidValue, ms)
     }
-    const sayZoom = (zoom: number) => sayValue(SIMULATION_SETTING_SPECS.cameraZoom.label, SIMULATION_SETTING_SPECS.cameraZoom.format(zoom))
-    const sayTurn = (yaw: number, pitch: number) => sayValue(
-      `${SIMULATION_SETTING_SPECS.cameraYaw.label} · ${SIMULATION_SETTING_SPECS.cameraPitch.label}`,
-      `${SIMULATION_SETTING_SPECS.cameraYaw.format(yaw)} · ${SIMULATION_SETTING_SPECS.cameraPitch.format(pitch)}`
-    )
-    const saySlide = (right: number, up: number) => sayValue(
-      `${SIMULATION_SETTING_SPECS.cameraMoveRight.label} · ${SIMULATION_SETTING_SPECS.cameraMoveUp.label}`,
-      `${SIMULATION_SETTING_SPECS.cameraMoveRight.format(right)} · ${SIMULATION_SETTING_SPECS.cameraMoveUp.format(up)}`
-    )
+    const sayZoom = (zoom: number) => sayMoved(saidOf(SIMULATION_SETTING_SPECS.cameraZoom, zoom))
+    const sayTurn = (yaw: number, pitch: number) => sayMoved(saidOf(SIMULATION_SETTING_SPECS.cameraYaw, yaw), saidOf(SIMULATION_SETTING_SPECS.cameraPitch, pitch))
+    const saySlide = (right: number, up: number) => sayMoved(saidOf(SIMULATION_SETTING_SPECS.cameraMoveRight, right), saidOf(SIMULATION_SETTING_SPECS.cameraMoveUp, up))
 
     // Where the last frame drew what stands at the main hole, into `out` (scene.seeHole): a body of the list in
     // its stead is drawn wider than the shadow under it, and its rim is what the hand sees and takes
@@ -1174,20 +1170,17 @@ function ParticleCanvas () {
     // A handle's settings said as its sliders write them: as the pointer comes on it, and as a drag moves it
     const sayHandle = (handle: Handle, moving: boolean) => {
       const state = useParticleStore.getState()
-      if (handle === 'start' || handle === 'spread') {
-        const { spawnX, spawnY, spawnRadius } = SIMULATION_SETTING_SPECS
-        const said = handle === 'start' ? `${spawnX.label} · ${spawnY.label}` : spawnRadius.label
-        const value = handle === 'start' ? `${spawnX.format(state.spawnX)} · ${spawnY.format(state.spawnY)}` : spawnRadius.format(state.spawnRadius)
-        if (moving) sayValue(said, value)
-        else say(said, value)
-        return
-      }
-      const { blackHoleDepth } = SIMULATION_SETTING_SPECS
+      const { spawnX, spawnY, spawnRadius, blackHoleDepth } = SIMULATION_SETTING_SPECS
       const { way, lean } = axisKeys(state)
-      const said = handle === 'axis' ? `${SIMULATION_SETTING_SPECS[way].label} · ${SIMULATION_SETTING_SPECS[lean].label}` : nameSetting(blackHoleDepth)
-      const value = handle === 'axis' ? `${SIMULATION_SETTING_SPECS[way].format(state[way])} · ${SIMULATION_SETTING_SPECS[lean].format(state[lean])}` : blackHoleDepth.format(state.blackHoleDepth)
-      if (moving) sayValue(said, value)
-      else say(said, value)
+      const values = handle === 'start'
+        ? [saidOf(spawnX, state.spawnX), saidOf(spawnY, state.spawnY)]
+        : handle === 'spread'
+          ? [saidOf(spawnRadius, state.spawnRadius)]
+          : handle === 'axis'
+            ? [saidOf(SIMULATION_SETTING_SPECS[way], state[way]), saidOf(SIMULATION_SETTING_SPECS[lean], state[lean])]
+            : [[nameSetting(blackHoleDepth), blackHoleDepth.format(state.blackHoleDepth)] as const]
+      if (moving) sayMoved(...values)
+      else sayValues(values, LIMIT_STANDS_MS)
     }
     // A finger's tap on the hole shows its handles, as a finger has no hover; they go when it taps or drags
     // elsewhere, and TOUCH_HANDLES_MS after it last touched them
@@ -1362,7 +1355,7 @@ function ParticleCanvas () {
       lookPress.pace = wheelPace(lookPress.pace, pixels, HAND_PACE.min, HAND_PACE.max, HAND.mouse)
       const mouse = Math.round(lookPress.pace * 100) / 100
       useWorkspace.getState().setHand({ mouse })
-      sayValue(HAND_NAMES.mouse, formatPace(mouse))
+      sayMoved([HAND_NAMES.mouse, formatPace(mouse)])
       markUsed('lookPace')
     }
     // A move of the mouse, at once and at Mouse Look Pace. A view's ease has the camera to itself
@@ -1530,7 +1523,7 @@ function ParticleCanvas () {
       const state = useParticleStore.getState()
       const baseSpeed = turnSpeedDial(speedDial, state.baseSpeed, pixels, state.scrollSpeedStep)
       if (baseSpeed !== state.baseSpeed) state.setBaseSpeed(baseSpeed)
-      say(SIMULATION_SETTING_SPECS.baseSpeed.label, SIMULATION_SETTING_SPECS.baseSpeed.format(baseSpeed))
+      sayValues([saidOf(SIMULATION_SETTING_SPECS.baseSpeed, baseSpeed)], LIMIT_STANDS_MS)
       return dialTurns(speedDial)
     }
     const speedScroll = createScroller((_x, y) => sceneIsLive() && changeBaseSpeed(-y))
@@ -1608,7 +1601,7 @@ function ParticleCanvas () {
     // The reach as it now stands said: the zoom, or the camera's move in where it has backed off
     const sayReach = () => {
       if (reachWrote >= 1 || !reaching) sayZoom(zoomWrote)
-      else sayValue(SIMULATION_SETTING_SPECS.cameraMoveIn.label, SIMULATION_SETTING_SPECS.cameraMoveIn.format(inWrote))
+      else sayMoved(saidOf(SIMULATION_SETTING_SPECS.cameraMoveIn, inWrote))
     }
 
     // A step of the wheel's zoom toward its goal: frame by frame and never past Cut at Zoom's jump, so the
@@ -1672,7 +1665,7 @@ function ParticleCanvas () {
     // with the way back, and long enough to read. Home and Backspace are the focused scene's keys, so the scene
     // takes the focus where no control holds it; a finger is told the button over the scene
     const sayFarthest = () => {
-      sayLimit('As far back as the camera goes', coarsePointer ? 'Reset view brings it back' : 'Home resets the view · Backspace goes back', WAY_BACK_STANDS_MS)
+      sayLimit('As far back as the camera goes', coarsePointer ? 'Reset view brings it back' : 'Home resets the view, Backspace goes back', WAY_BACK_STANDS_MS)
       if (!coarsePointer && (document.activeElement === document.body || document.activeElement === null)) canvas.focus({ preventScroll: true })
     }
 
@@ -1691,7 +1684,7 @@ function ParticleCanvas () {
       handSize = Math.min(Math.max(size, SMALLEST_HAND_SIZE), max)
       const stepped = Number((Math.round(handSize / grain) * grain).toFixed(6))
       if (stepped !== useParticleStore.getState().blackHoleSize) writeByHand({ blackHoleSize: stepped })
-      sayValue(nameSetting(SIMULATION_SETTING_SPECS.blackHoleSize), format(stepped))
+      sayMoved([nameSetting(SIMULATION_SETTING_SPECS.blackHoleSize), format(stepped)])
       return handSize > SMALLEST_HAND_SIZE && handSize < max
     }
     const sizeScroll = createScroller((_x, y) => {
@@ -2139,7 +2132,7 @@ function ParticleCanvas () {
       const wrapped = wrapDegrees(placed.phase)
       const companionPhase = Number((Math.round(wrapped / phase.step) * phase.step).toFixed(6))
       if (companionDistance !== state.companionDistance || companionPhase !== state.companionPhase) writeDrag(SECOND_STEP, { companionDistance, companionPhase })
-      sayValue(`${distance.label} · ${phase.label}`, `${distance.format(companionDistance)} · ${phase.format(companionPhase)}`)
+      sayMoved(saidOf(distance, companionDistance), saidOf(phase, companionPhase))
       markUsed('second')
     }
     // The pair turns on while a hand holds the second hole: a frame of the hand's own lays it under the

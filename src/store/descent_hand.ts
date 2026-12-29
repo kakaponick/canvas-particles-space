@@ -14,7 +14,7 @@ import { DEGREE } from '../lib/units'
 import { useParticleStore, type ParticleState } from './particle_store'
 import { cameraHome } from './preset_store'
 import { byHand, holdStep, recordAs, sealStep } from './setting_history'
-import { markUsed, useScenePointerStore } from './scene_pointer_store'
+import { markUsed, sayWords, useScenePointerStore } from './scene_pointer_store'
 import { useWorkspace } from './workspace_store'
 
 // Where a descent begins, Schwarzschild radii: the dark is 35 degrees across, all of it in the frame with the sky round it
@@ -84,7 +84,7 @@ function say (said: string, saidValue: string) {
   const now = performance.now()
   if (now - saidAt < SAID_FOR) return
   saidAt = now
-  useScenePointerStore.setState(state => ({ said, saidValue, saidFor: SAID_FOR, spoken: true, told: state.told + 1 }))
+  sayWords(said, saidValue, SAID_FOR, true)
 }
 
 // Half the frame along its own way up, which Roll lays over, degrees

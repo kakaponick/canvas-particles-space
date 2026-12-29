@@ -23,15 +23,15 @@ function SceneWaits () {
   const [stood, setStood] = useState(0)
   // The words stay through the fade once the wait is through
   const past = useRef('')
-  const waits = useRef('')
+  const waits = useRef<string[]>([])
   if (settling) past.current = pastLeftWords(left, seconds)
   else if (shown) past.current = ''
   // A screen reader hears what is waited for as it starts, never the seconds
   const said = []
   if (loads.length > 0) said.push(`Loading ${loads.join(', ')}`)
   if (preparing) said.push(`Preparing ${preparedFor ?? 'the new effects'}`)
-  if (waiting) waits.current = said.map(words => `${words}…`).join(' · ') + stoodWords(stood)
-  else if (shown) waits.current = ''
+  if (waiting) waits.current = said.map((words, at) => `${words}…${at === said.length - 1 ? stoodWords(stood) : ''}`)
+  else if (shown) waits.current = []
   const heard = said.join(', ')
   const [spoken, setSpoken] = useState('')
   // The quarter of the past last spoken, 4 its first; 0 while none is told
@@ -75,7 +75,9 @@ function SceneWaits () {
           {past.current && (
             <p><span className="whitespace-nowrap">{PAST_HEAD}:</span> <span className="whitespace-nowrap">{past.current}</span></p>
           )}
-          {waits.current && <p>{waits.current}</p>}
+          {waits.current.length > 0 && (
+            <p className="flex flex-wrap justify-center gap-x-5">{waits.current.map((words, at) => <span key={at}>{words}</span>)}</p>
+          )}
         </div>
       </div>
       <p role="status" className="sr-only">{spoken}</p>

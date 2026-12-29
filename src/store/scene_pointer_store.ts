@@ -95,10 +95,12 @@ export interface SceneMenuAt {
 // hole and which, the handles on the main hole and the one in hand,
 // the gestures tried, and how many times the viewer has switched the hole between following and
 // anchored on the scene itself. The line of hints (interaction_hints.tsx) confirms such a switch, and says
-// for a moment a value the hand moves that the picture does not show as a number (`said` its name and
-// `saidValue` the number as its slider writes it: the zoom, the speed, the hole's size), counted by `told`,
-// for `saidFor` ms, and aloud to a screen reader where `spoken` (sayOverScene: a step taken back, a value
-// copied); saved settings coming back, a film or a card change a setting without a word over the scene
+// for a moment what the hand moves that the picture does not show as a number (`saidValues`: the zoom, the
+// speed, the two angles of a turn) or what became of the scene (`said`, and after it `saidValue`, a value or a
+// note), counted by `told`, for `saidFor` ms, and aloud to a screen reader where `spoken` (sayOverScene: a step
+// taken back, a value copied); saved settings coming back, a film or a card change a setting without a word over the scene
+export type SaidValue = readonly [name: string, value: string]
+
 interface ScenePointerState {
   overHole: boolean
   // A resting mouse is on the hole's edge, where a drag sizes it
@@ -127,6 +129,8 @@ interface ScenePointerState {
   switched: number
   said: string
   saidValue: string
+  // The settings the hand moves, each its name and its number as its slider writes it; empty while `said` is what is said
+  saidValues: readonly SaidValue[]
   saidFor: number
   spoken: boolean
   told: number
@@ -175,6 +179,7 @@ export const useScenePointerStore = create<ScenePointerState>()(() => ({
   switched: 0,
   said: '',
   saidValue: '',
+  saidValues: [],
   saidFor: 1200,
   spoken: false,
   told: 0,
@@ -205,12 +210,20 @@ export function markUsed (kind: keyof InteractionsUsed) {
 // How long a word stands where whoever says it does not ask for more, ms
 const SAID_MS = 2400
 
+/** Words where the hints stand, for `ms`: what happened, and a value or a note after it */
+export const sayWords = (said: string, saidValue: string, ms: number, spoken: boolean) =>
+  useScenePointerStore.setState(state => ({ said, saidValue, saidValues: [], saidFor: ms, spoken, told: state.told + 1 }))
+
+/** The settings a hand moves, there too, each number beside its own name */
+export const sayValues = (saidValues: readonly SaidValue[], ms: number) =>
+  useScenePointerStore.setState(state => ({ said: '', saidValue: '', saidValues, saidFor: ms, spoken: false, told: state.told + 1 }))
+
 // A word said where the hints stand, by whatever did something the picture may not show: a step taken back
 // or put again, a value copied or pasted, a preset applied. It is told to a screen reader too. While films are open the
 // scene's words are off the page, and it is said over the film's picture: whoever calls it need not ask which stands
 export function sayOverScene (said: string, saidValue = '', ms?: number) {
   if (useFilmStore.getState().open) sayOverFilm(said, saidValue, ms)
-  else useScenePointerStore.setState(state => ({ said, saidValue, saidFor: ms ?? SAID_MS, spoken: true, told: state.told + 1 }))
+  else sayWords(said, saidValue, ms ?? SAID_MS, true)
 }
 
 // What the scene's menu does, which the canvas alone can do: it holds the hole's spring and the camera of the

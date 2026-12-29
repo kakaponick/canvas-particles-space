@@ -16,8 +16,8 @@ import { CONTROLS_TITLE } from '../deck/cards'
 // How long the line says the viewer's switch of the hole, ms; a value the hand moved, and a word from
 // elsewhere, say how long themselves (scene_pointer_store.ts)
 const SWITCH_SHOWN_MS = 2000
-// How far over the line of a wait a word said while the scene waits stands, CSS pixels
-const RAISED = 44
+// The gap between the line of a wait and what is said over it while the scene waits, CSS pixels
+const OVER_WAIT = 12
 // What follows a said line is a value (a number, a colour, a name) or a note in words, such as the way back:
 // three words or more are a note, set as the line is and not as a number
 const isNote = (text: string) => text.split(/\s+/).filter(word => /^[A-Za-z+;',.]+$/.test(word)).length >= 3
@@ -79,9 +79,11 @@ function sceneFoot () {
   }
   return { left, right, off: width >= 640 ? 32 : 80, from: { left: 0, off: 0 } }
 }
-// The line of a wait (scene_waits.tsx) stands where the hints stand, and a word said while the scene waits stands a line
-// above it (data-raised)
-const raised = (element: HTMLElement) => element.dataset.raised !== undefined ? RAISED : 0
+// The line of a wait (scene_waits.tsx) stands where the hints stand, and a word said while the scene waits stands above
+// it (data-raised), whether it is one line or two
+const raised = (element: HTMLElement) => element.dataset.raised !== undefined
+  ? (document.querySelector<HTMLElement>('[data-scene-waits]')?.offsetHeight ?? 0) + OVER_WAIT
+  : 0
 const FOOT = { region: sceneFoot, clearOf: '[data-card], [data-scene-nav]', also: '[data-scene-waits]', raised }
 
 // Bottom line of hints: while a hand carries the hole, how to let it go or take it back; while the mouse
@@ -214,6 +216,7 @@ function InteractionHints () {
   // said the same way, and for as long as the hand keeps moving it
   const said = useScenePointerStore(state => state.said)
   const saidValue = useScenePointerStore(state => state.saidValue)
+  const saidValues = useScenePointerStore(state => state.saidValues)
   const told = useScenePointerStore(state => state.told)
   const spoken = useScenePointerStore(state => state.spoken)
   const [saying, setSaying] = useState(false)
@@ -273,18 +276,27 @@ function InteractionHints () {
       </div>
       {/* The switch confirmed, or a moved value said, where the hints stand, so nothing over the scene overlaps
           it: the hole's own place moves, and the bar and the sheet hold the top and the foot. The hole's state
-          is its mark's form: filled while the hole follows, hollow while it is anchored; a value has no mark
-          and is set as every number is. Words longer than a narrow screen go on under themselves */}
+          is its mark's form: filled while the hole follows, hollow while it is anchored. Each setting the hand
+          moves is a column, its name over its number, however many there are: the gap alone parts them, and a
+          number that gains a digit moves nothing, as its column has the room. Words longer than a narrow screen go
+          on under themselves */}
       <p
         ref={sayRef}
         aria-hidden="true"
         data-raised={waiting ? '' : undefined}
-        className={`fixed ${waiting ? 'bottom-32 sm:bottom-[4.75rem]' : 'bottom-20 sm:bottom-8'} left-[calc(50%_+_(var(--dock-left)_-_var(--dock-right))_/_2)] -translate-x-1/2 z-30 flex w-max max-w-[min(84vw,calc(100vw_-_var(--dock-left)_-_var(--dock-right)_-_2rem))] flex-wrap items-center justify-center gap-x-2 break-words rounded-sm border border-input bg-background/85 px-3 py-1
+        className={`fixed ${waiting ? 'bottom-[8.75rem] sm:bottom-[4.75rem]' : 'bottom-20 sm:bottom-8'} left-[calc(50%_+_(var(--dock-left)_-_var(--dock-right))_/_2)] -translate-x-1/2 z-30 flex w-max max-w-[min(84vw,calc(100vw_-_var(--dock-left)_-_var(--dock-right)_-_2rem))] flex-wrap items-center justify-center ${spokeOfHole.current ? 'gap-x-2' : saidValues.length > 0 ? 'gap-x-6' : 'gap-x-3'} break-words text-center rounded-sm border border-input bg-background/85 px-3 py-1
           text-label leading-6 text-foreground pointer-events-none transition-opacity ${sayable && (confirming || saying) ? 'opacity-100 duration-100' : 'opacity-0 duration-300'}`}
       >
         {spokeOfHole.current && <span className={`h-2 w-2 rounded-full border border-foreground ${following ? 'bg-primary' : 'bg-transparent'}`} />}
         {/* What the hand moves now speaks over the switch it made before */}
-        <span className="min-w-0">{spokeOfHole.current ? holeSaid : said}</span>
+        {spokeOfHole.current || saidValues.length === 0
+          ? <span className="min-w-0">{spokeOfHole.current ? holeSaid : said}</span>
+          : saidValues.map(([name, value]) => (
+            <span key={name} className="flex flex-col whitespace-nowrap text-left">
+              <span className="leading-4 text-muted-foreground">{name}</span>
+              <span className="min-w-[6ch] font-mono text-title font-medium leading-5 tabular-nums">{value}</span>
+            </span>
+          ))}
         {!spokeOfHole.current && saidValue !== '' && (isNote(saidValue)
           ? <span className="text-muted-foreground">{saidValue}</span>
           : <span className="font-mono text-data font-medium tabular-nums">{saidValue}</span>)}
