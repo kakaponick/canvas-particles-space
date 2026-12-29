@@ -259,7 +259,24 @@ textarea {
   transition: opacity 100ms;
 }
 
+/* The button that starts a slider's loop (loop_parts.tsx), beside its number while the pointer is on the row */
+.row-loop {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 100ms;
+}
+
 @media (hover: hover) {
+  [data-setting-key]:hover .row-loop {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* Only a name that fills its room is cut shorter by this: the others have it to spare */
+  [data-setting-key]:hover:has(.row-loop) [data-row-name] {
+    margin-right: 0.75rem;
+  }
+
   [data-setting-key]:is(:hover, :focus-within) [data-row-grip] .row-grip {
     opacity: 1;
   }
@@ -444,6 +461,31 @@ textarea {
     z-index: 2;
   }
 
+  /* The loop's other end, which is dragged by its handle: a hollow square on the baseline, for the needle is where it starts, and a
+     target taller and wider than the drawing */
+  .axis-loop-end {
+    position: absolute;
+    bottom: -1px;
+    width: 7px;
+    height: 7px;
+    margin-left: -3.5px;
+    border: 1px solid theme('colors.foreground');
+    background: theme('colors.card');
+    z-index: 2;
+  }
+
+  .axis-loop-end::before {
+    content: '';
+    position: absolute;
+    inset: -8px -9px -2px;
+  }
+
+  @media (pointer: coarse) {
+    .axis-loop-end::before {
+      inset: -22px -18px -2px;
+    }
+  }
+
   .axis-needle {
     position: absolute;
     bottom: 0;
@@ -485,6 +527,12 @@ textarea {
   .row-pip {
     forced-color-adjust: none;
     background: CanvasText;
+  }
+
+  .axis-loop-end {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
   }
 
   .row-pip:not([data-changed] *, [data-shift]),

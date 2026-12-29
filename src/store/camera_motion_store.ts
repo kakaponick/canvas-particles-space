@@ -1,12 +1,12 @@
 // The camera's loops as the Camera Motion card, the scene's menu and the button over the scene work them (camera_loops.ts): one
 // parameter started or stopped, a flight between two views, their pace, and a view with its motion copied and pasted
 import { create } from 'zustand'
-import { CAMERA_LOOP_KEYS, cameraLoops, flightLoops, pacedLoops, turnTimes, withCameraLoops, type CameraLoopKey, type CameraStand } from '../lib/camera_loops'
-import { firstLoop, loopSeen, loopSpec, loopsText, withLoop } from '../lib/knob_loops'
+import { CAMERA_LOOP_KEYS, cameraLoops, flightLoops, pacedLoops, withCameraLoops, type CameraLoopKey, type CameraStand } from '../lib/camera_loops'
+import { loopSeen, loopsText, withLoop } from '../lib/knob_loops'
 import { sceneHooks, type SceneStood } from '../lib/scene_hooks'
 import { settingName } from '../lib/setting_names'
 import { cameraOfView, readView, sceneOfView, viewText, type ViewDeck, type ViewRead } from '../lib/view_clip'
-import { stopLoop } from './loop_store'
+import { startingLoop, stopLoop } from './loop_store'
 import { ownSettings } from './own_settings'
 import { useParticleStore, type ParticleState } from './particle_store'
 import { BUILT_IN_PRESETS, DEFAULT_PRESET, activePresetOf, findPresetByName, usePresetStore } from './preset_store'
@@ -28,8 +28,8 @@ export function toggleCameraLoop (key: CameraLoopKey, on: boolean) {
     return
   }
   const state = useParticleStore.getState()
-  const spec = loopSpec(key)
-  if (spec) write(`the loop of ${nameOf(key)}`, { loops: withLoop(state.loops, firstLoop(key, spec, state[key], turnTimes(key, state))) })
+  const loop = startingLoop(key)
+  if (loop) write(`the loop of ${nameOf(key)}`, { loops: withLoop(state.loops, loop) })
 }
 
 /** Ends every loop of the camera where the last frame drew it, so the picture stands and does not leap to where they began */

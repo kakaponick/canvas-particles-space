@@ -2,6 +2,7 @@ import { flushSync } from 'react-dom'
 import { loadFilmSession } from '../../lib/mode_chunks'
 import { fullscreenTarget } from '../../lib/film_page'
 import { SAVING_HOLDS, useFilmStore } from '../../store/film_store'
+import { stopLoops } from '../../store/loop_store'
 import { useParticleStore } from '../../store/particle_store'
 import { BUILT_IN_PRESETS, activePresetOf, findPresetByName, keptPreset, usePresetStore } from '../../store/preset_store'
 import { NARROW } from '../../hooks/use_narrow'
@@ -176,6 +177,7 @@ export const COMMANDS: readonly Command[] = [
   { label: 'Hide the interface', keys: 'H', also: 'clean picture deck', idle: overFilm, run: () => useWorkspace.getState().setHidden(true) },
   { label: 'Show the Bench alone', keys: 'Shift+H', also: 'hide interface clean pinned only', idle: () => overFilm() || useWorkspace.getState().pinned.length === 0, run: toggleBenchAlone },
   { label: MOTION_TITLE, also: 'loop animate animation turntable fly flight between two views rotate orbit swing share', idle: overFilm, run: () => useWorkspace.getState().show(MOTION_CARD) },
+  { label: 'Stop every loop', also: 'loops animation motion end still slider', idle: () => overFilm() || useParticleStore.getState().loops === '', run: stopLoops },
   { label: INTRO_TITLE, also: 'opening start load reload splash explosion explode blast star animation words text skip turn off', idle: overFilm, run: () => useWorkspace.getState().show(INTRO_CARD) },
   { label: 'Play the intro', also: 'opening replay explosion blast start', idle: overFilm, run: playOpening },
   {

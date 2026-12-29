@@ -286,7 +286,8 @@ The name at the left and the value at the right, over a 6% ink tint from the low
 row's foot: a strong-hairline baseline, `subtle-foreground` ticks at round values, an ink notch at the default, a needle
 at the value, and between the two the residual bar in the colour of the way the value moved, which the
 leading mark and the value take too. Off its default the value is led by the default and an arrow, in Micro
-`subtle-foreground`. The number's field is `background` with a 1 px `ring` edge over the value's place, 7.5rem wide; while its
+`subtle-foreground`. Under the pointer the loop's sign stands before the number in `muted-foreground`, and takes no room; while a loop leads the row a
+filled square in its place stops it, a 5 px ring runs along the axis and a hollow 7 px square is the loop's other end. The number's field is `background` with a 1 px `ring` edge over the value's place, 7.5rem wide; while its
 text is no value its edge is `destructive`, and the range it takes is said in Micro `destructive-text`, a lighter red, on a `card` plate where the name
 stands, on the raised step too, where the plate is the darker one.
 

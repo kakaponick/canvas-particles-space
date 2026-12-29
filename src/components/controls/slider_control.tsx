@@ -10,9 +10,11 @@ import { bringsBack } from '../../store/undo_words'
 import { wheelTurn } from '../../lib/scroll_motion'
 import { shareOf, valueAtShare } from '../../lib/slider_track'
 import { landValue, turnValue } from '../../lib/value_scroll'
+import { loopSpec } from '../../lib/knob_loops'
 import { loopWords } from '../../lib/loop_words'
-import { holdLoop, useLoop, useLoopEditor } from '../../store/loop_store'
-import { LoopNow, LoopTrack } from './loop_parts'
+import { useFilmStore } from '../../store/film_store'
+import { canLoop, holdLoop, pressLoop, setLoopEnd, useLoop, useLoopEditor } from '../../store/loop_store'
+import { LoopNow, LoopStart, LoopTrack } from './loop_parts'
 import { resetMarks, useRowBack } from './row_back'
 import { RowGrip, RowReset, RowWas, WaitsFor, type RowPart } from './row_parts'
 
@@ -165,6 +167,8 @@ interface Press {
   at: number
   // On the number itself: a click there opens its field
   onValue: boolean
+  // On the handle of its loop's other end: the drag carries that end, and not the value
+  onEnd: boolean
   dragging: boolean
   // The pointer's last place and where the value stands along the track, as the drag carries it
   lastX: number
@@ -211,6 +215,9 @@ function SliderControl ({
   // What leads the value round, where a loop does: the row's own value is where it starts
   const loop = useLoop(settingKey)
   const loopOpen = useLoopEditor(state => state.open !== null && state.open.row === rowRef.current)
+  // Whether one can: a film moves its settings by its own timeline
+  const film = useFilmStore(state => state.open)
+  const loops = !film && settingKey !== undefined && loopSpec(settingKey) !== null
   // The picture stands at the loop's start while the hand sets it
   const onChange = loop
     ? (next: number) => {
@@ -385,8 +392,9 @@ function SliderControl ({
   // press landed
   const pointerHandlers = {
     onPointerDownCapture: (event: ReactPointerEvent<HTMLDivElement>) => {
-      // The number's field is its own, and so is the way to the loop's editor
-      if ((event.target as Element).closest('input, [data-loop]')) return
+      // The number's field is its own. A press on the loop's button that becomes a drag carries the value as any other does,
+      // and its click goes to the axis then, which holds the pointer
+      if ((event.target as Element).closest('input')) return
       event.stopPropagation()
       const touch = event.pointerType === 'touch'
       // A right-click opens the hint menu and moves nothing
@@ -400,6 +408,7 @@ function SliderControl ({
         y: event.clientY,
         at,
         onValue: (event.target as Element).closest('[data-row-value]') !== null,
+        onEnd: loop?.to !== undefined && (event.target as Element).closest('[data-loop-end]') !== null,
         dragging: false,
         lastX: event.clientX,
         share: shareOf(value, min, max, curve),
@@ -430,7 +439,7 @@ function SliderControl ({
         // Measured once for the whole drag, and counted from here, so the slop moves nothing
         held.width = Math.max(event.currentTarget.getBoundingClientRect().width, 1)
         held.lastX = event.clientX
-        held.share = shareOf(value, min, max, curve)
+        held.share = shareOf(held.onEnd ? loop?.to ?? value : value, min, max, curve)
         event.currentTarget.setPointerCapture(event.pointerId)
       }
       const fine = event.shiftKey
@@ -438,7 +447,9 @@ function SliderControl ({
       held.lastX = event.clientX
       const carried = onStep(valueAtShare(held.share, min, max, curve), min, max, step)
       const next = fine ? carried : snapToZero(carried)
-      if (next !== value) onChange(next)
+      if (held.onEnd) {
+        if (loop && next !== loop.to) setLoopEnd(loop, next)
+      } else if (next !== value) onChange(next)
     },
     onPointerUp: (event: ReactPointerEvent<HTMLDivElement>) => {
       const held = press.current
@@ -475,6 +486,13 @@ function SliderControl ({
     if (/^[0-9.,-]$/.test(key)) {
       event.preventDefault()
       openField(key)
+      return
+    }
+    // The loop's editor, its loop started where there is none
+    if (event.code === 'KeyR' && !event.shiftKey && !event.repeat && rowRef.current && canLoop(settingKey)) {
+      event.preventDefault()
+      event.stopPropagation()
+      pressLoop(settingKey, rowRef.current)
       return
     }
     if (key === 'Delete' || key === 'Backspace') {
@@ -570,7 +588,7 @@ function SliderControl ({
           thumbLabel={name}
           thumbDescribedBy={descriptionId}
           thumbValueText={(speakValue ?? formatValue)(value)}
-          thumbKeyShortcuts={markValue === undefined ? 'Enter' : 'Enter Delete'}
+          thumbKeyShortcuts={`Enter${markValue === undefined ? '' : ' Delete'}${loops ? ' R' : ''}`}
           rangeClassName={tinted ? '' : 'bg-muted/50'}
           rangeStyle={tinted?.range}
           className="w-full touch-pan-y"
@@ -589,13 +607,19 @@ function SliderControl ({
         {/* The slider itself carries the name and the value for screen readers */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-between gap-3 px-0.5 pb-[0.4375rem]">
           <span data-row-name="" className="min-w-0 truncate text-label text-foreground">{label}</span>
-          <span className={`flex shrink-0 items-baseline gap-1.5 whitespace-nowrap font-mono text-data tabular-nums ${editing !== null ? 'invisible' : ''}`}>
-            {/* Off its default the row writes where it came from, before where it stands; led by a loop, where it is now */}
+          <span className={`relative flex shrink-0 items-baseline gap-1.5 whitespace-nowrap font-mono text-data tabular-nums ${editing !== null ? 'invisible' : ''}`}>
+            {/* Led by a loop the row has one number, what the scene stands at; where the loop starts is the needle, and From in its editor */}
             {loop
-              ? <LoopNow loop={loop} value={value} min={min} max={max} format={formatValue} open={loopOpen} />
-              : <RowWas shown={shift !== null} value={defaultText ?? ''} now={formatValue(value)} back={back} />}
-            {/* A click on the number opens its field */}
-            <span data-row-value="" className="row-value pointer-events-auto cursor-text font-medium decoration-subtle-foreground underline-offset-2 hover:underline">{formatValue(value)}</span>
+              ? <LoopNow loop={loop} name={name} value={value} min={min} max={max} format={formatValue} open={loopOpen} />
+              : (
+                <>
+                  {loops && <LoopStart name={name} onStart={row => pressLoop(settingKey as string, row)} />}
+                  {/* Off its default the row writes where it came from, before where it stands */}
+                  <RowWas shown={shift !== null} value={defaultText ?? ''} now={formatValue(value)} back={back} />
+                  {/* A click on the number opens its field */}
+                  <span data-row-value="" className="row-value pointer-events-auto cursor-text font-medium decoration-subtle-foreground underline-offset-2 hover:underline">{formatValue(value)}</span>
+                </>
+              )}
           </span>
         </div>
         {/* What was typed is no value: said where the name stands, in the row's own words for its range */}
@@ -612,7 +636,7 @@ function SliderControl ({
             enterKeyHint="done"
             autoComplete="off"
             spellCheck={false}
-            aria-label={`${name}: type a value`}
+            aria-label={loop ? `${name}: type where the loop starts` : `${name}: type a value`}
             aria-invalid={refused || undefined}
             aria-describedby={refused ? refusedId : undefined}
             value={editing}

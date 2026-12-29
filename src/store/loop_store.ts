@@ -1,7 +1,7 @@
 // The loops of the sliders as the panels start, change and stop them (knob_loops.ts), and which one the editor stands open on
 import { create } from 'zustand'
 import { leadsCamera, turnTimes } from '../lib/camera_loops'
-import { endShare, firstLoop, loopHeld, loopOf, loopSeen, loopSpec, readLoops, withLoop, withoutLoops, type KnobLoop } from '../lib/knob_loops'
+import { endShare, firstEnd, firstLoop, hasEnd, loopHeld, loopOf, loopSeen, loopSpec, readLoops, withLoop, withoutLoops, type KnobLoop } from '../lib/knob_loops'
 import { settingName } from '../lib/setting_names'
 import { useFilmStore } from './film_store'
 import { useParticleStore } from './particle_store'
@@ -26,15 +26,37 @@ export const canLoop = (key: string | undefined): key is string => key !== undef
 /** The loop of a setting, for its row; the same object until it changes */
 export const useLoop = (key: string | undefined) => useParticleStore(state => key === undefined ? null : loopOf(state.loops, key))
 
+// How each row's loop went last, while the page is open: Stop is no loss of what was set, whoever pressed it
+const lastLoops = new Map<string, KnobLoop>()
+let lastText = ''
+const keepLast = ({ loops }: { loops: string }) => {
+  if (loops === lastText) return
+  lastText = loops
+  for (const loop of readLoops(loops)) lastLoops.set(loop.key, loop)
+}
+keepLast(useParticleStore.getState())
+useParticleStore.subscribe(keepLast)
+
+/** The loop a row starts with: as its last one went, or the first of all for it */
+export function startingLoop (key: string): KnobLoop | null {
+  const spec = loopSpec(key)
+  if (!spec) return null
+  const state = useParticleStore.getState()
+  const value = (state as unknown as Record<string, number>)[key]
+  const last = lastLoops.get(key)
+  if (!last) return firstLoop(key, spec, value, turnTimes(key, state))
+  // The row has since come to its other end, where it would stand still
+  return hasEnd(last.way) && last.to === value ? { ...last, to: firstEnd(spec, value) } : last
+}
+
 /** Opens the editor under a row, its loop started first where it has none, so what it sets is seen at once */
 export function openLoop (key: string, row: HTMLElement) {
-  const spec = loopSpec(key)
-  if (!spec) return
+  const first = startingLoop(key)
+  if (!first) return
   const state = useParticleStore.getState()
   if (!loopOf(state.loops, key)) {
-    const value = (state as unknown as Record<string, number>)[key]
     recordAs(`the loop of ${settingName(key)}`, () => useParticleStore.setState({
-      loops: withLoop(state.loops, firstLoop(key, spec, value, turnTimes(key, state))),
+      loops: withLoop(state.loops, first),
       // A hole that follows the pointer reads no place of its own
       ...(key === 'blackHoleX' || key === 'blackHoleY' ? { blackHoleFollowing: false } : {})
     }))
@@ -49,6 +71,17 @@ export function pressLoop (key: string, row: HTMLElement) {
 }
 
 export const changeLoop = (loop: KnobLoop) => useParticleStore.setState({ loops: withLoop(useParticleStore.getState().loops, loop) })
+
+/** The other end of a loop, set by the hand: the scene stands there while it is */
+export function setLoopEnd (loop: KnobLoop, to: number) {
+  holdLoop(loop, 'to')
+  changeLoop({ ...loop, to })
+}
+/** Where a loop starts, the setting's own value, set from its editor */
+export function setLoopStart (loop: KnobLoop, value: number) {
+  holdLoop(loop, 'start')
+  useParticleStore.setState({ [loop.key]: value })
+}
 
 // Where the last frame drew the camera's settings among these. A loop of the camera ends there, so Stop stops it and the picture never
 // leaps to where the loop began, as the Camera Motion card's own Stop has it; any other setting is back at the value its row shows

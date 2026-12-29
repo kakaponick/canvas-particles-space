@@ -22,20 +22,22 @@ the picture stands there as it stood here, with as much interface as was meant.
 - Decided: «я хочу фичу copy the view расширить до полной копии окружения симуляции», «добавь в эту фичу опции отключения
   интерфейса + возможность оставить только bench» (28.12.2026).
 
-## A slider's loop: its editor, its row, the Camera Motion card's lines
+## A slider's loop: its row, its editor, its menu, the Camera Motion card's lines, Playback's Loops
 
 The operator, at a desktop monitor with a mouse, makes a setting go round by itself and watches the scene while setting how; done, the
-scene moves as meant, at the pace meant.
+scene moves as meant, at the pace meant, and stands still again at once when they are through.
 
-- 28.12.2026: the other end of a swing set, blind behind a scene that moved on (67° set, 9° to 52° drawn) → the scene stands at the end while the
-  hand sets it. The start changed with the editor open, 2 actions (it closed) → 1. A circle the other way, a word to work out → Up or Down.
-  The editor 128 px tall over five rows → 92 px over three and a half.
-- Next: a loop drawn by one gesture on the axis, from its start to its other end, the hand's own time its round.
-- Decided: «тут референсы не нужны» (28.12.2026), of this editor: it is built by the page's own rows. «твой дизайн сливается друг с
-  другом, разные поверхности ничем друг от друга не отличаются» (28.12.2026), of the editor on the card's own ground: it and its row are one
-  raised block, by DESIGN.md's Raised Step Rule. Then «найди похожий паттерн багов в дизайне» and «делай», of the pointed at and the chosen
-  drawn alike: the Accent Rule holds them apart. «этот вариант же лучше по контрастности», of the light red on a dark plate under a refused number,
-  over red on the raised ground: it stays.
+- 29.12.2026: a loop started, a right click and one line found among six, 2 actions and 1 decision -> 1 press by the number, or R. Stopped, 2
+  actions by the menu or the editor -> 1 on the square in the row, always there. Two numbers in the row with no word which is which ("-75° 1°")
+  -> one, what the scene has now; the start is From in the editor. The other end by the axis itself. A loop stopped and begun again lost its
+  way, end and length -> goes as it went. The menu of a looping row 271 px tall -> 212.
+- Next: several rows looped with one round between them, set in one place as the Camera Motion card does for the camera.
+- Decided: «stop the loop в контекстном меню?!» (29.12.2026): stopping is in the row, never in the menu. «тебе не нужен рендер симуляции для работы с
+  UI/UX» (29.12.2026): a loop's run is walked with no scene, the check stepping `createLoopRunner` itself. «тут референсы не нужны» (28.12.2026), of the
+  editor: it is built by the page's own rows. «твой дизайн сливается друг с другом, разные поверхности ничем друг от друга не отличаются»
+  (28.12.2026), of the editor on the card's own ground: it and its row are one raised block, by DESIGN.md's Raised Step Rule. Then «найди похожий
+  паттерн багов в дизайне» and «делай», of the pointed at and the chosen drawn alike: the Accent Rule holds them apart. «этот вариант же лучше по
+  контрастности», of the light red on a dark plate under a refused number, over red on the raised ground: it stays.
 
 ## Films: the card, the player, the timeline
 

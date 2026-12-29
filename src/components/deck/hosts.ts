@@ -167,8 +167,8 @@ export const waitsFor = (entry: string) => readGate(entry).map(part => {
 }).join(' or ')
 
 // Opens the setting's card, unfolds the groups round its row, brings it into view and gives its control the focus, so
-// the arrows move it at once. `from` gets the focus back when Escape puts the card away
-export function revealSetting (key: string, x?: number, from?: HTMLElement | null) {
+// the arrows move it at once. `from` gets the focus back when Escape puts the card away; `then` is handed the row once it stands
+export function revealSetting (key: string, x?: number, from?: HTMLElement | null, then?: (row: HTMLElement) => void) {
   const category = categoryOf(key)
   if (!category) return
   useWorkspace.getState().show(category, x, from)
@@ -186,6 +186,7 @@ export function revealSetting (key: string, x?: number, from?: HTMLElement | nul
       row.querySelector<HTMLElement>('[role="slider"], [role="switch"], input, textarea, button:not([tabindex="-1"])')?.focus({ preventScroll: true })
       row.dataset.shown = ''
       window.setTimeout(() => { delete row.dataset.shown }, 1600)
+      then?.(row)
     })
   }))
 }

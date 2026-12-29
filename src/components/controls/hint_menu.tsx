@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDown, ArrowUp, BookmarkMinus, BookmarkPlus, BookOpen, ClipboardPaste, Copy, LocateFixed, Repeat, RotateCcw, Square } from 'lucide-react'
+import { ArrowDown, ArrowUp, BookmarkMinus, BookmarkPlus, BookOpen, ClipboardPaste, Copy, LocateFixed, Repeat, RotateCcw } from 'lucide-react'
 import { MENU, MENU_ITEM, MENU_KEYS } from '@/components/ui/looks'
 import { cn, isTextEntry } from '../../lib/utils'
 import { sayOverScene } from '../../store/scene_pointer_store'
@@ -8,7 +8,7 @@ import { BACKGROUND_ROW, categoryOf, rowKindOf } from '../../store/setting_chang
 import { recordAs } from '../../store/setting_history'
 import { useParticleStore } from '../../store/particle_store'
 import { useWorkspace } from '../../store/workspace_store'
-import { canLoop, openLoop, stopLoop } from '../../store/loop_store'
+import { canLoop, openLoop } from '../../store/loop_store'
 import { loopOf } from '../../lib/knob_loops'
 import { settingsCategory } from '../../lib/settings_categories'
 import { lifeOf, settingLife } from '../../lib/life_size'
@@ -36,8 +36,8 @@ import { nameOfSetting, revealSetting } from '../deck/hosts'
 //   data-idle         why such a row changes nothing now, in words
 // The panels draw no hint lines: the hint sits here, a click on the row's grip, a right-click, Shift+F10 or
 // a long press away, and
-// screen readers read the same text from the control's aria-describedby. More about it stands under the hint it
-// goes on from and brings the setting's full explanation (setting_descriptions.ts), which is fetched when asked
+// screen readers read the same text from the control's aria-describedby. More about it stands at the end of the name's line, off the
+// way to the items, and brings the setting's full explanation (setting_descriptions.ts), which is fetched when asked
 // for and never before. The items come in runs, a rule between them: for a row that changes nothing as the scene
 // stands, the way to each setting it waits for; the value put back, copied, pasted, led round by a loop; the Bench, with what the
 // keyboard does to a row there in place of a drag (Move up, Move down, Take off). A value is said once: the
@@ -289,7 +289,7 @@ function HintMenu () {
   // The focus goes in once the menu is drawn at its place: until then it is hidden, and a hidden element
   // refuses the focus, which would leave its items out of the keyboard's reach
   useLayoutEffect(() => {
-    if (position) (menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]') ?? menuRef.current)?.focus({ preventScroll: true })
+    if (position) (menuRef.current?.querySelector<HTMLElement>('[role="group"] [role="menuitem"]') ?? menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]') ?? menuRef.current)?.focus({ preventScroll: true })
   }, [position])
 
   // Any press outside, a scroll, a resize or Escape closes it
@@ -343,14 +343,17 @@ function HintMenu () {
   const waits: Item[] = []
   const values: Item[] = []
   const items: Item[] = []
+  // The row's own slider takes the keys, not one of the rows under it (a star system's bodies)
+  const slides = menu.source.querySelector('[role=slider]')?.closest('[data-hint]') === menu.source
+  const looped = key !== undefined && loopOf(useParticleStore.getState().loops, key) !== null
   // The way back is offered only where there is somewhere to go back from
   if (menu.reset !== undefined && menu.changed) {
-    // The key is the row's own slider's, not one of the rows under it (a star system's bodies)
-    values.push({ label: `Reset to ${menu.reset}`, icon: <RotateCcw />, keys: menu.source.querySelector('[role=slider]')?.closest('[data-hint]') === menu.source ? 'Delete' : undefined, run: done(() => menu.source.dispatchEvent(new CustomEvent('hint-reset'))) })
+    values.push({ label: `Reset to ${menu.reset}`, icon: <RotateCcw />, keys: slides ? 'Delete' : undefined, run: done(() => menu.source.dispatchEvent(new CustomEvent('hint-reset'))) })
   }
   if (value !== undefined) {
     values.push({
-      label: `Copy ${value}`,
+      // The row shows what the scene stands at now, and this is where the loop starts
+      label: looped ? `Copy ${value}, the loop's start` : `Copy ${value}`,
       icon: <Copy />,
       run: done(() => {
         const detail = { text: value }
@@ -376,11 +379,9 @@ function HintMenu () {
       })
     })
   }
-  // A slider led round by itself: the editor starts the loop and stands under the row
+  // A slider led round by itself: the editor starts the loop and stands under the row, which ends it by a button of its own
   if (canLoop(key)) {
-    const looped = loopOf(useParticleStore.getState().loops, key) !== null
-    values.push({ label: looped ? 'Change the loop' : 'Loop', icon: <Repeat />, run: done(() => openLoop(key, menu.source), false) })
-    if (looped) values.push({ label: 'Stop the loop', icon: <Square className="fill-current" />, run: done(() => stopLoop(key)) })
+    values.push({ label: looped ? 'Change the loop' : 'Loop', icon: <Repeat />, keys: slides ? 'R' : undefined, run: done(() => openLoop(key, menu.source), false) })
   }
   // The way to what a row held back waits for: its row, shown in its card
   if (menu.inert !== undefined) {
@@ -442,7 +443,15 @@ function HintMenu () {
       style={position ? { left: position.left, top: position.top } : { left: 0, top: 0, visibility: 'hidden' }}
     >
       <div className="px-2 pb-1.5 pt-1">
-        <p className="font-heading text-label font-medium text-foreground">{menu.label}</p>
+        <div className="flex items-center justify-between gap-4">
+          <p className="font-heading text-label font-medium text-foreground">{menu.label}</p>
+          {explained !== undefined && more === null && (
+            <button type="button" role="menuitem" tabIndex={-1} onClick={explainIt} className="-my-1 -mr-2 [@media(pointer:coarse)]:-my-3 flex min-h-6 shrink-0 cursor-default items-center gap-1.5 px-2 text-micro text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground focus-visible:outline-1 focus-visible:-outline-offset-1 max-md:min-h-11 [@media(pointer:coarse)]:min-h-11">
+              <BookOpen aria-hidden="true" className="h-3 w-3" />
+              More about it
+            </button>
+          )}
+        </div>
         <div id={hintId}>
           <p className="mt-0.5 text-label leading-5 text-muted-foreground">{menu.hint}</p>
           {menu.unit !== undefined && <p className="text-label leading-5 text-muted-foreground">{menu.unit}</p>}
@@ -458,12 +467,6 @@ function HintMenu () {
           </div>
         )}
       </div>
-      {explained !== undefined && more === null && (
-        <button type="button" role="menuitem" tabIndex={-1} onClick={explainIt} className={cn(ITEM, 'mb-1')}>
-          <span aria-hidden="true" className="flex shrink-0 text-muted-foreground [&>svg]:h-3.5 [&>svg]:w-3.5"><BookOpen /></span>
-          More about it
-        </button>
-      )}
       {runs.map((run, index) => (
         <div key={index} role="group" aria-labelledby={run === waits ? waitsId : undefined} className="-mx-1 border-t border-border p-1 last:pb-0">
           {run === waits && (

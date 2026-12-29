@@ -163,6 +163,7 @@ const SETTING: ControlGroup = {
     { does: 'Lowest, highest', keys: ['Home', 'End'] },
     { does: 'Type a value', mouse: ['(click its number)'], keys: ['Enter'], touch: ['(tap its number)'] },
     { does: 'Reset it', mouse: ['(double-click)'], keys: ['Delete'], touch: ['(press and hold, then Reset)'] },
+    { does: 'Loop it, or change its loop', mouse: ['(click the loop sign by its number)'], keys: ['R'], touch: ['(press and hold, then Loop)'] },
     { does: 'Switch a category in its menu', keys: ['Space'] }
   ]
 }

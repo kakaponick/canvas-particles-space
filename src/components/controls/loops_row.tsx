@@ -5,7 +5,7 @@ import { loopWords, loopsWords } from '../../lib/loop_words'
 import { settingName } from '../../lib/setting_names'
 import { PLAIN_SETTING_NAMES } from '../../lib/simulation_specs'
 import { useFilmStore } from '../../store/film_store'
-import { stopLoop, stopLoops } from '../../store/loop_store'
+import { openLoop, stopLoops } from '../../store/loop_store'
 import { useParticleStore } from '../../store/particle_store'
 import { LOOPS_ROW } from '../../store/setting_changes'
 import { revealSetting } from '../deck/hosts'
@@ -13,9 +13,10 @@ import { PopMenu, type MenuItem } from './pop_menu'
 import { SettingsRow } from './settings_section'
 
 const NAME = PLAIN_SETTING_NAMES[LOOPS_ROW] ?? LOOPS_ROW
-const NONE_YET = 'Right-click a slider and choose Loop'
+const NONE_YET = 'None yet: point at a slider and press the loop sign by its number'
 
-// Every slider a loop leads, by name, wherever its row stands: a press goes to the row, or stops one or all of them
+// Every slider a loop leads, by name, wherever its row stands: a press goes to the row and opens its editor there, which stops it
+// too; the last line stops them all
 function LoopsRow () {
   const text = useParticleStore(state => state.loops)
   const film = useFilmStore(state => state.open)
@@ -23,9 +24,8 @@ function LoopsRow () {
   const items: MenuItem[] = loops.length === 0
     ? [{ label: NONE_YET, onSelect: () => {}, disabled: true }]
     : [
-      ...loops.map((loop): MenuItem => ({ label: `${settingName(loop.key)}, ${loopWords(loop)}`, onSelect: () => revealSetting(loop.key) })),
-      ...loops.map((loop, index): MenuItem => ({ label: `Stop ${settingName(loop.key)}`, onSelect: () => stopLoop(loop.key), rule: index === 0 })),
-      ...(loops.length > 1 ? [{ label: 'Stop them all', onSelect: stopLoops, rule: true }] : [])
+      ...loops.map((loop): MenuItem => ({ label: `${settingName(loop.key)}, ${loopWords(loop)}`, onSelect: () => revealSetting(loop.key, undefined, undefined, row => openLoop(loop.key, row)) })),
+      { label: loops.length > 1 ? `Stop all ${loops.length}` : 'Stop it', onSelect: stopLoops, rule: true }
     ]
   return (
     <SettingsRow
