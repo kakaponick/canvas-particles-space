@@ -404,7 +404,8 @@ ${CLOUD_GLSL}
     float reach = telescopeReach(flux * most, u_clusterLight_least);
     // A ghost ends at its rim, which stands clear of the quad's faded edge
     if (reach > starReach(flux * most, u_clusterLight_least)) reach /= 0.84;
-    reach = clamp(reach, 2.5, 900.0);
+    // As wide as its light shows, however bright and however large the frame: a cap here cut a bright halo to a square
+    reach = max(reach, 2.5);
     v_tint = tint;
     v_flux = vec2(flux, reach);
     v_own = chance(uvec4(uint(i), 3u, seed, 5u)).xyz;
