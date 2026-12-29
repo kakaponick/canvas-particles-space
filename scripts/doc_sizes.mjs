@@ -62,7 +62,7 @@ for (const file of files) {
     if (faults.length > 0) waiting.push(`${file}: ${faults.join('; ')}; waits for ${WAITING[file]}`)
     else problems.push(`${file} holds its bounds now: take it out of WAITING in scripts/doc_sizes.mjs`)
   } else {
-    if (faults.length > 0) problems.push(`${file}: ${faults.join('; ')}; cut it by what its readers reach it for (scripts/doc_sizes.mjs says how)`)
+    if (faults.length > 0) problems.push(`${file}: ${faults.join('; ')}; ${bytes > most ? 'move what one kind of its readers reaches for into a file of its own and leave a pointer to it here: words trimmed, or a figure put in another doc, to get under the bound are no cut' : 'cut the line at its subjects, an item to each'}`)
     if (bytes > largest.bytes) largest = { file, bytes }
   }
 }

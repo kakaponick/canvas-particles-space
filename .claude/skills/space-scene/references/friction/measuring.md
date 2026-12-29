@@ -104,7 +104,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   attribute reads as a cost before any bench; every corner of an instanced quad reads every attribute its shader
   names.
 - Where: `scripts/lab.mjs` (hlsl), `STRETCH_FLOATS` in `src/lib/orbiters.ts` (the habit: a per-instance number a line
-  program adds is packed, as half floats where their grain holds, and benched before it lands), docs/frame_cost.md.
+  program adds is packed, as half floats where their grain holds, and benched before it lands), docs/lines_cost.md.
 
 ### A slice of the main thread's work that held the page 100 ms (2026-12-12)
 - Missing: a law that times each carry's unit of work (`swirlSpent` against the clock) within a few times of the

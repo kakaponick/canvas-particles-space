@@ -140,16 +140,18 @@ frame with no bloom, no grade and no photograph (`frame.photo.on`) takes no pass
 | From the Sun's place, into the disc (`galaxySize` 100 000, `cameraPitch` 90; knobs/galaxy.md, "Out of it") | 12 206 | none | none | 109 | 26 |
 | From close and low, its disc over the whole frame (128, 3.4, `cameraPitch` 84) | 16 010 | none | none | 163 | 39 |
 
-Parted by a hole (28.12.2026, the same card and command, `cameraPitch` 0, `galaxySize` 30, `cameraZoom` 3.2, the default lens):
+Parted by a hole, an RTX 3070 by its clock (29.12.2026, `5045664c6`, `bench.mjs passes --rate 60 --seconds 2 --runs 2`,
+`cameraPitch` 0, `galaxySize` 30, `cameraZoom` 3.2); the stars and the join scatter by some 170 and 130 between builds:
 
-| µs a frame | rays | stars | join | composite |
-|---|---|---|---|---|
-| `blackHoleSize` 0, not parted | 6 483 | 117 | 47 | 175 |
-| `blackHoleSize` 0.5, parted | 8 056 | 215 | 130 | 370 |
+| µs a frame | rays | crowd | stars | join | composite |
+|---|---|---|---|---|---|
+| `blackHoleSize` 0, not parted | 4 338 | 3 392 | 426 | 200 | 134 |
+| `blackHoleSize` 0.5, parted | 5 781 | 6 509 | 683 | 127 | 256 |
 
 **What sets it.**
 - **Its stars one by one** (`galaxy_crowd.ts`) take 1 170 to 1 400 µs of an RTX PRO 4000 Blackwell beside rays of 3 140 to 4 400 (29.12.2026): some 4 million dealt out, nine in ten nowhere. Their list is 2 600 to 2 720 µs of the main thread on a frame whose camera, clock or shape moved.
-- **Parted, every ray is marched in two draws**, each its own side of the centre, for a quarter more than one march.
+- **Parted, every ray is marched in two draws**, each its own side of the centre, for a third more than one march, some 0.3 ms
+  of it the light's climb out of the hole (`climbsOver`). The crowd is drawn twice too, for twice its time.
 - **The rays are their steps times the pixels the disc covers.** Seen from high a ray
   reads the map and the finer gas once; from low it reads the map (`STRIP_READS`) at each step, lower still the upright sheets
   too (the angles: `docs/scene/galaxy.md`, "Its gas is read at the pixel"), so the views nearest the edge cost the most for the
@@ -193,86 +195,8 @@ Parted by a hole (`blackHoleSize` 3, an RTX A4000, 28.12.2026) the stars are dra
 
 ## The sheet, the photons and the lines
 
-**Now.** RTX (10.12.2026), µs a frame: the sheet at 24 rings, Well Shape 0, 10.0 to 10.6, and Well Shape 1, 5.0 to
-6.1 (`e5cc97b7`); Sheet 1 with a wave out, 37 to 38. Round Spin 0.9 at Spin Tilt 0, where the sheet is Kerr's
-equator (F12), the rings' radii laid on the main thread: 24 rings at Well Shape 0, 10.8 (57.1 with each vertex
-halving its ring), and at Well Shape 1, 15.4 (146.2); Spin 0, Well Shape 0, 11.1 (15.9 by the closed form at each
-vertex); Sheet 0.85 with Particles on Sheet 0.5 at Well Shape 1, 42.5 (36.2 to 36.9 before F12). The integrated card, read back: the sheet at 0.35 with Light
-Front, 223 to 418; the photons, 2 048 on a trail of 2 radii, 100 to 147, and 4 096 on a trail of 6, 359 to 363.
-The lines' two images, an end's stretch off its own solve (F23, 11.12.2026, against master `e7d2349e`, two runs
-each, alternated): the Traced Disc preset's flow as strokes 2 648 and 2 659 (master 2 761 and 2 737), 0.96 of it
-(at Ray Image 0, one draw, 1 560 twice, F19); 128 stars' traces, Trail 10, 554 and 537 (579 and 542), within
-master's spread. Shifted (F20, 12.12.2026, against master `a91edf8b`, two runs each, alternated): the flow as
-strokes under Disc Heat 0.25, 2 747 and 2 799 (master 2 607 and 2 660), 1.05 of it, and at Disc Doppler and Disc Heat
-0, where nothing is shifted, 2 671 and 2 681 (2 654 and 2 645), 1.009; the stars' traces 13.6 ns a stretch (master
-9.6 and 9.4), with each end's light two half floats a slot in one attribute, where two vec4 of floats took 18.3 and
-17.6, and the same stride left unread 9.3 and 9.2: what costs is a corner reading them, and the shift's own math.
-In slices where an image sweeps (F24, 13.12.2026, against master `d503babf`, two runs each, alternated): the flow
-as strokes 6 251 and 6 197 (master 2 751 and 2 741), 2.27 of it, 2 020 of that the corners of slices a piece does
-not need, which leave at once (a build whose extra slices left at the shader's first line read 4 761 and 4 758
-against 2 745 and 2 735); 128 stars' traces 968 and 996 (789 and 804), 1.23. A trail cut once a frame and its 36
-spares handed to the pieces that ask (F39's first part, 13.12.2026, against `66422c94~1`, two runs each,
-alternated): the flow 6 396 and 6 389 (2 756 and 2 774 before F24; F24 6 228 and 6 255), every slice within a
-twenty-fourth of a turn on the preset; 118 us a spare (4: 3 434 and 3 463; 8: 3 904 and 3 933). **Now**, each
-point's light time solved once a frame in the pass that cuts the trails (23.12.2026, two runs, `--rate 60`): the flow
-of 30 000 as strokes 6 509 and 6 525, that pass 1 086 and 1 080, the table 310 and 306, the asks' sums 89 (`passes`
-names the three by their first attribute, `a_flowSeed`, `a_turns0`, `a_sum0`), 0.56 of master `d6135da6` in all; 4 000
-at the free rate 849 and 836, 257 and 259, 45; on the traced disc's map, three draws, 4 546 and 4 532, its passes 1 586
-and 1 718, its tables 337 and 334, 0.54 of master; the preset's trails ask 97 280 spares at the primary image and 186
-315 at the second, of the 360 000 an image a flow of 30 000 draws, and 326 465 and 567 285 at Size 10. The stars'
-traces, cut the flows' way, a trail of twelve stretches: 128 stars at Trail 10, 802 and 787 with the sums' 27 and the
-table's 16 (865 and 800), 48 at Star Size 8 three degrees from edge on 132 and 136 (131 and 115), and 128 seen 10
-degrees above their plane at Orbit Size 3, 1 053 and 1 095 before the sectors.
-
-```
-node scripts/bench.mjs passes <before> <after> <before> <after> --readback 8 --readback-passes sheet,photons --set '{"gridSheet":0.35,"gridFront":1,"gridFrontX":-10,"gridFrontY":1.5,"gridFrontRun":14,"gridFrontPhotons":1}'
-node scripts/bench.mjs passes <before> <after> <before> <after> --set '<Traced Disc's framing and flow>' --set '{"orbitCount":128,"orbitTrail":10}'
-```
-
-**What sets it.**
-- These passes are the pixels their quads cover: their widths, below.
-- **Kerr's equator at each vertex** (F12): round a spin along the sheet's normal a place of the sheet costs a cubic's
-  root and, toward curved space, eight points of a quadrature (`kerrSheetRise`).
-- **A ring's radius is laid once** (`layRings`, `space_grid.ts`): 30 halvings of its contour on the main thread
-  when the count, Well Shape, the sheet's edge, Well Width or the spin changes, read by the vertex from `u_ringAt`.
-  Found at each vertex, 18 halvings of Kerr's depth cost the rings 131 µs a frame at 24.
-- **Light and matter at one radius on the sheet** (B5): the sheet's measure at each vertex costs nothing the card
-  tells; a photon's 32 pieces (`PHOTON_PIECES`) cost some 50 µs over 16 at 2 048 photons, only while Photons is
-  on. The photons' table read by its clock (`tickAt`) costs nothing the card tells.
-- The draws a frame makes: Field Lines 4 draws of 12 336 instances, each line's half drawing its own part of the
-  row; Drag Rings 6 draws; a flow's particle a quad of four corners by six indices. Field Lines' rows are laid
-  once while the hole grows on the screen.
-- A whole step leaves the flows out (a frame not shown skips them): a flow is timed by its draws.
-- **A corner of a slice a piece does not need costs by its run and its triangles** (F24, some 0.23 ns a corner on
-  the RTX 3070), not its arithmetic, so a piece is drawn in the slices its trail asks while Ray Image moves the
-  lines (`cutsDrawn`). **A star's stretch is its first slice and the spares its trail asks** (F39): a pass of a
-  point a trail of twelve stretches, read from the ring of traces below the table, cuts them; the sums and the
-  table are a flow's; one draw an image of ORBIT_SPARES (12) a trail, a spare past the sum leaving after one
-  texel's read. **A flow's spares are those its trails ask** (F39): a pass of a
-  point a particle cuts its trails, five passes of points sum their asks across a flow of 30 000 (eight numbers a
-  pass) and a pass of points draws the table; one draw an image of FLOW_SPARES (12) a particle draws them, a spare
-  past the sum leaving after one texel's read, each drawn spare finding its trail by sixteen halvings, some 3.4 ns a
-  spare drawn against a piece's 3.8. With Ray Image off a piece is one quad and nothing is cut, as before.
-- **A line's second image is a draw more** (F19) while Ray Image is on; a thin line costs by its pieces. A corner
-  solves its piece's two ends and reads its own end's stretch off that solve (F23): the third solve, a step away,
-  was 0.04 of a flow's pass.
-
-- **A flow's light times** (F4): where each point of a trail stood when each image's light left it takes three light
-  times a point. Solved at every corner drawn, for both its piece's ends, they took the preset's strokes from 4 027 us
-  to 11 665; solved once a point they are the pass above, and the strokes read them from the table. The program they
-  stand in counts beside the solves: left in the strokes' program and run by its pass alone, they held the strokes and the
-  pass at 8 421 and 8 510 (72 registers of fxc's against 43).
-- **A vector handed from every corner to the pixels** costs a line whether its pixels read it or not: the three a sector
-  is drawn by (`LINE_ROUND_INS` in `stroke_shaders.ts`) and `roundCover` take 1 890 us of the preset's strokes, 3 190 of
-  its map's, where none is drawn; the vectors alone 1 390 and 4 150, the code alone 590 and 680, and handed on flat, by
-  the first vertex, 6 350 and 7 719 against 6 516 and 7 742. So the lines no sector is drawn of, the map's strokes and
-  the lattice, take the fragment shader without them (`plainLineFragmentShaderSource`).
-- **The traced disc's map is a flow drawn three times** (F4), once a crossing: one draw of it took 1 547 us before.
-
-**Open.** The strokes still carry the sectors' vectors for every piece, 1 890 us of 6 516, though only the slices beside a
-hole's ring are sectors; drawn in the spares' draw alone, in a program of its own, they would leave the pieces' draw,
-at one more spare asked for each piece whose first slice is one. The grid program's compile went from 0.9 to 2.0 s with Kerr's equator in its text (`lab.mjs shaders` on
-RTX; 3.8 s while each vertex halved its ring), the step's 11.7 to 13.6 s within that run's noise.
+Its own file, `docs/lines_cost.md`: what the sheet, its photons, the flows (as strokes and on the traced disc's map) and the
+orbiting stars' traces cost the card, for a change to these passes or to what cuts their trails.
 
 ## A supernova and its dust
 

@@ -66,7 +66,7 @@ Changes with it: a new light of either body takes `climbsOver` on a ray or `clim
 
 Checked: `scripts/laws/centre.mjs`, the turn against light's own integral, a star's image against its ray, where a ray goes into the hole and the share of its light a step keeps.
 
-Gated: a galaxy with nothing at the centre is marched once; parted, twice, some 0.3 ms of an RTX 3070 of it the climb (`docs/frame_cost.md`, "The galaxy").
+Gated: a galaxy with nothing at the centre is marched once; parted, twice (`docs/frame_cost.md`, "The galaxy").
 
 ## An opaque ball at the centre hides matter
 
