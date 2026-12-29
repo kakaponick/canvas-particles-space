@@ -24,6 +24,6 @@ Its place, `radius`, `mass` and `light` are its row's. The look is one for every
 - It fades in by a track of the list with its `light` from 0; under its own sun `light` 1 is the map as bright as it was
   taken, under a star of the list it goes by the distance too (star-system.md, "Light falls").
 - `planetSpin` 0.5, the default, is a stand-in, 120 times the Earth's real turn: no caption calls it true.
-- `planetHaze` only tints the rim, a look the operator sent back.
+- `planetHaze` only tints the rim, which reads as painted.
 - The map (`public/maps/earth.jpg`) loads when such a body is first shown, before a film's first frame; till then the ball is
   ocean blue.

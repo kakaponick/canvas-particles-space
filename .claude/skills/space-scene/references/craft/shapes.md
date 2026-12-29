@@ -60,7 +60,7 @@ This is what each is for.
   curve's end a caption there.
 - Pictures the films already have, cut out on a clear ground: `films/fourth_dimension/earth.png`, the Earth
   from Apollo 17 (NASA), its disc 0.78 of the half side; `films/pictures/sun.png`, the Sun in white light
-  from SDO (NASA, 28.11.2026), its disc the whole picture;
+  from SDO (NASA), its disc the whole picture;
   `films/pictures/probe.png`, a space probe that turns (craft/props.md). Use one of these before
   drawing a body as a shaded circle, which reads as a sticker. Say in a caption what a picture is when it is
   not the scene's own: a diagram, an observation, a simulation.

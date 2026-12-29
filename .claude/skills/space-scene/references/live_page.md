@@ -50,7 +50,7 @@ pause it by the play button (`aria-keyshortcuts="Space"`). The timeline captures
 moves, so a synthetic drag on it seeks nothing, while a turn of the canvas takes synthetic pointer events.
 Test a paused redraw with a setting that shows at once (Black Hole Size by PageUp on its slider). Reload the
 page after any edit of the film mode's files. Where the mode's stage stays empty (chrome-devtools' headless
-Chrome, 2026-11-29), `evaluate_script` drives the engine: import `/src/lib/film_live.ts`, make the film with
+Chrome), `evaluate_script` drives the engine: import `/src/lib/film_live.ts`, make the film with
 `loadFilm(name, text, [], null)`, play it with `createLivePlayer(film, 1, report, problem, { loop })`, its
 canvas appended to the body.
 

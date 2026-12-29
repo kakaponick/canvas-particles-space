@@ -52,9 +52,8 @@ export const agentDocs = () => [...new Set([
 
 const isLedger = file => /^docs\/\w+_cost\.md$/.test(file)
 const isFriction = file => file.includes('/references/friction')
-// Left out: CLAUDE.md, the home of the operator's dated words; physics_plan.md, of the ids; a ledger, whose row holds
-// the day it was measured. A friction entry's heading carries its day another way
-const isRuleDoc = file => isAgentDoc(file) && file !== 'CLAUDE.md' && file !== 'docs/physics_plan.md' && !isLedger(file)
+// Left out: a ledger, whose row holds the day it was measured. A friction entry's heading carries its day another way
+const isRuleDoc = file => isAgentDoc(file) && !isLedger(file)
 
 const found = (text, pattern) => text.match(pattern) ?? []
 function nowProse (text) {
@@ -73,11 +72,11 @@ const COUNTERS = [
     name: 'dates',
     of: file => isRuleDoc(file),
     items: text => found(text, /\b\d{2}\.\d{2}\.\d{4}\b/g),
-    todo: 'Say what holds now, without the day it came: the date goes into the commit message. A dated word of the operator stands in CLAUDE.md alone; a simplification\'s dated yes over its code.'
+    todo: 'Say what holds now, without the day it came: the date goes into the commit message.'
   },
   {
     name: 'package ids',
-    of: file => isRuleDoc(file) && !isFriction(file),
+    of: file => isRuleDoc(file) && !isFriction(file) && file !== 'CLAUDE.md' && file !== 'docs/physics_plan.md',
     items: text => found(text, /\b[C-GQ]\d{1,2}[a-z]?\b/g),
     todo: 'Name the law, the function or the file, which a reader can find: a package\'s id goes into the commit message (`git log --grep <id>` finds it), a law that waits into "Laws waiting" of docs/physics_plan.md.'
   },

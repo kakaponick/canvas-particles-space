@@ -42,7 +42,7 @@ Photons (`src/lib/photons.ts`, `photon_program.ts`) trace every photon's ray thr
 - A photon is read between two samples by the run, alike in TypeScript (`photonAt`) and the program (`tickAt`, a row of `scripts/mirrors/rows.mjs`); read by sample index, which is no even measure of time, it stood radii off.
 - Each frame the program reads every photon at the run's time and draws its trail on the surface (`PHOTON_PIECES` straight pieces) in one instanced draw after the sheet.
 - Sheet Beams and Field Ring's light ride clocks of the same kind (`traceBeams`, `traceFieldRing`), so no light on the sheet runs straight on past its table.
-- `advance` decides where and in what medium they are traced (`followFlash`): never before the light has run, again once the flash's place from the hole and the medium's field (Light Strength, Light Field, Light Field Even, a star's surface) stand still after moving, and in between the last trace moves with the flash; a spin is followed at once. The renderer only follows what `advance` says. Holding the trace while the medium moves is a cut for frame time under the standing word (its three facts over `followFlash`): a trace a frame would take some 100 ms at the default 2 048 photons.
+- `advance` decides where and in what medium they are traced (`followFlash`): never before the light has run, again once the flash's place from the hole and the medium's field (Light Strength, Light Field, Light Field Even, a star's surface) stand still after moving, and in between the last trace moves with the flash; a spin is followed at once. The renderer only follows what `advance` says. Holding the trace while the medium moves is a cut for frame time (its three facts over `followFlash`): a trace a frame would take some 100 ms at the default 2 048 photons.
 
 Gated:
 
@@ -54,7 +54,7 @@ Light Front's field, the flash's photons and Light Path run through one medium (
 
 - The floor is the throat's rim, the photon sphere laid by the measure, from which no light falling in returns, or a star's surface outside it: a photon that meets it is taken there, the band stops at it, a path's ray that meets it reaches nothing, and a flash, source or observer at or within it sends and receives nothing.
 - Round a spin at Light Strength 1 with no Light Field the light is Kerr's in its equator (`mediumKerr`, "Light on the sheet round a spinning hole runs in Kerr's equator"); a field drawn stronger or ending at a zone keeps the static hole's medium, laid by Kerr's measure.
-- A field that ends at a zone is the textbook's glass ball in flat space, and the sheet is that flat space (`mediumFlat`): a place of the medium stands at its own radius, the throat's rim at the sheet's own radius 1. Neither index's measure works there: the hole's own ρ n(ρ) lays flat space beyond the zone as a curve, every place r_s farther out, and the zone's own folds where the field eases out (for a zone under about 4 radii at strength 1). Inside the zone light then stands nearer the hole than matter as far. Agreed by the standing word on 11.12.2026 (its comment over `LightMedium`).
+- A field that ends at a zone is the textbook's glass ball in flat space, and the sheet is that flat space (`mediumFlat`): a place of the medium stands at its own radius, the throat's rim at the sheet's own radius 1. Neither index's measure works there: the hole's own ρ n(ρ) lays flat space beyond the zone as a curve, every place r_s farther out, and the zone's own folds where the field eases out (for a zone under about 4 radii at strength 1). Inside the zone light then stands nearer the hole than matter as far. (Its comment stands over `LightMedium`).
 - `solveSheet` solves a zone's field on that plane and hands it over on the medium's nodes, so the grid reads every field one way; the photons' rows of a zone hold places of the sheet's own plane (flag 0, as round a spin), and the path's points are laid at their own radius.
 
 Changes with it:
@@ -175,7 +175,7 @@ camera's time and the nearest approach, where p passes 0, is smooth (`kerrRaySte
   field draws no light, which no frame shows.
 - The field is held while the flash's distance from the hole moves, read about the flash where it now is, and
   solved again the first frame it stands still, as the photons are traced (`fieldTrace` in `scene.ts`, a cut for
-  frame time under the standing word: some 90 ms a frame a solve would take).
+  frame time: some 90 ms a frame a solve would take).
 
 Changes with it:
 

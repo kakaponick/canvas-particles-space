@@ -41,7 +41,7 @@ Keys: the pull `gravityStrength`, `gravityFalloff`, `gravityReach`, `gravityRela
   out to where gravityInertia's description puts its edge. At `gravityStrength` 4.5, `orbitalStrength` 90 and
   `gravityReach` 8 (the `Accretion Ring`), seen straight on with `lensingEnabled` false, the band reaches 3.1
   to 3.2 radii at inertia 0.85 to 0.95, where the law's edge moves from 2.0 to 4.1: the band's edge there is
-  not Inertia's (10.12.2026, the mean brightness of rings of the still falling to half of the band's).
+  not Inertia's (the mean brightness of rings of the still falling to half of the band's).
 - Measure a band with `lensingEnabled` false: the default lens shows it about a radius farther out. Read it
   off the still's pixels, not by eye: the mean brightness of rings a quarter of a radius wide round the
   hole's centre, good to half a radius at 720p.

@@ -12,8 +12,7 @@ law as cause -> stroke, so the stroke is known before the frame is drawn and a l
 3. Tracer (SKILL.md) of the look alone at its row's warm-up; several looks go through one `preview` call,
    one film and one jpg each. Done when the still shows the row's last column. A row is trusted without its
    tracer only where its matter moves (a flight, matter in orbit, on the sheet) or its look is said (flows,
-   grids, bodies): the rows at `baseSpeed` 0 were written before a particle's light began to add
-   (09.12.2026).
+   grids, bodies): the rows at `baseSpeed` 0 were written before a particle's light began to add.
 4. Lay the looks along the film: the first in `film()`, each next a `to()` over 2 to 3 s where its shot
    begins, under a comment saying what the particles now show. A grown look forms over seconds: start its
    `to()` under the line before the one it belongs to.

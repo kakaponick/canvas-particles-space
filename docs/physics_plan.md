@@ -47,33 +47,33 @@ the code named.
 
 These leave nature or spend frame time, each with its yes.
 
-- **Defaults the operator kept** (Q1, 08.12.2026): where the Nature preset still leaves Default
+- **Defaults that are not nature's** (Q1): where the Nature preset still leaves Default
   (`audit.mjs --nature` lists them), each key keeps its default until the operator's word.
 - **The particles are tracers.** They pull neither one another nor the holes; what a horizon takes is made
   anew far away; the hole's mass is Black Hole Size. A disc weighs nothing beside its hole and feeds it
   nothing a film's length could show: to the scene's precision this is nature.
-- **Matter in orbit has no magnetic field, and its hole throws no jets** (the operator's word, 24.12.2026). Gas
+- **Matter in orbit has no magnetic field, and its hole throws no jets**. Gas
   that moves its own field is magnetohydrodynamics, a solver the frame has no time for.
 - **The gas has no height, no heat of its own and no map round the second hole.** Each is one more census
   pass and one more law.
 - **Matter on the sheet takes a change of the flight's push in its plane alone.** The sheet is a diagram of
-  the equator, with no third coordinate for an orbit the push tilts out of it (the standing word of
-  09.12.2026; `docs/scene/flight.md`).
+  the equator, with no third coordinate for an orbit the push tilts out of it
+  (`docs/scene/flight.md`).
 - **The page's time slows when a frame takes longer than a tenth of a second** (`frameScale`'s cap of 6). A
   film is rendered in a plain loop and never meets it.
 - **At Far Clock 0 matter on the sheet near a fast spin is rushed.** In the body's own time a fall within 1 r_s
   of a spin of 0.998 needs more pieces a frame than `SHEET_STEPS` (96): its last piece is rushed (`measure()`'s
   `rushed`), a plunge from the last stable orbit ends 9.5% off its energy. Nature's law takes 2 048 pieces a
-  frame there, the step 10.7 ms a frame at 200 000 on the RTX 3070 where 1.5 (the standing word of 09.12.2026;
-  `docs/scene/sheet_matter.md`). Far Clock 1 is nature's, where every circle down to the last stable orbit
+  frame there, the step 10.7 ms a frame at 200 000 on the RTX 3070 where 1.5
+  (`docs/scene/sheet_matter.md`). Far Clock 1 is nature's, where every circle down to the last stable orbit
   holds.
 - **Round a spin Light Front's field holds while the flash's distance moves.** Laid from Kerr's rays it takes
   75 to 103 ms a solve, so while a hole is dragged after the flash it stays as last solved and is solved again
   the first frame the distance stands still (`fieldTrace` in `scene.ts`). Nature's law, a solve each such frame,
-  costs some 90 ms of the main thread a frame (the standing word of 09.12.2026).
+  costs some 90 ms of the main thread a frame.
 - **A closing pair re-traces the blast's echo table on 43 to 69% of its frames** (Inspiral 50: some 730 µs a
   trace, 0.3 to 0.5 ms a frame). The exact trigger, a trace whenever the pair's shape moves, stays until a film
-  needs a blast round a closing pair (the standing word of 09.12.2026).
+  needs a blast round a closing pair.
 - **Light round a ringing horizon inside 1.5 shadow radii** (F9): the oval stands in, its three facts dated
   over it in `composite_shader.ts` and `composite_bodies.ts`; nature's law is a table of the bend through the
   ringing metric in time, a generator run for days whose open questions only its run can settle.

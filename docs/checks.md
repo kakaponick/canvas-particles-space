@@ -68,7 +68,7 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   a busy machine. The step's cost is the record read and written for each particle, not its arithmetic. A
   change that makes a pass dearer (a draw more, a wider quad) reads again the widths frame time ended in that
   pass (`docs/frame_cost.md`, "Where a width's frame time ends it"), and moves the spec's end with them.
-- **A cost and its chase** (the operator, 12.12.2026), since a chase of 5 to 10% the card's own scatter hides
+- **A cost and its chase**, since a chase of 5 to 10% the card's own scatter hides
   spends hours of benches:
   - The scatter is the spread of one build's runs in the scene, max less min over their median, as the scene's
     row of `docs/step_cost.md` or the pass's of `docs/frame_cost.md` holds it, or the bench's own runs when
@@ -80,7 +80,7 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
     (a gate the compiler flattens shows as a branch fewer and `movc` more). One bench at the end confirms it.
   - A cost above the scatter is chased from `lab.mjs hlsl`: each hypothesis is read off the assembly first,
     and gets at most one bench round (both builds, in turn).
-  - A chase has a budget (the operator, 13.12.2026): its brief's, or two hours of the agent's work where the
+  - A chase has a budget: its brief's, or two hours of the agent's work where the
     brief names none, waits for the card apart. At its end the agent stops with the numbers it has, and the
     dispatcher decides once: the cost is taken and entered in its ledger, or it is left, one
     line in the commit message. A chase is never handed on as it stands.
@@ -142,7 +142,7 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   owes its cases on a pod: `scripts/warm_cases.mjs` (with the page), `scripts/kept_cases.mjs` (`--bare`).
 - **The laws' kept runs outlive their pod**: a landing brings master's home (`pod.mjs kept`), and `up` hands them to a new
   pod. A landing prints a law that waits from its last run, by its day, until its own subject's code is edited.
-- **Agents at once are counted by the bottleneck**, the pods (the operator, 14.12.2026): 2 to 3 running laws on each; a
+- **Agents at once are counted by the bottleneck**, the pods: 2 to 3 running laws on each; a
   task that makes a check cheaper lands before those that wait for it. `queue.mjs print` says who draws now and who
   waits (`queue.mjs up`: the live page the operator is shown); `turn.mjs waits` and `land.mjs log` sum the waits. A
   piece comes to this machine only for `lab.mjs hlsl`, as an interface task, or where the operator, asked for a pod,

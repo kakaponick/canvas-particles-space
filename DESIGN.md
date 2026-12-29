@@ -84,7 +84,7 @@ coloured by physics, and a card stands over it while a setting is judged by eye.
 of its own: zinc grounds, white ink, hairline rules. Every slider is drawn as an axis with its ticks,
 its default and its residual, so a moved number shows itself where it stands.
 
-**The look is shadcn's Mira**, preset `b3ESkHaFec` (the operator's): zinc, dark, no corners, Oxanium and JetBrains Mono, Lucide's
+**The look is shadcn's Mira**, preset `b3ESkHaFec`: zinc, dark, no corners, Oxanium and JetBrains Mono, Lucide's
 signs, a quiet menu accent. Its parts are `src/components/ui/`, written for the page's Tailwind 3 and React 18: the button, the switch, the
 key cap, and in `looks.ts` the menu, its line, the field, the set of choices and what is chosen. A new control wears one of them;
 its behaviour is the shell's own. Three things of the preset are left out: its blur and its shadows (Elevation & Depth)
@@ -149,7 +149,7 @@ share slider show the value itself, which is data too. Nothing else is tinted: a
 move what the picture's white looks like.
 
 **The Raised Step Rule.** Two surfaces that lie one over the other never share a ground: the bar and the cards on `card`, what opens over them
-on `popover` (the operator, 28.12.2026). An element on the raised step wears `raised` (`src/index.css`), which lifts with the ground every tone
+on `popover`. An element on the raised step wears `raised` (`src/index.css`), which lifts with the ground every tone
 that goes on it: what is chosen, the edges, the second and third ink and the ring; red stays, or it would come to `down`, and words
 in red there are in `destructive-text`. A tone that changes is held against what it was, not against 4.5 to 1 alone. A slider's row whose loop's editor stands open
 is raised with it, one ground and one edge round both.
@@ -160,7 +160,7 @@ every mark is the system's text colour, and an axis keeps its baseline, ticks, n
 which are drawn as grounds, in the system's inks (`src/index.css`).
 
 **The Accent Rule.** Under the pointer and chosen never look alike: the pointer brings `hover` alone, what is chosen has the accent ground and a
-sign of its own (the operator, 28.12.2026). What is chosen has the accent ground under the first ink: the menu that is open, the palette's line under the
+sign of its own. What is chosen has the accent ground under the first ink: the menu that is open, the palette's line under the
 arrows, the film on show, the quality taken. A sign or a weight says it beside the ground: a play sign, a dot, 500. The one taken of a set, a pressed button and that of a card
 on show have a 2 px line of the first ink under it, as a tab has. Fill is the main act's alone, so nothing white burns beside the picture but the one
 thing to press.

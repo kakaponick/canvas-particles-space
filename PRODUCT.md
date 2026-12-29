@@ -11,7 +11,7 @@ web
 - The operator: one person at a desktop monitor who tunes the scene in long sessions and directs films of it.
   A session moves a handful of the scene's settings at a time, compares them with their defaults and with
   nature's values, saves setups as presets, then plays, edits and renders films. (Inferred from the
-  repository and the operator's brief of 17.12.2026: "the most convenient management and control of the
+  repository and the operator's brief: "the most convenient management and control of the
   simulation".)
 - A visitor of the deployed page, who meets the scene first and the panels second. (Inferred from README.md.)
 - AI agents drive the scene through `window.space` and never through the panels (docs/settings.md).
@@ -36,8 +36,8 @@ the interface exposes each term of them as a knob in physical units, where 1 is 
   is a sheet along the bottom.
 - Frame time is the hard constraint: React never renders per frame, and opening a panel builds nothing
   (CLAUDE.md, "Render performance").
-- The operator's brief of 17.12.2026 scores the interface 3 of 10 and names what it lacks: a layout the user
-  can arrange, drag and drop, a visible mark on every setting moved off its default, and no layout shifts.
+- What the interface owes the operator: a layout the user can arrange, drag and drop, a visible mark on every setting
+  moved off its default, and no layout shifts.
 
 ## Capabilities and Constraints
 
@@ -54,15 +54,14 @@ the interface exposes each term of them as a knob in physical units, where 1 is 
 - Gestures on the scene itself (the hole, the camera, the speed) and their keys (docs/ux_scene.md).
 - Films: a library, a player with chapters, speed, loop and full screen, a timeline of lanes and keys that can
   be edited, rendering to mp4, sharing.
-- Which setting sits in which category and group is frozen (the operator, 17.12.2026: "UX is kept as it is for
+- Which setting sits in which category and group is frozen ("UX is kept as it is for
   now"). What each control does is not: the operator's later word, "apply every finding of both audits",
   opened it, and docs/ux.md, with the files its table names, says what each does.
 - Text of the interface is English; a film's own title is in its film's language.
 
 ## Brand Commitments
 
-None binding. The operator's brief of 17.12.2026 asks that the present look and structure be treated only as
-a source of functional requirements.
+None binding. The present look and structure are only a source of functional requirements.
 
 ## Evidence on Hand
 

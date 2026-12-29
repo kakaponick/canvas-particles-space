@@ -6,7 +6,7 @@ description: Use when a film goes to YouTube, or for YouTube SEO, a video's titl
 # A film on YouTube
 
 Title, description and thumbnail carry one message. The poster is planned with the film (the `space-scene`
-skill, `references/poster.md`); publishing is the `postiz` skill's.
+skill, `references/poster.md`).
 
 ## Steps
 

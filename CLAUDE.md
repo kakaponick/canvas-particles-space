@@ -18,11 +18,11 @@ them.
      task's files alone. It waits its turn, rebases, runs the checks the diff owes, writes their lines into the
      commit message and moves master. `land.mjs owes` names the checks it runs and those yours to run before, all
      but a built-in preset's still, which only the table below names.
-     Landed, push unasked (the operator, 26.12.2026), from the main checkout: `git push origin master`, which
+     Landed, push unasked, from the main checkout: `git push origin master`, which
      deploys the site. A refused push is reported, never forced.
   4. Remove it with `node scripts/worktree.mjs drop <worktree>` from the main checkout: a removal that walks a
      `node_modules` junction empties the folder it points at.
-- **Renders live in one folder, the main checkout's `films/`** (the operator, 26.12.2026): every video and
+- **Renders live in one folder, the main checkout's `films/`**: every video and
   picture of the scene shown to others, a film's in `films/<film>/out/`, any other in
   `films/out/<task>/` (from a worktree: `films/README.md`, "Renders"). Done when all your report links,
   bar those in git, lie there.
@@ -42,20 +42,18 @@ them.
   in part of a knob's range, a stand-in for an equation to be solved, a cut for frame time. It needs the
   operator's yes, the dispatcher's to give by the standing word below, on three facts: what it leaves out, where
   in the knobs' ranges it stops holding, and what nature's law would cost (frame time, compile time, a pass).
-  Without the yes the change carries nature's law, or that part waits. The yes goes, dated, into the comment
+  Without the yes the change carries nature's law, or that part waits. The yes goes into the comment
   over the law's code. A simplification found in the code with no yes is reported with the same three facts.
-- **The operator's standing word (09.12.2026): a decision is taken as recommended.** Taste, a
-  simplification and the task's scope (never a rented machine) are the dispatcher's to decide, nature's law
-  first and its cost second; its report says what it took and why, and a simplification's dated yes names this
+- **The standing word: a decision is taken as recommended.** Taste, a simplification and the task's scope (never a
+  rented machine) are the dispatcher's to decide, nature's law first and its cost second; its report says what it took and why, and a simplification's yes names this
   word. A delegate brings it such a decision, with the options and its recommendation.
 - **A commit message**: a subject line of what changed, then why and how it was checked, in short paragraphs with
   the numbers that decided it.
-- **Text an agent reads** (this file, `docs/`, a skill, a brief) is written with the `writing-for-agents`
-  skill (the operator, 24.12.2026).
+- **Text an agent reads** (this file, `docs/`, a skill, a brief) is written with the `writing-for-agents` skill.
 - **A doc says what holds now**: a change replaces the text it makes stale, and how it got there (its date, its
   package, its runs' numbers) goes into the commit message.
-- **A word of the operator has one home, here**, and other text names it by its date; the change that lifts
-  one deletes its line here, enters it in `LIFTED` of `scripts/doc_rot.mjs` and takes out every trace lint
+- **A rule of this file stands here alone**, and other text names it by its bold words; the change that lifts
+  one deletes its line here, enters those words in `LIFTED` of `scripts/doc_rot.mjs` and takes out every trace lint
   then names.
 - **A figure of the machine or a tool is its command** (`land.mjs log`, `turn.mjs waits`), and a bound a doc
   states names the script that holds it.
@@ -69,9 +67,9 @@ Cutting, briefing, proving and landing pieces is `pod-swarm`'s.
 - **Delegate a piece** that can run beside your work, as many as "Agents at once" (`docs/checks.md`) says.
 - **The operator's interrupt stops your delegates** and their commands in line, not a pod's jobs. Tell each
   delegate to go on: it hears out its pod jobs by `pod.mjs wait` and resends the rest.
-- **Lint is this machine's** (the operator, 27.12.2026): `pnpm lint`, types and audit in it, runs here for any
+- **Lint is this machine's**: `pnpm lint`, types and audit in it, runs here for any
   task, before each commit but one of work in progress.
-- **Nothing else is computed on this machine** (the operator, 26.12.2026), an interface task (below) and one
+- **Nothing else is computed on this machine**, an interface task (below) and one
   sent here (2) aside: `space.mjs`,
   `pnpm test` and the scripts that draw send themselves to the rented pods' queue; `bench.mjs`, every other check, a
   build and your own scripts go by `pod.mjs run` (`docs/checks.md`, "The shared pods", which names what else runs
@@ -81,19 +79,19 @@ Cutting, briefing, proving and landing pieces is `pod-swarm`'s.
   2. raises a shared pod a job needs (`withsecret RUN_POD -- node scripts/pod.mjs up shared --again`; a delegate
      for its own job); no yes left, asks for one, and for the next (`shared-2`) when `pod.mjs status` shows
      a job that outlasts the pod, two waiting, or two at every shared card (`pod-swarm`, step 2). Any ask
-     offers this machine first (the operator, 28.12.2026): picked, the task's commands, `land.mjs` too, run here
+     offers this machine first: picked, the task's commands, `land.mjs` too, run here
      under `SPACE_HERE=operator`;
   3. asks for a pod of its own for hundreds of stills or a long film;
   4. ends its thread's needless jobs: on a pod by `pod.mjs stop <job>`, in line by killing them.
-- **An interface task is this machine's** (the operator, 27.12.2026): one that changes the panels, their words, an
+- **An interface task is this machine's**: one that changes the panels, their words, an
   address or how the page is worked, and no law, shader or per-frame path. It runs here as in (2).
 - **In any task the panels are seen and pressed by `node scripts/ui_page.mjs`** (its head says how), with no scene.
-- **Wait by the tool** (the operator, 26.12.2026; a hook holds it): a pod's command runs in the foreground, `pod.mjs
+- **Wait by the tool** (a hook holds it): a pod's command runs in the foreground, `pod.mjs
   wait` hears out one still at work, a notice tells a delegate's end. A delegate's jobs end before its turn does.
-- **What pods taught is `.claude/skills/pod-swarm/experience.md`** (the operator, 27.12.2026): read it before your
+- **What pods taught is `.claude/skills/pod-swarm/experience.md`**: read it before your
   first job on a pod and when one fails or draws wrong. What yours teaches goes in by its head's rule, with any task's
   commit; a delegate's, into its report.
-- **A photograph is matched by `photo_match.mjs`, on a budget** (the operator, 26.12.2026): at OVER its best is put
+- **A photograph is matched by `photo_match.mjs`, on a budget**: at OVER its best is put
   back and reported.
 
 ## Checking a change
@@ -193,7 +191,7 @@ uniform, texture, program or per-particle value, `docs/render_adding.md` too. Ev
 - **A number that shapes the picture is a knob**, its spec's default the value the code would have held;
   where physics gives the value, a multiple of it, 1 the real thing. Only what frame time, memory or precision
   holds stays in the code.
-- **Every control opens as far as it goes** (the operator, 29.12.2026), a loop's round too: its end
+- **Every control opens as far as it goes**, a loop's round too: its end
   moves out until past it no still or motion changes, its law has no answer, or frame time, memory or
   precision, measured, stops it. Its range's comment names the stop.
 - **Every length around the hole is in its radii**, so Black Hole Size alone scales it.
@@ -203,6 +201,6 @@ uniform, texture, program or per-particle value, `docs/render_adding.md` too. Ev
 ## Films
 
 A film is a folder of `films/` (its `README.md`), made by `films.mjs new`; a change to one adds its line (`films.mjs
-made`) in its commit, a new one its still. **A film goes to production silent** (the operator, 26.12.2026): no sound in
+made`) in its commit, a new one its still. **A film goes to production silent**: no sound in
 git or on the site, its lines as subtitles. Before changing film code, read the file `docs/films.md` names for it; a new
 rule goes there.

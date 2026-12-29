@@ -189,7 +189,7 @@ gets to the past region.
   shadow Size draws from a heavier hole's r_s, at -1.2 the largest any hole the camera can stand beside shows, and each ray's sky against Kottler's null geodesic followed directly, and
   at -3 the camera past the growth's horizon with no shadow). Nothing checks the stepped past under the growth, the
   camera's span, the solve past the cone, the echo's fades, the shrinking space's images or its echo.
-- F41's simplifications, its yes of 14.12.2026, each with its three facts over its code: the own move to third order where the past is not stepped (`pastPlace`), the straight images
+- F41's simplifications, each with its three facts over its code: the own move to third order where the past is not stepped (`pastPlace`), the straight images
   past a shrinking space's horizon (`comovingAt`), a neutron star's surface past the growth's horizon drawn dark, its
   light leaving at sine 0 (`holeWell` 0, over `surfaceGrown` in `scene.ts`), the echo's fades read off the pixel's ray
   as it is now (`echoLit`).

@@ -55,10 +55,9 @@ the title and the description, this file the picture.
 Report the poster with the film: the chosen jpg's path and the others', its words, the film's second it
 promises, the titles beside it.
 
-To publish, the jpg goes through `postiz upload` (up to 10 MB) and its `id` and `path` become the post's
-`thumbnail` (the `postiz` skill). YouTube takes a custom thumbnail only from a verified channel, a JPG or PNG
-under 50 MB, with a daily limit ("Daily custom thumbnail limit reached": wait 24 hours). The API Postiz sets
-it through may still hold the old 2 MB limit: a refused thumbnail goes in by hand in YouTube Studio.
+YouTube takes a custom thumbnail only from a verified channel, a JPG or PNG
+under 50 MB, with a daily limit ("Daily custom thumbnail limit reached": wait 24 hours); it goes in
+by hand in YouTube Studio.
 
 Once it is out, read the poster with retention against the channel's own films: a high CTR with viewers
 leaving early means the poster promised more than the film gives; a low CTR with viewers who stay means the
