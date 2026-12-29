@@ -218,10 +218,10 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
 - **A hand moves the camera by its settings**: whatever it does is a write of Orbit Angle, Elevation and their like, so
   the Camera card shows where the camera stands as it moves. A turn laid over the settings, which no row shows, is
   the scene's own motion alone (Auto Orbit, Hand Float).
-- **A move asked for in one go is eased** (`startEase`), over 300 ms out of an exponential: Home, a side's
-  view, a step of the cluster's turn, the hole framed. The cluster's plus and minus and a double click ride
+- **A move asked for in one go is eased** (`startEase`), for 700 ms times the root of how far the picture goes, 200 to 1200
+  (`camera_ease.ts`): Home, a view gone back or on to, a side's view, a step of the cluster's turn, the hole framed. The cluster's plus and minus and a double click ride
   the wheel's zoom. Under reduced motion each lands at once. The arrow keys, I J K L and the keys' plus and
-  minus write at once, a step a press, and a view gone back to stands at once.
+  minus write at once, a step a press.
 - **A turn let go while it moves glides on** (`startGlide`): from 30° a second or more, of a pointer that
   moved within 60 ms of its lift (one held still first stays put), its pace falling e times every 0.08 s;
   Elevation goes on over a pole as Orbit Angle goes round. The user's Glide turns it off, and reduced motion does.

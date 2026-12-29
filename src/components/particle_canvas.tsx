@@ -41,6 +41,7 @@ import {
 } from '../store/descent_hand'
 import { HAND_NAMES, formatPace } from '../lib/hand_names'
 import { hushMenu } from '../lib/drag_cancel'
+import { easeMs, easeShare, moveSize, placeBetween, turnSize } from '../lib/camera_ease'
 import { wheelPace } from '../lib/value_scroll'
 import { HAND, HAND_PACE, useWorkspace } from '../store/workspace_store'
 import { useFilmStore } from '../store/film_store'
@@ -169,8 +170,6 @@ const FRAME_SHADOW_SHARE = 0.1
 // The wheel backs the camera off until the hole's shadow is this small, CSS pixels of its radius: farther
 // off the picture stops changing but for emptying
 const FARTHEST_SHADOW_PX = 2
-// The view's eases (a reset, a turn or a side, the hole framed) take this long, ms, out of an exponential
-const EASE_MS = 300
 // A turn let go glides on, its pace falling e times in this many seconds, so a flick of 600 degrees a second
 // has settled within half a second; only from this pace, degrees a second, of a pointer that moved within
 // GLIDE_FRESH_MS of its lift (one held still first stays put); it ends once the way left is under
@@ -224,8 +223,6 @@ const MOVE_END_SLACK = 0.006
 const REACH_SLACK = 1e-3
 // The camera's settings the view's ease moves, at rest
 const NO_EASE = Object.fromEntries(CAMERA_KEYS.map(key => [key, 0])) as Record<CameraKey, number>
-// An exponential ease-out, from 0 to 1 over 0 to 1, there at 1
-const easeOut = (part: number) => part >= 1 ? 1 : (1 - 2 ** (-10 * part)) / (1 - 2 ** -10)
 // The settings the title's words are drawn from: when one changes, they are drawn again
 const TITLE_KEYS = ['titleText', ...TITLE_DRAWN_KEYS] as const
 // How long after the scene is up the small programs an effect builds on first use start compiling
@@ -523,10 +520,15 @@ function ParticleCanvas () {
     let loopsFrom = ''
     let canvasCursor = ''
     // The view's ease (startEase): what it eases (the camera's settings to `easeTo`, a turn round the hole), the
-    // frame it runs in, when it began, and the step it holds open
+    // frame it runs in, when it began and how long it lasts, what it writes with, how far the hole is at Move In 0, and the step it holds open
     let easeKind: 'none' | 'set' | 'turn' = 'none'
     let easeId = 0
     let easeAt = 0
+    let easeLasts = 0
+    let easeWrite: (place: Record<CameraKey, number>) => void = writeByHand
+    let easeFar = 0
+    // A view of the history was asked for and `easeTo` is where it stands, reached or not (easeView)
+    let viewAsked = false
     let easeWrote = false
     let easeRelease: (() => void) | null = null
     let easeYawFrom = 0
@@ -1742,23 +1744,12 @@ function ParticleCanvas () {
       markUsed('drag')
     }
 
-    // A frame of the view's ease, `eased` of the way there (ease-out)
+    // A frame of the view's ease, `part` of the way there
     const easeStep = (part: number) => {
       if (easeKind === 'turn') turnTo(easeYawFrom + easeYawBy * part, easePitchFrom + (easePitchTo - easePitchFrom) * part)
       else if (easeKind === 'set') {
-        const state = useParticleStore.getState()
-        let changed = false
-        for (const key of CAMERA_KEYS) {
-          const from = easeFrom[key]
-          const to = easeTo[key]
-          eased[key] = part >= 1 || DESCENT_KEYS.has(key)
-            ? to
-            : key === 'cameraZoom'
-              ? from * (to / from) ** part
-              : key === 'cameraYaw' || key === 'cameraPitch' || key === 'cameraRoll' ? wrapDegrees(from + wrapDegrees(to - from) * part) : from + (to - from) * part
-          if (eased[key] !== state[key]) changed = true
-        }
-        if (changed) writeByHand(eased)
+        placeBetween(easeFrom, easeTo, easeFar, part, DESCENT_KEYS, eased)
+        if (movedElsewhere(eased)) easeWrite(eased)
       }
     }
 
@@ -1766,7 +1757,7 @@ function ParticleCanvas () {
       easeId = 0
       const written = easeKind === 'turn' ? turned : eased
       if (easeWrote && movedElsewhere(written)) return stopMotion(false)
-      const part = easeOut(Math.min((now - easeAt) / EASE_MS, 1))
+      const part = easeShare((now - easeAt) / easeLasts)
       easeStep(part)
       easeWrote = true
       if (part < 1) easeId = requestAnimationFrame(easeFrame)
@@ -1774,9 +1765,13 @@ function ParticleCanvas () {
     }
 
     // An ease of the view begins, from the hand's own rAF: a step of its own, held open till it ends (holdStep),
-    // over EASE_MS; at once under reduced motion
-    const startEase = (kind: 'set' | 'turn') => {
+    // as long as its way asks for (camera_ease.ts); at once under reduced motion. `write`: what lays a view of the history, which is no new step
+    const startEase = (kind: 'set' | 'turn', write: typeof easeWrite = writeByHand) => {
       stopMotion(true)
+      viewAsked = write !== writeByHand
+      easeWrite = write
+      easeFar = kind === 'set' ? farRadii() : 0
+      easeLasts = easeMs(kind === 'set' ? moveSize(easeFrom, easeTo, easeFar) : turnSize(easeYawBy, easePitchTo - easePitchFrom))
       sealStep()
       limitSaid = ''
       quietUntil = 0
@@ -1811,6 +1806,21 @@ function ParticleCanvas () {
         easeTo[key] = change[key] ?? state[key]
       }
       startEase('set')
+    }
+
+    // The camera to a view of the hand's history (viewBack, viewAgain): Backspace, the button over the scene. Asked again before it is
+    // there, it goes on from where it is, and what the view before was still on its way to is reached too
+    const easeView = (to: Partial<Record<CameraKey, number>>, write: typeof easeWrite, atOnce: boolean) => {
+      const state = useParticleStore.getState()
+      const under = viewAsked && !movedElsewhere(eased)
+      for (const key of CAMERA_KEYS) {
+        easeFrom[key] = state[key]
+        easeTo[key] = to[key] ?? (under ? easeTo[key] : state[key])
+      }
+      startEase('set', write)
+      if (!atOnce || easeKind === 'none') return
+      easeStep(1)
+      stopMotion(false)
     }
 
     // The camera turned by so many degrees round the hole and above it: eased for a step of the arrows over
@@ -2995,6 +3005,7 @@ function ParticleCanvas () {
     sceneHand.centreHole = centreHole
     sceneHand.putHole = putHole
     sceneHand.resetView = resetView
+    sceneHand.easeView = easeView
     sceneHand.turnBy = turnBy
     sceneHand.zoomBy = zoomBy
     sceneHand.lookFrom = lookFromSide

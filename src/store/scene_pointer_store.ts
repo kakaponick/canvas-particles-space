@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { CameraKey } from '../lib/camera_keys'
 import type { Handle, HandlesSeen } from '../lib/hole_handles'
 import type { SceneStill } from '../lib/scene_still'
 import type { StartSeen } from '../lib/start_sight'
@@ -222,6 +223,8 @@ export const sceneHand: {
   putHole?: (x: number, y: number) => void
   // The camera back where the preset in use has it, eased there
   resetView?: () => void
+  // The camera eased to a view of the hand's history, laid by `write`; `atOnce`, where a loop leads it from there
+  easeView?: (to: Partial<Record<CameraKey, number>>, write: (place: Record<CameraKey, number>) => void, atOnce: boolean) => void
   // Turns the camera by so many degrees round the hole and above it: eased for a step of the buttons over
   // the scene, at once (`eased` false) for each move of a drag on the gizmo, which the press makes one step
   turnBy?: (yawDegrees: number, pitchDegrees: number, eased?: boolean) => void

@@ -135,6 +135,16 @@ says what the scene now does.
 - Next: a seek of a film dragged by its bar goes back by neither: Esc or the right button to the second it began from.
 - Decided: «a11y with mouse 4 + 5 keys» (29.12.2026), of Ctrl+Z: the side buttons undo and redo.
 
+## The camera sent by one press (Home, the view before and after, a side, the hole framed)
+
+The operator, at a desktop monitor with a mouse, has lost the view and asks for a known one; done, the camera stands there and it was seen
+which way it went.
+
+- 29.12.2026: the view before and after was a jump, Home and a side 0.3 s however far, 58° in the first frame of a half turn -> all eased by the
+  root of the way, 0.2 to 1.2 s, 9° a frame at the most.
+- Next: the plus, the minus and the arrow keys' steps by the same ease.
+- Decided: «тут нужна формула длительности, при далеких значениях это будет ломать UX» (29.12.2026).
+
 ## The page of the pods, the card and the work on them
 
 It is a part of the machine's own queue, one page for all that computes («тебе не кажется что вы должны быть одним UI/UX?»,

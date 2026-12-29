@@ -11,6 +11,7 @@ import {
   DEVICE_SETTING_KEYS, PLAIN_SETTING_NAMES, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SYSTEM_SPECS, SIMULATION_TEXT_SPECS,
   type SimulationSettingSpec
 } from '../lib/simulation_specs'
+import { CAMERA_KEYS } from '../lib/camera_keys'
 import { HAND_NAMES, formatPace } from '../lib/hand_names'
 import { loopsWords } from '../lib/loop_words'
 import { sceneHooks, type SceneStood } from '../lib/scene_hooks'
@@ -20,7 +21,7 @@ import { useFilmStore } from './film_store'
 import { endsComparisonWith } from './own_settings'
 import { useParticleStore, type ParticleState } from './particle_store'
 import { activePresetOf, keptPreset, usePresetStore, type KeptPreset } from './preset_store'
-import { markUsed, sayOverScene } from './scene_pointer_store'
+import { markUsed, sayOverScene, sceneHand } from './scene_pointer_store'
 import { LOOPS_ROW, VIEW_KEYS, categoryOf, rowOf } from './setting_changes'
 import { holdForComparison, settingsHeld } from './settings_persistence'
 import { deckShown, putBench, showDeck, useWorkspace, type DeckShown, type Hand } from './workspace_store'
@@ -78,6 +79,7 @@ const HAND_MARK = 'hand.'
 const HAND_KEYS = (Object.keys(HAND_NAMES) as (keyof typeof HAND_NAMES)[]).map(key => `${HAND_MARK}${key}`)
 const handOf = (hand: Hand): Values => Object.fromEntries(HAND_KEYS.map(key => [key, hand[key.slice(HAND_MARK.length) as keyof Hand]]))
 const handName = (key: string) => key.startsWith(HAND_MARK) ? HAND_NAMES[key.slice(HAND_MARK.length) as keyof typeof HAND_NAMES] : undefined
+const isPlace = (key: string) => (CAMERA_KEYS as readonly string[]).includes(key)
 const HOLE_KEYS = new Set(['blackHoleX', 'blackHoleY', 'blackHoleFollowing'])
 
 function kindOf (keys: readonly string[]) {
@@ -408,6 +410,15 @@ export function redo (): Step | null {
   return step
 }
 
+// Lays a view of the hand's: the camera goes there as it goes Home, and what is no place of it (Auto Orbit, the loops) stands at once
+function layView (values: Values) {
+  const rest = Object.fromEntries(Object.entries(values).filter(([key]) => !isPlace(key)))
+  const place = Object.fromEntries(Object.entries(values).filter(([key]) => isPlace(key)))
+  if (!sceneHand.easeView) return apply(values, undefined)
+  if (Object.keys(rest).length > 0) apply(rest, undefined)
+  sceneHand.easeView(place, to => apply(to, undefined), LOOPS_ROW in rest)
+}
+
 /** Back to the view before the hand's last look round; false when there is none */
 export function viewBack () {
   if (lent()) return false
@@ -417,7 +428,7 @@ export function viewBack () {
     return false
   }
   step.sealed = true
-  apply(step.before, undefined)
+  layView(step.before)
   viewsAhead.push(step)
   tell()
   sayOverScene('Previous view', 'Shift+Backspace goes forward')
@@ -433,7 +444,7 @@ export function viewAgain () {
     sayOverScene('No view after this one')
     return false
   }
-  apply(step.after, undefined)
+  layView(step.after)
   views.push(step)
   tell()
   sayOverScene('Next view')
