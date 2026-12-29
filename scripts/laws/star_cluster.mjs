@@ -120,4 +120,49 @@ vec3 lawPlace (float n, float seed) {
     const { view, focal } = scene.frame.cluster
     t.near('Cluster Size 40: across, CSS pixels of a 1080p frame', 2 * focal / Math.hypot(view[0], view[1], view[2]), 0.4 * 1080, 0.01)
   })
+
+  law('The sheets a cluster\'s dust lies in face every way alike, and a ray meets as much dust in them from any side as if it were spread evenly', t => {
+    const run = readGlsl(`uniform vec4 u_clusterCloud;
+#define u_clusterCloud_reach u_clusterCloud.y
+#define u_clusterCloud_from u_clusterCloud.w
+${m.star_cluster_shaders.CLUSTER_SHEETS_GLSL.replace(/\/\/.*/g, '')}
+float lawLevel (float x, float y, float z) { return sheetAt(vec3(x, y, z)); }
+float lawDust (float level) { return sheeted(level); }`)
+    let from = 0
+    const level = p => run({ x: p[0], y: p[1], z: p[2] }, '', ['lawLevel(x, y, z)'], { u_clusterCloud: [1, 1, 1, from] })[0]
+    const dust = at => run({ at }, '', ['lawDust(at)'], {})[0]
+    // Sheets' area facing each axis: the square of the levels' slope along it, over that of all three, weighed by the
+    // slope, since a place holds as many sheets as the levels climb there
+    const faces = [0, 0, 0]
+    let area = 0
+    const met = [0, 0, 0]
+    let rays = 0
+    const near = 1e-3
+    for (from = 0; from < 12; from++) {
+      for (let i = 0; i < 60; i++) {
+        const p = [0.37, 0.61, 0.83].map((step, axis) => 3 * (((i + 1) * step * (axis + 1) + 0.19 * from) % 1) - 1.5)
+        const slope = [0, 1, 2].map(axis => (level(p.map((x, on) => x + (on === axis ? near : 0))) - level(p)) / near)
+        const long = Math.hypot(...slope)
+        slope.forEach((part, axis) => { faces[axis] += part * part / long })
+        area += long
+      }
+      // Dust on a way of 3 units along each axis, in the march's own half steps, over the way
+      for (let i = 0; i < 6; i++, rays++) {
+        for (let axis = 0; axis < 3; axis++) {
+          const at = far => [0, 1, 2].map(on => (on === axis ? far : 2 * (((i + 1) * (on ? 0.62 : 0.38) + 0.27 * from) % 1) - 1))
+          let under = level(at(-1.5))
+          for (let k = 1; k <= 20; k++) {
+            const over = level(at(-1.5 + 0.15 * k))
+            const climbs = Math.abs(over - under) < 1e-3 ? 1e-3 : over - under
+            met[axis] += (dust(under + climbs) - dust(under)) / climbs / 20
+            under = over
+          }
+        }
+      }
+    }
+    for (const [axis, name] of ['across', 'down', 'toward the resting camera'].entries()) {
+      t.near(`the sheets' area that faces ${name}, a third of it all`, faces[axis] / area, 1 / 3, 0.1)
+      t.near(`the dust a ray ${name} meets, over an even cloud's`, met[axis] / rays, 1, 0.15)
+    }
+  })
 }

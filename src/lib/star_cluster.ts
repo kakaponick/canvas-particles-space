@@ -33,6 +33,10 @@
 // - The threads of the dust bend round a star as a stream's lines round a ball, a closed form. Left out: the grains'
 //   sorting by size and the shock where the light stops them; it holds for the threads' shape, not for how much dust
 //   stands where. The gas, the field and the grains stepped together: a volume solved ahead, minutes a cluster.
+// - A sheet's threads are read once where the ray meets it, not through its thickness (by the same word, 29.12.2026).
+//   Left out: how threads at two depths of one sheet slide past each other as the camera moves; it holds while a sheet
+//   is met steeply, and along one the threads are run together. A read for each thread's own thickness on the way: some
+//   ten times the reads, by estimate.
 //
 // Lengths are in the radius that holds half the cluster's stars as seen on the sky (some 3 parsecs in nature), times in
 // millions of years, light in the Sun's.

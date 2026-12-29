@@ -37,5 +37,5 @@ A said look. It stands at the main hole's place and is a globular cluster at the
 - `clusterClumps` past 0.3 in a cluster of thousands stands beside it as a second one; in one of hundreds it is the
   groups of a young cluster.
 - Needles, noise and fringe: stars.md, "A telescope's photograph".
-- It costs by its stars, and dust over the whole frame costs six times the default's stars: `clusterStars` past the default
+- It costs by its stars, and dust over the whole frame costs thirteen times the default's stars: `clusterStars` past the default
   is for a camera that flies in among them.

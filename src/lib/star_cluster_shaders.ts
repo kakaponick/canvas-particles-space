@@ -39,9 +39,8 @@ export const CLUSTER_ROWS = {
   // The cloud of dust: its depth over a unit of way in its middle, one over its reach squared, the share of it in threads,
   // where in the turbulence it is cut from
   clusterCloud: ['depth', 'reach', 'streaks', 'from'],
-  // The light it throws: a star's over the square of the way to the dust, and how much bluer; the sheets of threads to a
-  // unit of way
-  clusterThrown: ['light', 'blue', 'sheets'],
+  // The light it throws: a star's over the square of the way to the dust, and how much bluer
+  clusterThrown: ['light', 'blue'],
   // Where the centre, the cluster's own middle, parts it, as the galaxy's (galaxyPart and galaxyCentre of galaxy_shaders.ts)
   clusterPart: ['side', 'which', 'bends']
 } as const satisfies UniformRows
@@ -121,6 +120,16 @@ export const CLUSTER_STAR_GLSL = `${SUPERNOVA_NOISE_GLSL}
 export const CLUSTER_VOLUME = 128
 export const clusterVolumeFragmentShaderSource = supernovaVolumeFragment.split(`${SUPERNOVA_VOLUME}.0`).join(`${CLUSTER_VOLUME}.0`)
 
+/** The matrix, by columns, that turns a vector about an axis by an angle (Rodrigues) */
+function turnAbout (axis: [number, number, number], angle: number) {
+  const long = Math.hypot(...axis)
+  const [x, y, z] = axis.map(part => part / long)
+  const c = Math.cos(angle)
+  const s = Math.sin(angle)
+  const k = 1 - c
+  return [c + x * x * k, x * y * k + z * s, x * z * k - y * s, x * y * k - z * s, c + y * y * k, y * z * k + x * s, x * z * k + y * s, y * z * k - x * s, c + z * z * k]
+}
+
 const CLOUD_GLSL = `  precision highp sampler3D;
   uniform sampler3D u_clusterNoise;
   // How much the dust dims each of the telescope's three colours against the green
@@ -135,6 +144,39 @@ const CLOUD_GLSL = `  precision highp sampler3D;
     return u_clusterCloud_depth * falls * exp(7.0 * (wide.y - 0.5) + 9.0 * (near.x - 0.5) - 1.1);
   }
 `
+
+/** Where the dust's sheets lie and how much of it a way through them meets, run by scripts/laws/star_cluster.mjs too */
+export const CLUSTER_SHEETS_GLSL = `  // Sheets a unit of the folds' field
+  const float SHEETS = 2.0;
+  // Half a sheet's thickness, of the way to the next
+  const float THICK = 0.1;
+
+  // The slow swells that fold the sheets and bend the field, some 1 either way: waves on waves, so they run smooth however
+  // near they are seen
+  vec3 swells (vec3 p) {
+    vec3 at = p * 0.95 + u_clusterCloud_from * vec3(1.31, 2.17, 0.73);
+    vec3 wide = sin(at.yzx + 1.3 * sin(0.71 * at.zxy + 0.9));
+    return 0.62 * wide + 0.34 * sin(2.3 * at.zxy + 1.6 * wide.yzx);
+  }
+
+  // The dust's share in threads lies in thin folded sheets, one within another: the levels of a field of swells alone, so
+  // they face every way alike and no side of the cloud is their edge. A whole number on a sheet's middle; the folds are as
+  // wide as the cloud, with finer ones on them, or a sheet seen edge-on is a plain ribbon
+  float sheetAt (vec3 p) {
+    vec3 at = 0.8 * sqrt(u_clusterCloud_reach) * p;
+    return dot(swells(at + 26.0) + 0.08 * swells(3.3 * at.zxy + 4.0), vec3(1.1, -0.9, 1.0)) * SHEETS;
+  }
+
+  // The sheets' dust from the first of them to a level, the cloud's own on the mean: each is a layer THICK of the way to
+  // the next to either side, thinning off to nothing. The difference between two places over the levels between them is the dust on
+  // the way, whole at any slant, along a sheet too
+  float sheeted (float level) {
+    float nearest = floor(level + 0.5);
+    return nearest - 0.5 + smoothstep(-THICK, THICK, level - nearest);
+  }`
+
+// A turn by 2.4 radians about an axis 55 degrees off the first star's threads, by columns
+const THREADS_TURN = turnAbout([0.62, 0.36, 0.7], 2.4).map(x => x.toFixed(7)).join(', ')
 
 /** The brightest stars, which light the dust: each its place, its light and its colour's red and blue over the green */
 export const CLUSTER_LAMPS = 8
@@ -175,66 +217,70 @@ ${declareRows(CLUSTER_ROWS)}
   out vec4 light;
 
 ${CLOUD_GLSL}
-  const int STEPS = 10;
+  const int STEPS = 20;
   // Nearer a star than this its own light has driven the dust away, and its glare hides it
   const float CLEARED = 0.03;
   // How far off the brightest star parts the threads
   const float PARTED = 0.15;
+  // A thread's own thickness, which the ray runs through the longer the more aslant it meets the sheet
+  const float STRAND = 0.0025;
+  // The longest way inside one thread, where the ray runs along its sheet: its own bends end it
+  const float ALONG_MOST = 0.02;
+  // Levels to a unit of way, halved, under which a ray runs along a sheet more than through it
+  const float GRAZES = 0.18;
 
-  // The slow swells that fold the sheets and bend the field, some 1 either way: waves on waves, so they run smooth however
-  // near they are seen
-  vec3 swells (vec3 p) {
-    vec3 at = p * 0.95 + u_clusterCloud_from * vec3(1.31, 2.17, 0.73);
-    vec3 wide = sin(at.yzx + 1.3 * sin(0.71 * at.zxy + 0.9));
-    return 0.62 * wide + 0.34 * sin(2.3 * at.zxy + 1.6 * wide.yzx);
+${CLUSTER_SHEETS_GLSL}
+  // Which way each star's threads run, and the way across them within their sheets, laid once a ray: the first's by the
+  // Seed, the next one's the last's turned 2.4 radians about an axis aslant to both
+  vec3 across[${CLUSTER_LAMPS}];
+  vec3 along[${CLUSTER_LAMPS}];
+  void aimThreads () {
+    const mat3 ON = mat3(${THREADS_TURN});
+    float turn = 6.2831853 * u_clusterCloud_from;
+    mat2 aim = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
+    vec3 over = vec3(aim * vec2(0.42, -0.88), -0.21);
+    vec3 on = vec3(aim * vec2(0.88, 0.45), -0.13);
+    for (int i = 0; i < ${CLUSTER_LAMPS}; i++) {
+      across[i] = over;
+      along[i] = on;
+      over = ON * over;
+      on = ON * on;
+    }
   }
 
-  // The dust's share in threads lies in thin folded sheets, one over another. The sheet a place is at, a whole number
-  // on one, "u_clusterThrown_sheets" of them a unit of way
-  float sheetAt (vec3 p) {
-    return dot(p + 0.55 * swells(0.8 * p + 7.0), vec3(0.23, -0.17, 0.958)) * u_clusterThrown_sheets;
-  }
-
-  // A place among the threads: across, along, and which weave. The cloud drifts past the stars it lights, and each
-  // parts it as far off as the pressure of its light holds the drift (by the root of its light): round each star the
-  // threads run a way of their own and bend about it, as a stream about a ball, and between two the ways pass into one
-  // another, by the light of each there
-  vec3 combed (vec3 p) {
-    const vec3 ACROSS = vec3(0.42, -0.88, -0.21);
-    const vec3 ALONG = vec3(0.88, 0.45, -0.13);
-    // Each star's way is turned 2.4 radians on from the last one's
-    const mat2 ON = mat2(-0.7373937, 0.6754632, -0.6754632, -0.7373937);
-    vec2 aim = vec2(cos(6.2831853 * u_clusterCloud_from), sin(6.2831853 * u_clusterCloud_from));
-    vec3 sum = vec3(0.0);
+  // A place among the threads: across, along, which weave, and how fast "way" crosses them. The cloud drifts past the
+  // stars it lights, and each parts it as far off as the pressure of its light holds the drift (by the root of its light):
+  // round each star the threads run a way of their own in space and bend about it, as a stream about a ball, and between
+  // two the ways pass into one another, by the light of each there
+  vec4 combed (vec3 p, vec3 way) {
+    vec4 sum = vec4(0.0);
     float all = 1e-20;
     for (int i = 0; i < ${CLUSTER_LAMPS}; i++) {
       vec3 off = p - v_lamp[i].xyz;
       float weighs = v_lamp[i].w / (dot(off, off) + 0.02);
       weighs *= weighs;
-      vec2 at = mat2(aim.x, aim.y, -aim.y, aim.x) * vec2(dot(off, ACROSS), dot(off, ALONG));
-      aim = ON * aim;
+      vec2 at = vec2(dot(off, across[i]), dot(off, along[i]));
       float far2 = dot(at, at);
       at.x *= far2 / (far2 + PARTED * PARTED * v_lamp[i].w / v_lamp[0].w);
-      sum += weighs * vec3(at, 0.23 * float(i));
+      sum += weighs * vec4(at, 0.23 * float(i), abs(dot(way, across[i])));
       all += weighs;
     }
     return sum / all;
   }
 
   // A sheet's threads at a place, 1 on the mean: two weaves of fine ones laid a little aslant, broader ones under both,
-  // cut from the turbulence drawn out along them. "wide": a pixel's width there; each is read as fine as a pixel shows.
-  // Each reading drifts through the volume as it crosses the threads, so none comes back
-  float threadsAt (vec3 p, float sheet, float wide) {
+  // cut from the turbulence drawn out along them. "wide": a pixel's width there; "deep": the ray's way inside the sheet,
+  // which runs the threads it crosses into one another. Each is read as fine as those two show. Each reading drifts
+  // through the volume as it crosses the threads, so none comes back
+  float threadsAt (vec3 p, vec3 way, float sheet, float wide, float deep) {
     vec3 from = u_clusterCloud_from * vec3(0.271, 0.419, 0.137) + 0.37 * sheet;
-    vec3 comb = combed(p + 0.52 * swells(p + 1.7 * sheet) + 0.10 * swells(2.3 * p - 0.9 * sheet));
-    float across = comb.x;
-    float along = comb.y;
-    float aslant = across + 0.21 * along;
+    vec4 comb = combed(p + 0.52 * swells(p + 1.7 * sheet) + 0.10 * swells(2.3 * p - 0.9 * sheet), way);
+    float aslant = comb.x + 0.21 * comb.y;
     from += comb.z;
-    float level = log2(wide * ${CLUSTER_VOLUME}.0);
-    float one = textureLod(u_clusterNoise, vec3(across * 24.0, along * 0.9, across * 0.31) + from.yzx, max(level + 4.6, 0.0)).x;
-    float other = textureLod(u_clusterNoise, vec3(aslant * 17.0, along * 0.7, aslant * 0.27) + from, max(level + 4.1, 0.0)).y;
-    float broad = textureLod(u_clusterNoise, vec3(across * 4.7, along * 0.3, across * 0.23) + from.zxy, max(level + 2.2, 0.0)).x;
+    float level = log2(max(wide, deep * comb.w) * ${CLUSTER_VOLUME}.0);
+    float one = textureLod(u_clusterNoise, vec3(comb.x * 24.0, comb.y * 0.9, comb.x * 0.31) + from.yzx, max(level + 4.6, 0.0)).x;
+    float other = textureLod(u_clusterNoise, vec3(aslant * 17.0, comb.y * 0.7, aslant * 0.27) + from, max(level + 4.1, 0.0)).y;
+    float broad = textureLod(u_clusterNoise, vec3(comb.x * 4.7, comb.y * 0.3, comb.x * 0.23) + from.zxy, max(level + 2.2, 0.0)).x;
     return exp(2.6 * (one - 0.5) + 2.6 * (other - 0.5) + 3.4 * (broad - 0.5) - 0.1);
   }
 
@@ -291,7 +337,11 @@ ${CLOUD_GLSL}
     vec3 sum = vec3(0.0);
     vec4 done1 = atan((from - past1) / near1);
     vec4 done2 = atan((from - past2) / near2);
-    float under = sheetAt(eye + from * way);
+    float under = 0.0;
+    if (u_clusterCloud_streaks > 0.0) {
+      aimThreads();
+      under = sheetAt(eye + from * way);
+    }
     // The cloud is read where one step ends and the next begins, and is even between
     float cloud = cloudAt(eye + from * way);
     for (int k = 0; k < STEPS; k++) {
@@ -310,31 +360,36 @@ ${CLOUD_GLSL}
       }
       done1 = next1;
       done2 = next2;
-      float over = sheetAt(eye + (t0 + deep) * way);
-      float sheet = max(floor(under), floor(over));
-      if (u_clusterCloud_streaks > 0.0 && floor(under) != floor(over)) {
-        // The ray's crossing of a sheet, sought twice between the step's ends. The more aslant, the more dust it meets,
-        // except grazing a fold, which ends there and shows no edge
-        float at = t0 + (sheet - under) / (over - under) * deep;
-        float met = sheetAt(eye + at * way);
-        float steep = (sheetAt(eye + (at + 0.1 * deep) * way) - met) / (0.1 * deep);
-        at += clamp((sheet - met) / (abs(steep) < 0.05 ? 0.05 : steep), -0.5 * deep, 0.5 * deep);
-        steep /= 0.45 * u_clusterThrown_sheets;
-        vec3 p = eye + at * way;
-        float depth = u_clusterCloud_streaks * mix(cloud, clouded, clamp((at - t0) / deep, 0.0, 1.0)) * (abs(steep) * abs(steep) * abs(steep) / (0.45 * u_clusterThrown_sheets * (0.3 + steep * steep * steep * steep)));
+      // The sheets are looked for twice a step, by the levels at each half's ends
+      if (u_clusterCloud_streaks > 0.0) for (int half_k = 0; half_k < 2; half_k++) {
+        float t1 = t0 + 0.5 * float(half_k) * deep;
+        float over = sheetAt(eye + (t1 + 0.5 * deep) * way);
+        float climbs = over - under;
+        // Along a sheet its density itself, and never a way of no levels
+        if (abs(climbs) < 1e-3) climbs = climbs < 0.0 ? -1e-3 : 1e-3;
+        float share = (sheeted(under + climbs) - sheeted(under)) / climbs;
+        float middle = 0.5 * (under + over);
+        under = over;
+        if (share <= 0.0) continue;
+        // The sheet met, or the nearest, and where its middle lies, past the step's ends too: the threads of one sheet
+        // are read at one place by every step in it. Where the ray runs along the sheet that place is the step's own
+        // middle, come to smoothly: a bare quotient leaps from end to end there, and draws a cross in the dust
+        float sheet = floor(middle + 0.5);
+        float met = max(t1 + 0.5 * deep * (0.5 + (sheet - middle) * climbs / (climbs * climbs + GRAZES * GRAZES * deep * deep)), 0.0);
+        float at = clamp(met, t1, t1 + 0.5 * deep);
+        float depth = u_clusterCloud_streaks * mix(cloud, clouded, (at - t0) / deep) * share * 0.5 * deep;
         vec4 off1 = (at - past1) * (at - past1) + near1 * near1;
         vec4 off2 = (at - past2) * (at - past2) + near2 * near2;
         vec4 lit1 = give1 * near1 / off1 * turned(past1 - at, near1);
         vec4 lit2 = give2 * near2 / off2 * turned(past2 - at, near2);
         // Threads are cut where they show: in dust that dims by a thousandth, or throws a thousandth of white
         if (depth > 0.001 || depth * (dot(lit1, vec4(1.0)) + dot(lit2, vec4(1.0))) * u_clusterCurve_lifts > 0.001) {
-          depth *= threadsAt(p, sheet, at / u_clusterEye_focal);
+          depth *= threadsAt(eye + met * way, way, sheet, met / u_clusterEye_focal, min(STRAND * SHEETS * deep / abs(climbs), ALONG_MOST));
           vec3 dims = depth * DIMS;
           sum += through * exp(-0.5 * dims) * depth * vec3(dot(lit1, red1) + dot(lit2, red2), dot(lit1, vec4(1.0)) + dot(lit2, vec4(1.0)), dot(lit1, blue1) + dot(lit2, blue2));
           through *= exp(-dims);
         }
       }
-      under = over;
       cloud = clouded;
     }
     light = vec4(min(sum, 60000.0), through.g);

@@ -177,8 +177,8 @@ frame, and a frame draws each star's spot. The past from today to a clock of 3 3
 | The camera among them, `clusterSize` 2 000 | none | 188 | 108 |
 | 600 000, the most, `clusterSize` 60 | none | 1 766 | 51 |
 | The preset `Globular Cluster` | none | 279 | 75 |
-| The preset `Pleiades`, dust over the whole frame | 2 413 | 215 | 51 |
-| The camera in that dust, `clusterSize` 1 500 at `cameraZoom` 1 | 1 821 | 154 | 53 |
+| The preset `Pleiades`, dust over the whole frame | 5 496 | 215 | 51 |
+| The camera in that dust, `clusterSize` 1 500 at `cameraZoom` 1 | 5 225 | 154 | 53 |
 
 Parted by a hole (`blackHoleSize` 3, an RTX A4000, 28.12.2026) the stars are drawn twice, each side its own, for 510 µs where one draw takes
 475, and the join for 182 where one takes 56.
@@ -186,7 +186,7 @@ Parted by a hole (`blackHoleSize` 3, an RTX A4000, 28.12.2026) the stars are dra
 **What sets it.**
 - **The stars are their quads' pixels**, as wide as `telescopeReach` says: a term there wider than `telescopeStar` draws for
   a faint star costs every star of the crowd.
-- **The dust is its ten steps**, each a read of the cloud, eight lamps' light and one look for a sheet; the threads of a sheet
+- **The dust is its twenty steps**, each a read of the cloud, eight lamps' light and two looks for a sheet; the threads of a sheet
   met are three reads more, skipped where the dust there cannot show.
 - With no cluster nothing is drawn; the page makes no program or texture before the first frame that shows one, a render
   starts the programs with the rest.

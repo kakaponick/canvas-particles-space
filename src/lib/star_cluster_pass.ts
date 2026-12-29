@@ -168,7 +168,7 @@ function createClusterPass (gl: WebGL2RenderingContext, built: ClusterBuilt) {
     put3(gl, u.clusterPart, 'side', side, 'which', which, 'bends', bends * Math.hypot(v[0], v[1], v[2]))
     const reach = f.clusterDustSize
     put4(gl, u.clusterCloud, 'depth', f.clusterDust / (1.447 * reach), 'reach', 1 / (reach * reach), 'streaks', f.clusterStreaks, 'from', f.clusterSeed)
-    put3(gl, u.clusterThrown, 'light', f.clusterDustLight * GRAINS_THROW * spread * point * point * f.exposure / (4 * Math.PI * focal * focal), 'blue', f.clusterDustColor, 'sheets', 1.6 / reach)
+    put2(gl, u.clusterThrown, 'light', f.clusterDustLight * GRAINS_THROW * spread * point * point * f.exposure / (4 * Math.PI * focal * focal), 'blue', f.clusterDustColor)
   }
 
   function drawStars (f: ClusterFrame) {
