@@ -48,7 +48,7 @@ export interface CardPlace {
 }
 
 // How the hand moves the camera, the user's own and kept with the deck: how fast a drag turns it and the
-// wheel zooms it, how fast a camera going down into the hole turns after the sky by itself and how fast it goes down by
+// wheel zooms it, how fast it goes to a view asked for in one press (camera_ease.ts), how fast a camera going down into the hole turns after the sky by itself and how fast it goes down by
 // itself, as multiples of the page's own pace; whether the mouse turns the camera as in a game (Mouse Look) and how
 // fast; which way a drag up and the wheel go; whether the
 // wheel is a trackpad's two fingers, which slide the view and leave the zoom to a pinch; whether the
@@ -57,6 +57,7 @@ export interface CardPlace {
 export interface Hand {
   orbit: number
   zoom: number
+  move: number
   look: number
   descent: number
   mouseLook: boolean
@@ -67,7 +68,7 @@ export interface Hand {
   glide: boolean
   keys: boolean
 }
-export const HAND: Hand = { orbit: 1, zoom: 1, look: 1, descent: 1, mouseLook: false, mouse: 1, invertOrbit: false, invertZoom: false, trackpad: false, glide: true, keys: true }
+export const HAND: Hand = { orbit: 1, zoom: 1, move: 1, look: 1, descent: 1, mouseLook: false, mouse: 1, invertOrbit: false, invertZoom: false, trackpad: false, glide: true, keys: true }
 // The ends of the paces: 0.01, where a drag across a 4K screen turns the camera 12 degrees and a notch of the wheel zooms by
 // 0.2%, a step or two of what the hand writes; 20, where one pixel turns it 6 degrees, past an arrow key's step, and one
 // notch runs through the whole zoom
@@ -232,6 +233,7 @@ function readHand (stored: unknown): Hand {
   return {
     orbit: pace(stored.orbit),
     zoom: pace(stored.zoom),
+    move: pace(stored.move),
     look: pace(stored.look),
     descent: pace(stored.descent),
     mouseLook: flag(stored.mouseLook, HAND.mouseLook),

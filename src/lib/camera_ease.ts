@@ -16,8 +16,12 @@ const MEASURE_DEGREES = 90
 const MEASURE_TIMES = 4
 // The depth the camera is taken to stand at where no hole gives one, black hole radii
 const PLAIN_DEPTH = 24
-// How soon the ease settles: its pace is highest at 1 / this of its length, at 2.9 times the mean
-const SETTLE = 8
+// The shares of its time an ease gathers pace over and brakes over; between them it goes evenly, at TOP times the mean. Quick to answer,
+// longer to land, and so even that a zoom from end to end of the slider stays under Cut at Zoom's default (simulation_specs.ts) in each
+// frame at 60 a second: past it the particles' trails are cut midway
+const GATHER = 0.15
+const BRAKE = 0.35
+const TOP = 1 / (1 - (GATHER + BRAKE) / 2)
 
 /** The depth of the hole's place before the camera, `far` radii at Move In 0; 0 where the camera is past it */
 const depthOf = ({ cameraMoveIn }: CameraPlace, far: number) => Math.max((far > 0 ? far : PLAIN_DEPTH) - cameraMoveIn, 0)
@@ -43,11 +47,17 @@ export function moveSize (from: CameraPlace, to: CameraPlace, far: number) {
 /** The same of a turn alone, degrees */
 export const turnSize = (yaw: number, pitch: number) => Math.hypot(yaw, pitch) / MEASURE_DEGREES
 
-/** How long a move of so many measures lasts, ms */
-export const easeMs = (size: number) => Math.min(Math.max(MEASURE_MS * Math.sqrt(size), LEAST_MS), MOST_MS)
+/** How long a move of so many measures lasts, ms, at the user's Move Pace */
+export const easeMs = (size: number, pace: number) => Math.min(Math.max(MEASURE_MS * Math.sqrt(size), LEAST_MS), MOST_MS) / pace
 
-/** The share of the way gone at a share of the time: a spring that does not swing past, from rest to rest */
-export const easeShare = (time: number) => time >= 1 ? 1 : time <= 0 ? 0 : (1 - (1 + SETTLE * time) * Math.exp(-SETTLE * time)) / (1 - (1 + SETTLE) * Math.exp(-SETTLE))
+/** The share of the way gone at a share of the time, from rest to rest */
+export function easeShare (time: number) {
+  if (time <= 0) return 0
+  if (time >= 1) return 1
+  if (time < GATHER) return TOP * time * time / (2 * GATHER)
+  if (time > 1 - BRAKE) return 1 - TOP * (1 - time) * (1 - time) / (2 * BRAKE)
+  return TOP * (time - GATHER / 2)
+}
 
 /**
  * The share of a straight way gone at `part` of an ease while what scales the picture goes `times` as large along it (the depth before

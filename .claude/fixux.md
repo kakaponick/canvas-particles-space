@@ -142,6 +142,8 @@ which way it went.
 
 - 29.12.2026: the view before and after was a jump, Home and a side 0.3 s however far, 58° in the first frame of a half turn -> all eased by the
   root of the way, 0.2 to 1.2 s, 9° a frame at the most.
+- 29.12.2026: that ease went by nearly three times its mean pace at first, so a zoom over ×2.4 cut the trails midway, and its length was a
+  number in the code -> even in the middle, no frame past Cut at Zoom; Move Pace in the card of controls, the user's and no preset's.
 - Next: the plus, the minus and the arrow keys' steps by the same ease.
 - Decided: «тут нужна формула длительности, при далеких значениях это будет ломать UX» (29.12.2026).
 

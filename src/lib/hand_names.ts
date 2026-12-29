@@ -4,6 +4,7 @@ import type { Hand } from '../store/workspace_store'
 export const HAND_NAMES: Readonly<Record<Exclude<keyof Hand, 'mouseLook'>, string>> = {
   orbit: 'Turn Pace',
   zoom: 'Zoom Pace',
+  move: 'Move Pace',
   look: 'Descent Look Pace',
   descent: 'Descent Pace',
   mouse: 'Mouse Look Pace',

@@ -1764,7 +1764,7 @@ function ParticleCanvas () {
       viewAsked = write !== writeByHand
       easeWrite = write
       easeFar = kind === 'set' ? farRadii() : 0
-      easeLasts = easeMs(kind === 'set' ? moveSize(easeFrom, easeTo, easeFar) : turnSize(easeYawBy, easePitchTo - easePitchFrom))
+      easeLasts = easeMs(kind === 'set' ? moveSize(easeFrom, easeTo, easeFar) : turnSize(easeYawBy, easePitchTo - easePitchFrom), useWorkspace.getState().hand.move)
       sealStep()
       limitSaid = ''
       quietUntil = 0

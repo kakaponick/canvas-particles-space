@@ -218,8 +218,8 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
 - **A hand moves the camera by its settings**: whatever it does is a write of Orbit Angle, Elevation and their like, so
   the Camera card shows where the camera stands as it moves. A turn laid over the settings, which no row shows, is
   the scene's own motion alone (Auto Orbit, Hand Float).
-- **A move asked for in one go is eased** (`startEase`), for 700 ms times the root of how far the picture goes, 200 to 1200
-  (`camera_ease.ts`): Home, a view gone back or on to, a side's view, a step of the cluster's turn, the hole framed. The cluster's plus and minus and a double click ride
+- **A move asked for in one go is eased** (`startEase`), for 700 ms times the root of how far the picture goes, 200 to 1200,
+  over the user's Move Pace (`camera_ease.ts`): Home, a view gone back or on to, a side's view, a step of the cluster's turn, the hole framed. The cluster's plus and minus and a double click ride
   the wheel's zoom. Under reduced motion each lands at once. The arrow keys, I J K L and the keys' plus and
   minus write at once, a step a press.
 - **A turn let go while it moves glides on** (`startGlide`): from 30° a second or more, of a pointer that
@@ -285,10 +285,10 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   turns the camera, so the two modes of one drag are told apart before the press; grabbing while a hole or
   the camera is carried. The gizmo's is grab.
 - **The hand's own settings stand under the lists of the card of controls** (`deck/controls_list.tsx`; `Hand`,
-  `workspace_store.ts`), rows like a card's, kept with the deck: Turn Pace, Zoom Pace, Descent Look Pace and Descent Pace, 0.01× to 20× of the
+  `workspace_store.ts`), rows like a card's, kept with the deck: Turn Pace, Zoom Pace, Move Pace, Descent Look Pace and Descent Pace, 0.01× to 20× of the
   page's own; Invert Vertical Drag and Invert Zoom; Trackpad; Glide; Single-key Shortcuts. Mouse Look and Mouse Look
   Pace, the hand's too, stand in the Camera card under the angles they turn. Turn Pace is the
-  scene's drag alone, Zoom Pace the wheel's and a trackpad's pinch, in a descent too; Descent Look Pace is the turn the
+  scene's drag alone, Zoom Pace the wheel's and a trackpad's pinch, in a descent too; Move Pace the eased moves'; Descent Look Pace is the turn the
   camera makes by itself after the sky, Descent Pace the way it goes by itself.
 
 ## The controls over the scene

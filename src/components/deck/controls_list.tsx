@@ -33,10 +33,11 @@ import { stepBack, stepOn } from './commands'
 
 // The paces of the hand and its switches: what each does in one line; their names are HAND_NAMES'. Mouse Look and its pace
 // stand in the Camera card, by the two angles they turn (settings_body.tsx)
-type Pace = 'orbit' | 'zoom' | 'look' | 'descent'
+type Pace = 'orbit' | 'zoom' | 'move' | 'look' | 'descent'
 const PACES: readonly { key: Pace, hint: string }[] = [
   { key: 'orbit', hint: 'How far a drag turns the camera' },
   { key: 'zoom', hint: 'How far the wheel or a pinch zooms' },
+  { key: 'move', hint: 'How fast the camera goes to a view you pick' },
   { key: 'look', hint: 'How fast the camera turns to what you pick' },
   { key: 'descent', hint: 'How fast the camera goes down by itself' }
 ]
