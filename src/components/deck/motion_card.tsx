@@ -73,7 +73,7 @@ function Flight () {
                 <Button
                   className="flex-1"
                   aria-disabled={!ready || undefined}
-                  title={ready ? 'There and back, over and over, from this view' : 'The camera has not moved from the first view yet'}
+                  title={ready ? 'Back and forth between the two views, starting from the one on the screen' : 'The camera has not moved from the first view yet'}
                   onClick={() => { if (ready) fly() }}
                 >
                   Fly between them
@@ -100,13 +100,13 @@ function Pace () {
         // With nothing moving it has no value to copy and a pasted one would pace nothing: no menu. While it has one it names no
         // field of a body, so its menu offers no explanation that is not written
         part={loops.length === 0 ? 'cameraRound' : undefined}
-        description={loops.length === 0 ? undefined : 'How long one round of the motion takes'}
-        label={apart ? 'Longest round takes' : 'One round takes'}
+        description={loops.length === 0 ? undefined : apart ? 'The longest of the rounds; the others keep their proportion to it' : 'How long one round of the motion takes'}
+        label={apart ? 'Longest round' : 'One round'}
         idle={loops.length === 0 ? 'nothing moves the camera' : undefined}
         value={longest || LOOP_SECONDS.min}
         min={LOOP_SECONDS.min}
         max={LOOP_SECONDS.max}
-        step={0.5}
+        step={LOOP_SECONDS.step}
         curve="log"
         formatValue={value => loops.length === 0 ? '\u2013' : roundWords(value)}
         readValue={readRound}

@@ -21,9 +21,10 @@ export interface KnobLoop {
   seconds: number
 }
 
-// A round no shorter than a blink of a dozen frames, and no longer than the longest film
-export const LOOP_SECONDS = { min: 0.5, max: 3600 } as const
+// A round's length is kept to a hundredth of a second, and one of them is the shortest: no screen under 200 frames a second has two
+// frames for it, one for either end, so nothing shorter could be seen. No longer than the longest film
 const SECONDS_GRAIN = 100
+export const LOOP_SECONDS = { min: 1 / SECONDS_GRAIN, max: 3600, step: 1 / SECONDS_GRAIN } as const
 
 const SLIDERS = SIMULATION_SETTING_SPECS as Record<string, SimulationSettingSpec | undefined>
 

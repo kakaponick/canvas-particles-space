@@ -25,9 +25,6 @@ const OFFSET = 2
 const EDGE = 8
 const LEAST_REM = 17.5
 
-// How long a round takes, by what a round of each way is
-const TAKES: Record<LoopWay, string> = { swing: 'There and back takes', again: 'One way takes', round: 'A circle takes', back: 'A circle takes' }
-
 const PLAIN = 'flex h-6 shrink-0 items-center gap-1.5 px-1.5 text-label font-medium text-muted-foreground transition-colors duration-100 hover:bg-hover hover:text-foreground focus-visible:-outline-offset-2 max-md:h-11'
 
 interface Choice<Value extends string> {
@@ -36,9 +33,9 @@ interface Choice<Value extends string> {
   title: string
 }
 
-const SWING: Choice<'swing'> = { value: 'swing', label: 'There and back', title: 'From the slider\'s value to the other end and back, slowing at both' }
-const LINE_WAYS: readonly Choice<LoopWay>[] = [SWING, { value: 'again', label: 'One way', title: 'Evenly to the other end, then from the start again' }]
-const ANGLE_WAYS: readonly Choice<'swing' | 'circle'>[] = [SWING, { value: 'circle', label: 'Circle', title: 'The whole circle, without a seam' }]
+const SWING: Choice<'swing'> = { value: 'swing', label: 'Back and forth', title: 'Moves between the two values, slowing at each' }
+const LINE_WAYS: readonly Choice<LoopWay>[] = [SWING, { value: 'again', label: 'One way', title: 'Moves evenly to the second value, then jumps back to the first' }]
+const ANGLE_WAYS: readonly Choice<'swing' | 'circle'>[] = [SWING, { value: 'circle', label: 'Circle', title: 'Turns all the way round, with no jump' }]
 const TURNS: readonly Choice<'round' | 'back'>[] = [
   { value: 'round', label: 'Up', title: 'The angle grows all the way round' },
   { value: 'back', label: 'Down', title: 'The angle falls all the way round' }
@@ -261,11 +258,12 @@ function Editor ({ row, loop, spec }: { row: HTMLElement, loop: KnobLoop, spec: 
       <SliderControl
         id="loop-seconds"
         part="loopSeconds"
-        label={TAKES[loop.way]}
+        label="One round"
+        ariaLabel={`${name}, one round`}
         value={loop.seconds}
         min={LOOP_SECONDS.min}
         max={LOOP_SECONDS.max}
-        step={0.5}
+        step={LOOP_SECONDS.step}
         curve="log"
         formatValue={roundWords}
         readValue={readRound}

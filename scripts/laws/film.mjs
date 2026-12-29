@@ -175,15 +175,17 @@ export default function film ({ law }, m) {
 
   // Red where loopTracks lays a round's seam elsewhere than loopValue wraps, eases a swing as a camera's key, or misses a
   // power of ten: the page and a film of the same preset would then move apart
-  law('A slider\'s loop goes in a film as on the page: a swing, a start over, a circle each way, a swing over a circle\'s seam, a zoom and a range of powers of ten, at every second of three rounds, and a setting the film moves itself is left to it', t => {
+  law('A slider\'s loop goes in a film as on the page: a swing, a start over, a circle each way, a swing over a circle\'s seam, a zoom and a range of powers of ten, at every second of three rounds, a round of a hundredth of a second among them, and a setting the film moves itself is left to it', t => {
     const { loopSpec, loopValue, loopsText, readLoops } = m.knob_loops
     const loops = [
       { key: 'cameraPitch', way: 'round', seconds: 7 }, { key: 'cameraYaw', way: 'back', seconds: 5 }, { key: 'cameraRoll', way: 'swing', to: -120, seconds: 6 },
       { key: 'bloom', way: 'again', to: 3, seconds: 4 }, { key: 'blackHoleMass', way: 'swing', to: 1e6, seconds: 8 },
-      { key: 'cameraLookYaw', way: 'swing', to: 200, seconds: 9 }, { key: 'cameraZoom', way: 'swing', to: 20, seconds: 6 }
+      { key: 'cameraLookYaw', way: 'swing', to: 200, seconds: 9 }, { key: 'cameraZoom', way: 'swing', to: 20, seconds: 6 },
+      { key: 'lensFringe', way: 'swing', to: 154, seconds: 0.01 }
     ]
-    const own = { cameraPitch: 94, cameraYaw: -109, cameraRoll: 30, bloom: 1, blackHoleMass: 10, cameraLookYaw: 150, cameraZoom: 2 }
+    const own = { cameraPitch: 94, cameraYaw: -109, cameraRoll: 30, bloom: 1, blackHoleMass: 10, cameraLookYaw: 150, cameraZoom: 2, lensFringe: 111 }
     const plan = planFilm({ duration: 24, settings: { ...own, loops } })
+    t.is('every round is as long as asked', readLoops(loopsText(loops)).map(loop => loop.seconds).join(), loops.map(loop => loop.seconds).join())
     t.is('the plan leads nothing twice', plan.settings.loops, '')
     for (const loop of readLoops(loopsText(loops))) {
       const spec = loopSpec(loop.key)

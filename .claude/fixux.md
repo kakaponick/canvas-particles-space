@@ -46,12 +46,14 @@ scene moves as meant, at the pace meant, and stands still again at once when the
 - 29.12.2026, that row's menu: the way into the editor, 2 actions and 1 decision by the menu's "Change the loop" -> 1 press on the number, which
   now has a choice's chevron; the line is gone. Copy gave the loop's start, 90°, beside a row that said -129° -> the number seen. Reset to 20° left
   the value going on from 20° -> it stands there, one step to undo.
+- 29.12.2026, the words and the round's length: a round of 0.01 s, not reachable (0.5 s at the least) -> typed or dragged. "There and back"
+  read twice in the block, "There and back takes set to 0.5 s" -> "Back and forth" once, "One round" on both cards, the message names the slider.
 - Next: several rows looped with one round between them, set in one place as the Camera Motion card does for the camera.
 - Decided: «stop the loop в контекстном меню?!» (29.12.2026): stopping is in the row, never in the menu. «change the loop UX?» (29.12.2026), of
   the menu's line of that name, read as: so is changing it. «тебе не нужен рендер симуляции для работы с
   UI/UX» (29.12.2026): a loop's run is walked with no scene, the check stepping `createLoopRunner` itself. «тут референсы не нужны» (28.12.2026), of the
   editor: it is built by the page's own rows. «твой дизайн сливается друг с другом, разные поверхности ничем друг от друга не отличаются»
-  (28.12.2026), of the editor on the card's own ground: it and its row are one raised block, by DESIGN.md's Raised Step Rule. Then «найди похожий
+  (28.12.2026), of the editor on the card's own ground: it and its row are one raised block, by DESIGN.md's Raised Step Rule. «почему 0,5? нужен максимально возможный custom (например 0,01)» (29.12.2026), of a round's least length. Then «найди похожий
   паттерн багов в дизайне» and «делай», of the pointed at and the chosen drawn alike: the Accent Rule holds them apart. «этот вариант же лучше по
   контрастности», of the light red on a dark plate under a refused number, over red on the raised ground: it stays.
 

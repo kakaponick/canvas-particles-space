@@ -2,7 +2,7 @@
 // parameter started or stopped, a flight between two views, their pace, and a view with its motion copied and pasted
 import { create } from 'zustand'
 import { CAMERA_LOOP_KEYS, cameraLoops, flightLoops, pacedLoops, withCameraLoops, type CameraLoopKey, type CameraStand } from '../lib/camera_loops'
-import { loopSeen, loopsText, withLoop } from '../lib/knob_loops'
+import { loopSeen, loopsText, withLoop, type KnobLoop } from '../lib/knob_loops'
 import { sceneHooks, type SceneStood } from '../lib/scene_hooks'
 import { settingName } from '../lib/setting_names'
 import { cameraOfView, readView, sceneOfView, viewText, type ViewDeck, type ViewRead } from '../lib/view_clip'
@@ -40,9 +40,15 @@ export function stopCamera (label = 'the end of the camera\'s motion') {
   return true
 }
 
+// The loops as they went before the hand began to pace them, and the text it last made of them. Every pace is taken from these: a round
+// is kept to a hundredth of a second, so short ones paced on from each other would lose their proportion for good
+let paced: { from: readonly KnobLoop[], text: string } | null = null
 export const paceCamera = (longest: number) => {
   const { loops } = useParticleStore.getState()
-  useParticleStore.setState({ loops: withCameraLoops(loops, loopsText(pacedLoops(cameraLoops(loops), longest))) })
+  const from = paced?.text === loops ? paced.from : cameraLoops(loops)
+  const text = withCameraLoops(loops, loopsText(pacedLoops(from, longest)))
+  paced = { from, text }
+  useParticleStore.setState({ loops: text })
 }
 
 /** The first of a flight's two views: where the camera stands now. What led it stops, so the hand can take it to the other */

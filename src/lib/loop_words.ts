@@ -10,9 +10,11 @@ export function roundWords (seconds: number) {
   return `${Math.floor(whole / 60)} min${rest === 0 ? '' : ` ${rest} s`}`
 }
 
-/** A length as a hand types it: seconds, or minutes and seconds in the row's words; null where it is none */
+/** A length as a hand types it: seconds, thousandths of one ("20 ms"), or minutes and seconds in the row's words; null where it is none */
 export function readRound (text: string): number | null {
   const words = text.trim().replace(',', '.')
+  const thousandths = /^([\d.]+)\s*ms$/i.exec(words)
+  if (thousandths) return Number.isFinite(Number(thousandths[1])) ? Number(thousandths[1]) / 1000 : null
   const minutes = /^([\d.]+)\s*m(?:in)?(?:\s*([\d.]+)\s*(?:s(?:ec)?)?)?$/i.exec(words)
   const seconds = minutes ? Number(minutes[1]) * 60 + Number(minutes[2] ?? 0) : Number(words.replace(/\s*s(?:ec)?$/i, ''))
   return words !== '' && Number.isFinite(seconds) ? seconds : null

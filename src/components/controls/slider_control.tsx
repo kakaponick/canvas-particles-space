@@ -386,10 +386,13 @@ function SliderControl ({
       if (next !== null && next !== value) onChange(next)
       // A number past an end is taken as the end, and the row says so: what was typed is not what stands.
       // Told by the numbers as the field writes them (a share's field holds a percentage), the one typed
-      // past the one the end is written as; a word or a number inside the range says nothing
+      // past the one the end is written as; a word or a number inside the range says nothing. A row's own reading that
+      // keeps a number past its ends ("5 ms" of a round) tells it by itself
       const typed = plainNumber(editing)
       const end = next === max || next === min ? plainNumber(fieldText(next)) : null
-      if (next !== null && typed !== null && end !== null && (next === max ? typed > end : typed < end)) {
+      const meant = readValue?.(editing) ?? null
+      const past = meant !== null && (meant > max || meant < min)
+      if (next !== null && (past || (typed !== null && end !== null && (next === max ? typed > end : typed < end)))) {
         sayOverScene(`${name} set to ${formatValue(next)}`, 'the end of its range')
       }
     }
@@ -629,7 +632,7 @@ function SliderControl ({
         <span aria-hidden="true" className="axis-needle" style={{ left: along(position, 2), background: tinted?.needle }} />
         {/* The slider itself carries the name and the value for screen readers. A loop's Stop keeps the name off by the room round its sign */}
         <div aria-hidden="true" className={`pointer-events-none absolute inset-0 flex items-center justify-between px-0.5 pb-[0.4375rem] ${loop ? '' : 'gap-3'}`}>
-          <span data-row-name="" className="min-w-0 truncate text-label text-foreground">{label}</span>
+          <span data-row-name="" className={`min-w-0 truncate text-label text-foreground ${editing !== null && refused && !bare ? 'invisible' : ''}`}>{label}</span>
           <span className={`relative flex shrink-0 items-baseline gap-1.5 whitespace-nowrap font-mono text-data tabular-nums ${editing !== null ? 'invisible' : ''}`}>
             {/* Led by a loop the row has one number, what the scene stands at; where the loop starts is the needle, and From in its editor */}
             {loop
