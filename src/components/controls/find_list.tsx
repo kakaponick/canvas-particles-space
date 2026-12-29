@@ -147,8 +147,19 @@ export function FindField<T> ({ label, placeholder, find, line, onTake, takenMov
     if (list && holder) list.style.maxHeight = `${Math.max(LEAST_ROOM, holder.getBoundingClientRect().bottom - list.getBoundingClientRect().top - FOOT)}px`
   }, [open, within])
 
-  // What the keys, or a letter typed anew, make active is brought into sight, once it is drawn; the pointer's line is there
+  // What the keys make active is brought into sight, once it is drawn; the pointer's line is there
   const followRef = useRef(false)
+  // Where the pointer stood as the wheel turned: the list moves under it with no move of its own, and the line that comes
+  // under it becomes the active one, so that what a click takes is what is marked. A scroll the keys or a letter make
+  // moves no mark
+  const wheelRef = useRef<{ x: number, y: number } | null>(null)
+  const handleScroll = () => {
+    const at = wheelRef.current
+    const line = at && document.elementFromPoint(at.x, at.y)?.closest('[role="option"]')
+    if (!line) return
+    const index = [...listRef.current?.querySelectorAll('[role="option"]') ?? []].indexOf(line)
+    if (index >= 0) setActive(index)
+  }
   useLayoutEffect(() => {
     if (!followRef.current) return
     followRef.current = false
@@ -189,6 +200,7 @@ export function FindField<T> ({ label, placeholder, find, line, onTake, takenMov
   const handleKey = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
+      wheelRef.current = null
       if (!open) {
         setActive(0)
         setAsked(true)
@@ -232,9 +244,24 @@ export function FindField<T> ({ label, placeholder, find, line, onTake, takenMov
           {...marks}
           placeholder={placeholder}
           value={query}
-          onChange={(event) => { setQuery(event.target.value); followRef.current = active !== 0; setActive(0) }}
+          // A new answer is read from its top, where its best lines are
+          onChange={(event) => {
+            setQuery(event.target.value)
+            setActive(0)
+            wheelRef.current = null
+            if (listRef.current) listRef.current.scrollTop = 0
+          }}
           onFocus={handleFocus}
-          onClick={() => { if (!asked) setActive(0); setAsked(true) }}
+          // Asked for anew with the last words still in it: they are picked, so the next are typed over them. A press
+          // that dragged over some of them keeps what it picked, and the next press places the caret
+          onClick={(event) => {
+            const field = event.currentTarget
+            if (!asked) {
+              setActive(0)
+              if (field.selectionStart === field.selectionEnd) field.select()
+            }
+            setAsked(true)
+          }}
           onBlur={handleBlur}
           onKeyDown={handleKey}
           className="h-full min-w-0 flex-1 bg-transparent text-label text-foreground placeholder:text-muted-foreground [outline:none]"
@@ -273,6 +300,8 @@ export function FindField<T> ({ label, placeholder, find, line, onTake, takenMov
           data-find-list=""
           // A press in the list must not take the focus from the field before it is taken as a choice
           onMouseDown={event => event.preventDefault()}
+          onWheel={(event) => { wheelRef.current = { x: event.clientX, y: event.clientY } }}
+          onScroll={handleScroll}
           className={cn('raised scroll-quiet absolute left-0 top-full z-[59] w-[32rem] border border-input bg-popover p-1', listClassName)}
         >
           {!typed && offers && <li role="presentation" className="flex h-6 items-center px-2 text-micro text-muted-foreground">{offers.title}</li>}
@@ -290,6 +319,6 @@ export function FindField<T> ({ label, placeholder, find, line, onTake, takenMov
 }
 
 /** Where a found setting lives, at a line's right end */
-export function FoundIn ({ children }: { children: ReactNode }) {
-  return <span className="w-[9.5rem] shrink-0 truncate text-right text-micro text-muted-foreground max-md:hidden">{children}</span>
+export function FoundIn ({ children, className }: { children: ReactNode, className?: string }) {
+  return <span className={cn('w-[9.5rem] shrink-0 truncate text-right text-micro text-muted-foreground max-md:hidden', className)}>{children}</span>
 }

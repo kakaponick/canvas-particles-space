@@ -22,7 +22,8 @@ A narrow screen is one under 48rem, 768 px at the usual text size: large text ma
   what was made taken back, by the keys, a Mac's, or for a finger where Undo stands; a tip or a menu names no
   key to a finger (`withKeys`). A step's label is a noun, so "Undid the save of <name>" reads.
 - **An act is armed in place where nothing brings back what it takes once the page reloads** (`use_armed.ts`):
-  a saved preset deleted, though Ctrl+Z brings it back until then, a film taken out of Recent, a video being
+  a saved preset deleted or saved over with
+  changed settings, though Ctrl+Z brings it back until then, a film taken out of Recent, a video being
   saved stopped. A reset never is. The armed button stands where the pressed one stood and repeats the verb.
   It ignores a second press within 400 ms and a key held down, and Escape, blur or the pointer leaving disarms
   it.
@@ -33,8 +34,8 @@ A narrow screen is one under 48rem, 768 px at the usual text size: large text ma
 - **A list one picks from by typing is the palette's** (`find_list.tsx`), a list walked by the arrows is one
   Tab stop (`use_one_stop.ts`), a name typed anew in its place `controls/name_field.tsx`, a picture in a row
   `controls/still.tsx`.
-- **What stays while a list scrolls**: a panel is a flex column with one scrolling part; in a card it is
-  `sticky` at `--settings-head`, with `scroll-padding-top` of its height, so a focused row is never under it.
+- **What stays while a list scrolls**: a panel is a flex column with one scrolling part; in a card it is `sticky` under
+  `--card-head-top` (a stack's stuck header), and a focused row stops under both.
 
 ## Rows
 
@@ -129,7 +130,7 @@ A narrow screen is one under 48rem, 768 px at the usual text size: large text ma
   which opens and closes the editor, and before it, always in sight, the square that stops the loop. On the axis the
   needle is the loop's start and a hollow square its other end, dragged there; what runs is written past React. The editor (`loop_editor.tsx`) is three more lines of the row on its own columns: the way; From and
   To, or From and which way an angle goes round; a round's length. While a hand sets either end the loop stands at that end (`holdLoop`).
-  The editor scrolls with its row and closes with it out of sight. Stop leaves the camera where it is drawn, and
+  The editor goes with its row. Stop leaves the camera where it is drawn, and
   any other setting at the loop's start. A hand that moves the camera takes what it moves from its loops (`takeFromLoops`), said, and
   Backspace brings them back. Playback's Loops row names them all, goes to each and stops them. A reset of a category
   or of all ends its rows' loops.
@@ -153,11 +154,11 @@ A narrow screen is one under 48rem, 768 px at the usual text size: large text ma
   radius, what a second here is), under a body's own rows that body's. One Micro line always there (a body's two), its whole
   text in `title`; every other row says its value's in its menu alone.
 - **A range of many powers of ten gives each the same room** (`curve: 'log'`, a mass in suns), and the hand sets three figures.
-- **A drag carries the value from where it stands**, anywhere on its axis, never to where the press landed, a
+- **A drag carries the value from where it stands**, anywhere on its axis, a
   tenth as far with Shift; a range that crosses zero holds on to zero until Shift. On the focused slider an
   arrow moves a hundredth of the range and Page Up or Page Down a tenth, a step at least (`keyed`), with Shift
-  one step and ten; Home and End go to the ends; Delete or Backspace puts the row back, as a double click on
-  the axis beside its number does.
+  one step and ten; Home and End go to the ends; Delete or Backspace puts the row back, as a double click on the axis
+  does beside its number and its loop's parts.
 - **A click on the number types it**, as Enter or a digit on the focused slider does. The field reads a
   value as its row writes it (`setting_entry.ts`: its unit or none, a word the row shows, `2e14` for a power
   of ten); a number past an end is taken as the end, and the scene says so. Enter or leaving takes it,

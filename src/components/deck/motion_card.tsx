@@ -1,7 +1,7 @@
 import { ClipboardPaste, Copy, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CAMERA_LOOP_KEYS, cameraLoops, longestRound, type CameraLoopKey } from '../../lib/camera_loops'
-import { LOOP_SECONDS, loopOf } from '../../lib/knob_loops'
+import { LOOP_SECONDS, loopOf, loopsText } from '../../lib/knob_loops'
 import { loopWords, readRound, roundWords } from '../../lib/loop_words'
 import { namesTold, settingName } from '../../lib/setting_names'
 import { SIMULATION_SETTING_SPECS } from '../../lib/simulation_specs'
@@ -97,7 +97,10 @@ function Pace () {
     <div className="pt-2">
       <SliderControl
         id="camera-round"
-        part="cameraRound"
+        // With nothing moving it has no value to copy and a pasted one would pace nothing: no menu. While it has one it names no
+        // field of a body, so its menu offers no explanation that is not written
+        part={loops.length === 0 ? 'cameraRound' : undefined}
+        description={loops.length === 0 ? undefined : 'How long one round of the motion takes'}
         label={apart ? 'Longest round takes' : 'One round takes'}
         idle={loops.length === 0 ? 'nothing moves the camera' : undefined}
         value={longest || LOOP_SECONDS.min}
@@ -120,8 +123,15 @@ function Parameter ({ of: key }: { of: CameraLoopKey }) {
   // The editor under this card's row, and not under the setting's own on another card
   const open = useLoopEditor(state => state.open !== null && state.open.key === key && state.open.row.closest('[data-motion-card]') !== null)
   return (
-    <SettingsRow label={name} spokenLabel={settingName(key)}>
-      {() => (
+    <SettingsRow
+      label={name}
+      spokenLabel={settingName(key)}
+      help="Whether it moves by itself, in rounds"
+      valueText={loop ? loopWords(loop) : undefined}
+      copyLabel="Copy the loop"
+      onCopy={() => loop ? loopsText([loop]) : ''}
+    >
+      {describedBy => (
         <>
           {loop && (
             <button
@@ -133,12 +143,12 @@ function Parameter ({ of: key }: { of: CameraLoopKey }) {
                 const row = event.currentTarget.closest<HTMLElement>('.row')
                 if (row) pressLoop(key, row)
               }}
-              className="flex h-full max-w-[9rem] items-center truncate px-1 font-mono text-data tabular-nums text-muted-foreground underline decoration-subtle-foreground decoration-1 underline-offset-[3px] hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground focus-visible:-outline-offset-2"
+              className="flex h-full max-w-[7.75rem] items-center truncate px-1 font-mono text-data tabular-nums text-muted-foreground underline decoration-subtle-foreground decoration-1 underline-offset-[3px] hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground focus-visible:-outline-offset-2"
             >
               {shortWords(loop.way, loop.to === undefined ? '' : SIMULATION_SETTING_SPECS[key].format(loop.to))}
             </button>
           )}
-          <SettingsSwitch on={loop !== null} onToggle={() => toggleCameraLoop(key, loop === null)} label={`${settingName(key)} moves by itself`} />
+          <SettingsSwitch on={loop !== null} onToggle={() => toggleCameraLoop(key, loop === null)} label={`${settingName(key)} moves by itself`} describedBy={describedBy} />
         </>
       )}
     </SettingsRow>

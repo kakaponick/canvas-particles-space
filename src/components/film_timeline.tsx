@@ -10,7 +10,7 @@ import { trackValue } from '../lib/film_track'
 import { clock } from '../lib/film_ui'
 import { endScrub, filmSource, flushEdits, handNow, pauseFilm, redoStep, scrubFilm, seekFilm, undoStep } from '../lib/film_session'
 import {
-  MADE, addKeyOf, addLaneOf, copyPicked, dropKeys, focusPicked, holdKeys, nudgeKeys, pasteCopied, playHere, playheadAt, reach, refuseMade, releaseKeys, removeKeysOf, removeLaneOf
+  COPY_KEYS, MADE, addKeyOf, addLaneOf, copyPicked, copyPicks, countOfKeys, dropKeys, focusPicked, holdKeys, nudgeKeys, pasteCopied, playHere, playheadAt, reach, refuseMade, releaseKeys, removeKeysOf, removeLaneOf
 } from '../lib/film_lane_edits'
 import { SLIDER_SEEK_KEYS, seekWith } from '../lib/film_seek'
 import { sayWay } from '../lib/key_ways'
@@ -27,7 +27,7 @@ import { readGate } from '../lib/simulation_specs'
 import { askPalette, nameOfSetting, settingIndex, standOf, waitsFor } from './deck/hosts'
 import { FindField, FoundIn, type FindLine } from './controls/find_list'
 import { placeOf, soughtSetting } from './controls/found_settings'
-import { PopMenu } from './controls/pop_menu'
+import { PopMenu, type MenuItem } from './controls/pop_menu'
 import { DOCK, DOCK_HEADER, DOCK_LANE, DOCK_LANES, DOCK_LEAST, DOCK_LINE, DOCK_ROW, DOCK_ROWS, DOCK_SPAN, DOCK_WORDS } from './film_dock'
 import { DockKeep } from './film_keep_button'
 import { DockPaste } from './film_paste_button'
@@ -315,6 +315,10 @@ function useScrub (duration: number) {
       if (!now.dragging) scrubFilm(second)
       endScrub(second)
     },
+    // A finger held still until a menu came was asking for it: its lift seeks nothing
+    onContextMenu: (event: ReactMouseEvent<HTMLElement>) => {
+      if (event.defaultPrevented && !press.current?.dragging) press.current = null
+    },
     onPointerCancel: () => {
       if (press.current?.dragging) endScrub(null)
       press.current = null
@@ -341,13 +345,17 @@ const RulerTool = ({ label, title, off, onClick, icon: Icon }: RulerToolProps) =
   </button>
 )
 
+// What the second under the pointer takes after it, in px: its gap and the longest of its words
+const READOUT_ROOM = 80
+
 // The ruler as the film's slider: a press or a drag seeks, the seek bar's keys move it, and the second under a resting
 // pointer is said on it. A leaf on the reported time: its marks are handed in
 function SeekRuler ({ duration, children }: { duration: number, children: ReactNode }) {
   const time = useFilmStore(state => state.seekTo ?? state.time)
   const blocked = useFilmStore(state => state.waiting || state.saving !== null)
   const scrub = useScrub(duration)
-  const [hover, setHover] = useState<number | null>(null)
+  // The second under a resting pointer, said after it, clear of the hand, or before it where the lanes' edge is near
+  const [hover, setHover] = useState<{ second: number, before: boolean } | null>(null)
   const onKeyDown = (event: ReactKeyboardEvent) => {
     if (event.ctrlKey || event.altKey || event.metaKey) return
     const key = SLIDER_SEEK_KEYS[event.key]
@@ -361,7 +369,10 @@ function SeekRuler ({ duration, children }: { duration: number, children: ReactN
       {...scrub}
       onPointerMove={(event) => {
         scrub.onPointerMove(event)
-        if (event.pointerType === 'mouse') setHover(secondAt(event, event.currentTarget, duration))
+        if (event.pointerType !== 'mouse') return
+        const lanes = event.currentTarget.closest('[data-lanes]')
+        const edge = lanes ? lanes.getBoundingClientRect().left + lanes.clientWidth : window.innerWidth
+        setHover({ second: secondAt(event, event.currentTarget, duration), before: event.clientX + READOUT_ROOM > edge })
       }}
       onPointerLeave={() => setHover(null)}
       onKeyDown={onKeyDown}
@@ -378,8 +389,8 @@ function SeekRuler ({ duration, children }: { duration: number, children: ReactN
     >
       {children}
       {hover !== null && (
-        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 z-[1] flex -translate-x-1/2 items-center border border-input bg-popover px-1 font-mono text-data tabular-nums text-foreground" style={{ left: shareOf(hover, duration) }}>
-          {clock(hover, true)}
+        <span aria-hidden="true" data-ruler-readout="" className={cn('pointer-events-none absolute inset-y-0 z-[1] flex items-center whitespace-nowrap border border-input bg-popover px-1 font-mono text-data tabular-nums text-foreground', hover.before ? '-translate-x-[calc(100%+0.5rem)]' : 'translate-x-4')} style={{ left: shareOf(hover.second, duration) }}>
+          {clock(hover.second, true)}
         </span>
       )}
     </div>
@@ -615,6 +626,38 @@ const Lane = memo(function Lane ({ lane, timeline, waits }: LaneProps) {
     } else return
     event.preventDefault()
   }
+  const addAt = (second: number) => {
+    if (lane.editable) addKeyOf(lane, second, undefined, () => requestAnimationFrame(focusPicked))
+    else refuseMade()
+  }
+  const laneItems: MenuItem[] = [
+    {
+      label: shownKeys === 1 ? 'Pick its keyframe' : `Pick its ${shownKeys} keyframes`,
+      onSelect: () => useTimelineStore.getState().pick(times.flatMap((_, index) => carriers.has(index) ? [] : [pickOf(index)]))
+    },
+    { label: 'Remove the lane', rule: true, blocked: lane.editable ? undefined : MADE, onSelect: () => { if (lane.editable) removeLaneOf(lane); else refuseMade() } }
+  ]
+  // A right click on a keyframe picks it, a set that holds it stays, and on a lane's time it offers one there; the
+  // lane's own items follow either
+  const itemsAt = (event: MouseEvent) => {
+    const on = event.target instanceof Element ? event.target : null
+    const key = on?.closest<HTMLElement>('[data-key]')
+    const cell = on?.closest('[data-lane-time]')
+    if (!key && !cell) return
+    const rest = laneItems.map((item, index) => index === 0 ? { ...item, rule: true } : item)
+    if (!key) {
+      const second = secondAt(event, cell!, duration)
+      return [{ label: 'Add a keyframe here', blocked: lane.editable ? undefined : MADE, onSelect: () => addAt(second) }, ...rest]
+    }
+    const own = together(Number(key.dataset.key))
+    const what = own.length > 1 ? countOfKeys(own.length) : 'keyframe'
+    const blocked = own.length > 0 ? undefined : MADE
+    return [
+      { label: `Copy ${what}`, keys: COPY_KEYS, blocked, onSelect: () => { if (own.length > 0) copyPicks(); else refuseMade() } },
+      { label: `Delete ${what}`, keys: 'Delete', blocked, onSelect: () => { if (own.length > 0) removeKeysOf(own); else refuseMade() } },
+      ...rest
+    ]
+  }
   // Along the lane, and to the ones above and below
   const rowKey = (event: ReactKeyboardEvent<HTMLElement>) => {
     const from = event.target
@@ -644,14 +687,10 @@ const Lane = memo(function Lane ({ lane, timeline, waits }: LaneProps) {
         <PopMenu
           label={`${lane.name}${waits ? `, which waits for ${waitsFor(waits)}` : ''}: its lane's menu`}
           around={row}
+          itemsAt={itemsAt}
+          arrowsPass
           roving={stop !== 'name'}
-          items={[
-            {
-              label: shownKeys === 1 ? 'Pick its keyframe' : `Pick its ${shownKeys} keyframes`,
-              onSelect: () => useTimelineStore.getState().pick(times.flatMap((_, index) => carriers.has(index) ? [] : [pickOf(index)]))
-            },
-            { label: 'Remove the lane', rule: true, blocked: lane.editable ? undefined : MADE, onSelect: () => { if (lane.editable) removeLaneOf(lane); else refuseMade() } }
-          ]}
+          items={laneItems}
           className={cn('h-full w-auto min-w-12 flex-1 justify-start pl-2 pr-0 text-label hover:bg-hover max-md:h-full max-md:w-auto', FOCUSED, waits ? 'text-subtle-foreground' : 'text-foreground')}
         >
           <span className="truncate">{lane.name}</span>
@@ -676,10 +715,10 @@ const Lane = memo(function Lane ({ lane, timeline, waits }: LaneProps) {
       </div>
       <div
         {...scrub}
+        data-lane-time=""
         onDoubleClick={(event) => {
           if (event.target instanceof Element && event.target.closest('[data-key]')) return
-          if (lane.editable) addKeyOf(lane, secondAt(event, event.currentTarget, duration), undefined, () => requestAnimationFrame(focusPicked))
-          else refuseMade()
+          addAt(secondAt(event, event.currentTarget, duration))
         }}
         className={cn(TIME, SCRUBBED)}
       >
@@ -710,6 +749,8 @@ const Lane = memo(function Lane ({ lane, timeline, waits }: LaneProps) {
               onPointerUp={keyUp}
               onPointerCancel={() => { if (press.current?.picks) dropKeys(); press.current = null }}
               onClick={() => { if (!pressedKey.current) goTo(index); pressedKey.current = false }}
+              // Nor is the lift after its menu a press of the key, which would pick it alone and seek
+              onContextMenu={() => { if (!press.current?.picks) press.current = null }}
               onKeyDown={event => keyKey(event, index)}
               // Space plays the film as the key goes down: its coming up is no press of the button
               onKeyUp={(event) => { if (event.key === ' ') event.preventDefault() }}
@@ -718,9 +759,9 @@ const Lane = memo(function Lane ({ lane, timeline, waits }: LaneProps) {
               aria-label={`${lane.name}, keyframe ${place + 1} of ${shownKeys}: ${valueWords(lane, values[index])} at ${secondText(shown, plan.fps)}`}
               aria-pressed={isPicked}
               title={`${valueWords(lane, values[index])} · ${secondText(shown, plan.fps)}${index > 0 && !lane.track.toggle && !lane.track.words ? ` · arrives ${ARRIVALS[eases[index]]}` : ''}`}
-              // The mark is 12 px; what takes the press goes past it on every side, and farther under a finger
+              // The mark is 12 px; what takes the press is an upright square of the lane's height about it, a finger's too
               className={cn(
-                'timeline-key absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border outline-none before:absolute before:-inset-1 [@media(pointer:coarse)]:before:-inset-3',
+                'timeline-key absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border outline-none before:absolute before:left-1/2 before:top-1/2 before:size-6 before:-translate-x-1/2 before:-translate-y-1/2 before:-rotate-45 [@media(pointer:coarse)]:before:size-11',
                 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
                 isPicked ? 'z-[1] border-foreground bg-primary' : 'border-muted-foreground bg-card hover:bg-input',
                 lane.editable ? 'cursor-ew-resize' : 'cursor-pointer'

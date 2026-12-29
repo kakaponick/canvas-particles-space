@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { Anchor, ArrowDownToDot, ClipboardPaste, Copy, Crosshair, Eye, Focus, Keyboard, Link2, MapPin, MousePointer2, PanelTop, LogOut, Pause, Play, Repeat, RotateCcw, SlidersHorizontal, Sparkle } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { placeMenu, useOutsidePress } from '../hooks/use_menu'
 import { MENU, MENU_ITEM, MENU_KEYS } from '@/components/ui/looks'
-import { markUsed, sceneHand, useScenePointerStore, type ViewSide } from '../store/scene_pointer_store'
+import { markUsed, sayOverScene, sceneHand, useScenePointerStore, type ViewSide } from '../store/scene_pointer_store'
 import { useParticleStore } from '../store/particle_store'
 import { activePresetOf, usePresetStore } from '../store/preset_store'
 import { askBody } from '../store/system_open'
 import { copySetupLink } from '../store/setup_share'
-import { INTRO_CARD, MOTION_CARD, toggleControls, useWorkspace, type CardId } from '../store/workspace_store'
+import { BENCH_EMPTY, INTRO_CARD, MOTION_CARD, toggleControls, useWorkspace, type CardId } from '../store/workspace_store'
 import { cameraAtHome } from '../lib/camera_keys'
 import { isDescending } from '../lib/descent_camera'
 import { bodyInStead } from '../lib/star_system'
@@ -16,13 +17,12 @@ import { copyView, pasteView } from '../store/camera_motion_store'
 import { enterDescent, hasHole, leaveDescent, lookInDescent, playDescent, setFreeFall } from '../store/descent_hand'
 import { CONTROLS_TITLE, INTRO_TITLE, MOTION_TITLE } from './deck/cards'
 
-// Gap between the menu and the point it opens at, and the menu's margin from the window's edges
+// Gap between the menu and the point it opens at
 const OFFSET = 4
-const EDGE = 8
 
 const ITEM = MENU_ITEM
 
-const CHOICE = 'flex h-full cursor-default items-center gap-1.5 px-2 text-label hover:bg-accent focus-visible:bg-accent focus-visible:outline-1 focus-visible:-outline-offset-1'
+const CHOICE = 'flex h-full flex-1 cursor-default items-center gap-1.5 whitespace-nowrap px-2 text-label enabled:hover:bg-accent aria-disabled:hover:bg-transparent focus-visible:bg-accent focus-visible:outline-1 focus-visible:-outline-offset-1'
 
 interface Item {
   label: string
@@ -69,6 +69,7 @@ function SceneMenu () {
   const menu = useScenePointerStore(state => state.menu)
   const following = useParticleStore(state => state.blackHoleFollowing)
   const paused = useParticleStore(state => state.isPaused)
+  const hidden = useWorkspace(state => state.hidden)
   const benchEmpty = useWorkspace(state => state.pinned.length === 0)
   const home = usePresetStore(state => activePresetOf(state).settings)
   const away = useParticleStore(state => !cameraAtHome(state, home))
@@ -83,7 +84,8 @@ function SceneMenu () {
   const [position, setPosition] = useState<{ left: number, top: number } | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
 
-  // Kept inside the window: flipped above the point when there is no room below
+  // Kept inside the window: over the point when there is no room below, beside it where there is none either way, so the hole it
+  // was asked on stays in sight
   useLayoutEffect(() => {
     const element = menuRef.current
     if (!menu || !element) {
@@ -91,9 +93,7 @@ function SceneMenu () {
       return
     }
     const { width, height } = element.getBoundingClientRect()
-    const left = Math.max(EDGE, Math.min(menu.x, window.innerWidth - width - EDGE))
-    const below = menu.y + OFFSET + height <= window.innerHeight - EDGE
-    setPosition({ left, top: below ? menu.y + OFFSET : Math.max(EDGE, menu.y - OFFSET - height) })
+    setPosition(placeMenu({ x: menu.x, under: menu.y + OFFSET, over: menu.y - OFFSET }, width, height))
   }, [menu])
 
   // The focus goes in once the menu is drawn at its place: on its first item for the keyboard, which asked
@@ -106,13 +106,10 @@ function SceneMenu () {
 
   // A press elsewhere on the deck, a wheel, a resize or Escape closes it. A press on the scene is the
   // canvas's to answer: it closes the menu and does nothing else
+  useOutsidePress(menu !== null, target => target instanceof HTMLCanvasElement || Boolean(menuRef.current?.contains(target)), () => useScenePointerStore.setState({ menu: null }))
   useEffect(() => {
     if (!menu) return
     const close = () => useScenePointerStore.setState({ menu: null })
-    const handlePointerDown = (event: PointerEvent) => {
-      if (event.target instanceof HTMLCanvasElement || menuRef.current?.contains(event.target as Node)) return
-      close()
-    }
     // On the window in the capture phase, ahead of the card that would close on the same key
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
@@ -144,7 +141,6 @@ function SceneMenu () {
     document.addEventListener('mousedown', keepFocus, true)
     document.addEventListener('touchstart', noteTouch, { capture: true, passive: true })
     document.addEventListener('click', dropLift, true)
-    document.addEventListener('pointerdown', handlePointerDown, true)
     window.addEventListener('keydown', handleKeyDown, true)
     // The wheel over the menu scrolls it, where the window is lower than it is
     const handleWheel = (event: WheelEvent) => { if (!menuRef.current?.contains(event.target as Node)) close() }
@@ -156,7 +152,6 @@ function SceneMenu () {
       document.removeEventListener('mousedown', keepFocus, true)
       document.removeEventListener('touchstart', noteTouch, { capture: true })
       document.removeEventListener('click', dropLift, true)
-      document.removeEventListener('pointerdown', handlePointerDown, true)
       window.removeEventListener('keydown', handleKeyDown, true)
       window.removeEventListener('wheel', handleWheel, { capture: true })
       window.removeEventListener('resize', close)
@@ -176,7 +171,7 @@ function SceneMenu () {
     // A card asked for over a deck put away brings the deck
     if (useWorkspace.getState().hidden) useWorkspace.getState().setHidden(false)
     if (card === 'star-system') askBody(bodyInStead(useParticleStore.getState().starSystem, 'main')?.name ?? '')
-    useWorkspace.getState().show(card, Math.max(menu.x, EDGE))
+    useWorkspace.getState().show(card, menu.x)
   }, false)
   const down: Item[] = enterable ? [{ label: 'Go down into the hole', icon: <ArrowDownToDot />, keys: 'G', run: done(enterDescent) }] : []
   const frame: Item[] = stead ? [{ label: `Frame the ${name}`, icon: <Focus />, keys: 'F', run: done(frameHole) }] : []
@@ -220,7 +215,10 @@ function SceneMenu () {
         { word: 'top', name: 'Look from the top', keys: '7', run: done(() => lookFrom('top')) }
       ]
     }
+  // With the deck put away the way back to it leads, for a mouse has no other in sight
+  const back: Item[] = hidden ? [{ label: 'Show the interface', icon: <PanelTop />, keys: 'H', run: done(() => useWorkspace.getState().setHidden(false)) }] : []
   const runs: Run[] = [
+    back,
     target,
     [
       look,
@@ -235,7 +233,7 @@ function SceneMenu () {
         label: 'Copy with',
         icon: <PanelTop />,
         choices: [
-          { word: 'Bench only', name: 'Copy the view to open with your Bench as the only panel', idle: benchEmpty ? 'The Bench is empty: put a setting on it first' : undefined, run: done(() => copyView('bench')) },
+          { word: 'Bench only', name: 'Copy the view to open with your Bench as the only panel', idle: benchEmpty ? 'The Bench is empty: put a setting on it first' : undefined, run: benchEmpty ? () => sayOverScene(...BENCH_EMPTY) : done(() => copyView('bench')) },
           { word: 'no interface', name: 'Copy the view to open as a clean picture, with no interface', run: done(() => copyView('none')) }
         ]
       },
@@ -303,7 +301,8 @@ function SceneMenu () {
             ? (
               <div key={item.label} role="group" aria-label={item.label} data-choices="" className="flex h-7 items-center gap-2 pl-2 text-label text-foreground [@media(pointer:coarse)]:h-11">
                 <span aria-hidden="true" className="flex shrink-0 text-muted-foreground [&>svg]:h-3.5 [&>svg]:w-3.5">{item.icon}</span>
-                <span aria-hidden="true" className="flex-1">{item.label}</span>
+                {/* One width on every such line, so their choices start on one edge and share all the rest of it */}
+                <span aria-hidden="true" className="w-[4.75rem] shrink-0">{item.label}</span>
                 {item.choices.map(choice => (
                   <button key={choice.word} type="button" role="menuitem" tabIndex={-1} aria-label={choice.name} title={choice.idle ?? (choice.keys ? undefined : choice.name)} aria-disabled={choice.idle ? true : undefined} aria-keyshortcuts={choice.keys} onClick={choice.run} className={CHOICE}>
                     <span className={choice.idle ? 'text-subtle-foreground' : 'underline decoration-subtle-foreground decoration-1 underline-offset-[3px]'}>{choice.word}</span>

@@ -10,7 +10,7 @@ import { keysOrTouch, takesBack, withKeys } from '../store/undo_words'
 import { EASES, trackValue } from '../lib/film_track'
 import { flushEdits, gatherEdit, pauseFilm, seekFilm } from '../lib/film_session'
 import { isAmong, type Ended, type TimelinePick } from '../lib/film_steps'
-import { addKeyOf, changeArrivalOf, changeKeyOf, copyPicked, countOfKeys, moveKeyOf, playheadAt, refuseMade, removeKeysOf, MADE } from '../lib/film_lane_edits'
+import { COPY_KEYS, addKeyOf, changeArrivalOf, changeKeyOf, copyPicks, countOfKeys, moveKeyOf, playheadAt, refuseMade, removeKeysOf, MADE } from '../lib/film_lane_edits'
 import {
   ARRIVALS, keySecond, secondBy, secondText, typedSecond, typedValueOf, valueInFilm, valueWords, type Timeline, type TimelineLane
 } from '../lib/film_timeline'
@@ -335,14 +335,6 @@ const Chosen = ({ children }: { children: ReactNode }) => (
 
 // As wide as the longest of the arrivals, so Delete beside it never moves
 const ARRIVAL_WIDTH = 'w-[8.75rem] min-w-0 shrink max-md:w-[8.75rem]'
-
-const COPY_KEYS = sayWay(['Ctrl', 'C'])
-
-// The picked keys copied by their button. The page holds them for its own Paste where the browser keeps its clipboard
-function copyPicks () {
-  const text = copyPicked()
-  if (text !== null) navigator.clipboard.writeText(text).catch(() => sayOverFilm('Copied for this page alone: the browser blocks the clipboard', 'Paste, beside Redo, puts the keyframes at the playhead'))
-}
 
 interface KeyEditorProps {
   lane: TimelineLane

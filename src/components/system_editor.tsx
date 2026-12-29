@@ -26,6 +26,7 @@ import { holdSystem, letSystemGo, restartSystem } from '../store/system_hold'
 import { bringsBack } from '../store/undo_words'
 import ColorPickerInput from './controls/color_picker_input'
 import { PopMenu } from './controls/pop_menu'
+import { RowGrip } from './controls/row_parts'
 import { SettingsGroup, SettingsRow } from './controls/settings_section'
 import SliderControl from './controls/slider_control'
 import { Button } from '@/components/ui/button'
@@ -178,7 +179,7 @@ const BodyRow = memo(function BodyRow ({ index, name, kind, depth, level, color,
         data-body={index}
         onClick={() => onOpen(index)}
         className={cn(
-          'row w-full scroll-mt-[var(--settings-head)] text-left transition-colors duration-100 focus-visible:-outline-offset-2',
+          'row w-full scroll-mt-[calc(var(--card-head-top)+var(--settings-head))] text-left transition-colors duration-100 focus-visible:-outline-offset-2',
           opened
             ? CHOSEN
             : 'text-foreground hover:bg-foreground/[0.05]'
@@ -404,7 +405,7 @@ const NameRow = memo(function NameRow ({ index, part }: { index: number, part: '
   }
   return (
     <div className="row min-w-0" data-part={part} data-hint={hint} data-hint-label={fieldName(name, part)}>
-      <span aria-hidden="true" />
+      <RowGrip name={fieldName(name, part)} />
       <label
         className="flex h-[1.625rem] min-w-0 items-center gap-3 border-b border-border px-0.5 transition-colors duration-100 hover:bg-foreground/[0.05] max-md:h-11
           focus-within:bg-muted/50 focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring"
@@ -735,7 +736,7 @@ function SystemEditor ({ shown }: { shown: boolean }) {
       </div>
 
       {/* Built once and kept, so opening a body builds nothing while the scene runs */}
-      <div ref={fieldsRef} role="group" aria-label={opened < 0 ? undefined : bodies[opened].name} hidden={opened < 0} data-body-fields="" className="mt-3 scroll-mt-[var(--settings-head)] border-t border-input">
+      <div ref={fieldsRef} role="group" aria-label={opened < 0 ? undefined : bodies[opened].name} hidden={opened < 0} data-body-fields="" className="mt-3 scroll-mt-[calc(var(--card-head-top)+var(--settings-head))] border-t border-input">
         <Fields index={opened} />
       </div>
     </div>

@@ -4,6 +4,8 @@ import { Bookmark } from 'lucide-react'
 import { rowKindOf } from '../../store/setting_changes'
 import { SETTING_DRAG_TYPE, lastBench, useWorkspace } from '../../store/workspace_store'
 import type { SimulationColorKey, SimulationShapeKey, SimulationSliderKey, SimulationSwitchKey, SimulationSystemKey, SimulationTextKey } from '../../lib/simulation_specs'
+import { settingName } from '../../lib/setting_names'
+import { recordBench } from '../../store/setting_history'
 import type { Away } from '../controls/row_name'
 import BackgroundControl from '../controls/background_control'
 import LoopsRow from '../controls/loops_row'
@@ -109,7 +111,8 @@ function Bench () {
         setLine(null)
         if (!key || !listRef.current) return
         event.preventDefault()
-        useWorkspace.getState().pin(key, landing(listRef.current, event.clientY).index)
+        const { index } = landing(listRef.current, event.clientY)
+        recordBench(`${settingName(key)} on the Bench`, () => useWorkspace.getState().pin(key, index))
       }}
       className="relative pb-2 pt-1 max-md:pb-6"
     >

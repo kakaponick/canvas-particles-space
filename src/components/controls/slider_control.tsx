@@ -13,7 +13,7 @@ import { landValue, turnValue } from '../../lib/value_scroll'
 import { loopSpec } from '../../lib/knob_loops'
 import { loopWords } from '../../lib/loop_words'
 import { useFilmStore } from '../../store/film_store'
-import { canLoop, holdLoop, pressLoop, setLoopEnd, useLoop, useLoopEditor } from '../../store/loop_store'
+import { canLoop, changeLoop, holdLoop, pressLoop, setLoopEnd, useLoop, useLoopEditor } from '../../store/loop_store'
 import { LoopNow, LoopStart, LoopTrack } from './loop_parts'
 import { resetMarks, useRowBack } from './row_back'
 import { RowGrip, RowReset, RowWas, WaitsFor, type RowPart } from './row_parts'
@@ -169,6 +169,8 @@ interface Press {
   onValue: boolean
   // On the handle of its loop's other end: the drag carries that end, and not the value
   onEnd: boolean
+  // On a button of its loop: no drag while a release would still press it
+  button: Element | null
   dragging: boolean
   // The pointer's last place and where the value stands along the track, as the drag carries it
   lastX: number
@@ -259,10 +261,18 @@ function SliderControl ({
   }
   const fieldText = (next: number) => entryText ? entryText(next) : String(next)
 
+  // The start of a swing put back onto its other end would leave it nowhere to go: the ends change places
+  const toDefault = (to: number) => {
+    onChange(to)
+    if (loop && loop.to === to && to !== value) changeLoop({ ...loop, to: value })
+  }
+
   // The listeners are attached once and read the current props from here
-  const live = useRef({ value, min, max, step, onChange, crossesZero, markValue, curve, whole, read, back })
-  live.current = { value, min, max, step, onChange, crossesZero, markValue, curve, whole, read, back }
+  const live = useRef({ value, min, max, step, onChange, toDefault, crossesZero, markValue, curve, whole, read, back })
+  live.current = { value, min, max, step, onChange, toDefault, crossesZero, markValue, curve, whole, read, back }
   const press = useRef<Press | null>(null)
+  // Whether the press before the last one, and the last, became a drag: two presses with a drag in either are no double click
+  const drags = useRef([false, false])
 
   const thumb = () => containerRef.current?.querySelector<HTMLElement>('[role="slider"]') ?? null
 
@@ -318,9 +328,9 @@ function SliderControl ({
     const handleFocusOut = () => listen(false)
     // Reset and Paste from the context menu
     const handleReset = () => {
-      const { value: current, onChange: change, markValue: mark, back: way } = live.current
+      const { value: current, toDefault: home, markValue: mark, back: way } = live.current
       if (way) way.onReset()
-      else if (mark !== undefined && mark !== current) change(mark)
+      else if (mark !== undefined && mark !== current) home(mark)
     }
     const handlePaste = (event: Event) => {
       const { value: current, onChange: change, read: reads } = live.current
@@ -392,8 +402,8 @@ function SliderControl ({
   // press landed
   const pointerHandlers = {
     onPointerDownCapture: (event: ReactPointerEvent<HTMLDivElement>) => {
-      // The number's field is its own. A press on the loop's button that becomes a drag carries the value as any other does,
-      // and its click goes to the axis then, which holds the pointer
+      // The number's field is its own. A press on the loop's button that becomes a drag, which it does once it has left the
+      // button, carries the value as any other does, and its click goes to the axis then, which holds the pointer
       if ((event.target as Element).closest('input')) return
       event.stopPropagation()
       const touch = event.pointerType === 'touch'
@@ -401,6 +411,7 @@ function SliderControl ({
       if (!touch && event.button !== 0) return
       // A finger that lands while the panel scrolls is stopping the scroll, and taps nothing
       const at = !touch || event.timeStamp - lastScrollAt > SCROLL_SETTLE_MS ? event.timeStamp : -Infinity
+      drags.current = [drags.current[1], false]
       press.current = {
         id: event.pointerId,
         touch,
@@ -409,6 +420,7 @@ function SliderControl ({
         at,
         onValue: (event.target as Element).closest('[data-row-value]') !== null,
         onEnd: loop?.to !== undefined && (event.target as Element).closest('[data-loop-end]') !== null,
+        button: (event.target as Element).closest('button[data-loop]'),
         dragging: false,
         lastX: event.clientX,
         share: shareOf(value, min, max, curve),
@@ -426,6 +438,11 @@ function SliderControl ({
     onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => {
       const held = press.current
       if (!held || held.id !== event.pointerId) return
+      // Lifted off the row before it became a drag, where the axis heard nothing of it: a press taken back
+      if ((event.buttons & 1) === 0) {
+        press.current = null
+        return
+      }
       if (!held.dragging) {
         const dx = Math.abs(event.clientX - held.x)
         const dy = Math.abs(event.clientY - held.y)
@@ -435,7 +452,9 @@ function SliderControl ({
           return
         }
         if (dx <= (held.touch ? TOUCH_SLOP : MOUSE_SLOP)) return
+        if (held.button?.contains(document.elementFromPoint(event.clientX, event.clientY))) return
         held.dragging = true
+        drags.current[1] = true
         // Measured once for the whole drag, and counted from here, so the slop moves nothing
         held.width = Math.max(event.currentTarget.getBoundingClientRect().width, 1)
         held.lastX = event.clientX
@@ -468,7 +487,7 @@ function SliderControl ({
     const to = back ? back.to : markValue === undefined ? '' : formatValue(markValue)
     if (back ? !back.shown : markValue === undefined || value === markValue) return
     if (back) back.onReset()
-    else if (markValue !== undefined) onChange(markValue)
+    else if (markValue !== undefined) toDefault(markValue)
     sayOverScene(`${name} back to ${to}`, settingKey === undefined && part === undefined ? '' : bringsBack())
   }
 
@@ -478,6 +497,8 @@ function SliderControl ({
   const handleKeys = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (editing !== null || event.ctrlKey || event.metaKey || event.altKey) return
     const { key } = event
+    // Enter on a button of the axis, the loop's Stop, presses it; every other key there is still the row's
+    if (key === 'Enter' && (event.target as Element).closest('button')) return
     if (key === 'Enter' || key === 'F2') {
       event.preventDefault()
       openField()
@@ -559,7 +580,7 @@ function SliderControl ({
       data-idle={idle}
       data-pending={pending}
     >
-      {!bare && <RowGrip settingKey={settingKey} name={name} />}
+      {!bare && <RowGrip settingKey={settingKey} name={name} menu={description !== undefined} />}
       <div
         ref={containerRef}
         className="axis h-[1.625rem] touch-pan-y transition-colors duration-100 hover:bg-foreground/[0.05] max-md:h-11
@@ -567,9 +588,9 @@ function SliderControl ({
         title={`${description ?? ''}${defaultText === undefined ? '' : `${description ? '\n' : ''}Default ${defaultText}`}${unitNote === undefined ? '' : `\n${unitNote}`}${idle === undefined ? '' : `\nChanges nothing now: ${idle}`}${pending === undefined ? '' : '\nThe scene is still preparing this: the picture shows it once it is ready'}` || undefined}
         onKeyDownCapture={handleKeys}
         // A double click on the row puts it back, as the faders of most tools do; on the number it is the field's own,
-        // which a click has opened
+        // which a click has opened, and on the loop's buttons and handle theirs
         onDoubleClick={(event) => {
-          if (resetValue !== undefined && !(event.target as Element).closest('[data-row-value], [data-loop], input')) putBack()
+          if (resetValue !== undefined && !drags.current.includes(true) && !(event.target as Element).closest('[data-row-value], [data-loop], [data-loop-end], input')) putBack()
         }}
         {...pointerHandlers}
       >
@@ -610,7 +631,7 @@ function SliderControl ({
           <span className={`relative flex shrink-0 items-baseline gap-1.5 whitespace-nowrap font-mono text-data tabular-nums ${editing !== null ? 'invisible' : ''}`}>
             {/* Led by a loop the row has one number, what the scene stands at; where the loop starts is the needle, and From in its editor */}
             {loop
-              ? <LoopNow loop={loop} name={name} value={value} min={min} max={max} format={formatValue} open={loopOpen} />
+              ? <LoopNow loop={loop} name={name} value={value} min={min} max={max} curve={curve} format={formatValue} open={loopOpen} />
               : (
                 <>
                   {loops && <LoopStart name={name} onStart={row => pressLoop(settingKey as string, row)} />}
@@ -624,7 +645,12 @@ function SliderControl ({
         </div>
         {/* What was typed is no value: said where the name stands, in the row's own words for its range */}
         {editing !== null && refused && (
-          <span id={refusedId} role="alert" className="absolute left-0 top-0 z-[2] flex h-[calc(100%-0.4375rem)] max-w-[calc(100%-7.75rem)] items-center truncate bg-card px-0.5 text-micro text-destructive-text">
+          <span
+            id={refusedId}
+            role="alert"
+            // Half a line, in a loop's editor, has no room beside the field: it is said under it
+            className={`absolute left-0 z-[3] flex items-center truncate bg-card px-0.5 text-micro text-destructive-text ${bare ? 'top-full h-5' : 'top-0 h-[calc(100%-0.4375rem)] max-w-[calc(100%-7.75rem)]'}`}
+          >
             {`Type ${formatValue(min)} to ${formatValue(max)}`}
           </span>
         )}
@@ -654,7 +680,7 @@ function SliderControl ({
           shown={shift !== null}
           name={name}
           to={resetValue === undefined ? '' : formatValue(resetValue)}
-          onReset={() => { if (resetValue !== undefined) onChange(resetValue) }}
+          onReset={() => { if (resetValue !== undefined) toDefault(resetValue) }}
           back={back}
         />
       )}

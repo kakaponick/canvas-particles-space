@@ -126,7 +126,7 @@ The stage (`film_player.tsx`) is a video player first: what a viewer of any reac
 - **The picture answers the pointer**: a click or a tap plays and pauses, a double click and F go full screen (the
   bar's button too, `fullscreenTarget`), a double tap at a side seeks ten seconds. A key or a click answers in the middle
   of the picture (`flash`).
-- **In full screen the transport and the cursor step aside** while the pointer rests and the film plays; the film's title
+- **In full screen the transport and the cursor step aside** while the pointer rests off them in play; the film's title
   and chapter stand at the top while they show.
 - **The transport holds** the seek bar (a reel's chapters named under the pointer; a drag scrubs, held still
   until let go, `scrubFilm`; it leaves while a film's timeline is open, whose ruler seeks in its place,
@@ -241,8 +241,7 @@ The stage (`film_player.tsx`) is a video player first: what a viewer of any reac
 - **The keyboard does what a pointer does to a key**: the arrows move it a frame (ten with Shift), Delete
   takes it out, Enter goes to its second, Escape puts back one being moved, then lets the picked go. A lane is
   one Tab stop: Ctrl with left and right goes along it, up and down to the lanes beside.
-- **A lane's name opens its menu**, which takes the lane out whole; a double click on the lane's time adds a
-  key at that second.
+- **A lane's name opens its menu**, which takes the lane out whole; a right click adds a key's acts, a double click on its time a key.
 - **Ctrl+Z takes the last change back**, and Ctrl+Shift+Z or Ctrl+Y puts it again, wherever the focus is but
   in a field with typing not entered (`use_film_history.ts`).
 - **The dock's header keeps its height**: one line in it says what is wrong with a change, in the planner's

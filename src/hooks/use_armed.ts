@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 
+// How far the pointer goes from the armed button, past the nearest it came, before the act is dropped, px: armed from a menu, it has yet
+// to come to the button, and going to it is no leaving
+const GONE_PX = 48
 // A press this soon after the arming is the first one's double, ms: it does nothing
 const DOUBLE_MS = 400
 
@@ -41,6 +44,19 @@ export function useArmed (names: string, act: (event: MouseEvent<HTMLButtonEleme
     giveBack.current = true
     setArmed(false)
   }
+  useEffect(() => {
+    if (!armed) return
+    let nearest = Infinity
+    const move = (event: globalThis.PointerEvent) => {
+      const box = acting.current?.getBoundingClientRect()
+      if (!box || event.pointerType === 'touch' || acting.current?.matches(':focus-visible')) return
+      const far = Math.hypot(Math.max(box.left - event.clientX, 0, event.clientX - box.right), Math.max(box.top - event.clientY, 0, event.clientY - box.bottom))
+      nearest = Math.min(nearest, far)
+      if (far > nearest + GONE_PX) disarm()
+    }
+    window.addEventListener('pointermove', move, { passive: true })
+    return () => window.removeEventListener('pointermove', move)
+  }, [armed])
 
   return {
     armed,

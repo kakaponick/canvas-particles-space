@@ -1,4 +1,4 @@
-import { useEffect, startTransition, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, startTransition, useState } from 'react'
 import { Eye } from 'lucide-react'
 import { NO_SCENE } from '../lib/no_scene'
 import SettingsBody from './settings_body'
@@ -24,49 +24,72 @@ import Tips from './deck/tips'
 // between the same cards, on a stage of its own (mode_shell.tsx)
 
 // The cards docked along one edge, one under another, as tall together as they are and no taller; past the
-// window's height the stack scrolls
-function Stack ({ side, ids, held }: { side: 'left' | 'right', ids: readonly CardId[], held: CardId | null }) {
+// window's height the stack scrolls. The one a card is carried out of stands over the other and over the floating
+// cards, so the card in the hand does too; it then draws the mark of its own edge (DockMark), under that card
+function Stack ({ side, ids, carried }: { side: 'left' | 'right', ids: readonly CardId[], carried: Carried | null }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const held = carried?.id ?? null
+  const holds = held !== null && ids.includes(held)
+  // The room a rolled card left under the rows (workspace_store) goes when the stack's cards change
+  const order = ids.join()
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.style.paddingBottom = ''
+  }, [order])
   if (ids.length === 0) return null
   // A card carried off leaves no edge behind while it is the stack's only one
   const standing = ids.some(id => id !== held)
   return (
     <div
+      ref={ref}
       data-stack={side}
       style={{ width: `${COLUMN_REM}rem` }}
       className={cn(
-        'scroll-quiet fixed top-[var(--bar)] z-50 flex flex-col max-h-[calc(100dvh-var(--bar))] max-w-[100vw] border-input bg-card',
+        'scroll-quiet fixed top-[var(--bar)] flex flex-col max-h-[calc(100dvh-var(--bar))] max-w-[100vw] border-input',
+        holds ? 'z-[65]' : 'z-50',
         side === 'left' ? 'left-0' : 'right-0',
-        standing && (side === 'left' ? 'border-b border-r' : 'border-b border-l')
+        standing && cn('bg-card', side === 'left' ? 'border-b border-r' : 'border-b border-l')
       )}
     >
+      {/* Before the cards, so the last of them stays the last child */}
+      {holds && carried && (
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[58]">
+          <DockMark side={side} carried={carried} />
+        </div>
+      )}
       {ids.map(id => <Card key={id} id={id} mode="stack" />)}
     </div>
   )
 }
 
-// Where a carried card docks: the column it would join at each edge, as an outline, filled at the edge the
-// pointer has reached, with a line at the place it would take among the cards there
-function Landing ({ carried }: { carried: Carried }) {
+// Where a carried card docks at one edge: the column it would join, as an outline, filled once the pointer has
+// reached that edge, with a line at the place it would take among the cards there
+function DockMark ({ side, carried }: { side: 'left' | 'right', carried: Carried }) {
+  return (
+    <>
+      <div
+        style={{ width: `${COLUMN_REM}rem` }}
+        className={cn(
+          'absolute top-[var(--bar)] h-28 border border-t-0 border-dashed transition-colors duration-100',
+          side === 'left' ? 'left-0' : 'right-0',
+          carried.zone === side ? 'border-foreground bg-muted' : 'border-ring'
+        )}
+      >
+        <span className={cn('absolute bottom-2 whitespace-nowrap bg-background px-1.5 py-0.5 text-micro font-medium', side === 'left' ? 'left-2' : 'right-2', carried.zone === side ? 'text-foreground' : 'text-muted-foreground')}>
+          {side === 'left' ? 'Dock left' : 'Dock right'}
+        </span>
+      </div>
+      {carried.zone === side && (
+        <span style={{ top: carried.line - 1, width: `${COLUMN_REM}rem` }} className={cn('absolute h-0.5 bg-primary', side === 'left' ? 'left-0' : 'right-0')} />
+      )}
+    </>
+  )
+}
+
+// The marks of both edges, but the one a stack draws for itself
+function Landing ({ carried, drawn }: { carried: Carried, drawn: 'left' | 'right' | null }) {
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[58]">
-      {(['left', 'right'] as const).map(side => (
-        <div
-          key={side}
-          style={{ width: `${COLUMN_REM}rem` }}
-          className={cn(
-            'absolute top-[var(--bar)] h-28 border border-t-0 border-dashed transition-colors duration-100',
-            side === 'left' ? 'left-0' : 'right-0',
-            carried.zone === side ? 'border-foreground bg-muted' : 'border-ring'
-          )}
-        >
-          <span className={cn('absolute bottom-2 whitespace-nowrap bg-background px-1.5 py-0.5 text-micro font-medium', side === 'left' ? 'left-2' : 'right-2', carried.zone === side ? 'text-foreground' : 'text-muted-foreground')}>
-            {side === 'left' ? 'Dock left' : 'Dock right'}
-          </span>
-        </div>
-      ))}
-      {carried.zone && (
-        <span style={{ top: carried.line - 1, width: `${COLUMN_REM}rem` }} className={cn('absolute h-0.5 bg-primary', carried.zone === 'left' ? 'left-0' : 'right-0')} />
-      )}
+      {(['left', 'right'] as const).filter(side => side !== drawn).map(side => <DockMark key={side} side={side} carried={carried} />)}
     </div>
   )
 }
@@ -215,8 +238,8 @@ function Workspace () {
       {filming && <div aria-hidden="true" className="fixed inset-0 z-[39] bg-black" />}
       {!narrow && !bare && (
         <>
-          <Stack side="left" ids={left} held={held} />
-          <Stack side="right" ids={right} held={held} />
+          <Stack side="left" ids={left} carried={held !== null && left.includes(held) ? carried : null} />
+          <Stack side="right" ids={right} carried={held !== null && right.includes(held) ? carried : null} />
           {/* The floating cards share one layer, and stand in it in the order their user last pressed them */}
           <div className={cn('pointer-events-none fixed inset-0 [&>*]:pointer-events-auto', held && floating.includes(held) ? 'z-[65]' : 'z-50')}>
             {floating.map(id => <Card key={id} id={id} mode="float" />)}
@@ -224,7 +247,7 @@ function Workspace () {
           {peek && !alone && !kept.includes(peek) && <Card key={peek} id={peek} mode="peek" />}
           {list && (!alone || list === BENCH_CARD) && !kept.includes(list) && <Card key={list} id={list} mode="peek" />}
           {alone && list !== BENCH_CARD && !kept.includes(BENCH_CARD) && <Card key={BENCH_CARD} id={BENCH_CARD} mode="peek" />}
-          {carried && <Landing carried={carried} />}
+          {carried && <Landing carried={carried} drawn={held !== null && left.includes(held) ? 'left' : held !== null && right.includes(held) ? 'right' : null} />}
         </>
       )}
       {sheeted && <Card key={sheeted} id={sheeted} mode="sheet" />}

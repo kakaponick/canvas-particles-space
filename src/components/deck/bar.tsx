@@ -1,12 +1,13 @@
 import {
   memo, useEffect, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type FocusEvent as ReactFocusEvent,
-  type KeyboardEvent as ReactKeyboardEvent, type RefObject
+  type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject
 } from 'react'
 import { ArrowLeft, Bookmark, ChevronDown, Clapperboard, Ellipsis, ListRestart, Maximize, Menu, Minimize, Redo2, Undo2 } from 'lucide-react'
 import { Kbd } from '@/components/ui/kbd'
 import { SwitchMark } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 import { useChangesFrom, useCountedFrom, useFilmInHand } from '../../hooks/use_changes'
+import { EDGE, useOutsidePress } from '../../hooks/use_menu'
 import { NARROW, useNarrow } from '../../hooks/use_narrow'
 import { useSheetYields } from '../../hooks/use_timeline_shown'
 import { useViewport } from '../../hooks/use_viewport'
@@ -19,7 +20,8 @@ import { useParticleStore } from '../../store/particle_store'
 import { sayOverScene } from '../../store/scene_pointer_store'
 import { categoryOf, shiftOf, setupIn, type Changes } from '../../store/setting_changes'
 import { turnInert, useTurnInert } from '../../store/setting_inert'
-import { compare, movedLast, stepName, useHistory, written } from '../../store/setting_history'
+import { settingName } from '../../lib/setting_names'
+import { compare, movedLast, recordBench, stepName, useHistory, written } from '../../store/setting_history'
 import { BENCH_CARD, CHANGED_CARD, COLUMN_REM, FILMS_CARD, SETTING_DRAG_TYPE, cardInSight, toggleControls, useWorkspace, type CardId } from '../../store/workspace_store'
 import { useTimelineStore } from '../../store/timeline_store'
 import { REDO_KEYS, UNDO_KEYS, keysOrTouch, withKeys } from '../../store/undo_words'
@@ -70,7 +72,9 @@ const nameTool = (named: boolean, more = '') => cn(named
   : TOOL_BUTTON, 'relative', more)
 // The tools of one purpose, a rule before them
 const TOOLS = 'flex h-full items-stretch border-l border-input'
-const QUIET = 'aria-disabled:text-subtle-foreground aria-disabled:hover:bg-transparent'
+// A sign with nothing to do: far enough under a live one to be told from it without comparing, which the third ink, a step
+// for words that must still read, is not
+const QUIET = 'aria-disabled:cursor-default aria-disabled:text-muted-foreground/50 aria-disabled:hover:bg-transparent'
 
 const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
 
@@ -154,7 +158,7 @@ function MenuRow ({ category, onOpen }: { category: SettingsCategory, onOpen: (i
   const inert = useTurnInert(category)
   const waits = !turned || inert === undefined ? '' : `\nDraws nothing now: waits for ${waitsFor(inert)}`
   return (
-    <li role="none" className={cn('flex h-7 items-stretch max-md:h-11 [@media(pointer:coarse)]:h-11', category.apart && '-mx-1 mt-1 box-content border-t border-border px-1 pt-1')}>
+    <li role="none" className={cn('flex h-7 items-stretch [@media(pointer:coarse)]:h-11', category.apart && '-mx-1 mt-1 box-content border-t border-border px-1 pt-1')}>
       <button
         type="button"
         role="menuitem"
@@ -194,7 +198,8 @@ function MenuRow ({ category, onOpen }: { category: SettingsCategory, onOpen: (i
               aria-label={`Draw ${title}`}
               title={turned ? `Turn off ${title}` : `Turn on ${title}`}
               onClick={() => flipCategory(category)}
-              className="group/switch flex h-full w-full items-center justify-end pr-2 focus-visible:-outline-offset-2"
+              // Its own ground under the pointer: the press reaches farther than the pill, and where it begins must show
+              className="group/switch flex h-full w-full items-center justify-end pr-2 transition-colors duration-100 hover:bg-accent focus-visible:-outline-offset-2"
             >
               <SwitchMark on={turned} />
             </button>
@@ -236,7 +241,7 @@ function moveInMenu (event: ReactKeyboardEvent, menu: Element | null) {
 interface FamilyTitleProps {
   index: number
   open: boolean
-  onToggle: () => void
+  onToggle: (event: ReactMouseEvent) => void
   // The pointer over the name: it came, it moved down, it left
   onEnter: () => void
   onDown: () => void
@@ -258,16 +263,17 @@ function FamilyTitle ({ index, open, onToggle, onEnter, onDown, onLeave }: Famil
       tabIndex={-1}
       aria-haspopup="menu"
       aria-expanded={open}
-      title={`${FAMILY_HOLDS[index]}${changed > 0 ? `\n${changed} ${from}` : ''}${own > 0 ? `\n${name} sets ${own}` : ''}`}
+      // None while its menu is open: the browser's own tip would lie over the rows about to be picked
+      title={open ? undefined : `${FAMILY_HOLDS[index]}${changed > 0 ? `\n${changed} ${from}` : ''}${own > 0 ? `\n${name} sets ${own}` : ''}`}
       onClick={onToggle}
       onPointerEnter={onEnter}
       onPointerMove={(event) => { if (event.movementY > 0) onDown() }}
       onPointerLeave={onLeave}
-      className={cn(BAR_BUTTON, OPEN, 'relative px-[1.1875rem]')}
+      className={cn(BAR_BUTTON, OPEN, 'relative px-[0.9375rem]')}
     >
       {FAMILIES[index]}
       {/* In the room every name has at its right, so the names stand evenly whatever is counted */}
-      <span aria-hidden="true" className="absolute left-[calc(100%-0.9375rem)] font-mono text-micro tabular-nums text-subtle-foreground forced-colors:text-current">{changed > 0 ? changed : ''}</span>
+      <span aria-hidden="true" className="absolute left-[calc(100%-0.8125rem)] font-mono text-micro tabular-nums text-subtle-foreground forced-colors:text-current">{changed > 0 ? changed : ''}</span>
       {changed > 0 && <span className="sr-only">{`, ${changed} ${from}`}</span>}
     </button>
   )
@@ -291,13 +297,11 @@ function Families () {
   const resting = useRef(0)
   const unrest = () => window.clearTimeout(resting.current)
   useEffect(() => () => window.clearTimeout(resting.current), [])
+  // The family the pointer's rest has just opened: the click on its way to that name leaves it open. Kept until that
+  // click, or until the pointer leaves the name or goes into the menu
+  const rested = useRef<number | null>(null)
 
-  useEffect(() => {
-    if (open === null) return
-    const handlePress = (event: PointerEvent) => { if (!ref.current?.contains(event.target as Node)) setOpen(null) }
-    window.addEventListener('pointerdown', handlePress, true)
-    return () => window.removeEventListener('pointerdown', handlePress, true)
-  }, [open])
+  useOutsidePress(open !== null, target => ref.current?.contains(target) ?? false, () => setOpen(null))
 
   const title = (index: number) => ref.current?.querySelector<HTMLElement>(`[data-family="${index}"]`) ?? null
   const rows = (index: number) => [...(ref.current?.querySelectorAll<HTMLElement>(`[data-family-column="${index}"] [data-menu-item]`) ?? [])]
@@ -317,6 +321,8 @@ function Families () {
       if (open !== null && inMenu) requestAnimationFrame(() => rows(next)[0]?.focus())
     }
     unrest()
+    // The keys have taken the menus over: the next click on a name is its own
+    rested.current = null
     if (event.key === 'ArrowRight') step(family + 1)
     else if (event.key === 'ArrowLeft') step(family - 1)
     else if (event.key === 'Tab') setOpen(null)
@@ -349,6 +355,7 @@ function Families () {
       if (!ref.current?.querySelector('[role="menu"]')) return
       // The focus, where it stood in the menu that goes, follows to the family the pointer opened
       if (ref.current.contains(document.activeElement)) title(index)?.focus()
+      rested.current = index
       setOpen(index)
     }, REST_MS)
   }
@@ -369,7 +376,11 @@ function Families () {
           <FamilyTitle
             index={index}
             open={open === index}
-            onToggle={() => {
+            onToggle={(event) => {
+              // A key's press (no count of clicks) toggles as ever
+              const arriving = rested.current === index && event.detail > 0
+              rested.current = null
+              if (arriving && open === index) return
               const opening = open !== index
               // Opened by the keyboard, the focus goes to its first row
               const keyed = title(index)?.matches(':focus-visible') ?? false
@@ -378,10 +389,10 @@ function Families () {
             }}
             onEnter={() => rest(index)}
             onDown={() => rest(index)}
-            onLeave={unrest}
+            onLeave={() => { unrest(); rested.current = null }}
           />
           {open === index && (
-            <ul role="menu" aria-label={FAMILIES[index]} onPointerEnter={unrest} className="raised scroll-quiet absolute left-0 top-full z-[59] max-h-[calc(100dvh-var(--bar))] [scrollbar-gutter:auto] w-64 border border-t-0 border-input bg-popover p-1 py-1">
+            <ul role="menu" tabIndex={-1} aria-label={FAMILIES[index]} onPointerEnter={() => { unrest(); rested.current = null }} className="raised scroll-quiet absolute left-0 top-full z-[59] max-h-[calc(100dvh-var(--bar))] [scrollbar-gutter:auto] w-64 border border-t-0 border-input bg-popover p-1 py-1 outline-none">
               {run.map(category => (
                 <MenuRow
                   key={category.id}
@@ -410,12 +421,7 @@ function AllFamilies ({ named }: { named: boolean }) {
   const menuRef = useRef<HTMLDivElement>(null)
   const changed = useChangesFrom(changes => changes.total)
   const { from } = useCountedFrom()
-  useEffect(() => {
-    if (!open) return
-    const handlePress = (event: PointerEvent) => { if (!ref.current?.contains(event.target as Node)) setOpen(false) }
-    window.addEventListener('pointerdown', handlePress, true)
-    return () => window.removeEventListener('pointerdown', handlePress, true)
-  }, [open])
+  useOutsidePress(open, target => ref.current?.contains(target) ?? false, () => setOpen(false))
   // Opened, the focus goes to its first row; to its last by the arrow up
   const fromFoot = useRef(false)
   const enter = () => {
@@ -424,6 +430,16 @@ function AllFamilies ({ named }: { named: boolean }) {
     fromFoot.current = false
   }
   useLayoutEffect(() => { if (open) enter() }, [open])
+  // In two columns it is wider than the room right of its button in many a window: it moves left as far as it must to
+  // stand whole. Under 48rem it lies across the screen and has no place of its own. Placed at every draw, not only when
+  // the window changes: a narrowed window moves its button once the bar has folded anew, a draw later
+  useViewport()
+  useLayoutEffect(() => {
+    const menu = menuRef.current
+    if (!menu || !ref.current) return
+    const room = window.innerWidth - EDGE - ref.current.getBoundingClientRect().left
+    menu.style.left = getComputedStyle(menu).position === 'fixed' ? '' : `${Math.min(0, room - menu.offsetWidth)}px`
+  })
   const handleKey = (event: ReactKeyboardEvent) => {
     if (event.key === 'Escape') {
       event.preventDefault()
@@ -442,7 +458,7 @@ function AllFamilies ({ named }: { named: boolean }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Categories of settings${changed > 0 ? `, ${changed} ${from}` : ''}`}
-        title="Categories of settings"
+        title={open ? undefined : 'Categories of settings'}
         onClick={() => setOpen(!open)}
         onKeyDown={(event) => {
           if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
@@ -460,19 +476,24 @@ function AllFamilies ({ named }: { named: boolean }) {
         <div
           ref={menuRef}
           role="menu"
+          // A press between its rows keeps the keys here
+          tabIndex={-1}
           aria-label="Categories of settings"
           onKeyDown={handleKey}
-          // Under its button; across the whole of a narrow screen
-          className="raised scroll-quiet absolute left-0 top-full z-[59] max-h-[calc(100dvh-var(--bar))] w-72 border border-t-0 border-input bg-popover p-1 max-md:fixed max-md:inset-x-0 max-md:top-[var(--bar)] max-md:w-auto max-md:border-x-0"
+          // Under its button, in two columns of families; across the whole of a narrow screen, in one
+          className="raised scroll-quiet absolute left-0 top-full z-[59] max-h-[calc(100dvh-var(--bar))] w-72 border border-t-0 border-input bg-popover p-1 outline-none max-md:fixed max-md:inset-x-0 max-md:top-[var(--bar)] max-md:w-auto max-md:border-x-0 md:w-[36rem]"
         >
-          {SETTINGS_CATEGORY_RUNS.map((run, index) => (
-            <div key={index} role="group" aria-label={FAMILIES[index]}>
-              <p aria-hidden="true" className="flex h-6 items-end px-2 text-micro font-medium text-muted-foreground">{FAMILIES[index]}</p>
-              <ul role="none">
-                {run.map(category => <MenuRow key={category.id} category={category} onOpen={(id) => { setOpen(false); useWorkspace.getState().show(id, undefined, buttonRef.current) }} />)}
-              </ul>
-            </div>
-          ))}
+          {/* The columns are on a box of its own: on the one that scrolls, what is too tall would go on sideways */}
+          <div role="none" className="md:columns-2 md:gap-2">
+            {SETTINGS_CATEGORY_RUNS.map((run, index) => (
+              <div key={index} role="group" aria-label={FAMILIES[index]} className="break-inside-avoid">
+                <p aria-hidden="true" className="flex h-6 items-end px-2 text-micro font-medium text-muted-foreground">{FAMILIES[index]}</p>
+                <ul role="none">
+                  {run.map(category => <MenuRow key={category.id} category={category} onOpen={(id) => { setOpen(false); useWorkspace.getState().show(id, undefined, buttonRef.current) }} />)}
+                </ul>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -531,7 +552,8 @@ function HitFacts ({ hit }: { hit: Hit }) {
           {shift && <span className="sr-only">, changed</span>}
         </span>
       )}
-      <FoundIn>{placeOf(hit)}</FoundIn>
+      {/* Wide enough for the longest of them; the list here has the room beside every name */}
+      <FoundIn className="w-[13rem]">{placeOf(hit)}</FoundIn>
     </>
   )
 }
@@ -680,7 +702,7 @@ function ChangedButton ({ named }: { named: boolean }) {
       tabIndex={-1}
       aria-expanded={shown}
       aria-label={`Changed: ${count} ${count === 1 ? 'setting' : 'settings'} ${from}`}
-      title={name === null ? 'Settings that are not at their default' : `Settings you changed from ${name}${sets.total > 0 ? `\n${name} sets ${sets.total}` : ''}`}
+      title={name === null ? 'Changed: settings that are not at their default' : `Changed: settings you changed from ${name}${sets.total > 0 ? `\n${name} sets ${sets.total}` : ''}`}
       onClick={event => toggleCard(CHANGED_CARD, event.currentTarget)}
       className={nameTool(named, STANDS)}
     >
@@ -722,7 +744,7 @@ function BenchButton ({ named }: { named: boolean }) {
         setOver(false)
         if (!key) return
         event.preventDefault()
-        useWorkspace.getState().pin(key)
+        recordBench(`${settingName(key)} on the Bench`, () => useWorkspace.getState().pin(key))
       }}
       className={cn(nameTool(named, STANDS), carrying && 'outline-dashed outline-1 -outline-offset-2 outline-ring', over && 'bg-muted text-foreground')}
     >

@@ -305,8 +305,8 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   gizmo turns the camera 1° a pixel, each move at once, the drag one step; a press is a click until it moves
   4 px (a finger 10).
 - **A step on each side of the gizmo turns the camera 15°**, eased: left and right round the hole, up and
-  down to see more from above or below, as the arrows' ways go. Under a mouse the steps show while the
-  cluster is under it or holds the focus, in places they keep; a finger sees them always. Under 48rem they
+  down to see more from above or below, as the arrows' ways go. Under a mouse the steps show while a part of the cluster is
+  under it or holds the focus, in places they keep; a finger sees them always. Under 48rem they
   are two rows under the gizmo, left and right over up and down.
 - **Under the gizmo a strip of four groups**, the last the way down into the hole (G), grey where there is none: the hole's following (a pointer while it follows,
   an anchor while it is anchored; Enter); plus and minus, which zoom by half again about the view's middle,
@@ -345,7 +345,7 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   is, or for the keyboard at the hole. The focus goes to its first item for the keyboard and to the menu
   itself for a pointer, which is on its way to an item, and back on the scene when it closes, however it
   was opened. It keeps inside the window, above its point where there is no room below.
-- **Its first run is what is done to what it was asked on**: on the hole follow or anchor (Enter), frame (F),
+- **Its first run is what is done to what it was asked on**, after Show the interface (H) while the deck is put away: on the hole follow or anchor (Enter), frame (F),
   centre (C), the way down into it (G), the Black Hole's card; elsewhere the hole put there, framed, the way down.
 - **The runs under it are the same everywhere**, a rule between them, so a hole that follows the pointer, under
   every press that rests, hides none of them: a look from the front, the side and the top in one line (1, 3, 7),

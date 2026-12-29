@@ -273,6 +273,9 @@ export function recordAs<Result> (label: string, run: () => Result, moment: Scen
   return recordStep(label, run, moment)
 }
 
+/** The same for what lays the Bench alone and writes no setting: a preset on show to compare with stays on show */
+export const recordBench = (label: string, run: () => void) => { if (lent()) run(); else recordStep(label, run) }
+
 function recordStep<Result> (label: string, run: () => Result, moment: SceneStood | null = null): Result {
   if (group || applying) return run()
   sealStep()

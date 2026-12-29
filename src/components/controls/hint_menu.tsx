@@ -2,14 +2,17 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as Rea
 import { createPortal } from 'react-dom'
 import { ArrowDown, ArrowUp, BookmarkMinus, BookmarkPlus, BookOpen, ClipboardPaste, Copy, LocateFixed, Repeat, RotateCcw } from 'lucide-react'
 import { MENU, MENU_ITEM, MENU_KEYS } from '@/components/ui/looks'
+import { useOutsidePress, placeMenu, EDGE } from '../../hooks/use_menu'
 import { cn, isTextEntry } from '../../lib/utils'
 import { sayOverScene } from '../../store/scene_pointer_store'
+import { bringsBack } from '../../store/undo_words'
 import { BACKGROUND_ROW, categoryOf, rowKindOf } from '../../store/setting_changes'
-import { recordAs } from '../../store/setting_history'
+import { lent, recordAs, recordBench } from '../../store/setting_history'
 import { useParticleStore } from '../../store/particle_store'
 import { useWorkspace } from '../../store/workspace_store'
 import { canLoop, openLoop } from '../../store/loop_store'
 import { loopOf } from '../../lib/knob_loops'
+import { settingName } from '../../lib/setting_names'
 import { settingsCategory } from '../../lib/settings_categories'
 import { lifeOf, settingLife } from '../../lib/life_size'
 import { SIMULATION_SETTING_SPECS, readGate, realAt, type SimulationSettingSpec } from '../../lib/simulation_specs'
@@ -25,6 +28,7 @@ import { nameOfSetting, revealSetting } from '../deck/hosts'
 //   data-hint-value   its value as the row writes it, which Copy puts on the clipboard: Copy sends the row a
 //                     `hint-copy` event with that text, and a row whose value is written otherwise away from the page
 //                     (a list of bodies) puts its own in its place
+//   data-hint-copy    what Copy is called, where the value's own words would not say it
 //   data-hint-paste   it takes a pasted text as its value: Paste sends the row a `hint-paste` event with the
 //                     clipboard's text, and the row marks the event taken where the text was a value, or says `why` it
 //                     was none where it can
@@ -46,9 +50,14 @@ import { nameOfSetting, revealSetting } from '../deck/hosts'
 // A finger held this long without moving opens the menu, as a right-click would
 const LONG_PRESS_MS = 500
 const LONG_PRESS_SLOP = 8
-// Gap between the menu and the point or row it opens from, and the menu's margin from the window's edges
+// Gap between the menu and the point or row it opens from
 const OFFSET = 4
-const EDGE = 8
+// The least height the full explanation is read in; with less room under it the menu goes up by what lacks
+const MORE_LEAST = 160
+// The gap over it (mt-2)
+const MORE_GAP = 8
+// How wide the menu grows for it, where the window has the room at its right
+const MORE_REM = 20
 
 interface OpenMenu {
   source: HTMLElement
@@ -79,6 +88,8 @@ interface OpenMenu {
   y: number
   // The point is a row's bottom-left corner (keyboard), not a pointer; the menu may flip above the row
   anchorTop: number
+  // Asked for by the keyboard, which goes on in it from its first item
+  byKey: boolean
   returnFocus: HTMLElement | null
 }
 
@@ -149,7 +160,8 @@ function HintMenu () {
   const [menu, setMenu] = useState<OpenMenu | null>(null)
   // The full explanation, once asked for: the text, or the wait for it
   const [more, setMore] = useState<string | null>(null)
-  const [position, setPosition] = useState<{ left: number, top: number } | null>(null)
+  // Where it stands, and while the full explanation is read the width it keeps and the height left for that text
+  const [position, setPosition] = useState<{ left: number, top: number, width?: number, room?: number } | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const pinned = useWorkspace(state => state.pinned)
   const hintId = 'hint-menu-text'
@@ -173,6 +185,7 @@ function HintMenu () {
         x: inside ? x : rect.left,
         y: inside ? y + OFFSET : rect.bottom + OFFSET,
         anchorTop: inside ? y - OFFSET : rect.top - OFFSET,
+        byKey: !fromPointer,
         returnFocus: active instanceof HTMLElement && active !== document.body ? active : null
       })
     }
@@ -183,6 +196,11 @@ function HintMenu () {
     const handleContextMenu = (event: MouseEvent) => {
       if (event.timeStamp - pressOpenedAt < 1000) {
         event.preventDefault()
+        return
+      }
+      // On any menu of the page the browser's own would lie over it; it copies words picked in an explanation
+      if (event.target instanceof Element && event.target.closest('[role="menu"]')) {
+        if (document.getSelection()?.isCollapsed ?? true) event.preventDefault()
         return
       }
       const row = rowAt(event.target)
@@ -246,6 +264,8 @@ function HintMenu () {
     // and, before that click, press the row with the mouse a browser plays after a touch: the press would
     // take the focus from the menu the long press opened, which closes as its focus leaves
     const handleMouseDown = (event: MouseEvent) => {
+      // The right button's press moves no focus to the switch or the button it lands on, which the keys after the menu would then work
+      if (event.button === 2 && !isTextEntry(event.target) && rowAt(event.target)?.dataset.hint) event.preventDefault()
       if (event.timeStamp > suppressClickUntil) return
       event.preventDefault()
       event.stopPropagation()
@@ -272,7 +292,7 @@ function HintMenu () {
     }
   }, [])
 
-  // Kept inside the window: flipped above the point or row when there is no room below
+  // Kept inside the window: over the point or row when there is no room below, beside it where there is none either way
   useLayoutEffect(() => {
     const element = menuRef.current
     if (!menu || !element) {
@@ -280,28 +300,38 @@ function HintMenu () {
       return
     }
     const { width, height } = element.getBoundingClientRect()
-    const left = Math.max(EDGE, Math.min(menu.x, window.innerWidth - width - EDGE))
-    const below = menu.y + height <= window.innerHeight - EDGE
-    const top = below ? menu.y : Math.max(EDGE, menu.anchorTop - height)
-    setPosition(now => now && now.left === left && now.top === top ? now : { left, top })
-  }, [menu, more])
+    setPosition(placeMenu({ x: menu.x, under: menu.y, over: menu.anchorTop }, width, height))
+  }, [menu])
+
+  // The row it is open on says so for as long as it is (index.css): the pointer has left it, and the menu covers its neighbours
+  useEffect(() => {
+    const row = menu?.source
+    if (!row) return
+    row.dataset.menuOpen = ''
+    return () => { delete row.dataset.menuOpen }
+  }, [menu])
 
   // The focus goes in once the menu is drawn at its place: until then it is hidden, and a hidden element
-  // refuses the focus, which would leave its items out of the keyboard's reach
+  // refuses the focus, which would leave its items out of the keyboard's reach. To its first item for the keyboard, and to
+  // the menu itself for a pointer, which is on its way to an item: one lit ahead of it would read as the one about to be done
+  const placed = position !== null
   useLayoutEffect(() => {
-    if (position) (menuRef.current?.querySelector<HTMLElement>('[role="group"] [role="menuitem"]') ?? menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]') ?? menuRef.current)?.focus({ preventScroll: true })
-  }, [position])
+    if (!placed) return
+    if (!menu?.byKey) menuRef.current?.focus({ preventScroll: true })
+    else (menuRef.current?.querySelector<HTMLElement>('[role="group"] [role="menuitem"]') ?? menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]') ?? menuRef.current)?.focus({ preventScroll: true })
+  }, [placed, menu])
 
   // Any press outside, a scroll, a resize or Escape closes it
+  const close = (restore: boolean) => {
+    setMenu(null)
+    if (restore && menu?.returnFocus?.isConnected) menu.returnFocus.focus({ preventScroll: true })
+  }
+  const closing = useRef(close)
+  closing.current = close
+  useOutsidePress(menu !== null, target => menuRef.current?.contains(target) ?? false, close)
   useEffect(() => {
     if (!menu) return
-    const close = (restore: boolean) => {
-      setMenu(null)
-      if (restore && menu.returnFocus?.isConnected) menu.returnFocus.focus({ preventScroll: true })
-    }
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) close(false)
-    }
+    const close = (restore: boolean) => closing.current(restore)
     // On the window in the capture phase, ahead of the panel that would close on the same key
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
@@ -314,12 +344,10 @@ function HintMenu () {
       if (!menuRef.current?.contains(event.target as Node)) close(false)
     }
     const handleResize = () => close(false)
-    document.addEventListener('pointerdown', handlePointerDown, true)
     window.addEventListener('keydown', handleKeyDown, true)
     document.addEventListener('scroll', handleScroll, { capture: true, passive: true })
     window.addEventListener('resize', handleResize)
     return () => {
-      document.removeEventListener('pointerdown', handlePointerDown, true)
       window.removeEventListener('keydown', handleKeyDown, true)
       document.removeEventListener('scroll', handleScroll, { capture: true })
       window.removeEventListener('resize', handleResize)
@@ -337,7 +365,8 @@ function HintMenu () {
   const key = menu.settingKey
   const at = key === undefined ? -1 : pinned.indexOf(key)
   const { pin, unpin } = useWorkspace.getState()
-  interface Item { label: string, icon: ReactNode, keys?: string, run: () => void }
+  // `idle` says why an item that keeps its place has nothing to do now
+  interface Item { label: string, icon: ReactNode, keys?: string, idle?: string, run: () => void }
   const value = menu.value
   // What the row waits for, how its value is put back, copied and pasted, and the Bench: a run each
   const waits: Item[] = []
@@ -353,7 +382,7 @@ function HintMenu () {
   if (value !== undefined) {
     values.push({
       // The row shows what the scene stands at now, and this is where the loop starts
-      label: looped ? `Copy ${value}, the loop's start` : `Copy ${value}`,
+      label: menu.source.dataset.hintCopy ?? (looped ? `Copy ${value}, the loop's start` : `Copy ${value}`),
       icon: <Copy />,
       run: done(() => {
         const detail = { text: value }
@@ -390,17 +419,23 @@ function HintMenu () {
     }
   }
   if (key !== undefined) {
-    if (at < 0) items.push({ label: 'Add to the Bench', icon: <BookmarkPlus />, run: done(() => pin(key)) })
+    // Each a step of its own, so one taken back later lays the Bench as it stood just before it
+    const move = (to: number) => recordBench(`the move of ${settingName(key)} on the Bench`, () => pin(key, to))
+    if (at < 0) items.push({ label: 'Add to the Bench', icon: <BookmarkPlus />, run: done(() => recordBench(`${settingName(key)} on the Bench`, () => pin(key))) })
     if (menu.onBench) {
-      if (at > 0) items.push({ label: 'Move up', icon: <ArrowUp />, run: done(() => pin(key, at - 1), false) })
-      if (at >= 0 && at < pinned.length - 1) items.push({ label: 'Move down', icon: <ArrowDown />, run: done(() => pin(key, at + 2), false) })
+      // The menu stays, so a row goes any way up by presses on one spot; both stand on every row, or one would lie where the other did
+      items.push({ label: 'Move up', icon: <ArrowUp />, idle: at <= 0 ? 'It is the first on the Bench' : undefined, run: () => move(at - 1) })
+      items.push({ label: 'Move down', icon: <ArrowDown />, idle: at >= pinned.length - 1 ? 'It is the last on the Bench' : undefined, run: () => move(at + 2) })
     }
     const category = categoryOf(key)
     // Where the row stands away from its category: on the Bench, or in a list out of every category
     if (category && menu.listed) {
       items.push({ label: `Show in ${settingsCategory(category).title}`, icon: <LocateFixed />, run: done(() => revealSetting(key), false) })
     }
-    if (at >= 0) items.push({ label: 'Take off the Bench', icon: <BookmarkMinus />, run: done(() => unpin(key), !menu.onBench) })
+    if (at >= 0) items.push({ label: 'Take off the Bench', icon: <BookmarkMinus />, run: done(() => {
+      recordBench(`the removal of ${settingName(key)} from the Bench`, () => unpin(key))
+      sayOverScene(`${settingName(key)} is off the Bench`, lent() ? '' : bringsBack())
+    }, !menu.onBench) })
   }
   // Asked for, the full explanation takes the hint's place and the menu stays open on it
   // (the background is three settings of the scene, and its hint says it all)
@@ -408,7 +443,15 @@ function HintMenu () {
   const explainIt = () => {
     if (explained === undefined) return
     // The item goes as the text comes: the focus moves to the menu first, so it is not lost with it
-    menuRef.current?.focus({ preventScroll: true })
+    const box = menuRef.current
+    box?.focus({ preventScroll: true })
+    // The menu stays where the hand has it, and the text takes the room left under it
+    if (box) {
+      const { left, top, width, height } = box.getBoundingClientRect()
+      const room = window.innerHeight - EDGE - top - height - MORE_GAP
+      const wide = MORE_REM * parseFloat(getComputedStyle(document.documentElement).fontSize)
+      setPosition({ left, top: Math.max(EDGE, top - Math.max(0, MORE_LEAST - room)), width: Math.max(width, Math.min(wide, window.innerWidth - EDGE - left)), room: Math.max(room, MORE_LEAST) })
+    }
     setMore('')
     explain(explained).then(text => setMore(text || 'Nothing more is written about it.'), () => setMore('The explanation did not load. Open this menu again to retry.'))
   }
@@ -422,7 +465,7 @@ function HintMenu () {
     const entries = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')]
     if (entries.length === 0) return
     const index = entries.indexOf(document.activeElement as HTMLElement)
-    const next = move === Infinity ? entries.length - 1 : move === -Infinity ? 0 : (index + move + entries.length) % entries.length
+    const next = move === Infinity ? entries.length - 1 : move === -Infinity ? 0 : index < 0 ? (move > 0 ? 0 : entries.length - 1) : (index + move + entries.length) % entries.length
     entries[next].focus()
   }
 
@@ -438,15 +481,15 @@ function HintMenu () {
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMenu(null)
       }}
-      className={`fixed z-[70] overflow-y-auto [scrollbar-width:thin] max-h-[calc(100dvh-16px)] w-max ${MENU} outline-none ${more === null ? 'max-w-[min(20rem,calc(100vw-16px))]' : 'max-w-[min(30rem,calc(100vw-16px))]'}`}
+      className={`fixed z-[70] overflow-y-auto [scrollbar-width:thin] max-h-[calc(100dvh-16px)] w-max max-w-[min(20rem,calc(100vw-16px))] ${MENU} outline-none`}
       // Drawn at its place once measured, so it never flashes at the wrong spot
-      style={position ? { left: position.left, top: position.top } : { left: 0, top: 0, visibility: 'hidden' }}
+      style={position ? { left: position.left, top: position.top, width: position.width } : { left: 0, top: 0, visibility: 'hidden' }}
     >
       <div className="px-2 pb-1.5 pt-1">
         <div className="flex items-center justify-between gap-4">
           <p className="font-heading text-label font-medium text-foreground">{menu.label}</p>
           {explained !== undefined && more === null && (
-            <button type="button" role="menuitem" tabIndex={-1} onClick={explainIt} className="-my-1 -mr-2 [@media(pointer:coarse)]:-my-3 flex min-h-6 shrink-0 cursor-default items-center gap-1.5 px-2 text-micro text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground focus-visible:outline-1 focus-visible:-outline-offset-1 max-md:min-h-11 [@media(pointer:coarse)]:min-h-11">
+            <button type="button" role="menuitem" tabIndex={-1} onClick={explainIt} className="relative -my-1 -mr-2 [@media(pointer:coarse)]:-my-3 flex min-h-6 shrink-0 cursor-default items-center gap-1.5 px-2 text-micro text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground focus-visible:outline-1 focus-visible:-outline-offset-1 max-md:min-h-11 [@media(pointer:coarse)]:min-h-11">
               <BookOpen aria-hidden="true" className="h-3 w-3" />
               More about it
             </button>
@@ -462,7 +505,7 @@ function HintMenu () {
         </div>
         {/* The full explanation, where it was asked for: it scrolls inside the menu, which keeps its place */}
         {more !== null && (
-          <div role="status" className="scroll-quiet mt-2 flex max-h-[40vh] select-text flex-col gap-2 whitespace-pre-line border-t border-border pt-2 text-label leading-5 text-foreground">
+          <div role="status" style={{ maxHeight: position?.room }} className="scroll-quiet mt-2 flex select-text flex-col gap-2 whitespace-pre-line border-t border-border pt-2 text-label leading-5 text-foreground">
             {more === '' ? 'Loading\u2026' : paragraphs(more).map((part, index) => <p key={index}>{part}</p>)}
           </div>
         )}
@@ -475,7 +518,7 @@ function HintMenu () {
             </p>
           )}
           {run.map(item => (
-            <button key={item.label} type="button" role="menuitem" tabIndex={-1} aria-keyshortcuts={item.keys} onClick={item.run} className={ITEM}>
+            <button key={item.label} type="button" role="menuitem" tabIndex={-1} aria-keyshortcuts={item.keys} aria-disabled={item.idle !== undefined || undefined} title={item.idle} onClick={item.idle === undefined ? item.run : undefined} className={cn(ITEM, item.idle !== undefined && 'text-subtle-foreground')}>
               <span aria-hidden="true" className="flex shrink-0 text-muted-foreground [&>svg]:h-3.5 [&>svg]:w-3.5">{item.icon}</span>
               <span className="min-w-0 flex-1">{item.label}</span>
               {item.keys && <kbd aria-hidden="true" className={cn(MENU_KEYS, '[@media(pointer:coarse)]:hidden')}>{item.keys}</kbd>}

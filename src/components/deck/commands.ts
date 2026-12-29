@@ -12,7 +12,7 @@ import { normalizePresetName, pickSimulationSettings, sameSettingsBut, type Simu
 import { enterDescent, hasHole, leaveDescent } from '../../store/descent_hand'
 import { sayOverScene, sceneHand } from '../../store/scene_pointer_store'
 import { VIEW_KEYS, resetRows } from '../../store/setting_changes'
-import { compare, lent, putAgain, recordAs, recordPreset, takeBack, useHistory } from '../../store/setting_history'
+import { compare, lent, putAgain, recordAs, recordBench, recordPreset, takeBack, useHistory } from '../../store/setting_history'
 import { backUnderLink, copySetupLink, exportSetup, pickSetupFile, useUnderLink } from '../../store/setup_share'
 import { playOpening } from '../../store/opening_store'
 import { playTitle } from '../../store/title_run_store'
@@ -189,7 +189,7 @@ export const COMMANDS: readonly Command[] = [
       playTitle()
     }
   },
-  { label: CONTROLS_TITLE, keys: '?', also: 'help shortcuts mouse touch keyboard controls hand turn pace zoom pace descent look pace sensitivity invert trackpad glide single-key', idle: overFilm, run: () => toggleControls() },
+  { label: CONTROLS_TITLE, keys: '?', also: 'help shortcuts mouse touch keyboard controls hand turn pace zoom pace descent look pace sensitivity invert trackpad glide single-key right click right-click context menu button wheel drag', idle: overFilm, run: () => toggleControls() },
   {
     label: 'Mouse Look on or off',
     also: 'camera cursor game free look round turn view sensitivity pointer lock',
@@ -215,14 +215,23 @@ export const COMMANDS: readonly Command[] = [
   {
     label: 'Reset every setting to its default',
     also: 'defaults all',
-    run: () => recordAs('the reset of every category', () => resetRows('all'))
+    // Said where something was put back: the scene shows no sign of which press did it
+    run: () => {
+      let changed = false
+      recordAs('the reset of every category', () => {
+        const before = useParticleStore.getState()
+        resetRows('all')
+        changed = useParticleStore.getState() !== before
+      })
+      if (changed) sayOverScene('Settings reset, the view stands', takesBack())
+    }
   },
   { label: 'Changed settings', also: 'list off defaults', run: () => useWorkspace.getState().show(CHANGED_CARD) },
   { label: 'The Bench', also: 'pinned favourites', run: () => useWorkspace.getState().show(BENCH_CARD) },
   { label: 'Close every card', also: 'layout', idle: () => useWorkspace.getState().open.length === 0 && useWorkspace.getState().peek === null && useWorkspace.getState().list === null, run: () => useWorkspace.getState().resetLayout() },
   { label: 'Put the cards back', also: 'layout restore', idle: () => useWorkspace.getState().cardsBefore === null, run: () => useWorkspace.getState().restoreCards() },
-  { label: 'Empty the Bench', idle: () => useWorkspace.getState().pinned.length === 0, run: () => useWorkspace.getState().emptyBench() },
-  { label: 'Put the Bench back', idle: () => useWorkspace.getState().benchBefore.length === 0, run: () => useWorkspace.getState().restoreBench() },
+  { label: 'Empty the Bench', idle: () => useWorkspace.getState().pinned.length === 0, run: () => recordBench('the emptying of the Bench', () => useWorkspace.getState().emptyBench()) },
+  { label: 'Put the Bench back', idle: () => useWorkspace.getState().benchBefore.length === 0, run: () => recordBench('the Bench put back', () => useWorkspace.getState().restoreBench()) },
   { label: 'Films', also: 'library player movie save video render export mp4', run: () => useWorkspace.getState().show(FILMS_CARD) },
   { label: 'Back to the scene', keys: 'Q', also: 'close film films leave exit stop', idle: () => !overFilm(), run: () => useFilmStore.getState().setOpen(false) },
   { label: 'Film the scene', also: 'make record video timeline keyframes', run: () => { void filmSteps().then(({ openFromScene }) => openFromScene()) } },

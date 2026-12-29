@@ -16,6 +16,7 @@ import ChangedList from './changed_list'
 import { hostOf, markContinued } from './hosts'
 import LatePart from './late_part'
 import { CONTROL_ROWS } from '../../lib/controls_help'
+import { sayOverScene } from '../../store/scene_pointer_store'
 import { loadFilmsCard } from '../../lib/mode_chunks'
 
 // A card of the deck: one category of settings, the list of what stands off its defaults, or the Bench. It is
@@ -23,10 +24,12 @@ import { loadFilmsCard } from '../../lib/mode_chunks'
 // empty. Opened from the bar it is a peek under the bar, which the next one opened replaces; kept, it floats
 // where it was put or stands in the stack along an edge, and outlasts a reload. Dragged by its header it is
 // picked up, and let go near an edge it joins that edge's stack at the place the line shows; its menu does
-// the same for the keyboard, and the arrows on its handle move it. A floating card is brought before the
-// others by a press on it, is made wider or narrower by its right edge, a column at a time, and shorter by
-// its foot. Its place is counted in rem, so it holds with the text at any size. A category's rows are not
-// built here: the card takes in the element they were built into with the page (hosts.ts) and gives it back
+// the same for the keyboard, and the arrows on its handle move it; a right click on its header opens that
+// menu too. A floating card is brought before the others by a press on it, is made wider or narrower by its
+// right edge, a column at a time, and shorter by its foot; a press on a rolled header unrolls it. In a stack
+// the header of the card being scrolled stays at the stack's top. Its place is counted in rem, so it holds
+// with the text at any size. A category's rows are not built here: the card takes in the element they were
+// built into with the page (hosts.ts) and gives it back
 
 // The list of the mouse, the keys and the hand's settings: a chunk of its own, fetched when first opened
 const loadControls = () => import('./controls_list')
@@ -37,6 +40,8 @@ const loadIntro = () => import('./intro_card')
 // card's margin from the window's edges, CSS pixels
 const DOCK_REACH = 96
 const SLOP = 5
+// A docked card and a peek leave where they stand only past this: a press on the name that slips moves nothing
+const HELD_SLOP = 24
 const MARGIN = 8
 // An arrow on the handle moves a floating card this far, and with Shift a pixel
 const KEY_MOVE = 16
@@ -63,6 +68,11 @@ function columnsFor (rows: number, rem: number, width: number, height: number) {
   const tall = rows * 1.625 * rem
   const fit = Math.max(1, Math.floor((width - 2 * MARGIN) / (COLUMN_REM * rem)))
   return Math.min(Math.max(1, Math.ceil(tall / (height * 0.5))), MOST_COLUMNS, fit)
+}
+
+// The kept cards of one card's edge, from the stack's top; the Bench left alone over the scene has none beside it
+function stackOf ({ open, places, benchAlone }: ReturnType<typeof useWorkspace.getState>, id: CardId) {
+  return benchAlone ? [id] : open.filter(entry => places[entry]?.dock === places[id]?.dock)
 }
 
 // A category's rows, taken in while the card shows them
@@ -132,8 +142,13 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
   })
   // Where a peek stands when its own place is taken by a kept card (see `wanted`)
   const [spot, setSpot] = useState<number | null>(null)
+  // Where it stands in its stack, for the menu's moves along it
+  const first = useWorkspace(state => mode === 'stack' && stackOf(state, id)[0] === id)
+  const last = useWorkspace(state => mode === 'stack' && stackOf(state, id).slice(-1)[0] === id)
   const view = useViewport()
   const ref = useRef<HTMLElement>(null)
+  // Its header's name and the room beside it: a right click there opens the header's menu
+  const titleRef = useRef<HTMLDivElement>(null)
   const { title, icon: Icon, category, columns: inColumns } = sortOf(id)
   const rolled = mode !== 'peek' && mode !== 'sheet' && !carried && (place?.rolled ?? false)
   const floats = mode === 'peek' || mode === 'float' || carried !== null
@@ -209,16 +224,21 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
     if (mode === 'sheet' || event.button !== 0 || (event.target as Element).closest('button:not([data-card-handle])')) return
     const rect = ref.current?.getBoundingClientRect()
     if (!rect) return
-    const grab = { x: event.clientX - rect.left, y: event.clientY - rect.top }
+    // Held by the header, which in a scrolled stack stands lower than the card's own top
+    const grab = { x: event.clientX - rect.left, y: event.clientY - (mode === 'stack' ? event.currentTarget.getBoundingClientRect().top : rect.top) }
     const from = { x: event.clientX, y: event.clientY }
+    const slop = mode === 'float' ? SLOP : HELD_SLOP
+    // A docked card stays its stack's across the whole column, so it is put in order there
+    const reach = (side: 'left' | 'right') => mode === 'stack' && place?.dock === side ? Math.max(DOCK_REACH, stack) : DOCK_REACH
     let moved = false
     const at = (pointer: PointerEvent): Carried => {
-      const zone = pointer.clientX < DOCK_REACH ? 'left' : pointer.clientX > window.innerWidth - DOCK_REACH ? 'right' : null
+      const zone = pointer.clientX < reach('left') ? 'left' : pointer.clientX > window.innerWidth - reach('right') ? 'right' : null
       return {
         id,
         x: Math.min(Math.max(pointer.clientX - grab.x, MARGIN - rect.width + 96), window.innerWidth - 96),
         y: Math.min(Math.max(pointer.clientY - grab.y, bar), window.innerHeight - 32),
         zone,
+        room: rect.height,
         ...(zone ? landing(zone, pointer.clientY, id, bar) : { before: null, line: 0 })
       }
     }
@@ -226,6 +246,10 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
     // the browser's, touch-none), so the drag is never the page's to cancel
     const header = event.currentTarget
     const pointerId = event.pointerId
+    // Where its stack stands scrolled, for a drag that changes nothing to leave it there
+    const column = ref.current?.closest<HTMLElement>('[data-stack]')
+    const scrolled = column?.scrollTop ?? 0
+    const putBack = () => { if (column) column.scrollTop = scrolled }
     try {
       header.setPointerCapture(pointerId)
     } catch {
@@ -242,24 +266,38 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
       useWorkspace.getState().setCarried(null)
     }
     const handleMove = (move: PointerEvent) => {
-      if (!moved && Math.hypot(move.clientX - from.x, move.clientY - from.y) < SLOP) return
+      if (!moved && Math.hypot(move.clientX - from.x, move.clientY - from.y) < slop) return
       moved = true
       useWorkspace.getState().setCarried(at(move))
     }
     const handleUp = (up: PointerEvent) => {
       const landed = moved ? at(up) : null
       stop()
-      if (!landed) return
+      if (!landed) {
+        if (rolled) keep(id, { rolled: false })
+        return
+      }
+      // Let go on the place it was picked up from, it changes nothing
+      if (mode === 'stack' && landed.zone === place?.dock) {
+        const cards = stackOf(useWorkspace.getState(), id)
+        if (landed.before === (cards[cards.indexOf(id) + 1] ?? null)) {
+          putBack()
+          return
+        }
+      }
       if (landed.zone) keep(id, { dock: landed.zone, rolled: false }, landed.before)
       else keep(id, { dock: 'float', x: landed.x, y: landed.y })
     }
-    const handleCancel = () => stop()
+    const handleCancel = () => {
+      stop()
+      if (moved) putBack()
+    }
     // Escape takes a carried card back where it was
     const handleKey = (key: KeyboardEvent) => {
       if (key.key !== 'Escape') return
       key.preventDefault()
       key.stopPropagation()
-      stop()
+      handleCancel()
     }
     window.addEventListener('pointermove', handleMove)
     window.addEventListener('pointerup', handleUp)
@@ -267,6 +305,15 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
     window.addEventListener('blur', handleCancel)
     window.addEventListener('keydown', handleKey, true)
     header.addEventListener('lostpointercapture', handleCancel)
+  }
+
+  // One place up or down its stack
+  const moveInStack = (by: -1 | 1) => {
+    const cards = stackOf(useWorkspace.getState(), id)
+    const to = cards.indexOf(id) + by
+    if (to < 0 || to >= cards.length) return
+    // Before the card it passes going up; before the one after the card it passes going down
+    keep(id, {}, by < 0 ? cards[to] : cards[to + 1] ?? null)
   }
 
   // The arrows on the handle: a floating card moves, a peek is kept and moves, a docked one changes its
@@ -278,14 +325,7 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
     event.preventDefault()
     event.stopPropagation()
     if (mode === 'stack') {
-      if (step[1] === 0) return
-      const { open, places } = useWorkspace.getState()
-      const stack = open.filter(entry => places[entry]?.dock === place?.dock)
-      const at = stack.indexOf(id)
-      const to = at + step[1]
-      if (to < 0 || to >= stack.length) return
-      // Before the card it passes going up; before the one after the card it passes going down
-      keep(id, {}, step[1] < 0 ? stack[to] : stack[to + 1] ?? null)
+      if (step[1] !== 0) moveInStack(step[1] < 0 ? -1 : 1)
       return
     }
     const rect = ref.current?.getBoundingClientRect()
@@ -334,10 +374,24 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
   // what it holds, so its columns and its height are a floating card's alone, and no more columns than fit
   // the window. Its close is the header's own button
   const sized = mode !== 'stack'
+  // The ticked Dock is where the card stands, and pressed it moves nothing
+  const dockItem = (side: 'left' | 'right', label: string): MenuItem => {
+    const stands = kept && place?.dock === side
+    return { label, checked: stands, onSelect: () => { if (!stands) keep(id, { dock: side, rolled: false }, null) } }
+  }
+  // A move the stack's end leaves no room for says so
+  const moveItem = (by: -1 | 1, label: string, why: string | undefined, rule: boolean): MenuItem =>
+    ({ label, rule, blocked: why, onSelect: () => { if (why) sayOverScene(why); else moveInStack(by) } })
   const items: MenuItem[] = [
-    { label: 'Dock left', checked: kept && place?.dock === 'left', onSelect: () => keep(id, { dock: 'left', rolled: false }, null) },
-    { label: 'Dock right', checked: kept && place?.dock === 'right', onSelect: () => keep(id, { dock: 'right', rolled: false }, null) },
+    dockItem('left', 'Dock left'),
+    dockItem('right', 'Dock right'),
     { label: 'Float', checked: kept && place?.dock === 'float', onSelect: () => keep(id, { dock: 'float' }) },
+    ...(mode === 'stack'
+      ? [
+        moveItem(-1, 'Move up', first ? 'The card is at the top of its stack' : undefined, true),
+        moveItem(1, 'Move down', last ? 'The card is at the foot of its stack' : undefined, false)
+      ]
+      : []),
     ...(inColumns && sized
       ? columnWords.slice(0, fit + 1).map((label, index): MenuItem => ({
         label, checked: (place?.columns ?? 0) === index, rule: index === 0, onSelect: () => keep(id, { columns: index })
@@ -437,100 +491,109 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
   const setSheet = (to: number) => useWorkspace.getState().setSheet(SHEET_SIZES[Math.min(Math.max(to, 0), SHEET_SIZES.length - 1)])
 
   return (
-    <section
-      ref={ref}
-      role={mode === 'peek' ? 'dialog' : 'region'}
-      aria-label={title}
-      tabIndex={-1}
-      data-card={id}
-      data-card-mode={carried ? 'carried' : mode}
-      data-columns={mode === 'sheet' ? 1 : columns}
-      style={style}
-      // A press anywhere on a floating card brings it before the others
-      onPointerDownCapture={mode === 'float' ? () => raise(id) : undefined}
-      className={cn(
-        'flex min-h-0 flex-col bg-card text-foreground focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring',
-        floats && 'card-in fixed border border-input',
-        carried ? 'z-[65] cursor-grabbing select-none !animate-none' : mode === 'peek' && 'z-[56]',
-        mode === 'stack' && !carried && cn('border-b border-input last:border-b-0', (id !== FILMS_CARD || rolled) && 'shrink-0'),
-        // One card along the bottom of a narrow screen: its header alone, as tall as it holds up to under the
-        // hole, or nearly all of the screen, as its user sets it
-        mode === 'sheet' && cn('card-in fixed inset-x-0 bottom-0 z-50 border-t border-input', SHEET_HEIGHT[sheetSize])
-      )}
-    >
-      <header
-        onPointerDown={startMove}
+    <>
+      {/* A card carried out of its stack leaves its room there, so nothing moves under the pointer */}
+      {carried && mode === 'stack' && <div aria-hidden="true" className="shrink-0" style={{ height: carried.room }} />}
+      <section
+        ref={ref}
+        role={mode === 'peek' ? 'dialog' : 'region'}
+        aria-label={title}
+        tabIndex={-1}
+        data-card={id}
+        data-card-mode={carried ? 'carried' : mode}
+        data-columns={mode === 'sheet' ? 1 : columns}
+        style={style}
+        // A press anywhere on a floating card brings it before the others
+        onPointerDownCapture={mode === 'float' ? () => raise(id) : undefined}
         className={cn(
-          'flex h-8 shrink-0 items-center gap-1 bg-card-head pl-0.5 pr-0.5 max-md:h-11 [@media(pointer:coarse)]:h-11',
-          !rolled && 'border-b border-border',
-          // A drag of the header is the card's, a finger's as well: the browser takes no pan from it
-          mode !== 'sheet' && cn('touch-none', carried ? 'cursor-grabbing' : 'cursor-grab')
+          'flex min-h-0 flex-col bg-card text-foreground focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring',
+          floats && 'card-in fixed border border-input',
+          carried ? 'z-[65] cursor-grabbing select-none !animate-none' : mode === 'peek' && 'z-[56]',
+          mode === 'stack' && !carried && cn('border-b border-input last:border-b-0', (id !== FILMS_CARD || rolled) && 'shrink-0'),
+          // One card along the bottom of a narrow screen: its header alone, as tall as it holds up to under the
+          // hole, or nearly all of the screen, as its user sets it
+          mode === 'sheet' && cn('card-in fixed inset-x-0 bottom-0 z-50 border-t border-input', SHEET_HEIGHT[sheetSize])
         )}
       >
-        {/* The handle: what a pointer drags is the whole header; this is the keyboard's hold on the card */}
-        <button
-          type="button"
-          data-card-handle=""
-          aria-label={mode === 'sheet' ? title : `Move ${title}`}
-          aria-keyshortcuts={mode === 'sheet' ? undefined : 'ArrowLeft ArrowRight ArrowUp ArrowDown'}
-          title={mode === 'sheet' ? undefined : mode === 'stack' ? 'Drag to move or undock; Up and Down move it in the stack' : 'Drag to move or dock; the arrows move it, Shift by a pixel'}
-          tabIndex={mode === 'sheet' ? -1 : 0}
-          onKeyDown={moveByKey}
-          className={cn(HEAD_BUTTON, 'cursor-[inherit] hover:bg-transparent max-md:w-[36px]')}
+        <header
+          onPointerDown={startMove}
+          className={cn(
+            'flex h-8 shrink-0 items-center gap-1 bg-card-head pl-0.5 pr-0.5 max-md:h-11 [@media(pointer:coarse)]:h-11',
+            !rolled && 'border-b border-border',
+            // Over the lines of the card's rows, which stick under it
+            mode === 'stack' && !carried && 'sticky top-0 z-[6]',
+            // A drag of the header is the card's, a finger's as well: the browser takes no pan from it
+            mode !== 'sheet' && cn('touch-none', carried ? 'cursor-grabbing' : 'cursor-grab')
+          )}
         >
-          <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-        </button>
-        <h2 className={cn('min-w-[3rem] flex-1 font-heading text-label font-medium', mode === 'sheet' ? 'line-clamp-2 leading-[1.2]' : 'truncate leading-5')}>{title}{id === BENCH_CARD && <BenchOwner />}</h2>
-        <CardCount id={id} rolled={rolled} />
-        {mode === 'sheet' && (
+          {/* The handle: what a pointer drags is the whole header; this is the keyboard's hold on the card */}
+          <button
+            type="button"
+            data-card-handle=""
+            aria-label={mode === 'sheet' ? title : `Move ${title}`}
+            aria-keyshortcuts={mode === 'sheet' ? undefined : 'ArrowLeft ArrowRight ArrowUp ArrowDown'}
+            title={mode === 'sheet' ? undefined : mode === 'stack' ? 'Drag to move or undock; Up and Down move it in the stack' : 'Drag to move or dock; the arrows move it, Shift by a pixel'}
+            tabIndex={mode === 'sheet' ? -1 : 0}
+            onKeyDown={moveByKey}
+            className={cn(HEAD_BUTTON, 'cursor-[inherit] hover:bg-transparent max-md:w-[36px]')}
+          >
+            <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+          </button>
+          <div ref={titleRef} className="flex min-w-0 flex-1 items-center gap-1 self-stretch">
+            <h2 className={cn('min-w-[3rem] flex-1 font-heading text-label font-medium', mode === 'sheet' ? 'line-clamp-2 leading-[1.2]' : 'truncate leading-5')}>{title}{id === BENCH_CARD && <BenchOwner />}</h2>
+            <CardCount id={id} rolled={rolled} />
+          </div>
+          {mode === 'sheet' && (
+            <>
+              <button type="button" aria-label={`Make ${title} shorter`} title="Shorter" aria-disabled={sheetAt === 0 || undefined} onClick={() => setSheet(sheetAt - 1)} className={cn(HEAD_BUTTON, 'aria-disabled:text-subtle-foreground')}>
+                <ChevronDown aria-hidden="true" className="h-4 w-4" />
+              </button>
+              <button type="button" aria-label={`Make ${title} taller`} title="Taller" aria-disabled={sheetAt === SHEET_SIZES.length - 1 || undefined} onClick={() => setSheet(sheetAt + 1)} className={cn(HEAD_BUTTON, 'aria-disabled:text-subtle-foreground')}>
+                <ChevronUp aria-hidden="true" className="h-4 w-4" />
+              </button>
+            </>
+          )}
+          {kept && (
+            <button type="button" aria-expanded={!rolled} aria-label={rolled ? `Unroll ${title}` : `Roll ${title} up`} title={rolled ? 'Unroll' : 'Roll up'} onClick={() => keep(id, { rolled: !rolled })} className={HEAD_BUTTON}>
+              {rolled ? <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" /> : <ChevronUp aria-hidden="true" className="h-3.5 w-3.5" />}
+            </button>
+          )}
+          {!held && (
+            <button type="button" aria-label={`Keep ${title} open`} title="Keep open at the side" onClick={() => keep(id)} className={HEAD_BUTTON}>
+              <Pin aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </button>
+          )}
+          {mode !== 'sheet' && (
+            <PopMenu label={`${title}: place and size`} items={items} className={HEAD_BUTTON} around={titleRef}>
+              <Ellipsis aria-hidden="true" className="h-3.5 w-3.5" />
+            </PopMenu>
+          )}
+          <button type="button" data-card-close="" aria-label={`Close ${title}`} title="Close" onClick={() => { if (useWorkspace.getState().benchAlone) showDeck('none'); else close(id) }} className={HEAD_BUTTON}>
+            <X aria-hidden="true" className="h-3.5 w-3.5" />
+          </button>
+        </header>
+        {/* Rolled, the rows are put away and stay built (the films go, and come back scrolled as they were: hidden, their list
+            would lose its place). The line over them stays as they scroll, and a row the focus
+            brings into sight stops under it. In a stack the body is no scroller of its own, so the header and that line
+            stick to the stack's scroll (index.css) */}
+        <div data-card-body="" className={cn('min-h-0 flex-1', scrolls ? 'overflow-hidden' : mode === 'stack' && !carried ? 'overflow-x-clip' : 'scroll-quiet scroll-pt-[var(--settings-head)]', rolled && 'hidden')}>{rolled && id === FILMS_CARD ? null : body}</div>
+        {/* The edges a floating card is sized by */}
+        {mode === 'float' && !carried && !rolled && (
           <>
-            <button type="button" aria-label={`Make ${title} shorter`} title="Shorter" aria-disabled={sheetAt === 0 || undefined} onClick={() => setSheet(sheetAt - 1)} className={cn(HEAD_BUTTON, 'aria-disabled:text-subtle-foreground')}>
-              <ChevronDown aria-hidden="true" className="h-4 w-4" />
-            </button>
-            <button type="button" aria-label={`Make ${title} taller`} title="Taller" aria-disabled={sheetAt === SHEET_SIZES.length - 1 || undefined} onClick={() => setSheet(sheetAt + 1)} className={cn(HEAD_BUTTON, 'aria-disabled:text-subtle-foreground')}>
-              <ChevronUp aria-hidden="true" className="h-4 w-4" />
-            </button>
+            {inColumns && fit > 1 && (
+              <span aria-hidden="true" title="Drag: more or fewer columns" onPointerDown={startResize('right')} className="absolute inset-y-0 -right-2 w-2 cursor-ew-resize touch-none" />
+            )}
+            <span
+              aria-hidden="true"
+              title="Drag: shorter or taller; double-click: height to fit"
+              onPointerDown={startResize('foot')}
+              onDoubleClick={() => keep(id, { height: 0 })}
+              className="absolute inset-x-0 -bottom-2 h-2 cursor-ns-resize touch-none"
+            />
           </>
         )}
-        {kept && (
-          <button type="button" aria-expanded={!rolled} aria-label={rolled ? `Unroll ${title}` : `Roll ${title} up`} title={rolled ? 'Unroll' : 'Roll up'} onClick={() => keep(id, { rolled: !rolled })} className={HEAD_BUTTON}>
-            {rolled ? <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" /> : <ChevronUp aria-hidden="true" className="h-3.5 w-3.5" />}
-          </button>
-        )}
-        {!held && (
-          <button type="button" aria-label={`Keep ${title} open`} title="Keep open at the side" onClick={() => keep(id)} className={HEAD_BUTTON}>
-            <Pin aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
-          </button>
-        )}
-        {mode !== 'sheet' && (
-          <PopMenu label={`${title}: place and size`} items={items} className={HEAD_BUTTON}>
-            <Ellipsis aria-hidden="true" className="h-3.5 w-3.5" />
-          </PopMenu>
-        )}
-        <button type="button" data-card-close="" aria-label={`Close ${title}`} title="Close" onClick={() => { if (useWorkspace.getState().benchAlone) showDeck('none'); else close(id) }} className={HEAD_BUTTON}>
-          <X aria-hidden="true" className="h-3.5 w-3.5" />
-        </button>
-      </header>
-      {/* Rolled, the rows are put away and stay built (the films go, and come back scrolled as they were: hidden, their list
-          would lose its place). The line over them stays as they scroll, and a row the focus
-          brings into sight stops under it */}
-      <div data-card-body="" className={cn('min-h-0 flex-1', scrolls ? 'overflow-hidden' : 'scroll-quiet scroll-pt-[var(--settings-head)]', rolled && 'hidden')}>{rolled && id === FILMS_CARD ? null : body}</div>
-      {/* The edges a floating card is sized by */}
-      {mode === 'float' && !carried && !rolled && (
-        <>
-          {inColumns && fit > 1 && (
-            <span aria-hidden="true" title="Drag: more or fewer columns" onPointerDown={startResize('right')} className="absolute inset-y-0 -right-1 w-2 cursor-ew-resize touch-none" />
-          )}
-          <span
-            aria-hidden="true"
-            title="Drag: shorter or taller; double-click: height to fit"
-            onPointerDown={startResize('foot')}
-            onDoubleClick={() => keep(id, { height: 0 })}
-            className="absolute inset-x-0 -bottom-1 h-2 cursor-ns-resize touch-none"
-          />
-        </>
-      )}
-    </section>
+      </section>
+    </>
   )
 }
 

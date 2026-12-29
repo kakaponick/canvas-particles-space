@@ -36,7 +36,9 @@ function LoopsRow () {
       shift={text === '' ? null : 'moved'}
       resetTo="none"
       onReset={() => useParticleStore.setState({ loops: '' })}
-      valueText={text === '' ? 'none' : text}
+      // Its menu says the loops in words, as the row does, and copies the text that Paste takes back
+      valueText={loopsWords(text)}
+      onCopy={() => text || 'none'}
       onPaste={(pasted) => {
         try {
           useParticleStore.setState({ loops: loopsText(pasted.trim() === 'none' ? '' : pasted.trim()) })

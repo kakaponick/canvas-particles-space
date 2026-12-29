@@ -146,7 +146,7 @@ function Lead () {
   const focused = useSceneFocus()
   const covered = useFilmStore(state => state.open || state.inScene)
   return (
-    <div data-controls-lead="" className="sticky top-0 z-[5] -mb-px flex h-[var(--settings-head)] items-center border-b border-input bg-card pl-[1.625rem] pr-3">
+    <div data-controls-lead="" className="sticky top-[var(--card-head-top)] z-[5] -mb-px flex h-[var(--settings-head)] items-center border-b border-input bg-card pl-[1.625rem] pr-3">
       <p className="settings-note text-micro text-muted-foreground">
         {covered
           ? FILMED
@@ -157,7 +157,7 @@ function Lead () {
               : (
                 <>
                   Press an underlined act. For the scene&apos;s keys,{' '}
-                  <button type="button" onClick={() => sceneCanvas()?.focus({ preventScroll: true })} className={`${UNDERLINED} hover:text-foreground focus-visible:-outline-offset-1`}>go to the scene</button>
+                  <button type="button" onClick={() => sceneCanvas()?.focus({ preventScroll: true })} className={`${UNDERLINED} relative before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:text-foreground focus-visible:-outline-offset-1`}>go to the scene</button>
                   {' '}first. Your last act is marked.
                 </>
               )}
@@ -266,7 +266,7 @@ function Row ({ row, last, idleOf, onPress }: { row: ControlRow, last: boolean, 
                   keys={part.keys}
                   idle={idleOf(part.press)}
                   onPress={onPress}
-                  className="h-[1.625rem] hover:bg-hover focus-visible:-outline-offset-2 max-md:h-11 [@media(pointer:coarse)]:-mx-1 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:px-1.5"
+                  className="-mx-0.5 h-[1.625rem] min-w-6 px-0.5 hover:bg-hover focus-visible:-outline-offset-2 max-md:h-11 [@media(pointer:coarse)]:-mx-1 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:px-1.5"
                 >
                   {part.word}
                 </PressButton>
@@ -274,7 +274,8 @@ function Row ({ row, last, idleOf, onPress }: { row: ControlRow, last: boolean, 
             : goesOn(row)}
         {last && <span className="sr-only">, your last act</span>}
       </dt>
-      <dd className="flex max-w-[13rem] flex-wrap items-center justify-end gap-x-2.5 gap-y-0.5 pl-3">
+      {/* The press on a pressed row's gesture and key is the row's */}
+      <dd className={`flex max-w-[13rem] flex-wrap items-center justify-end gap-x-2.5 gap-y-0.5 pl-3 ${press ? 'pointer-events-none' : ''}`}>
         {ways.map(way => <Keys key={way.join(' ')} keys={way} />)}
       </dd>
     </div>

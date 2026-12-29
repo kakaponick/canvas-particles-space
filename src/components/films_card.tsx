@@ -159,7 +159,8 @@ const keyInHand = ({ entry, kept }: { entry: FilmEntry | null, kept: string | nu
 
 // The strip over the list, as the presets' card has one: what the film under the pointer or the focus shows, in its
 // picture and its line; with neither on a row the film on show, else the first of the list, which Enter opens from the
-// search. The rows say the same to a screen reader (aria-description), so this one is the eye's
+// search. The rows say the same to a screen reader (aria-description), so this one is the eye's. A line longer than its
+// four is scrolled to here: the strip keeps the last row pointed at while the pointer comes to it
 function AboutStrip ({ pointed, first }: { pointed: string | null, first: string | null }) {
   const recent = useFilmStore(state => state.recent)
   const shown = useFilmStore(state => state.open ? keyInHand(state) : null)
@@ -169,10 +170,13 @@ function AboutStrip ({ pointed, first }: { pointed: string | null, first: string
   return (
     <div aria-hidden="true" data-film-strip="" className="order-first flex h-[4.125rem] shrink-0 items-center gap-2.5 border-b border-border px-2">
       <Still address={told?.still} width={96} height={54} loading="eager">{told ? 'no picture' : ''}</Still>
-      <p className="line-clamp-4 min-w-0 text-micro text-muted-foreground">
-        {told && <span className="font-medium text-foreground">{told.name}</span>}
-        {told?.about && ` · ${told.about}`}
-      </p>
+      {/* Four lines of the line, anew for every film so each starts at its head */}
+      <div key={told?.name} data-film-strip-words="" tabIndex={-1} className="scroll-quiet max-h-16 min-w-0 flex-1">
+        <p className="break-words text-micro text-muted-foreground">
+          {told && <span className="font-medium text-foreground">{told.name}</span>}
+          {told?.about && ` · ${told.about}`}
+        </p>
+      </div>
     </div>
   )
 }
@@ -241,7 +245,7 @@ function FilmLine ({ narrow }: { narrow: boolean }) {
                     event.preventDefault()
                     rename()
                   }}
-                  className="max-w-full truncate text-left [@media(pointer:coarse)]:h-11"
+                  className="h-6 max-w-full truncate text-left [@media(pointer:coarse)]:h-11"
                 >
                   <span className={RENAMABLE}>{title}</span>
                 </button>
@@ -765,10 +769,30 @@ const ONE_STOP = {
   above: () => document.getElementById(LIBRARY_SEARCH_ID)
 }
 
+// A pointer on its way to the strip crosses the rows over the one it read: a row is the strip's once it rests there, in ms
+const ROW_RESTS_MS = 100
+
 function Library ({ narrow }: { narrow: boolean }) {
-  // The row the pointer or the focus is on, for the strip
+  // The row the pointer rests on or the focus is on, for the strip
   const [pointed, setPointed] = useState<string | null>(null)
-  const point = (target: EventTarget) => setPointed((target as Element).closest<HTMLElement>('[data-film-about]')?.dataset.filmAbout ?? null)
+  const resting = useRef(0)
+  const rowOf = (target: EventTarget) => (target as Element).closest<HTMLElement>('[data-film-about]')?.dataset.filmAbout ?? null
+  // Off the rows nothing is taken: the last one stays
+  const unrest = () => window.clearTimeout(resting.current)
+  const rest = (target: EventTarget) => {
+    unrest()
+    const row = rowOf(target)
+    if (row !== null) resting.current = window.setTimeout(() => setPointed(row), ROW_RESTS_MS)
+  }
+  const point = (target: EventTarget) => {
+    unrest()
+    setPointed(rowOf(target))
+  }
+  const away = () => {
+    unrest()
+    setPointed(null)
+  }
+  useEffect(() => unrest, [])
   const onShow = useFilmStore(state => state.open)
   const recent = useStandingRecent()
   const forget = useFilmStore(state => state.forget)
@@ -850,7 +874,8 @@ function Library ({ narrow }: { narrow: boolean }) {
   // What Enter opens from the search: the first row there is
   const first = recentFound[0] ? `recent ${recentFound[0].film.name}` : SHELVES.flatMap(({ id }) => matches.filter(({ film }) => shelfOf(film) === id))[0]?.film.path
   return (
-    <>
+    // No box of its own: it hears the pointer leave the strip and the rows both
+    <div className="contents" onPointerLeave={away}>
       {/* A finger points at nothing: there the strip is the film on show's, first in the sheet, and none without one */}
       {(!narrow || onShow) && <AboutStrip pointed={narrow ? null : pointed} first={first === undefined ? null : first.startsWith('recent ') ? first : `film ${first}`} />}
       <section aria-label="Library" className={cn('flex flex-col', !narrow && 'min-h-40 flex-1')}>
@@ -866,10 +891,13 @@ function Library ({ narrow }: { narrow: boolean }) {
         <div
           {...oneStop}
           data-library-rows=""
-          onPointerOver={event => point(event.target)}
-          onPointerLeave={() => setPointed(null)}
+          // A wheel scroll under a still pointer brings it over another row and moves it not at all
+          onPointerOver={event => rest(event.target)}
+          onPointerMove={event => rest(event.target)}
+          onPointerLeave={unrest}
           onFocusCapture={event => point(event.target)}
-          onBlurCapture={() => setPointed(null)}
+          // A press on the strip takes the focus off a row, and the row stays told
+          onBlurCapture={event => { if (!(event.relatedTarget as Element | null)?.closest('[data-film-strip]')) away() }}
           className={cn('relative flex flex-col gap-1 pb-2', !narrow && 'scroll-quiet min-h-0 flex-1')}
         >
           {recentFound.length > 0 && (
@@ -934,7 +962,7 @@ function Library ({ narrow }: { narrow: boolean }) {
           )}
         </div>
       </section>
-    </>
+    </div>
   )
 }
 

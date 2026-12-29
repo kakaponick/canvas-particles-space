@@ -13,8 +13,9 @@ What the lists of the deck keep, read before a change to one of them or to a ste
   picked. The saved stand first, the newest over the rest. A look round offers the saved preset in use its
   Update too: the view and the picture.
 - **The list of presets is one Tab stop**: up, down, Home and End go along its headings and rows, right into a
-  row's buttons and left back. The name of the saved preset in use is typed anew by a press on it, any saved
-  one's by the key a file is renamed by, as one step; a name taken, built in or over 32 letters is refused under the field
+  row's buttons and left back. The name of the saved preset in use, its
+  settings unmoved, is typed anew by a press on it, any saved one's by the key a file is
+  renamed by or its row's menu, as one step; a name taken, built in or over 32 letters is refused under the field
   (`nameProblem`).
 - **A built-in preset has an address in words** (`setup_address.ts`): `?preset=nile-delta` opens it by its id,
   or by its name however that is written, laid as a link is. The address bar names it while its settings stand,
@@ -72,7 +73,8 @@ What the lists of the deck keep, read before a change to one of them or to a ste
 - **The card of controls** (`deck/controls_list.tsx`; `?` opens and closes it, over a film the film's own list
   of keys) lists each act once with its gesture and key (`controls_help.ts`), as the scene stands, and marks
   the last one's (`markUsed`, called by what does the act), which comes into sight. An act one press does
-  whole is done by a press on its underlined name, through the function its key calls (`PRESSES`), the focus
+  whole is done by a press on its row, through
+  the function its key calls (`PRESSES`), the focus
   staying on the row; one with nothing to do is dim and says why. Its name is `CONTROLS_TITLE`: Mouse and
   keys, or Touch gestures on a touch screen, where a wheel's, a trackpad's and a keyboard's ways are left out.
   Keys held together are joined by a plus, keys any of which does it parted by a slash (`key_ways.ts`), in the

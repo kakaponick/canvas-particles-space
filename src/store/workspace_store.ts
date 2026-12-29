@@ -85,6 +85,8 @@ export interface Carried {
   // that place is, CSS pixels
   before: CardId | null
   line: number
+  // How tall the card stood as it was picked up: its stack keeps that much room for it while it is carried
+  room: number
 }
 
 // A column of rows with its gutters, rem: a card is as wide as its columns, whatever it holds, so no content
@@ -274,6 +276,47 @@ function write (state: WorkspaceState) {
 
 const partsOf = ({ open, places, benches, folded, hand }: StoredDeck): StoredDeck => ({ open, places, benches, folded, hand })
 
+// Scrolls a stack by the least that shows a card's header where the card begins: the header stays in sight at
+// the stack's top by itself, so asked where it is, it may be at the card's end
+function bringHeader (card: HTMLElement) {
+  const stack = card.closest<HTMLElement>('[data-stack]')
+  const header = card.querySelector<HTMLElement>(':scope > header')
+  if (!stack || !header) return
+  stack.scrollTop = Math.max(Math.min(stack.scrollTop, card.offsetTop), card.offsetTop + header.offsetHeight - stack.clientHeight)
+}
+
+// Scrolls a stack by the least that shows a card whole, or from its start where the stack has not the height for it
+function bringCard (card: HTMLElement) {
+  const stack = card.closest<HTMLElement>('[data-stack]')
+  if (!stack) return
+  stack.scrollTop = Math.max(Math.min(stack.scrollTop, card.offsetTop), Math.min(card.offsetTop, card.offsetTop + card.offsetHeight - stack.clientHeight))
+}
+
+// Keeps a docked card's header at the height of the window it was pressed at, as the card rolls up or unrolls.
+// Where the stack's rows end too soon to scroll that far, room is left under them, and it goes as the stack is
+// scrolled back
+function holdHeader (card: HTMLElement, at: number) {
+  const stack = card.closest<HTMLElement>('[data-stack]')
+  if (!stack) return
+  stack.style.paddingBottom = ''
+  stack.onscroll = null
+  const target = card.offsetTop - (at - stack.getBoundingClientRect().top)
+  stack.scrollTop = target
+  if (stack.scrollTop >= target - 1) return
+  // Room enough for any place first, so the stack's height and its rows' end can be read
+  stack.style.paddingBottom = `${window.innerHeight}px`
+  stack.scrollTop = target
+  const room = target + stack.clientHeight - (stack.scrollHeight - window.innerHeight)
+  stack.style.paddingBottom = `${Math.max(room, 0)}px`
+  stack.onscroll = () => {
+    const left = parseFloat(stack.style.paddingBottom) || 0
+    const need = stack.scrollTop > 0 ? stack.scrollTop + stack.clientHeight - (stack.scrollHeight - left) : 0
+    if (need >= left - 0.5) return
+    stack.style.paddingBottom = need > 0 ? `${need}px` : ''
+    if (need <= 0) stack.onscroll = null
+  }
+}
+
 // Puts the Benches of every page in this one's, the one that stands included
 function takeBenches (benches: Benches) {
   const { benches: before, benchOf, pinned } = useWorkspace.getState()
@@ -341,7 +384,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       if (!card) return
       const stack = card.closest<HTMLElement>('[data-stack]')
       if (stack && card.offsetHeight <= stack.clientHeight) card.scrollIntoView({ block: 'nearest' })
-      else if (stack) card.querySelector(':scope > header')?.scrollIntoView({ block: 'start' })
+      else if (stack) stack.scrollTop = card.offsetTop
       // The card of controls leaves the focus on the scene, as its peek does (deck/card.tsx)
       if (id === CONTROLS_CARD && document.activeElement instanceof HTMLCanvasElement) return
       card.focus({ preventScroll: true })
@@ -449,8 +492,16 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         return
       }
       const slot = isListCard(id) ? 'list' : 'peek'
+      const standing = get()[slot]?.id === id
       openers[slot] = from ?? focused()
       set({ [slot]: { id, x }, latest: slot } as Partial<WorkspaceState>)
+      // A card that comes takes the focus by itself (deck/card.tsx); one that stands already is given it, once the
+      // menu that asked has gone. The card of controls leaves it on the scene
+      if (!standing) return
+      requestAnimationFrame(() => {
+        if (id === CONTROLS_CARD && document.activeElement instanceof HTMLCanvasElement) return
+        document.querySelector<HTMLElement>(`[data-card="${id}"]`)?.focus({ preventScroll: true })
+      })
     },
     toggle: (id, x = 8, from = null) => {
       const { open, places } = get()
@@ -509,8 +560,14 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       }
       // The focus the card holds as it moves to another layer goes to its handle there
       const focused = document.activeElement?.closest(`[data-card="${id}"]`) !== null && document.activeElement !== null
+      const after = [...rest.slice(0, index), id, ...rest.slice(index)]
+      // What a docked card does to its stack's scroll: one that joins is shown by its header, one moved along it
+      // whole, one rolled or unrolled holds its header where it was, and one left as it was moves nothing
+      const stayed = next.dock !== 'float' && places[id]?.dock === next.dock
+      const moved = stayed && after.filter(entry => entry === id || places[entry]?.dock === next.dock).join() !== open.filter(entry => places[entry]?.dock === next.dock).join()
+      const headerAt = stayed && !moved && next.rolled !== own.rolled ? document.querySelector(`[data-card="${id}"] > header`)?.getBoundingClientRect().top : undefined
       save({
-        open: [...rest.slice(0, index), id, ...rest.slice(index)],
+        open: after,
         places: { ...stood, [id]: next },
         peek: peek?.id === id ? null : peek,
         list: list?.id === id ? null : list,
@@ -521,7 +578,11 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         const card = document.querySelector<HTMLElement>(`[data-card="${id}"]`)
         // Its header, never the card: a card taller than its stack would be scrolled to the stack's top, and
         // the rolled cards over it out of sight
-        if (next.dock !== 'float') card?.querySelector(':scope > header')?.scrollIntoView({ block: 'nearest' })
+        if (card && next.dock !== 'float') {
+          if (!stayed) bringHeader(card)
+          else if (moved) bringCard(card)
+          else if (headerAt !== undefined) holdHeader(card, headerAt)
+        }
         const active = document.activeElement
         if (focused && (!active || active === document.body || !active.isConnected)) card?.querySelector<HTMLElement>('[data-card-handle]')?.focus({ preventScroll: true })
       })

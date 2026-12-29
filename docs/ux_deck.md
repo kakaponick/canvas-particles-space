@@ -33,6 +33,14 @@ What the deck's bar, a card as a whole and the palette keep, read before a chang
   then the families become one list behind one button and the names come back, then they go again. A tool with
   no name is its sign with its count on the corner. Under 48rem undo and redo leave the bar for the
   deck's menu, the families are one list, and the palette's field covers the bar while it holds the focus. Over a film the bar is whole.
+- **Menus under a pointer** (`use_menu.ts`, for every menu of the page): the main button's press that puts a menu away works nothing under
+  it, its click and a double click made of it too, but where it goes to another menu or along the bar; a right click on another row opens
+  that row's menu at once, and one on a menu brings up no browser's. A menu stands under its point, over it, or beside it, never on it. One
+  a pointer opened lights no item, one the keyboard opened its first. A list goes as its card scrolls its button away. The row a menu is open
+  on is marked, and its explanation takes the room left under the menu, which stays where it is. Whatever has a menu of its own opens it by
+  a right click and by a button in sight: a row by its grip, a card by its header, a preset by its row, a keyframe and a lane on the timeline.
+  A target is 24 px at least each way, and what a drag does a plain click does too.
+- **A family the pointer's rest opened stays at the first click on its name**, the click that was on its way to open it.
 - **A control drawn as a mark says its name** (`deck/tips.tsx`, one element for the page): the bar's tools, a
   card's head buttons, a preset row's and the cluster's show their name and `title` beside them while they
   hold the keyboard's focus, and for a moment after a finger's long press, which then presses nothing, where the tip has room. A tip is
@@ -45,7 +53,7 @@ What the deck's bar, a card as a whole and the palette keep, read before a chang
   nearer), one under another, the others rolled up where it would not stand whole; taken out by its header
   or its menu it floats where it was put. Both outlast a reload (`workspace_store.ts`), and a stored card or
   fold of a category that has gone into another opens as that one's (`STANDS_NOW`). A kept card rolls up to its
-  header, which says its count then alone: open, its first line does, and the bar the Bench's. Under 48rem one
+  header, which a press unrolls and which says its count then alone: open, its first line does, and the bar the Bench's. Under 48rem one
   card shows, a sheet along the bottom at one of the three heights its header sets.
 - **A list has a peek of its own**, so a setting picked in Changed or the Bench is shown in its card with the
   list still there. A peek takes the focus as it opens, but the card of controls asked for by `?` or on the
@@ -55,7 +63,9 @@ What the deck's bar, a card as a whole and the palette keep, read before a chang
 - **A card is placed and sized by the pointer and by the keys.** A drag of the header draws the column at
   each edge and a line where the card would stand; Escape takes it back. The header's handle is the
   keyboard's hold: the arrows move a floating card 16 px (1 with Shift), a docked one along its stack. The
-  header's menu docks and floats it, and sets a floating card's columns and height; a drag of the right
+  header's menu (its button, or a right click on the header) docks and floats it, moves a docked one up and down, and sets a floating
+  card's columns and height; in a stack the header stays in sight as its rows scroll, a carried card leaves its room, a rolled one keeps its header under the pointer, and a docked card or a peek leaves its place past
+  24 px alone; a drag of the right
   edge sets the columns too, of the foot the height. A floating category left alone has as many columns as keep it short.
 - **A card that floats keeps clear of the hole, the stacks and the kept cards.** The frame's middle is the
   hole's, 0.11 of the window's shorter side to each side (`CLEAR_SHARE`): a peek that would lie across it

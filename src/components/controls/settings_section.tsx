@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, ChevronRight, RotateCcw } from 'lucide-react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SwitchMark } from '@/components/ui/switch'
 import { categoryPanelId, settingsCategory, type SettingsCategory } from '../../lib/settings_categories'
@@ -75,12 +75,16 @@ interface SettingsRowProps extends RowPart {
   // where the text was one
   valueText?: string
   onPaste?: (text: string) => boolean
+  // What Copy puts on the clipboard where the value is written otherwise in the row than away from the page
+  onCopy?: () => string
+  // What Copy is called where the value's own words would not say it
+  copyLabel?: string
 }
 
 // One line: a name on the left, its control on the right, on the grid every row shares, so a category reads
 // as one even column of rows
 export function SettingsRow ({
-  label, spokenLabel = label, help, children, className, settingKey, shift = null, resetTo = '', wasFits = true, onReset, valueText, onPaste, part, idle
+  label, spokenLabel = label, help, children, className, settingKey, shift = null, resetTo = '', wasFits = true, onReset, valueText, onPaste, onCopy, copyLabel, part, idle
 }: SettingsRowProps) {
   const helpId = useId()
   const inert = useInert(settingKey)
@@ -91,8 +95,10 @@ export function SettingsRow ({
   reset.current = back?.onReset ?? onReset
   const paste = useRef(onPaste)
   paste.current = onPaste
+  const copy = useRef(onCopy)
+  copy.current = onCopy
 
-  // Reset and Paste from the context menu
+  // Reset, Copy and Paste from the context menu
   useEffect(() => {
     const row = rowRef.current
     if (!row) return
@@ -101,10 +107,15 @@ export function SettingsRow ({
       const detail = (event as CustomEvent<{ text: string, taken?: boolean }>).detail
       if (paste.current?.(detail.text)) detail.taken = true
     }
+    const handleCopy = (event: Event) => {
+      if (copy.current) (event as CustomEvent<{ text: string }>).detail.text = copy.current()
+    }
     row.addEventListener('hint-reset', handleReset)
+    row.addEventListener('hint-copy', handleCopy)
     row.addEventListener('hint-paste', handlePaste)
     return () => {
       row.removeEventListener('hint-reset', handleReset)
+      row.removeEventListener('hint-copy', handleCopy)
       row.removeEventListener('hint-paste', handlePaste)
     }
   }, [])
@@ -119,13 +130,14 @@ export function SettingsRow ({
       data-hint-label={help ? spokenLabel : undefined}
       {...resetMarks(back, help && onReset ? resetTo : undefined)}
       data-hint-value={help ? valueText : undefined}
+      data-hint-copy={copyLabel}
       data-hint-paste={help && onPaste ? '' : undefined}
       data-inert={inert}
       data-part={part}
       data-idle={idle}
       data-pending={pending}
     >
-      <RowGrip settingKey={settingKey} name={spokenLabel} />
+      <RowGrip settingKey={settingKey} name={spokenLabel} menu={help !== undefined} />
       <div
         title={idle === undefined ? undefined : `Changes nothing now: ${idle}`}
         className="flex h-[1.625rem] min-w-0 items-center justify-between gap-3 border-b border-border px-0.5 max-md:h-11"
@@ -301,16 +313,14 @@ interface ResetAllProps {
   spelt?: boolean
   // No step of a history holds it, so no way back is promised (the hand's own settings)
   step?: boolean
-  // Drawn as a row's own reset, in the last cell over the resets of the rows it puts back (a category's name in Changed)
-  cell?: boolean
   onReset: () => void
 }
 
 // Back to the defaults for every moved setting of a category, or of a list of them, at one press: the step is
 // taken back like any other (Ctrl+Z), and the line over the scene or the film says so. It keeps its place and its width
 // while there is nothing to reset, so what stands beside it never moves
-export function ResetAll ({ count, of, to, spelt = false, step = true, cell = false, onReset }: ResetAllProps) {
-  const width = cell ? '' : spelt ? 'w-[7.75rem]' : 'w-[4.5rem]'
+export function ResetAll ({ count, of, to, spelt = false, step = true, onReset }: ResetAllProps) {
+  const width = spelt ? 'w-[7.75rem]' : 'w-[4.5rem]'
   if (count === 0) return <span aria-hidden="true" className={cn('h-6 shrink-0', width)} />
   const one = count === 1
   const settings = `${count} ${one ? 'setting' : 'settings'}`
@@ -329,15 +339,13 @@ export function ResetAll ({ count, of, to, spelt = false, step = true, cell = fa
         sayOverScene(of && !spelt && !to ? `Reset ${whose}` : `Reset ${whose} to ${where}`, wayBack)
       }}
       className={cn(
-        // A finger's target reaches past the button's drawn edge; in a row's cell, as a row's own does, never past the card's
-        'relative transition-colors duration-100 hover:text-foreground [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:content-[""]',
-        cell
-          ? 'flex items-center justify-center self-stretch text-subtle-foreground focus-visible:-outline-offset-2 [@media(pointer:coarse)]:before:inset-y-0 [@media(pointer:coarse)]:before:-left-5 [@media(pointer:coarse)]:before:right-0'
-          : 'h-6 shrink-0 border border-border bg-input-fill text-micro font-medium tabular-nums hover:bg-input [@media(pointer:coarse)]:before:-inset-2.5',
+        // A finger's target reaches past the button's drawn edge, at its right no farther than the room left to the card's
+        'relative h-6 shrink-0 border border-border bg-input-fill text-micro font-medium tabular-nums transition-colors duration-100 hover:bg-input hover:text-foreground',
+        '[@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-2.5 [@media(pointer:coarse)]:before:-right-[0.4375rem] [@media(pointer:coarse)]:before:content-[""]',
         width
       )}
     >
-      {cell ? <RotateCcw aria-hidden="true" className="h-3 w-3" strokeWidth={2} /> : spelt ? `Reset ${count} to default` : `Reset ${count}`}
+      {spelt ? `Reset ${count} to default` : `Reset ${count}`}
     </button>
   )
 }
@@ -369,7 +377,8 @@ function HeadTurn ({ category }: { category: SettingsCategory }) {
     : { 'data-head-turn': '', title: on ? `Turn off ${title}` : `Turn on ${title}` }
   return (
     <span ref={ref} {...marks} className="flex h-7 shrink-0 items-center gap-1.5">
-      {field && <span aria-hidden="true" className="row-pip" />}
+      {/* As wide in the line as its mark, and 24 px to a press */}
+      {field && <RowGrip settingKey={field} name={title} still className="z-[1] -ml-[0.6875rem] -mr-[0.375rem] w-6 self-stretch pl-[0.3125rem]" />}
       <SettingsSwitch on={on} onToggle={() => flipCategory(category)} label={title} />
     </span>
   )
@@ -426,7 +435,7 @@ function SettingsSection ({ id, action, plain = false, children }: SettingsSecti
   return createPortal(
     <section id={categoryPanelId(id)} aria-label={title} aria-describedby={stateId} data-settings-category={id} className="[outline:none]">
       {/* Its rule lies on the first line of the columns under it, over the rule of a group that opens one */}
-      <div data-settings-head="" className="sticky top-0 z-[5] -mb-px flex h-[var(--settings-head)] items-center gap-2 border-b border-input bg-card pl-[1.625rem] pr-1.5">
+      <div data-settings-head="" className="sticky top-[var(--card-head-top)] z-[5] -mb-px flex h-[var(--settings-head)] items-center gap-2 border-b border-input bg-card pl-[1.625rem] pr-1.5">
         {/* One line, always: what the category is, or the state of one that has no switch */}
         <HeadNote id={stateId} category={category} />
         {action}

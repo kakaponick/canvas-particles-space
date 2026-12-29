@@ -251,12 +251,25 @@ textarea {
   animation: deck-back 2.8s ease-out;
 }
 
-/* The grip a row is carried by (row_parts.tsx) takes its mark's place while a mouse is on the row or the
-   focus in it, in the mark's colour, so the row still says which way it moved */
+/* The grip of a row (row_parts.tsx), which opens its menu and carries a setting's row, takes its mark's place while a
+   mouse is on the row or the focus in it, in the mark's colour, so the row still says which way it moved. It is the
+   row's own child, so a row holds no other row's grip up */
 .row-grip {
   opacity: 0;
   color: var(--shift, theme('colors.muted-foreground'));
   transition: opacity 100ms;
+}
+
+/* A row moved by its menu goes on under a card that stays where it is scrolled: the browser would scroll with it, and a scroll closes
+   the menu */
+[data-bench] {
+  overflow-anchor: none;
+}
+
+/* The row a menu stands open on (hint_menu.tsx), told by the ground of what is chosen: the pointer is in the menu, which covers the
+   rows beside it */
+[data-hint][data-menu-open] {
+  background: theme('colors.accent');
 }
 
 /* The button that starts a slider's loop (loop_parts.tsx), beside its number while the pointer is on the row */
@@ -277,11 +290,11 @@ textarea {
     margin-right: 0.75rem;
   }
 
-  [data-setting-key]:is(:hover, :focus-within) [data-row-grip] .row-grip {
+  :is(.row, [data-head-switch]):is(:hover, :focus-within) > [data-row-grip] .row-grip {
     opacity: 1;
   }
 
-  [data-setting-key]:is(:hover, :focus-within) [data-row-grip] .row-pip {
+  :is(.row, [data-head-switch]):is(:hover, :focus-within) > [data-row-grip] .row-pip {
     opacity: 0;
   }
 }
@@ -307,7 +320,8 @@ textarea {
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
-    scrollbar-color: theme('colors.input') transparent;
+    /* The thumb is the one sign of where the list stands, and what is dragged: 3 to 1 on a card and on the raised step */
+    scrollbar-color: theme('colors.ring') transparent;
     scrollbar-gutter: stable;
   }
 
@@ -379,6 +393,28 @@ textarea {
 
   .row-value {
     color: var(--shift, theme('colors.foreground'));
+  }
+
+  /* A number that opens a field takes its press over the row's height and 24 px at least, the room beyond it to its left. Its
+     own box stands centred over the 0.4375rem the axis's marks have at the foot */
+  .row-value.cursor-text {
+    --row-height: 1.625rem;
+    position: relative;
+  }
+
+  .row-value.cursor-text::before {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: calc((100% + 0.4375rem - var(--row-height)) / 2);
+    width: max(100%, 1.5rem);
+    height: var(--row-height);
+  }
+
+  @media not all and (min-width: 48rem) {
+    .row-value.cursor-text {
+      --row-height: 2.75rem;
+    }
   }
 
   /* A slider's row as an axis: the range from its low end to its value as a quiet tint, its baseline,
@@ -483,6 +519,21 @@ textarea {
   @media (pointer: coarse) {
     .axis-loop-end::before {
       inset: -22px -18px -2px;
+    }
+  }
+
+  /* The handle's target lies under the upper part of what ends a looped row: Stop and the number (loop_parts.tsx), and here the
+     reset, so each stays in reach wherever the other end stands, and the handle keeps the foot */
+  .axis:has(.axis-loop-end) + button::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 0.5625rem;
+    z-index: 3;
+  }
+
+  @media not all and (min-width: 48rem) {
+    .axis:has(.axis-loop-end) + button::after {
+      bottom: 1rem;
     }
   }
 
@@ -622,6 +673,7 @@ textarea {
    words change */
 :root {
   --settings-head: 1.75rem;
+  --card-head-top: 0px;
 }
 
 [data-card][data-columns='1'] {
@@ -638,6 +690,27 @@ textarea {
   [data-card-body]:has([data-preset-top]) {
     scroll-padding-top: calc(var(--settings-head) + 8rem + 1px);
   }
+}
+
+/* In a stack the card scrolls with the stack, its header staying at the stack's top (card.tsx): the line under it
+   sticks below the header, and a row the focus brings into sight stops under both, under the presets' strip too. The
+   films' library scrolls in a list of its own with nothing stuck over it, so its rows take no such room */
+[data-card-mode='stack'] {
+  --card-head-top: 2rem;
+}
+
+@media (pointer: coarse) {
+  [data-card-mode='stack'] {
+    --card-head-top: 2.75rem;
+  }
+}
+
+[data-card-mode='stack'] [data-card-body] :is(button, input, textarea, [tabindex]):not([data-settings-head] *, [data-changed-head] *, [data-controls-lead] *, [data-preset-top] *, [data-library-rows] *) {
+  scroll-margin-top: calc(var(--card-head-top) + var(--settings-head));
+}
+
+[data-card-mode='stack'] [data-card-body] [data-preset-top] ~ * :is(button, input, [tabindex]) {
+  scroll-margin-top: calc(var(--card-head-top) + var(--settings-head) + 7rem + 1px);
 }
 
 .settings-note {
@@ -860,6 +933,18 @@ textarea {
   height: 6rem;
 }
 
+/* The cluster takes the pointer only where it shows something: between the steps and beside the strip the scene's drag,
+   wheel and menu go on */
+.nav-cluster,
+.nav-turn {
+  pointer-events: none;
+}
+
+.nav-turn > *,
+.nav-strip {
+  pointer-events: auto;
+}
+
 @media (pointer: coarse) {
   .nav-turn {
     grid-template-columns: 2.75rem 6rem 2.75rem;
@@ -958,11 +1043,13 @@ textarea {
 @media (pointer: fine) {
   .nav-step {
     opacity: 0;
-    transition: opacity 100ms, color 100ms;
+    /* They go a moment late: the way from one step to another passes over the scene */
+    transition: opacity 100ms 300ms, color 100ms;
   }
 
   [data-scene-nav]:is(:hover, :focus-within) .nav-step {
     opacity: 1;
+    transition-delay: 0s;
   }
 }
 

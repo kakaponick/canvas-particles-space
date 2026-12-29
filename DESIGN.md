@@ -139,9 +139,9 @@ which way a setting moved; a value with no order (a colour, a shape, words) is `
   edge, a menu's, a field's, a group's rule, an axis's baseline.
 - **Second and third ink** (`muted-foreground`, `subtle-foreground`): the second, controls at rest, counts, a hint's text, a
   placeholder, a menu item's icon, a category that draws nothing; the third, which the preset has not, ticks, a note,
-  what cannot be pressed, a row that changes nothing. The third stands where it still reads as text, 4.5 to 1 and over, on every
+  what cannot be pressed (the bar's tools aside), a row that changes nothing. The third stands where it still reads as text, 4.5 to 1 and over, on every
   ground of the shell, a row under the pointer included.
-- **Ring** (`ring`): the focus, on any ground, a filled button's too.
+- **Ring** (`ring`): the focus, on any ground, a filled button's too, and a scroll's thumb.
 
 ### Named Rules
 **The Data Hue Rule.** Hue is data alone, one colour to one job. A colour's swatch and a palette colour's
@@ -224,8 +224,8 @@ The scene is full bleed, and the deck is measured in rem.
   of a stack docked there and to the left of a card that floats over their place (`--nav-shift`), and below
   48rem under the bar at the right.
 - **Below 48rem** one card shows, as a sheet along the bottom, in one column, at one of three heights: its
-  header alone, 46dvh at most, or all but 0.5rem under the bar. Rows are 2.75rem, and so are a card's header
-  and a line of the bar's menus and of the palette.
+  header alone, 46dvh at most, or all but 0.5rem under the bar. Rows are 2.75rem, and so are a card's header, a line of the
+  palette and, under a finger, one of the bar's menus.
 
 **The Still Card Rule.** Nothing in a card moves when a value does: widths are fixed rem, a cell or a line is
 there whether or not it shows anything, a count keeps its width.
@@ -260,7 +260,8 @@ Files are under `src/components/`.
 ### Bar (`deck/bar.tsx`)
 A `card` line over the scene with a strong hairline under it. A family's name and a tool are `muted-foreground` at
 rest, ink on `muted` under the pointer and while its menu is open, underlined too while its card
-stands; a tool with nothing to do (undo with no step) is `subtle-foreground`. A count is Micro in JetBrains Mono: a family's in `subtle-foreground` in the
+stands; a tool with nothing to do (undo with no step) is `muted-foreground` at half,
+with no hand. A count is Micro in JetBrains Mono: a family's in `subtle-foreground` in the
 room every name has at its right, so the names stand evenly, a named tool's in a slot of its own, a nought in
 `subtle-foreground` while it counts nothing, a tool's without its name a small `primary` pill on the sign's corner. Hairlines
 part the tools by purpose, never one from the next. A menu is a 16rem `card` list under its name: icon, name, underlined while
@@ -317,7 +318,8 @@ of a like length, cut after that. A group is a strong hairline and a heading Lab
 of Fine Tuning is 500 in `muted-foreground`. In the Changed card the first line says what the marks measure from over the
 legend of the three (above, below, other), with the Reset at its right while the list is one, and at the right
 of each part's name where it has parts; a part's name is a heading Label heading, on two lines where the preset's
-name is long, and a category's an underlined Micro one, its reset the rows' own icon in the last cell. The
+name is long, and a category's an underlined
+Micro one, with Reset and the count at its right. The
 palette is one line there: its name underlined, its colours as 14 px swatches. A part of a card that is still
 loading, or did not load, is one Micro line with its button (`deck/late_part.tsx`).
 
@@ -334,8 +336,7 @@ in Micro `destructive` on `popover` under the row.
 
 ### Buttons, menus and tips (`controls/pop_menu.tsx`, `controls/hint_menu.tsx`, `deck/tips.tsx`)
 A button is Mira's (`ui/button.tsx`): an outline on a control's ground for most acts, `ghost` for a sign alone and the transport, filled for the one main act,
-1.75rem tall, 1.5rem in the dock, 2.25rem in the transport, 2.75rem under a finger. Armed, a delete, a recent film's
-removal and a save's stop keep the first ink on a 30% `destructive` ground; a reset, which a step takes back, has no
+1.75rem tall, 1.5rem in the dock, 2.25rem in the transport, 2.75rem under a finger. Armed, a delete, a preset's Update, a recent film's removal and a save's stop keep the first ink on a 30% `destructive` ground; a reset, which a step takes back, has no
 armed state. A menu is `popover` with a strong-hairline edge; a button whose menu is open holds `muted`.
 An item is 1.75rem tall, on `accent` under the pointer and in the keyboard's focus, which rings it as well, and 2.75rem tall under a
 finger. An item that is one of a set carries a check while it holds; a row's menu names the control in heading Label over its hint in `muted-foreground`, what its unit counts in `muted-foreground`, and its items lead with an `subtle-foreground` icon and
@@ -391,8 +392,8 @@ The same world, in the shell's own inks, rules and plates: no ink or black at an
 edge or a plate (the scrims over the film itself are the one black). The Films card is a card of one
 column, in a stack as tall as the others leave it and no less than 30rem, its library alone scrolling; the film on show
 is on `accent` in 500; the one in hand while the scene is back is marked by a hollow play sign. Over the list
-stands the Presets card's strip: the 96 × 54 still of the row under the pointer or the focus, else of the film on show,
-and four Micro lines, its name and what it is. The library stands on shelves, each under a Micro `muted-foreground` name with its
+stands the Presets card's strip: the 96 × 54 still of the row the pointer rests on or the focus is on, else of
+the film on show, and four Micro lines, its name and what it is, scrolled to the rest. The library stands on shelves, each under a Micro `muted-foreground` name with its
 count; a row is 2rem, its still 48 × 27, its name in Label on two lines at most, its length in Micro JetBrains Mono, and in
 Recent a Micro line of where the film came from; a reel's scenes stand under it on a hairline. The film on show stands at the card's foot under a strong
 hairline, four rows: its title in heading Label with Details at the end; Save MP4, the one filled button, with its quality beside it; a Micro line, the frame and
@@ -401,8 +402,7 @@ What was done to the film is said at the picture's foot on 85% `background` with
 in `muted-foreground`; a save out of the card's sight on such a plate at the picture's top, 38rem wide, so its button
 stays where it was pressed. A transport button has no edge at rest and holds `muted` while on. The
 seek bar is a 4 px line that thickens to 6 px, its fill and handle `now`; the timeline's playhead is a 1 px
-`now` line, its keys hollow diamonds, filled when picked; a key's press reaches 4 px past its mark, 12 under a
-finger. The dock has no title in sight; its header is two rows of controls 1.5rem tall, side by side where they fit, and a Micro line;
+`now` line, its keys hollow diamonds, filled when picked; a key's press is an upright square of 24 px about its mark, 44 under a finger. The dock has no title in sight; its header is two rows of controls 1.5rem tall, side by side where they fit, and a Micro line;
 a lane's name has 17rem with its value from 1280 px, 13 under it;
 a stretch of the film is a `popover` plate, a lane's line `rule-strong`. A lane whose setting waits for another
 has its name in `subtle-foreground`; a value the hand set for the whole film is `ink`, a keyframe's own `muted-foreground`. Under

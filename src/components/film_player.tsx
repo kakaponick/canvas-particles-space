@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
-  ArrowLeft, ChartGantt, ChevronsLeft, ChevronsRight, Clapperboard, FolderOpen, Gauge, Keyboard, LoaderCircle, LocateFixed, Maximize, Minimize, Pause, Play, Repeat, RotateCcw,
+  ArrowLeft, ChartGantt, Check, ChevronsLeft, ChevronsRight, Clapperboard, FolderOpen, Gauge, Keyboard, LoaderCircle, LocateFixed, Maximize, Minimize, Pause, Play, Repeat, RotateCcw,
   RotateCw, Search, SkipForward, Volume1, Volume2, VolumeX, X, type LucideIcon
 } from 'lucide-react'
 import { Button, type ButtonProps } from '@/components/ui/button'
@@ -22,6 +22,7 @@ import NotLoaded from './controls/not_loaded'
 import { useLate } from '../hooks/use_late'
 import { WAIT_READ_MS, useFilmWait } from '../hooks/use_film_wait'
 import { useClearPlace, type ClearRegion } from '../hooks/use_clear_place'
+import { useOutsidePress } from '../hooks/use_menu'
 import { useNarrow } from '../hooks/use_narrow'
 import { timelineUnfit, useSheetYields, useTimelineFits, useTimelineShown } from '../hooks/use_timeline_shown'
 import { setFilmStage } from '../lib/film_page'
@@ -44,6 +45,10 @@ import { createScroller, wheelTurn } from '../lib/scroll_motion'
 
 // How long the pointer may rest in full screen before the transport and the cursor step aside, in ms
 const IDLE_MS = 2500
+// What of the transport keeps it in view past that: a control reached by the keyboard or with its menu open, and one
+// a pointer that hovers rests on (a finger's hover stays where it lifted). The empty parts of its box hold nothing
+const HELD_BY_KEYS = ':focus-visible, [aria-expanded="true"]'
+const UNDER_POINTER = 'button:hover, [role="menu"]:hover, .seek-bar:hover, [data-orientation]:hover'
 // How long a screen reader's last word on a wait ("ready") stays before the status is emptied, in ms, as the scene's
 // own (scene_waits.tsx)
 const READY_SPOKEN_MS = 5000
@@ -509,7 +514,7 @@ function TimeReadout () {
       aria-label={`${left ? 'Time left' : 'Time played'}: ${shown} of ${clock(duration)}. Press for ${left ? 'time played' : 'time left'}`}
       title={left ? 'Show time played' : 'Show time left'}
       onClick={() => setLeft(!left)}
-      className="shrink-0 px-1 font-mono text-data tabular-nums text-foreground"
+      className="h-6 shrink-0 px-1 font-mono text-data tabular-nums text-foreground [@media(pointer:coarse)]:h-11"
     >
       {shown}<span className={cn('text-subtle-foreground', YIELDS)}> / {clock(duration)}</span>
     </button>
@@ -760,7 +765,7 @@ function SoundControl () {
         thumbKeyShortcuts="ArrowUp ArrowDown"
         trackHeight="h-1"
         thumbSize="h-3 w-3"
-        className="ml-1 mr-2 w-16 [@media(pointer:coarse)]:hidden"
+        className="ml-1 mr-2 h-6 w-16 [@media(pointer:coarse)]:hidden"
       />
     </div>
   )
@@ -813,15 +818,8 @@ function TransportMenu ({ label, title, keys, heading, choices, face, lit, class
     const checked = menu.current?.querySelector<HTMLElement>('[aria-checked="true"]')
     checked?.focus()
     checked?.scrollIntoView({ block: 'nearest' })
-    const down = (event: PointerEvent) => {
-      const target = event.target as Node
-      if (!menu.current?.contains(target) && !button.current?.contains(target)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', down)
-    return () => {
-      document.removeEventListener('pointerdown', down)
-    }
   }, [open])
+  useOutsidePress(open, target => Boolean(menu.current?.contains(target) || button.current?.contains(target)), () => setOpen(false))
 
   const close = (refocus: boolean) => {
     setOpen(false)
@@ -882,11 +880,12 @@ function TransportMenu ({ label, title, keys, heading, choices, face, lit, class
                 choice.choose()
                 close(true)
               }}
-              className={cn(MENU_ITEM, 'shrink-0 gap-3 font-mono text-data tabular-nums')}
+              className={cn(MENU_ITEM, 'shrink-0 pl-1.5 pr-4 font-mono text-data tabular-nums')}
             >
+              {/* The check in its column, as every list of choices marks the one that holds (PopMenu) */}
+              <span aria-hidden="true" className="flex w-4 shrink-0 justify-center">{choice.checked && <Check className="h-3.5 w-3.5" strokeWidth={2.25} />}</span>
               {choice.aside !== undefined && <span className="w-10 shrink-0 text-muted-foreground">{choice.aside}</span>}
               <span className="min-w-0 flex-1 truncate">{choice.label}</span>
-              <span aria-hidden="true" className={cn('h-1.5 w-1.5 shrink-0', choice.checked && 'bg-primary')} />
             </button>
           ))}
         </div>
@@ -1744,8 +1743,8 @@ export function Stage () {
     setIdle(false)
     window.clearTimeout(idleTimer.current)
     const rest = () => {
-      // A control reached by the keyboard keeps the transport in view
-      if (transport.current?.querySelector(':focus-visible, [aria-expanded="true"]')) idleTimer.current = window.setTimeout(rest, IDLE_MS)
+      const held = window.matchMedia('(hover: hover)').matches ? `${HELD_BY_KEYS}, ${UNDER_POINTER}` : HELD_BY_KEYS
+      if (transport.current?.querySelector(held)) idleTimer.current = window.setTimeout(rest, IDLE_MS)
       else setIdle(true)
     }
     idleTimer.current = window.setTimeout(rest, IDLE_MS)

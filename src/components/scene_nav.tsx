@@ -6,7 +6,7 @@ import { useParticleStore } from '../store/particle_store'
 import { useFilmStore } from '../store/film_store'
 import { activePresetOf, usePresetStore } from '../store/preset_store'
 import { useHistory, viewBack } from '../store/setting_history'
-import { MOTION_CARD, cardShown, useWorkspace } from '../store/workspace_store'
+import { CLEAR_SHARE, COLUMN_REM, MOTION_CARD, cardShown, useWorkspace } from '../store/workspace_store'
 import { cameraLoops } from '../lib/camera_loops'
 import { hasHole, enterDescent } from '../store/descent_hand'
 import { useBesideCards } from '../hooks/use_beside_cards'
@@ -121,6 +121,17 @@ const turn = (yaw: number, pitch: number, eased = true) => sceneHand.turnBy?.(ya
 function lookFrom (side: ViewSide) {
   markUsed('views')
   sceneHand.lookFrom?.(side)
+}
+
+// Where the card of the camera's motion is asked to stand: left of the cluster, 12 px off, so the button that opened
+// it stays under the pointer and closes it. Where that lies across the hole's clearance, left of the hole: a card
+// moves one asked across it to its asker's side (deck/card.tsx), which is over the cluster
+function besideCluster (cluster: HTMLElement) {
+  const width = COLUMN_REM * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
+  const beside = cluster.getBoundingClientRect().left - 12 - width
+  const middle = window.innerWidth / 2
+  const clear = CLEAR_SHARE * Math.min(window.innerWidth, window.innerHeight)
+  return beside >= middle + clear ? beside : Math.min(beside, middle - clear - width)
 }
 
 type LedAngle = 'cameraYaw' | 'cameraPitch' | 'cameraRoll' | 'cameraLookYaw' | 'cameraLookPitch'
@@ -387,7 +398,7 @@ function SceneNav () {
       data-more={more ? '' : undefined}
       onFocusCapture={roving.onFocusCapture}
       onKeyDown={roving.onKeyDown}
-      className="fixed bottom-3 right-[calc(var(--dock-right,0px)_+_0.75rem_+_var(--nav-shift,0px))] z-30 flex flex-col items-center gap-1
+      className="nav-cluster fixed bottom-3 right-[calc(var(--dock-right,0px)_+_0.75rem_+_var(--nav-shift,0px))] z-30 flex flex-col items-center gap-1
         max-md:bottom-auto max-md:right-2 max-md:top-[calc(var(--bar)_+_0.5rem)] max-md:items-end max-md:gap-2"
     >
       <div className="nav-turn">
@@ -468,7 +479,7 @@ function SceneNav () {
             label={moves > 0 ? 'Camera motion, moving' : 'Camera motion'}
             title={moves > 0 ? 'The camera moves by itself: its pace, its ways, and Stop' : 'Make the camera move by itself: between two views, or round and round'}
             expanded={motion}
-            onPress={button => useWorkspace.getState().toggle(MOTION_CARD, button.getBoundingClientRect().left, button)}
+            onPress={button => useWorkspace.getState().toggle(MOTION_CARD, besideCluster(ref.current!), button)}
           >
             <Repeat aria-hidden="true" className={ICON} strokeWidth={1.75} />
             {moves > 0 && <span aria-hidden="true" className="absolute right-[calc(50%-0.875rem)] top-1.5 size-1.5 bg-primary forced-colors:bg-[CanvasText]" />}

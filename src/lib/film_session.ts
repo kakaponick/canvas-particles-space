@@ -833,11 +833,19 @@ export async function openLibraryFilm (name: string) {
 
 /**
  * The film in hand back on show where the scene stands, as it was left: at its second, with the settings moved in it and
- * its steps. `second` starts it elsewhere. False with no film in hand to show
+ * its steps. `second` starts it elsewhere. One on show already is left as it stands: asked for with no second while no
+ * other film is on its way, that is the answer too, and the word of a film that did not load goes. False with no film in
+ * hand to show, and where it has to be opened anew
  */
 export function resumeFilm (second?: number) {
-  const { open, entry, status, time, ended } = useFilmStore.getState()
-  if (open || !entry || status !== 'ready' || !loaded) return false
+  const { open, opening, entry, status, time, ended } = useFilmStore.getState()
+  if (!entry || status !== 'ready' || !loaded) return false
+  if (open) {
+    if (second !== undefined || opening !== null) return false
+    // Asked for by name, it is what the stage is to show: the word of another that did not load goes
+    useFilmStore.setState({ unopened: null })
+    return true
+  }
   startSecond = second ?? (ended ? 0 : time)
   useFilmStore.setState({ open: true, unopened: null })
   nameInAddress(entry.origin === 'library' ? addressName(entry.name) : null)

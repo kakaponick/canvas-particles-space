@@ -1,5 +1,5 @@
-import { memo, useEffect, useRef, useState, type ComponentType } from 'react'
-import { cn } from '@/lib/utils'
+import { memo, useEffect, useRef, useState, type ComponentType, type MouseEvent as ReactMouseEvent } from 'react'
+import { cn, isTextEntry } from '@/lib/utils'
 import { loadSystemEditor, whenIdle } from '../../lib/mode_chunks'
 import { SIMULATION_SYSTEM_SPECS, type SimulationSystemKey } from '../../lib/simulation_specs'
 import { SYSTEM_MOST, pastedSystem, readStarSystem } from '../../lib/star_system'
@@ -33,6 +33,10 @@ function useEditor (wanted: boolean) {
   }, [Editor, wanted])
   return { Editor, failed }
 }
+
+// A right click on the editor where no row of it takes one (a body's line, a button, a heading) opens nothing: the menu
+// of the list is its first line's, and the browser's is for text
+const noMenu = (event: ReactMouseEvent) => { if (!isTextEntry(event.target)) event.preventDefault() }
 
 function SystemEditor ({ category }: { category: string }) {
   const shown = useWorkspace(state => state.peek?.id === category || state.open.includes(category))
@@ -126,7 +130,12 @@ export const SettingSystem = memo(function SettingSystem ({ field, away }: Setti
         </div>
         <RowReset shown={shift !== null} name={spokenName} to="none" onReset={() => resetRows({ key: field })} back={back} />
       </div>
-      {!away && <SystemEditor category={category} />}
+      {/* An empty hint of its own ends the search for a row's menu here (hint_menu.tsx), short of the list's */}
+      {!away && (
+        <div data-hint="" onContextMenu={noMenu}>
+          <SystemEditor category={category} />
+        </div>
+      )}
     </div>
   )
 })

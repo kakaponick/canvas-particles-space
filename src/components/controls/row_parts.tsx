@@ -1,6 +1,7 @@
 import { useContext, useLayoutEffect, useRef, type DragEvent as ReactDragEvent } from 'react'
 import { GripVertical, RotateCcw } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { loopSpec } from '../../lib/knob_loops'
 import { SETTING_DRAG_TYPE, useWorkspace } from '../../store/workspace_store'
 import { waitsFor } from '../deck/hosts'
 import { RowBackContext, type RowBack } from './row_back'
@@ -18,40 +19,59 @@ export interface RowPart {
 }
 
 interface RowGripProps {
-  // The setting the row sets; a row with none (a colour of the palette, the frame rate) is only marked
+  // The setting the row sets; a row with none (a colour of the palette, a body's field) is carried nowhere
   settingKey?: string
   // What the drag is called while it is carried
   name: string
+  // The row has a menu (hint_menu.tsx)
+  menu?: boolean
+  // It sets no setting the Bench takes by a drag, whatever its key: the switch of a category's head
+  still?: boolean
+  className?: string
+}
+
+// What the grip's tip says: what a drag of it does where the row stands, and what its menu holds
+function gripTitle (key: string | undefined, onBench: boolean) {
+  if (!key) return 'Click for the row\'s menu'
+  const loop = loopSpec(key) ? 'loop, ' : ''
+  return onBench
+    ? `Drag to move; click for the row's menu: move, take off, ${loop}copy`
+    : `Drag to the Bench; click for the row's menu: ${loop}copy, reset`
 }
 
 // The leading cell: the mark of a setting off its default, and, while the pointer is on its row or the focus
-// in it, the grip the row is carried by to the Bench and between its rows, in the mark's colour (index.css). The keyboard pins from the row's menu (hint_menu.tsx)
-export function RowGrip ({ settingKey, name }: RowGripProps) {
-  if (!settingKey) {
+// in it, the grip in the mark's colour (index.css): a press opens the row's menu, in plain sight what a right click and
+// Shift+F10 open too, and a setting's row is carried by it to the Bench and between its rows. A row with neither a
+// setting nor a menu is only marked
+export function RowGrip ({ settingKey, name, menu = true, still = false, className }: RowGripProps) {
+  const carried = still ? undefined : settingKey
+  if (!carried && !menu) {
     return <span aria-hidden="true" className="flex items-center justify-center"><span className="row-pip" /></span>
   }
   const start = (event: ReactDragEvent<HTMLSpanElement>) => {
-    event.dataTransfer.setData(SETTING_DRAG_TYPE, settingKey)
+    if (!carried) return
+    event.dataTransfer.setData(SETTING_DRAG_TYPE, carried)
     event.dataTransfer.setData('text/plain', name)
     event.dataTransfer.effectAllowed = 'copyMove'
     const row = event.currentTarget.closest<HTMLElement>('[data-setting-key]')
     if (row) event.dataTransfer.setDragImage(row, 8, 13)
-    useWorkspace.getState().setCarrying(settingKey)
+    useWorkspace.getState().setCarrying(carried)
   }
   return (
     <span
       aria-hidden="true"
-      draggable
+      draggable={carried !== undefined}
       data-row-grip=""
-      title="Drag to the Bench; click for the row's menu: loop, copy, reset"
-      // The row's menu (hint_menu.tsx), which a right click and Shift+F10 open too, here in plain sight
+      title={gripTitle(carried, false)}
+      // Where it stands is told by the rows round it (deck/bench.tsx), read as the pointer comes
+      onPointerEnter={(event) => { event.currentTarget.title = gripTitle(carried, event.currentTarget.closest('[data-bench]') !== null) }}
       onClick={(event) => {
         const at = event.currentTarget.getBoundingClientRect()
         event.currentTarget.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: at.left, clientY: at.bottom }))
       }}
-      onDragStart={start}
-      onDragEnd={() => useWorkspace.getState().setCarrying(null)}
-      className="relative flex cursor-grab items-center justify-center active:cursor-grabbing max-md:pointer-events-none"
+      onDragStart={carried ? start : undefined}
+      onDragEnd={carried ? () => useWorkspace.getState().setCarrying(null) : undefined}
+      className={cn('relative flex items-center justify-center max-md:[@media(pointer:coarse)]:pointer-events-none', carried ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer', className)}
     >
       <span className="row-pip" />
       <GripVertical className="row-grip absolute h-3.5 w-3.5" strokeWidth={1.75} />

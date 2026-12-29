@@ -22,6 +22,18 @@ the picture stands there as it stood here, with as much interface as was meant.
 - Decided: «я хочу фичу copy the view расширить до полной копии окружения симуляции», «добавь в эту фичу опции отключения
   интерфейса + возможность оставить только bench» (28.12.2026).
 
+## Every menu under a mouse, and the size of every target
+
+The operator, hours a day at a desktop monitor with a mouse, asks a thing for its menu, takes one act or puts the menu away; done, that act alone
+has happened, and the hand is where it was.
+
+- 29.12.2026: a menu put away over a control, 1 press that worked it too -> 1 that works nothing. A family gone to by a click with a menu open, 2
+  clicks -> 1. A row taken from the 10th place of the Bench to the first, 18 clicks along 200 px -> 1 to open and 9 on one spot. Targets under 24
+  px: the numbers, the swatches, the volume, the timeline's keys -> the loop's handle and the gizmo's ends where two cross.
+- Next: the wheel over a row just dragged turns its value in place of scrolling the card, by a written rule of `docs/ux.md`: let go as the pointer
+  leaves the row.
+- Decided: «a11y (и речь не про клавиатуру, а мышь) это важная часть UX» (29.12.2026): a pass measures the real hit areas, by numbers.
+
 ## A slider's loop: its row, its editor, its menu, the Camera Motion card's lines, Playback's Loops
 
 The operator, at a desktop monitor with a mouse, makes a setting go round by itself and watches the scene while setting how; done, the

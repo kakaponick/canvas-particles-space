@@ -16,7 +16,11 @@ import SliderControl from './slider_control'
 const inSeconds = (value: number) => value.toFixed(1)
 const secondsWords = (value: number) => `${Number(value.toFixed(1))} s`
 
-const PARTS: readonly { part: keyof TitleTimes, name: string }[] = [{ part: 'arrive', name: 'In' }, { part: 'stand', name: 'Stands' }, { part: 'leave', name: 'Out' }]
+const PARTS: readonly { part: keyof TitleTimes, name: string, hint: string }[] = [
+  { part: 'arrive', name: 'In', hint: 'How long the words take to arrive' },
+  { part: 'stand', name: 'Stands', hint: 'How long the words stand before they go' },
+  { part: 'leave', name: 'Out', hint: 'How long the words take to leave' }
+]
 
 // Where the run is, on the strip and in seconds: written straight to the elements as a frame is drawn, never through React
 function Strip ({ times }: { times: TitleTimes }) {
@@ -110,6 +114,7 @@ export function TitleTime ({ of: part, label, spoken }: { of: keyof TitleTimes, 
       id={`title-${part}`}
       label={label}
       ariaLabel={spoken}
+      description={PARTS.find(one => one.part === part)?.hint}
       value={value}
       min={TITLE_SECONDS.min}
       max={TITLE_SECONDS.max}

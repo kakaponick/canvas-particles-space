@@ -17,7 +17,8 @@ import SliderControl from './slider_control'
 // from and where to in one line, or which way round where it has no other end, and how long a round takes.
 // The row and the editor are one raised block over the card (data-loop-open in index.css), so neither reads as the card's own rows.
 // The loop goes on while it is changed, and stands at the end the hand is setting. Escape, a press elsewhere or the row
-// scrolled out of its card closes the editor and the loop stays; the row ends it (loop_parts.tsx), in the Camera Motion card by its switch
+// scrolled out of its card, or wholly under what is stuck at its card's top, closes the editor and the loop stays;
+// the row ends it (loop_parts.tsx), in the Camera Motion card by its switch
 
 // How far under the row the editor begins, which leaves the mark on its axis clear, the margin from the window's edges, and the narrowest it reads at
 const OFFSET = 2
@@ -45,6 +46,14 @@ const TURNS: readonly Choice<'round' | 'back'>[] = [
 
 // Back to the control of the row it was opened from: its slider, or in the Camera Motion card its switch
 const focusRow = (row: HTMLElement) => row.querySelector<HTMLElement>('[role="slider"], [role="switch"]')?.focus({ preventScroll: true })
+
+// Wholly under the card's header or the line that sticks over its rows: the card still holds the row, so its
+// scroller counts it in sight
+function isCovered (row: HTMLElement) {
+  const covers = row.closest('[data-card]')?.querySelectorAll(':scope > header, [data-settings-head], [data-changed-head], [data-controls-lead]')
+  const { bottom } = row.getBoundingClientRect()
+  return [...covers ?? []].some(cover => bottom <= cover.getBoundingClientRect().bottom)
+}
 
 const valueOf = (key: string) => (useParticleStore.getState() as unknown as Record<string, number>)[key]
 
@@ -127,6 +136,12 @@ function Editor ({ row, loop, spec }: { row: HTMLElement, loop: KnobLoop, spec: 
     const stand = () => {
       const element = ref.current
       if (!element) return
+      if (isCovered(row)) {
+        const held = element.contains(document.activeElement)
+        closeLoopEditor()
+        if (held) focusRow(row)
+        return
+      }
       const at = row.getBoundingClientRect()
       const least = LEAST_REM * parseFloat(getComputedStyle(document.documentElement).fontSize)
       // Its edge stands outside the row's, so what it holds is on the row's columns
@@ -239,7 +254,7 @@ function Editor ({ row, loop, spec }: { row: HTMLElement, loop: KnobLoop, spec: 
           <SliderControl {...axis} id="loop-from" part="loopFrom" label="From" ariaLabel={`${name}, the loop goes from`} value={from} onChange={value => setLoopStart(loop, value)} />
           {ends
             ? <SliderControl {...axis} id="loop-to" part="loopTo" label="To" ariaLabel={`${name}, the loop goes to`} value={loop.to ?? from} onChange={to => setLoopEnd(loop, to)} />
-            : <Choices name="Which way the angle goes" choices={TURNS} value={kept.current.turn} onTake={take} className="h-[1.375rem] min-w-12 px-1.5 max-md:h-[2.625rem]" />}
+            : <Choices name="Which way the angle goes" choices={TURNS} value={kept.current.turn} onTake={take} className="h-6 min-w-12 px-1.5 max-md:h-[2.625rem]" />}
         </div>
         <span aria-hidden="true" />
       </div>

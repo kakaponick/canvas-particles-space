@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type ReactNode } from 'react'
+import { useContext, useEffect, useId, useMemo, useRef, type ReactNode } from 'react'
 import { create } from 'zustand'
 import { cn, rgbToHex } from '@/lib/utils'
 import { giveRowsBack, its, rowWritten, useFilmBack, useFilmTitle } from '../../hooks/use_changes'
@@ -12,8 +12,8 @@ import { DEFAULT_PRESET_ID, activePresetOf, usePresetStore } from '../../store/p
 import { PALETTE_ROW, categoryOf, changedKeys, changesOf, isOfDevice, isOfFilm, resetRows, rowKindOf, rowsTaken, takenFromFilm } from '../../store/setting_changes'
 import { recordAs } from '../../store/setting_history'
 import { CHANGED_CARD, cardShown, useWorkspace } from '../../store/workspace_store'
-import { RowBackContext, type RowBack } from '../controls/row_back'
-import { RowReset } from '../controls/row_parts'
+import { RowBackContext, resetMarks, useRowBack, type RowBack } from '../controls/row_back'
+import { RowGrip, RowReset } from '../controls/row_parts'
 import { ResetAll } from '../controls/settings_section'
 import { BenchRow } from './bench'
 import { hostOf, revealSetting } from './hosts'
@@ -61,16 +61,54 @@ const filmOrigin = (name: string): Origin => ({ name, values: `${its(name)} own`
 // The most colours of a palette its row shows; how many more there are is written after them
 const SWATCHES = 8
 
-// The palette, a block of rows in its category and one line here: its name goes to them, its colours are the value
+const PALETTE_HINT = 'The colors the particles are drawn in'
+
+// The palette, a block of rows in its category and one line here: its name goes to them, its colours are the value,
+// which its menu copies as their hex codes
 function PaletteRow ({ changed }: { changed: boolean }) {
   const colors = useParticleStore(state => state.colorPalette).filter(color => color.enabled)
   const name = PLAIN_SETTING_NAMES[PALETTE_ROW] ?? PALETTE_ROW
+  const count = `${colors.length} ${colors.length === 1 ? 'color' : 'colors'}`
+  const hintId = useId()
+  const rowRef = useRef<HTMLDivElement>(null)
+  const back = useRowBack(PALETTE_ROW)
+  const given = useContext(RowBackContext)
+  // The listeners are attached once and read the way back from here
+  const way = useRef(back)
+  way.current = back
+
+  useEffect(() => {
+    const row = rowRef.current
+    if (!row) return
+    const handleReset = () => { if (way.current) way.current.onReset(); else resetRows({ key: PALETTE_ROW }) }
+    const handleCopy = (event: Event) => {
+      const used = useParticleStore.getState().colorPalette.filter(color => color.enabled)
+      ;(event as CustomEvent<{ text: string }>).detail.text = used.map(color => rgbToHex(color.r, color.g, color.b).toUpperCase()).join(', ')
+    }
+    row.addEventListener('hint-reset', handleReset)
+    row.addEventListener('hint-copy', handleCopy)
+    return () => {
+      row.removeEventListener('hint-reset', handleReset)
+      row.removeEventListener('hint-copy', handleCopy)
+    }
+  }, [])
+
   return (
-    <div data-changed={changed ? 'moved' : undefined} className="row">
-      <span aria-hidden="true" className="flex items-center justify-center"><span className="row-pip" /></span>
+    <div
+      ref={rowRef}
+      data-changed={changed ? 'moved' : undefined}
+      data-hint={PALETTE_HINT}
+      data-hint-label={name}
+      {...resetMarks(given ?? back, changed ? 'its default' : undefined)}
+      data-hint-value={count}
+      className="row"
+    >
+      <RowGrip name={name} />
+      <p id={hintId} hidden>{PALETTE_HINT}</p>
       <button
         type="button"
-        aria-label={`${name}, ${colors.length} ${colors.length === 1 ? 'color' : 'colors'} in use: open the ${settingsCategory('particles').title} card`}
+        aria-describedby={hintId}
+        aria-label={`${name}, ${count} in use: open the ${settingsCategory('particles').title} card`}
         title={`Open the ${settingsCategory('particles').title} card`}
         onClick={event => revealSetting(PALETTE_ROW, undefined, event.currentTarget)}
         className="group flex h-[1.625rem] min-w-0 items-center gap-1 border-b border-border px-0.5 text-left focus-visible:-outline-offset-2 max-md:h-11"
@@ -124,10 +162,12 @@ function Legend () {
 // The name of a slider and of a choice stands whole here, where it is named in full and no category's card is by to read it
 // in: beside a long one it is not written before the value where that came from (its reset's tip says it, and a slider's
 // notch shows its default). The value and what stands before it (RowWas) are laid from the right, and what finds no
-// room on the line falls to a second one, which is not shown
+// room on the line falls to a second one, which is not shown. A looped row's Stop and number never do: its name is cut
+// for them, and nothing of the line is clipped, so both are pressed over the row's height
 const WHOLE_NAMES = cn(
   '[&_.axis_[data-row-name]+span]:h-4 [&_.axis_[data-row-name]+span]:min-w-min [&_.axis_[data-row-name]+span]:flex-1 [&_.axis_[data-row-name]+span]:flex-row-reverse',
   '[&_.axis_[data-row-name]+span]:flex-wrap [&_.axis_[data-row-name]+span]:overflow-hidden [&_.axis_[data-row-value]]:-order-1',
+  '[&_.axis_[data-row-name]+span:has([data-loop-stop])]:flex-nowrap [&_.axis_[data-row-name]+span:has([data-loop-stop])]:overflow-visible',
   '[&_[data-row-name]+div:has([aria-haspopup])]:min-w-min [&_[data-row-name]+div:has([aria-haspopup])]:flex-1 [&_[data-row-name]+div:has([aria-haspopup])]:flex-row-reverse',
   '[&_[data-row-name]+div:has([aria-haspopup])]:flex-wrap [&_[data-row-name]+div:has([aria-haspopup])]:content-start [&_[data-row-name]+div:has([aria-haspopup])]:overflow-hidden',
   '[&_[aria-haspopup]]:-order-1 [&_[aria-haspopup]:focus-visible]:-outline-offset-2',
@@ -196,7 +236,8 @@ function CategoryHead ({ id, rows, reset, Heading }: { id: SettingsCategoryId, r
   const { title } = settingsCategory(id)
   const moved = reset ? rows.filter(key => reset.keys.has(key)) : []
   return (
-    <div className="mt-1 grid h-[1.625rem] grid-cols-[1.5rem_minmax(0,1fr)_1.5rem] max-md:h-11 [@media(pointer:coarse)]:h-11">
+    // Its reset acts on every row under it: it says how many, in words no row's reset has, and stands clear of the first
+    <div className="mb-1 mt-1 grid h-[1.625rem] grid-cols-[1.5rem_minmax(0,1fr)_auto] max-md:h-11 [@media(pointer:coarse)]:h-11">
       <Heading className="col-start-2 flex min-w-0 px-0.5 text-micro font-medium text-muted-foreground">
         <button
           type="button"
@@ -207,7 +248,11 @@ function CategoryHead ({ id, rows, reset, Heading }: { id: SettingsCategoryId, r
           <span className={cn('truncate', LINK)}>{title}</span>
         </button>
       </Heading>
-      {reset && rows.length > 1 && <ResetAll count={moved.length} of={title} to={reset.to} cell onReset={() => reset.give(moved, title)} />}
+      {reset && rows.length > 1 && (
+        <span className="col-start-3 flex items-center pr-1.5">
+          <ResetAll count={moved.length} of={title} to={reset.to} onReset={() => reset.give(moved, title)} />
+        </span>
+      )}
     </div>
   )
 }
@@ -273,7 +318,7 @@ function ChangedList () {
   return (
     <div>
       {listed.length > 0 && (
-        <div data-changed-head="" className="sticky top-0 z-[5] flex h-[var(--settings-head)] items-center gap-2 border-b border-input bg-card pl-[1.625rem] pr-1.5">
+        <div data-changed-head="" className="sticky top-[var(--card-head-top)] z-[5] flex h-[var(--settings-head)] items-center gap-2 border-b border-input bg-card pl-[1.625rem] pr-1.5">
           {some
             ? <Legend />
             // Every mark is gone with what it marked: said, so the rows that stand on are not taken for changes

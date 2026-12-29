@@ -192,7 +192,7 @@ function PresetControl () {
       onFocusCapture={event => point(event.target, event.target.matches(':focus-visible'))}
       onBlurCapture={() => setPointed(null)}
     >
-      <div data-preset-top="" className="sticky top-[var(--settings-head)] z-[4] border-b border-input bg-card">
+      <div data-preset-top="" className="sticky top-[calc(var(--card-head-top)+var(--settings-head))] z-[4] border-b border-input bg-card">
         {/* Read with each preset's name by a screen reader (its aria-description), so this one is the eye's */}
         <div aria-hidden="true" data-preset-about="" className="flex h-[4.125rem] items-center gap-2.5 pl-[1.625rem] pr-2">
           <Still address={stillOf(about.id)} width={96} height={54} loading="eager">{picturing === about.id ? '' : 'no picture'}</Still>

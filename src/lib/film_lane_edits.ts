@@ -77,6 +77,14 @@ export function copyPicked () {
   return clipText(clip)
 }
 
+export const COPY_KEYS = sayWay(['Ctrl', 'C'])
+
+/** The picked keys copied by a button or a menu. The page holds them for its own Paste where the browser keeps its clipboard */
+export function copyPicks () {
+  const text = copyPicked()
+  if (text !== null) navigator.clipboard.writeText(text).catch(() => sayOverFilm('Copied for this page alone: the browser blocks the clipboard', 'Paste, beside Redo, puts the keyframes at the playhead'))
+}
+
 /** Puts copied keys at the playhead, on the lanes they came from. The film stands still for it, as for a new key */
 export function pasteCopied (clip: KeyClip) {
   pauseFilm()

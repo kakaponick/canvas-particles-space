@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Repeat, Square } from 'lucide-react'
 import { hasEnd, loopSeen, loopSpec, watchLoops, type KnobLoop } from '../../lib/knob_loops'
 import { loopWords } from '../../lib/loop_words'
-import { shareOf } from '../../lib/slider_track'
+import { shareOf, valueAtShare } from '../../lib/slider_track'
 import { leadsCamera } from '../../lib/camera_loops'
 import { pressLoop, stopLoop } from '../../store/loop_store'
 
@@ -11,6 +11,13 @@ import { pressLoop, stopLoop } from '../../store/loop_store'
 // stands where the loop starts, and a handle on its other end; in the number's place the value the scene has now, a press on
 // which opens the loop's editor, so a row never shows two numbers of one kind; and before it, always in sight, the one press that ends
 // the loop. What runs is written straight to the elements as a frame is drawn, never through React
+
+// The places of the track the longest written value is looked for in: values between a range's ends are written longer than they
+const WRITTEN_AT = 200
+
+// The upper box of Stop and of the number stands over the handle of the loop's other end (index.css, .axis-loop-end), which
+// keeps the foot of the row
+const OVER_HANDLE = <span aria-hidden="true" className="absolute inset-0 z-[3]" />
 
 // What the hand sets of a loop, its start or its other end, is where the loop then stands (holdLoop): told at once, for a paused scene
 // draws no frame that would tell it. `tell` is handed the one that moved, and nothing as the row is first drawn
@@ -73,11 +80,14 @@ export function LoopStart ({ name, onStart }: { name: string, onStart: (row: HTM
       aria-label={`Loop ${name}`}
       title="Loop: the slider moves by itself, over and over (R)"
       onClick={(event) => {
+        // Stop takes this place: the second click of a double click would be its
+        if (event.detail > 1) return
         const row = event.currentTarget.closest<HTMLElement>('[data-setting-key]')
         if (row) onStart(row)
       }}
       // Nothing of it stands over the row: over the first row of a card's column it would fall into the column before
-      className="row-loop absolute -bottom-2 right-full top-0 flex w-6 cursor-pointer items-center justify-center pb-2 text-muted-foreground hover:text-foreground"
+      // It leaves a number narrower than its press area that area (index.css, .row-value)
+      className="row-loop absolute -bottom-2 right-[max(100%,1.5rem)] top-0 flex w-6 cursor-pointer items-center justify-center pb-2 text-muted-foreground hover:text-foreground"
     >
       <Repeat aria-hidden="true" className="h-3 w-3 shrink-0" strokeWidth={2} />
     </button>
@@ -92,12 +102,13 @@ interface LoopNowProps {
   value: number
   min: number
   max: number
+  curve: number | 'log'
   format: (value: number) => string
   // The editor stands open under this row
   open: boolean
 }
 
-export function LoopNow ({ loop, name, value: start, min, max, format, open }: LoopNowProps) {
+export function LoopNow ({ loop, name, value: start, min, max, curve, format, open }: LoopNowProps) {
   const ref = useRef<HTMLSpanElement>(null)
   const { key } = loop
   const written = useRef('')
@@ -113,8 +124,11 @@ export function LoopNow ({ loop, name, value: start, min, max, format, open }: L
     return watchLoops(tell)
   }, [key])
   useSet(start, loop.to, write)
-  // As wide as the longer of the range's ends, so the row holds still as the value goes
-  const letters = Math.max(format(min).length, format(max).length)
+  // As wide as the longest value of the range, so the row holds still as the value goes
+  const letters = useMemo(
+    () => Math.max(...Array.from({ length: WRITTEN_AT + 1 }, (_, at) => format(valueAtShare(at / WRITTEN_AT, min, max, curve)).length)),
+    [format, min, max, curve]
+  )
   return (
     <>
       <button
@@ -124,6 +138,8 @@ export function LoopNow ({ loop, name, value: start, min, max, format, open }: L
         aria-label={`Stop the loop of ${name}`}
         title={leadsCamera(key) ? 'Stop the loop; the camera stays where it is now' : `Stop the loop; back to ${format(start)}, where it starts`}
         onClick={(event) => {
+          // The sign takes this place: the second click of a double click would start the loop again
+          if (event.detail > 1) return
           // The button goes with the loop: the focus passes to the slider
           const slider = event.currentTarget.closest('.row')?.querySelector<HTMLElement>('[role="slider"]')
           stopLoop(key)
@@ -133,6 +149,7 @@ export function LoopNow ({ loop, name, value: start, min, max, format, open }: L
         before:absolute before:inset-x-0 before:-bottom-2 before:top-0 before:content-[''] [@media(pointer:coarse)]:w-8 [@media(pointer:coarse)]:before:-inset-y-2 [@media(pointer:coarse)]:before:-left-3"
       >
         <Square aria-hidden="true" className="h-2.5 w-2.5 fill-current" strokeWidth={2} />
+        {OVER_HANDLE}
       </button>
       <button
         type="button"
@@ -150,6 +167,7 @@ export function LoopNow ({ loop, name, value: start, min, max, format, open }: L
         relative before:absolute before:inset-x-0 before:-bottom-2 before:top-0 before:content-[''] [@media(pointer:coarse)]:before:-inset-y-2 [@media(pointer:coarse)]:before:-inset-x-2"
       >
         <span ref={ref} className="text-right" style={{ minWidth: `${letters}ch` }} />
+        {OVER_HANDLE}
       </button>
     </>
   )

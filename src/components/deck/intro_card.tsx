@@ -141,7 +141,10 @@ function Pace () {
   )
 }
 
-const isFirst = (choice: OpeningChoice) => (Object.keys(OPENING_FIRST) as (keyof OpeningChoice)[]).every(key => choice[key] === OPENING_FIRST[key])
+// What Reset puts back: the switches and the pace. The words are what the viewer typed, and stay
+const RESETS = (Object.keys(OPENING_FIRST) as (keyof OpeningChoice)[]).filter(key => key !== 'text')
+const isFirst = (choice: OpeningChoice) => RESETS.every(key => choice[key] === OPENING_FIRST[key])
+const reset = () => chooseOpening({ ...OPENING_FIRST, text: useOpeningChoice.getState().text })
 
 function IntroCard () {
   const first = useOpeningChoice(isFirst)
@@ -166,7 +169,7 @@ function IntroCard () {
         </div>
         <div className="mt-3 flex items-center gap-2 px-[1.625rem]">
           <p className="min-w-0 flex-1 text-micro leading-4 text-muted-foreground">Kept in this browser.</p>
-          <Button variant="ghost" size="sm" aria-disabled={first || undefined} title={first ? 'The intro is as the page comes with it' : 'The intro as the page comes with it'} onClick={() => { if (!first) chooseOpening(OPENING_FIRST) }}>Reset</Button>
+          <Button variant="ghost" size="sm" aria-disabled={first || undefined} title={first ? 'The switches and the speed are as the page comes with them' : 'The switches and the speed as the page comes with them; your words stay'} onClick={() => { if (!first) reset() }}>Reset</Button>
         </div>
       </section>
     </div>
