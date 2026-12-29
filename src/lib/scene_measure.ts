@@ -204,6 +204,10 @@ export interface FieldMeasure {
   // The steps of the newborn's past still to run before the field moves on (scene.past, docs/scene.md "The
   // field is born as the stream"); the particles counted here are those through theirs. 0 once all are
   past: number
+  // Where the last frame's camera shows the disc the flight begins in (Spawn X, Spawn Y, Spawn Radius, Field Depth away;
+  // start_sight.ts): its middle and its rim's half width across, CSS pixels. Null while it is behind the camera or cut by
+  // its plane
+  start: { x: number, y: number, radius: number } | null
   // How many of them are of each kind (fieldKind in step_record.ts); together they are `particles`
   kinds: Record<FieldKind, number>
   // The share of them whose last step took all the pieces it may (FIELD_STEPS for each 60 Hz frame it was
@@ -587,7 +591,7 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
     else distances.counts[kind][Math.min(Math.floor(Math.log(distance / near) * binsPerLog), DISTANCE_BINS - 1)]++
   }
   return {
-    particles, steps, past: 0, kinds, rushed: particles > 0 ? rushed / particles : 0, unfinite, distances, momentum: distances ? momentum : null, fastest: distances ? fastest : null,
+    particles, steps, past: 0, start: null, kinds, rushed: particles > 0 ? rushed / particles : 0, unfinite, distances, momentum: distances ? momentum : null, fastest: distances ? fastest : null,
     flight: flying > 0 ? toward / flying : null,
     debris: distances ? debrisOf(energies) : null,
     blast: blasted ? { front: step.blastFront / (radius > 0 ? radius : worldPerPixel), within, outward: within > 0 ? outward / within : null } : null

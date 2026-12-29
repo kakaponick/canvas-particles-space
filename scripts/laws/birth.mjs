@@ -332,6 +332,73 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
+  // Nothing of the flight knows where the line of flight lies but the hole's place and the disc's: a hole moved aside of
+  // a disc on the line and a disc moved as far the other way are one world, a step to the side. So every way a newborn's
+  // past is worked out on the main thread (the crossings, the falls, the fall's tables, the stream placed and in passes,
+  // Expansion's span) is held to itself, record for record, with no model run
+  const SHIFTED = [
+    ['the crossings', { baseSpeed: 0.5 }],
+    ['the falls placed', { baseSpeed: 0 }],
+    ['the falls dragged', { baseSpeed: 0, gravityInertia: 0.9 }],
+    ['the damped crossings', { baseSpeed: 0.148, gravityInertia: 0.99 }],
+    ['the stream placed', { baseSpeed: 0, orbitalStrength: 40, spinTilt: 0 }],
+    ['the stream in passes', { baseSpeed: 0, orbitalStrength: 40, blackHoleSpin: 0.5 }],
+    ['a pair', { baseSpeed: 0.5, companionSize: 0.5 }],
+    ['the stream round a pair', { baseSpeed: 0, orbitalStrength: 40, companionSize: 0.5 }]
+  ]
+  law('The flight begins in a disc whose middle Spawn X and Spawn Y set, right and up of the line of flight: every newborn stands within Spawn Radius of it, and a hole off a disc on the line has the newborn and the past, record for record, of a disc as far off a hole on the line, by every way the main thread works a past out',
+    SHIFTED, ([, extra]) => {
+      const PARTICLES = 1000
+      const perPixel = defaults.farZ * defaults.blackHoleDepth / 100 / (1920 / 2)
+      // The hole's offset, CSS pixels right and down
+      const RIGHT = 160
+      const DOWN = 96
+      const birthsOf = settings => {
+        const calls = []
+        const { scene, input } = sceneOf(m, { blackHoleFollowing: false, cameraFloat: 0, ...extra, ...settings, numParticles: PARTICLES }, { calls })
+        scene.advance(0, input, false)
+        const { frame } = scene
+        const sent = calls.find(([name, args]) => name === 'bufferSubData' && args[4] === PARTICLES * FIELD_FLOATS)[1][2]
+        const field = frame.field
+        let aside = 0
+        for (let i = 0; i < PARTICLES; i++) aside = Math.max(aside, Math.hypot(field.x[i] - input.settings.spawnX, field.y[i] + input.settings.spawnY))
+        return { settle: frame.fieldSettle, placed: frame.fieldPlaced, redrawn: frame.fieldRedrawn, aside, sent: Array.from(sent.subarray(0, PARTICLES * FIELD_FLOATS)), numbers: [frame.step.spawnX, frame.step.spawnY] }
+      }
+      const hole = birthsOf({ blackHoleX: 0.5 + RIGHT / 1920, blackHoleY: 0.5 + DOWN / 1080 })
+      const disc = birthsOf({ spawnX: -RIGHT * perPixel, spawnY: DOWN * perPixel })
+      let apart = 0
+      for (let i = 0; i < PARTICLES; i++) {
+        const o = i * FIELD_FLOATS
+        for (let j = 0; j < 7; j++) {
+          const moved = j === 0 ? -RIGHT * perPixel : j === 1 ? -DOWN * perPixel : 0
+          apart = Math.max(apart, Math.abs(disc.sent[o + j] - hole.sent[o + j] - moved))
+        }
+      }
+      return { hole: { ...hole, sent: null }, disc: { ...disc, sent: null }, apart }
+    },
+    (t, parts) => parts.forEach(({ hole, disc, apart }, at) => {
+      const [what] = SHIFTED[at]
+      t.below(`${what}: the newborn farthest from the disc's middle, of Spawn Radius`, disc.aside / defaults.spawnRadius, 1 + 1e-6)
+      t.near(`${what}: the past's steps on the card`, disc.settle, hole.settle, 1)
+      t.near(`${what}: the past's steps placed`, disc.placed, hole.placed, 1)
+      t.is(`${what}: whether the card runs it in passes`, disc.redrawn, hole.redrawn)
+      t.below(`${what}: the newborn sent up apart, scene units and units a frame at the widest`, apart, 0.05)
+    }))
+
+  // The card's own test of what has left the column, cut from the step's text: the one law of the disc's middle the main
+  // thread does not share
+  law('What a hole flings aside is made anew past the farthest place of the column the disc\'s middle stands about, as the step\'s text has it: just inside it is kept and just past it, going away, has left, with the disc 3 000 aside of the hole', t => {
+    const { STEP_SLOTS, STEP_VECTOR_COUNT } = m.field_step
+    const run = readGlsl(cutFunction(m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL), 'leftAside').text)
+    const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
+    for (const [key, value] of [['spawnX', 3000], ['spawnY', 400], ['spawnRadius', 700], ['farZ', 5000]]) numbers[STEP_SLOTS[key]] = value
+    const farthest = Math.hypot(Math.hypot(100 - 3000, -50 + 400) + 700, 3500)
+    const left = (share, going) => run({ x: 100 + farthest * share, going }, '', ['leftAside(vec3(x, -50.0, 1500.0), vec3(100.0, -50.0, 1500.0), vec3(going, 0.0, 0.0)) ? 1.0 : 0.0'], { u_step: numbers })[0]
+    t.is('just inside the farthest place, going away', left(0.999, 1), 0)
+    t.is('just past it, going away', left(1.001, 1), 1)
+    t.is('past it, coming back', left(1.1, -1), 0)
+  })
+
   // A short column, whose whole past the step's model runs in seconds. At Gravity 1: Gravity multiplies the pull alone,
   // so at 4 a fall from rest would meet the horizon at twice light's speed, a world no hole's
   const SHORT = { farZ: 2000, blackHoleDepth: 50, spawnRadius: 300, baseSpeed: 0 }

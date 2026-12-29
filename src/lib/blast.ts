@@ -165,7 +165,8 @@ export function layBlastSweep (
     const front = state.blastBirth >= 0.5 ? blast.matterFront : Infinity
     const revealRadius = explosionReach * front
     const worldPerPixel = pivot / settings.focal
-    const blastAside = Math.hypot(hole.x - settings.vanishX, hole.y - settings.vanishY) * worldPerPixel
+    // (from the middle of the birth disc, Spawn X and Spawn Y off the line of flight)
+    const blastAside = Math.hypot((hole.x - settings.vanishX) * worldPerPixel - state.spawnX, (hole.y - settings.vanishY) * worldPerPixel + state.spawnY)
     const farthest = Math.hypot(blastAside + spawn.radius, Math.max(pivot, state.farZ - pivot))
     settings.revealRadius = revealRadius * worldPerPixel >= farthest ? Infinity : revealRadius
   }

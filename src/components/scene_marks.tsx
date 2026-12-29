@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { markUsed, sceneHand, sceneSeen, useScenePointerStore } from '../store/scene_pointer_store'
 import { useWorkspace } from '../store/workspace_store'
 import type { HandlesSeen } from '../lib/hole_handles'
+import type { StartSeen } from '../lib/start_sight'
 import { placedOf } from '../lib/stead_words'
 import { useParticleStore } from '../store/particle_store'
 
@@ -12,6 +13,7 @@ import { useParticleStore } from '../store/particle_store'
 //   sizes it
 // - The main hole's handles while the pointer is near it (hole_handles.ts): the spin's axis to its tip, the depth's
 //   rail with its knob
+// - The disc the flight begins in, its rim and its middle, while the start is placed or its rows move it (start_sight.ts)
 // - Dashed guides through the frame's middle while a carried hole holds on to them
 // - While the hole's centre is outside the window, an arrow at the frame's edge that points to it and frames it on a
 //   press
@@ -42,6 +44,7 @@ function SceneMarks () {
   const ringRef = useRef<SVGGElement>(null)
   const secondRef = useRef<SVGGElement>(null)
   const handlesRef = useRef<SVGGElement>(null)
+  const startRef = useRef<SVGGElement>(null)
   const guideAcrossRef = useRef<SVGGElement>(null)
   const guideDownRef = useRef<SVGGElement>(null)
   const arrowRef = useRef<SVGGElement>(null)
@@ -51,9 +54,10 @@ function SceneMarks () {
     const ring = ringRef.current
     const second = secondRef.current
     const handles = handlesRef.current
+    const start = startRef.current
     const arrow = arrowRef.current
     const head = headRef.current
-    if (!ring || !second || !handles || !arrow || !head) return
+    if (!ring || !second || !handles || !start || !arrow || !head) return
     const circles = [...ring.querySelectorAll('circle')]
     const secondCircles = [...second.querySelectorAll('circle')]
     const axisGroup = handles.querySelector<SVGGElement>('[data-handle="axis"]')
@@ -221,6 +225,47 @@ function SceneMarks () {
     }
     sceneSeen.handles = seeHandles
 
+    // The start's disc: a unit circle taken to the ellipse the camera sees by one matrix, its line kept as wide by
+    // `vector-effect`, and the knob of its middle, hollow at the frame's edge while that is outside the frame
+    const startRims = [...start.querySelectorAll<SVGCircleElement>('[data-rim]')]
+    const startKnobs = [...start.querySelectorAll<SVGCircleElement>('[data-handle="start"] circle')]
+    const rimPlaces = startRims.map(rim => rim.transform.baseVal.getItem(0))
+    const rimMatrix = rimPlaces[0].matrix
+    const startAt = new Float64Array(7)
+    let rimShown = true
+    let startOff = false
+    const seeStart = (seen: StartSeen, knobX: number, knobY: number, off: boolean) => {
+      if (seen.whole !== rimShown) {
+        rimShown = seen.whole
+        for (const rim of startRims) rim.style.display = rimShown ? '' : 'none'
+      }
+      if (seen.whole && (seen.a !== startAt[0] || seen.b !== startAt[1] || seen.c !== startAt[2] || seen.rimX !== startAt[3] || seen.rimY !== startAt[4])) {
+        startAt[0] = seen.a
+        startAt[1] = seen.b
+        startAt[2] = seen.c
+        startAt[3] = seen.rimX
+        startAt[4] = seen.rimY
+        rimMatrix.a = seen.a
+        rimMatrix.b = seen.b
+        rimMatrix.c = 0
+        rimMatrix.d = seen.c
+        rimMatrix.e = seen.rimX
+        rimMatrix.f = seen.rimY
+        for (let index = 0; index < rimPlaces.length; index++) rimPlaces[index].setMatrix(rimMatrix)
+      }
+      if (knobX !== startAt[5] || knobY !== startAt[6]) {
+        startAt[5] = knobX
+        startAt[6] = knobY
+        for (let index = 0; index < startKnobs.length; index++) setMiddle(startKnobs[index], knobX, knobY)
+      }
+      if (off !== startOff) {
+        startOff = off
+        if (off) start.setAttribute('data-off', '')
+        else start.removeAttribute('data-off')
+      }
+    }
+    sceneSeen.start = seeStart
+
     // Where the line from the free frame's middle to the hole meets its edge, moved off the view's controls along that
     // edge
     const placeArrow = () => {
@@ -272,7 +317,7 @@ function SceneMarks () {
     const guideAcross = guideAcrossRef.current
     const guideDown = guideDownRef.current
     const sync = () => {
-      const { overHole, overEdge, carrying, second: onSecond, handles: handlesOn, handle, handling, snapX, snapY } = useScenePointerStore.getState()
+      const { overHole, overEdge, carrying, second: onSecond, handles: handlesOn, start: startOn, handle, handling, snapX, snapY } = useScenePointerStore.getState()
       ringWanted = (carrying && !onSecond) || (!hiddenDeck && (overHole || overEdge))
       if (overEdge && !carrying) ring.setAttribute('data-heavy', '')
       else ring.removeAttribute('data-heavy')
@@ -285,6 +330,8 @@ function SceneMarks () {
       handles.dataset.hot = handle
       handles.dataset.held = handling ? handle : ''
       showHandles()
+      start.style.display = startOn && (handling || !hiddenDeck) ? '' : 'none'
+      start.dataset.hot = handle
       if (guideDown) guideDown.style.display = snapX ? '' : 'none'
       if (guideAcross) guideAcross.style.display = snapY ? '' : 'none'
     }
@@ -292,7 +339,7 @@ function SceneMarks () {
     const unsubscribeHand = useScenePointerStore.subscribe((state, previous) => {
       if (state.overHole !== previous.overHole || state.overEdge !== previous.overEdge || state.carrying !== previous.carrying ||
         state.second !== previous.second || state.handles !== previous.handles || state.handle !== previous.handle ||
-        state.handling !== previous.handling || state.snapX !== previous.snapX || state.snapY !== previous.snapY) sync()
+        state.handling !== previous.handling || state.start !== previous.start || state.snapX !== previous.snapX || state.snapY !== previous.snapY) sync()
     })
     const unsubscribeDeck = useWorkspace.subscribe((state) => {
       hiddenDeck = state.hidden
@@ -313,6 +360,7 @@ function SceneMarks () {
       if (sceneSeen.hole === seeHole) delete sceneSeen.hole
       if (sceneSeen.second === seeSecond) delete sceneSeen.second
       if (sceneSeen.handles === seeHandles) delete sceneSeen.handles
+      if (sceneSeen.start === seeStart) delete sceneSeen.start
       unsubscribeHand()
       unsubscribeDeck()
       window.removeEventListener('resize', handleResize)
@@ -342,6 +390,16 @@ function SceneMarks () {
       <g ref={secondRef} aria-hidden="true" data-scene-ring="second" style={{ display: 'none' }}>
         <circle className="scene-mark-ground" />
         <circle className="scene-mark-ink" />
+      </g>
+      <g ref={startRef} aria-hidden="true" data-scene-start="" className="scene-start scene-handles" style={{ display: 'none' }}>
+        <g data-handle="spread" className="scene-handle">
+          <circle data-rim="" r="1" transform="matrix(1 0 0 1 0 0)" vectorEffect="non-scaling-stroke" className="scene-mark-ground" />
+          <circle data-rim="" r="1" transform="matrix(1 0 0 1 0 0)" vectorEffect="non-scaling-stroke" className="scene-mark-ink" />
+        </g>
+        <g data-handle="start" className="scene-handle">
+          <circle className="scene-knob-ground" />
+          <circle className="scene-knob" />
+        </g>
       </g>
       <g ref={handlesRef} aria-hidden="true" data-scene-handles="" className="scene-handles" style={{ display: 'none' }}>
         <g data-handle="depth" className="scene-handle">

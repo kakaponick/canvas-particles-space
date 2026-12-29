@@ -602,6 +602,11 @@ export const SIMULATION_SETTING_SPECS = {
     particleSizeSpread: curved(spoken(spec('Size Spread', 0, 3.74, 0.01, plain(2), 'How much the particles differ in width', { default: 0.5, gate: ['fieldEnabled', 'lightEnergy'] }), 'Particle Size Spread'), 2),
     // Ends: 50, where the picture stops: 12.5 moves the frame 14% as much as the default to 50 does; 10 000,
     // where the picture stops: 20 000 moves the frame 5% as much as the default to 5 000 does
+    // The disc's middle off the line of flight, along the gizmo's axes, y up. Ends: where the picture stops: the frame
+    // shows half its long side as far aside as a place is deep, so past the deepest field's far end, 50 000, a flight
+    // begins and flies outside the frame at every depth (law: scripts/laws/world.mjs)
+    spawnX: curved(spec('Spawn X', -50000, 50000, 10, scene, 'Birth disc to the right, in scene units', { default: 0, gate: ['fieldEnabled'] }), 3),
+    spawnY: curved(spec('Spawn Y', -50000, 50000, 10, scene, 'Birth disc up, in scene units', { default: 0, gate: ['fieldEnabled'] }), 3),
     spawnRadius: curved(spec('Spawn Radius', 50, 10000, 50, scene, 'Birth disc radius, in scene units', { default: 700, gate: ['fieldEnabled'] }), 3),
     fieldAtHole: spec('Field at Hole', 0, 1, 0.01, share(0), 'Field centered on the hole; 0 = the frame', { default: 0 }),
     // Ends: -215, where the picture stops: space shrinks the field 36-fold in a 60 Hz frame, into the middle's

@@ -11,7 +11,7 @@ import { enterDescent, hasHole, leaveDescent, lookInDescent, playDescent } from 
 import { useFilmStore } from '../../store/film_store'
 import { useParticleStore } from '../../store/particle_store'
 import { activePresetOf, usePresetStore } from '../../store/preset_store'
-import { sayOverScene, sceneHand, useScenePointerStore } from '../../store/scene_pointer_store'
+import { sayOverScene, sceneHand, togglePlacing, useScenePointerStore } from '../../store/scene_pointer_store'
 import { compare, useHistory, viewAgain, viewBack } from '../../store/setting_history'
 import { useActs } from '../../store/setting_inert'
 import { useTimelineStore } from '../../store/timeline_store'
@@ -72,6 +72,7 @@ const PRESSES: Record<Press, () => void> = {
   hole: () => lookInDescent('hole'),
   edge: () => lookInDescent('edge'),
   sky: () => lookInDescent('sky'),
+  start: togglePlacing,
   undo: stepBack,
   redo: stepOn,
   compare,
@@ -338,10 +339,11 @@ function ControlsList () {
   const rides = useActs('blackHoleDepth')
   const flies = useActs('baseSpeed')
   const paired = useActs('companionDistance')
+  const starts = useActs('spawnX')
   const idleOf = useIdle()
   const listRef = useRef<HTMLDivElement>(null)
   const narrow = useNarrow()
-  const groups = controlGroups({ following, descending, trackpad, mouseLook, keys, narrow, stead, leans, name, turn, aims, rides, flies, paired })
+  const groups = controlGroups({ following, descending, trackpad, mouseLook, keys, narrow, stead, leans, name, turn, aims, rides, flies, paired, starts })
     .map(entry => ({ ...entry, rows: entry.rows.filter(row => isListed(row, COARSE)) }))
     .filter(entry => entry.rows.length > 0)
 

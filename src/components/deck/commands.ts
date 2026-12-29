@@ -10,7 +10,8 @@ import { changedFrom } from '../../hooks/use_preset_in_use'
 import { isDescending } from '../../lib/descent_camera'
 import { normalizePresetName, pickSimulationSettings, sameSettingsBut, type SimulationPreset } from '../../lib/simulation_presets'
 import { enterDescent, hasHole, leaveDescent } from '../../store/descent_hand'
-import { sayOverScene, sceneHand } from '../../store/scene_pointer_store'
+import { sayOverScene, sceneHand, togglePlacing } from '../../store/scene_pointer_store'
+import { whyNoStart } from '../../store/start_place'
 import { VIEW_KEYS, resetRows } from '../../store/setting_changes'
 import { compare, lent, putAgain, recordAs, recordBench, recordPreset, takeBack, useHistory } from '../../store/setting_history'
 import { backUnderLink, copySetupLink, exportSetup, pickSetupFile, useUnderLink } from '../../store/setup_share'
@@ -207,6 +208,13 @@ export const COMMANDS: readonly Command[] = [
     run: enterDescent
   },
   { label: 'Leave the descent', keys: 'G', also: 'out hole camera back exit', idle: () => !isDescending(useParticleStore.getState()), run: leaveDescent },
+  {
+    label: 'Place where particles start',
+    also: 'spawn origin source emitter birth disc position coordinates move drag',
+    idle: () => whyNoStart() !== undefined,
+    run: togglePlacing
+  },
+  { label: 'Refill the field from its start', also: 'fill spawn restart particles anew again respawn', idle: () => whyNoStart(true) !== undefined, run: () => sceneHand.fillField?.() },
   { label: 'Copy a link to these settings', also: 'share url', run: copySetupLink },
   { label: 'Save as a preset', also: 'keep name store', run: namePreset },
   { label: 'Save the settings to a file', also: 'export download presets', run: exportSetup },

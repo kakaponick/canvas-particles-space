@@ -8,12 +8,32 @@ lighting.md.
 
 | What | Keys |
 |---|---|
-| How many, how deep, its ends' fade (a share of `farZ`), how wide, round what point | `numParticles`, `farZ`, `threeDEndFade`, `spawnRadius`, `fieldAtHole` |
+| How many, how deep, its ends' fade (a share of `farZ`) | `numParticles`, `farZ`, `threeDEndFade` |
+| Where they start: right and up of the line of flight, how wide, how far off; the line through the hole instead of the frame's middle | `spawnX`, `spawnY`, `spawnRadius`, `farZ`, `fieldAtHole` |
 | How fast and which way | `baseSpeed`, `speedVariance`, `speedVarianceTail`, `flightDirection`, `scaleFlight` |
 | Space growing between its matter, the far end's redshift | `expansion`, `expansionRedshift` |
 | Width at the hole's depth and the least drawn, how particles differ, the trails | `particleSize`, `particleSizeMin`, `particleSizeSpread`, `trailIntensity` |
 | Colours; the field itself | `colorPalette`, `fieldEnabled` (the sky behind: `backgroundR`, `backgroundG`, `backgroundB`, stars.md) |
 
+- Place the start: the particles are born in a disc of radius `spawnRadius`, `spawnX` right and `spawnY` up of the line of
+  flight, `farZ` away, and fly straight toward the camera's plane from there.
+  - On the frame: with `cameraYaw` 0 and `cameraPitch` 0 the disc's middle stands (`spawnX` / `farZ`) half long sides right of the
+    middle and (`spawnY` / `farZ`) up, so at `farZ` 5000, the default, `spawnX` 2500 is halfway to the edge of a wide
+    frame. Backwards: `spawnX` = share of the half long side wanted times `farZ`. Past the edge the stream never enters
+    the frame. The page's default camera is turned (`cameraYaw` 40, `cameraPitch` 20), so there the start is off the
+    middle at 0 already: read where it stands off the live page (live_page.md, "A setting
+    taken at birth").
+  - Beside the hole: the stream's middle misses the hole by `spawnX` less the hole's own offset (0 for a hole in the
+    frame's middle; `fieldAtHole` 1 for a hole anywhere). In hole radii that is `spawnX` / (`blackHoleSize` / 100 times
+    the frame's short side times `farZ` times `blackHoleDepth` / 100 / half the long side).
+  - A narrow jet that misses the hole and is bent by it: `spawnRadius` 150, `spawnX` two to six hole radii, a
+    `baseSpeed` high enough that it is not all captured. A slow stream falls in from that side, lopsided.
+  - Trap: what already flies goes on, so on the live page a new start shows as the field is made anew, `farZ` over the
+    flight's speed later. To see it at once, start the scene over as live_page.md says ("A setting
+    taken at birth"); a film begins there by itself. A key on a film's track sweeps the start as a hose is swept.
+  - The far end is the start only of a flight toward the camera: with `flightDirection` below 0 the particles are born
+    just in front of the camera, and under `expansion` at every depth, so the shares above do not place them.
+  - The disc is the flight's alone: matter in orbit (`fieldOrbit`), on the sheet and torn from a star is born elsewhere.
 - Predict a stroke: its direction is the particle's move on the screen (out from the point ahead, bent
   toward the hole by the pull, round it by the swirl), its length that move per frame, its tail the trails
   (`trailIntensity`), its brightness its light spread along that length.

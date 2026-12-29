@@ -104,7 +104,7 @@ const RING_SAMPLES = 32
 
 // The law's numbers, in place (a number passed to or returned by a function the engine does not inline is boxed, an
 // allocation a call: docs/render.md, "The per-frame path allocates nothing")
-const LAW_NUMBERS = 55
+const LAW_NUMBERS = 57
 const law = new Float64Array(LAW_NUMBERS)
 // The same, worked out for a frame's question (streamKind), which leaves a placing under way alone
 const asked = new Float64Array(LAW_NUMBERS)
@@ -173,6 +173,9 @@ const WHIRLED = 52
 // A newborn's look (bornLook): Speed Tail and Glow Floor
 const TAIL = 53
 const GLOW = 54
+// The birth disc's middle in the scene's axes (Spawn X, Spawn Y)
+const DISC_X = 55
+const DISC_Y = 56
 
 // The body carried, in the hole's meridian plane: its distance from the swirl's axis and height along it from
 // the hole, its speeds along them, its angular momentum about the axis (the way the axis turns), its angle
@@ -256,10 +259,14 @@ function setLaw (into: Float64Array, step: StepSettings, disc: number, variance:
   into[HOLE_Z] = step.holeWorldZ
   into[FAR] = step.farZ
   into[DISC] = disc
+  into[DISC_X] = step.spawnX
+  into[DISC_Y] = -step.spawnY
   into[VARIANCE] = variance
   into[TAIL] = step.speedVarianceTail
   into[GLOW] = step.particleGlowLeast
-  const aside = Math.sqrt(step.holeWorldX * step.holeWorldX + step.holeWorldY * step.holeWorldY) + disc
+  const offX = step.holeWorldX - step.spawnX
+  const offY = step.holeWorldY + step.spawnY
+  const aside = Math.sqrt(offX * offX + offY * offY) + disc
   const along = Math.max(step.holeWorldZ, step.farZ - step.holeWorldZ)
   into[EDGE_SQ] = aside * aside + along * along
   into[SCALE] = step.orbitalStrength * ORBIT_FORCE_UNIT
@@ -502,7 +509,9 @@ export function streamKind (step: StepSettings, spawn: SpawnSettings) {
   const spin = plane ? asked[SPIN] : asked[SPUN]
   const horizon = asked[HORIZON] * (spin > 0 ? horizonRadius(spin) : 1)
   if (!(asked[CAPTURE] > horizon * (1 + 1e-6)) || !(asked[EDGE_SQ] < asked[REACH] * asked[REACH])) return STREAM_NONE
-  const holeAside = Math.sqrt(step.holeWorldX * step.holeWorldX + step.holeWorldY * step.holeWorldY)
+  const offX = step.holeWorldX - step.spawnX
+  const offY = step.holeWorldY + step.spawnY
+  const holeAside = Math.sqrt(offX * offX + offY * offY)
   const deep = step.farZ - step.holeWorldZ
   if (!(Math.max(holeAside - spawn.radius, 0) ** 2 + deep * deep > asked[CAPTURE] * asked[CAPTURE])) return STREAM_NONE
   if (!plane || asked[PAIRED] > 0) return STREAM_REDRAWN
@@ -517,7 +526,9 @@ function pairCarried (step: StepSettings, spawn: SpawnSettings) {
   if (!(asked[PAIRED] > 0)) return false
   if (asked[SPUN] + asked[SECOND_SPUN] > 0 && !(asked[INERTIA] > 0)) return false
   if (!(asked[SECOND_CAPTURE] > asked[SECOND_HORIZON] * (asked[SECOND_SPUN] > 0 ? horizonRadius(asked[SECOND_SPUN]) : 1) * (1 + 1e-6))) return false
-  const aside = Math.sqrt(step.companionWorldX * step.companionWorldX + step.companionWorldY * step.companionWorldY)
+  const offX = step.companionWorldX - step.spawnX
+  const offY = step.companionWorldY + step.spawnY
+  const aside = Math.sqrt(offX * offX + offY * offY)
   const deep = step.farZ - step.companionWorldZ
   return Math.max(aside - spawn.radius, 0) ** 2 + deep * deep > asked[SECOND_CAPTURE] * asked[SECOND_CAPTURE]
 }
@@ -846,7 +857,9 @@ export function prepareSwirl (step: StepSettings, disc: number, variance: number
   setLaw(law, step, disc, variance)
   const rings = ringsOf(law, true)
   law[RINGS] = rings === RINGS_EVERY || rings === RINGS_SOME ? 1 : 0
-  const aside = Math.sqrt(law[HOLE_X] * law[HOLE_X] + law[HOLE_Y] * law[HOLE_Y])
+  const offX = law[HOLE_X] - law[DISC_X]
+  const offY = law[HOLE_Y] - law[DISC_Y]
+  const aside = Math.sqrt(offX * offX + offY * offY)
   nodeLow = Math.max(aside - disc, 0)
   nodeHigh = aside + disc
   nodesLaid = 0
@@ -886,7 +899,9 @@ export function laySwirl (work = Infinity) {
 // The share of the birth disc whose distance from the hole's axis lies in node j's cell
 function cellShare (j: number) {
   const disc = law[DISC]
-  const aside = Math.sqrt(law[HOLE_X] * law[HOLE_X] + law[HOLE_Y] * law[HOLE_Y])
+  const offX = law[HOLE_X] - law[DISC_X]
+  const offY = law[HOLE_Y] - law[DISC_Y]
+  const aside = Math.sqrt(offX * offX + offY * offY)
   const cells = 64
   let share = 0
   const low = nodeLow + (nodeHigh - nodeLow) * j / SWIRL_NODES
@@ -939,7 +954,9 @@ function settledBirth () {
     if (nodeCycle[j] < Infinity) continue
     const x = law[HOLE_X] + r * Math.cos(angle)
     const y = law[HOLE_Y] + r * Math.sin(angle)
-    if (x * x + y * y > law[DISC] * law[DISC]) continue
+    const offX = x - law[DISC_X]
+    const offY = y - law[DISC_Y]
+    if (offX * offX + offY * offY > law[DISC] * law[DISC]) continue
     atFarEnd(x, y)
     if (carry(Infinity, true) === CIRCLED) return
   }
@@ -1018,11 +1035,13 @@ export function placeSwirl (step: StepSettings, field: ParticleField, i: number,
     const angle = chance() * Math.PI * 2
     const r = law[DISC] * Math.sqrt(chance())
     const age = Math.floor(chance() * longest)
-    atFarEnd(Math.cos(angle) * r, Math.sin(angle) * r)
+    const x = law[DISC_X] + Math.cos(angle) * r
+    const y = law[DISC_Y] + Math.sin(angle) * r
+    atFarEnd(x, y)
     if (carry(age * SETTLE_SCALE, false) === ENDED) {
       if (attempt < SWIRL_TRIES - 1) continue
       // The last draw is taken at its birth
-      atFarEnd(Math.cos(angle) * r, Math.sin(angle) * r)
+      atFarEnd(x, y)
     }
     bornLook(out, bits, at, palette, law[VARIANCE], law[TAIL], law[GLOW], chance)
     writeBody(out, at)
@@ -1995,7 +2014,7 @@ export function layStream (work = Infinity) {
     if (!nodeOpen) {
       // Evenly over the birth disc by area: node j the square root of its share out, a golden angle on
       const r = law[DISC] * Math.sqrt((nodesLaid + 0.5) / SWIRL_NODES)
-      standSpace(Math.cos(nodesLaid * GOLDEN_ANGLE) * r, Math.sin(nodesLaid * GOLDEN_ANGLE) * r)
+      standSpace(law[DISC_X] + Math.cos(nodesLaid * GOLDEN_ANGLE) * r, law[DISC_Y] + Math.sin(nodesLaid * GOLDEN_ANGLE) * r)
       nodeOpen = true
       turning = false
     }

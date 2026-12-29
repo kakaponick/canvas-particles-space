@@ -27,7 +27,8 @@ export const cameraKeysHelp = (turn: string, name: string, framed: boolean) => `
   `${framed ? `F frames the ${name} in the middle of the view. ` : ''}1, 3 and 7 look from the front, the right and the top, with Shift from the back, the left and below. ` +
   `Home puts the camera back where the preset in use has it; Backspace goes back to the view before, and with Shift forward again. W, A, S and D move the ${name} and anchor it; the square brackets make it smaller and larger; Enter or Space ` +
   'switches it between following the cursor and anchored; C anchors it in the middle. Page Up and Page Down change the speed. G takes the camera down into the hole and back: there plus and minus go down and up, Space goes by itself, the arrow keys look round, and 1, 3 and 7 look at the hole, at the edge of its dark and at the sky. Shift makes each ' +
-  `step finer. Shift+F10 opens the scene's menu. Escape puts back a ${name} being dragged and a camera being turned or moved.`
+  `step finer. Shift+F10 opens the scene's menu. Escape puts back a ${name} being dragged and a camera being turned or moved. ` +
+  'While the start of the particles is being placed, W, A, S and D move it, the square brackets narrow and widen it, and Escape ends it.'
 
 // Keys for the pointer's gestures that are no camera's, on the hole and the flight (particle_canvas.tsx): Enter and
 // Space as a click, Page Up and Page Down as the wheel. Letters go by the key's place on the keyboard, whatever it

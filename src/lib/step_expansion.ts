@@ -205,14 +205,20 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
 #endif
   }
 
+  // The middle of the birth disc across the line of flight (Spawn X to the right, Spawn Y up; the scene's y runs
+  // down): the flight's column stands about the line through it, camera to far end
+  vec2 spawnMiddle () {
+    return vec2(s_spawnX, -s_spawnY);
+  }
+
   // Whether the flight's matter at "at", keeping "kept", has left the field for good out of its side, as what a hole
   // flung aside does: farther from the main hole than any place of the column and going on away from it. Kept, it would
   // thin the stream ever more: past the column, 2 064 particles of the default field at its birth and 3 242 two minutes
   // on (docs/scene/birth.md, "What leaves the field is made anew"). The column's farthest place from the hole: aside of
-  // it by the birth disc and the hole's own offset, along it to the farther of its two ends
+  // it by the birth disc and the hole's own offset from the disc's middle, along it to the farther of its two ends
   bool leftAside (vec3 at, vec3 hole, vec3 kept) {
     vec3 fromHole = at - hole;
-    vec2 farthest = vec2(length(hole.xy) + s_spawnRadius, max(hole.z, s_farZ - hole.z));
+    vec2 farthest = vec2(length(hole.xy - spawnMiddle()) + s_spawnRadius, max(hole.z, s_farZ - hole.z));
     return dot(fromHole, fromHole) > dot(farthest, farthest) && dot(fromHole, kept) > 0.0;
   }
 
@@ -342,7 +348,8 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
     vec3 start = horizonFrom(p, hole, lift);
     expandedFrom = dot(start, start);
     vec3 own = expandHalf(p, u, flight, pace, hole, lift > 0.0);
-    bool side = p.z > s_farZ || dot(p.xy, p.xy) > EXPANSE_SIDE * EXPANSE_SIDE * s_spawnRadius * s_spawnRadius;
+    vec2 aside = p.xy - spawnMiddle();
+    bool side = p.z > s_farZ || dot(aside, aside) > EXPANSE_SIDE * EXPANSE_SIDE * s_spawnRadius * s_spawnRadius;
     vec3 from = p - vec3(0.0, 0.0, s_holeDepth);
     if (s_expansion > 0.0) return side;
     return dot(from, from) < EXPANSE_MIDDLE * EXPANSE_MIDDLE * s_farZ * s_farZ || (side && s_inertial > 0.5 && dot(from, own) > 0.0);

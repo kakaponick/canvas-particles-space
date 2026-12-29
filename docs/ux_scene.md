@@ -16,7 +16,8 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   clicks or taps within 400 ms and 24 px are a double.
 - **What a press starts is settled at the press**, by the first of these that holds (`handlePointerDown`):
   1. the right or the middle button: a slide of the view, on the hole as off it;
-  2. on a handle of the hole that is on show: the handle dragged;
+  2. on a handle that is on show, the hole's or, while the start is placed, the start's: the handle dragged. Beside a
+     start being placed the next that can hold is 6;
   3. on the second hole, nearer its middle than the main one's: the second hole carried;
   4. a mouse or pen on an anchored hole's rim, within 5 px of its shadow's edge, the shadow drawn 12 px or
      more in radius: the hole sized;
@@ -121,6 +122,24 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   cursor is grab on the tip and a resize cursor along the rail, and it says what it moves as the pointer
   comes on it and as a drag moves it, as its sliders write it. A dragged handle shows alone. The keyboard's
   way to what a handle or the second hole's carry moves is its row in the deck.
+
+## The start of the flight
+
+- **The disc the flight begins in is placed on the scene itself** (`start_sight.ts`, `togglePlacing`): Place on scene in
+  the Particles card, its row in the card of controls or the palette stands it over the picture as the camera sees it,
+  its rim an ellipse and a knob at its middle. It is asked for, not shown by a resting pointer: at the
+  defaults it lies under the hole.
+- **While it is placed it alone answers**: the hole beneath is not picked up, sized or switched, and its handles do not
+  show. A drag of the knob lays Spawn X and Spawn Y on the plane the disc stands in, as one named step; within 8 px of the
+  line of flight it holds on to it, which Alt lets it pass, and Shift keeps it to one line. A drag of the rim lays Spawn
+  Radius. A drag beside it turns the camera, so the disc is reached from the side too.
+- **A middle outside the frame has its knob at the frame's edge**, hollow, 28 px in, and a drag brings it back in.
+- **It ends** by a click or a tap beside it, Escape on the scene, or the same button.
+- **Its keys, on the focused scene while it is placed**: W A S D move it by a hundredth of Field Depth, the square brackets
+  widen and narrow it by a tenth, with Shift a fifth of that, each step told to a screen reader.
+- **A move of its rows alone shows the disc for 1.2 s**, a preset or a link does not.
+- **What a drag did is said**, since a slow flight shows its new start only as it comes: "New particles start here". Refill
+  makes the field anew from the start as it stands (`sceneHand.fillField`).
 
 ## The wheel
 

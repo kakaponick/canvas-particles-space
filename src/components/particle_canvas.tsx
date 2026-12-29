@@ -24,11 +24,13 @@ import {
   fitLook, fitMove, fitTurn, fitZoom, lookHolding, lookTurn, pairLook, panFor, pictureAt, uprightAt, wrapDegrees, zoomToward, type Across, type Pan
 } from '../lib/camera_hand'
 import { isDescending } from '../lib/descent_camera'
+import { SIMULATION_SETTING_KEYS } from '../lib/simulation_presets'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
 import { axisLaid, cameraTurn, orbitShift, secondOnScreen, type AxisSeen, type HoleOnScreen } from '../lib/camera_pose'
 import {
   alongRail, axisKeys, createHandles, firstOnScreen, handleAt, layHandles, leanBy, planetAtCentre, AXIS_AT_CAMERA, HANDLE_SLOP, HANDLE_SLOP_TOUCH, type AxisKeys, type Handle
 } from '../lib/hole_handles'
+import { createStartSeen, offRim } from '../lib/start_sight'
 import { NOTHING_FLIES, NOTHING_PLACED, capital, fullNameOf, placeMoves, placedOf, steadOf, whyNoHole } from '../lib/stead_words'
 import KeysHelp from './keys_help'
 import { markUsed, sayOverScene, sceneHand, sceneSeen, useScenePointerStore, type ViewSide } from '../store/scene_pointer_store'
@@ -67,6 +69,7 @@ import { settingName } from '../lib/setting_names'
 // grain they are left on, degrees or radii, too fine to be seen as a step
 const TURNED_KEYS = ['cameraYaw', 'cameraPitch', 'cameraMoveRight', 'cameraMoveUp', 'cameraMoveIn', 'cameraSpin'] as const
 const SLID_KEYS = ['cameraMoveRight', 'cameraMoveUp'] as const
+const START_KEYS = ['spawnX', 'spawnY', 'spawnRadius'] as const
 const ZOOMED_KEYS = ['cameraZoom', 'cameraX', 'cameraY', 'cameraMoveIn', 'cameraRoll'] as const
 const LOOP_GRAIN = 1e4
 
@@ -191,6 +194,16 @@ const DISTANCE_GRAIN = 100
 const AXIS_STEP = 'the spin\'s axis'
 const PLANET_AXIS_STEP = 'the planet\'s axis'
 const SECOND_STEP = 'the second hole\'s place'
+const START_STEP = 'the start of the particles'
+// The knob of a start outside the frame stands this far inside its edge, CSS pixels, as the arrow to a hole does
+const START_INSET = 28
+// The start's disc stands over the scene this long after its rows last moved it, ms
+const START_PEEK_MS = 1200
+// A key moves the start by this share of Field Depth, some 10 px of a 1080p frame, and by a fifth of it with Shift; it
+// widens or narrows it by this share of itself
+const START_KEY_SHARE = 0.01
+const START_KEY_WIDER = 1.1
+const START_KEY_WIDER_FINE = 1.02
 // A fine pointer is a mouse's: its words name keys, a coarse one's the buttons over the scene
 const coarsePointer = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
 // A value on its slider's step, inside its range
@@ -332,9 +345,11 @@ function ParticleCanvas () {
     //          their twist rolls it
     //   axis   the press took the tip of the spin's axis, a handle on the hole: a drag lays Spin Axis and Spin Tilt
     //   depth  the press took the knob of the hole's depth: a drag along its rail lays Depth
+    //   start  the press took the middle of the disc the flight begins in, while it is placed: a drag lays Spawn X and Spawn Y
+    //   spread the press took that disc's rim: a drag lays Spawn Radius
     //   second the press picked up the second hole, which a drag carries in the pair's plane (Distance, Orbit Phase)
     //   spent  the gesture is over (Escape, a menu, or a pinch's first finger lifted) and waits for its pointers to lift
-    let gesture: 'none' | 'hole' | 'size' | 'orbit' | 'slide' | 'pinch' | 'axis' | 'depth' | 'second' | 'gaze' | 'spent' = 'none'
+    let gesture: 'none' | 'hole' | 'size' | 'orbit' | 'slide' | 'pinch' | 'axis' | 'depth' | 'start' | 'spread' | 'second' | 'gaze' | 'spent' = 'none'
     // The pointer that pressed, how it pressed (its type and, of a mouse or pen, its button: 0 the left, 1 the
     // middle, 2 the right), where, and whether it has moved past the slop
     let gestureId = -1
@@ -379,6 +394,20 @@ function ParticleCanvas () {
     let axisNear = true
     let depthFrom = 0
     let railFrom = 0
+    // The disc the flight begins in (start_sight.ts): whether the hand places it, whether its rows moved it a moment ago
+    // and the timer that ends that, whether it is on show, its knob; where it stood at a press on it, how wide, and how
+    // far from its middle the press on its rim was, scene units
+    let placing = useScenePointerStore.getState().placing
+    let peekId = 0
+    let startShown = false
+    let knobX = 0
+    let knobY = 0
+    let startFromX = 0
+    let startFromY = 0
+    let spreadFrom = 0
+    let spreadAt = 1
+    const startSeen = createStartSeen()
+    const startPlace = { x: 0, y: 0 }
     // The second hole: whether a frame tells the marks where it is, its Distance and Orbit Phase at the press
     // that picked it up, and the frame that holds it under a resting pointer while the pair turns
     let secondShown = false
@@ -937,6 +966,7 @@ function ParticleCanvas () {
           sceneSeen.second?.(secondTold.x, secondTold.y, secondTold.radius)
         }
       }
+      if (placing || peekId !== 0) showStart()
 
       // The scene is the viewer's once the opening says so: the hints show
       if (opening.ready && !state.openingOver) state.setOpeningOver(true)
@@ -1091,9 +1121,41 @@ function ParticleCanvas () {
       if (!handlesShown || !seeHandles()) return ''
       return handleAt(handles, x, y, pointerType === 'touch' ? HANDLE_SLOP_TOUCH : HANDLE_SLOP)
     }
-    // The cursor on a handle: grab on the axis's tip, a resize cursor along the depth's rail
-    const handleCursor = (handle: Handle, held: boolean) =>
-      handle === 'axis' ? (held ? 'grabbing' : 'grab') : handles.wayX > 0 ? 'nesw-resize' : 'nwse-resize'
+    // The settings of the start as the scene shows them: a loop that leads one moves the disc
+    const startNow = () => useParticleStore.getState().loops === '' ? useParticleStore.getState() : input.settings
+    // Lays the start's disc and its knob where the last frame's camera shows them: false while there is none to show
+    const seeStart = () => {
+      const state = startNow()
+      if (!state.fieldEnabled || isDescending(state) || !sceneIsLive()) return false
+      scene.seeStart(startSeen, state)
+      knobX = Math.min(Math.max(startSeen.x, START_INSET), Math.max(scene.width - START_INSET, START_INSET))
+      knobY = Math.min(Math.max(startSeen.y, START_INSET), Math.max(scene.height - START_INSET, START_INSET))
+      return startSeen.seen
+    }
+    // The disc on show or not, told on a change alone; the marks are told where it stands before it shows
+    const showStart = () => {
+      const on = (placing || peekId !== 0) && seeStart()
+      if (on) sceneSeen.start?.(startSeen, knobX, knobY, knobX !== startSeen.x || knobY !== startSeen.y)
+      if (on === startShown) return
+      startShown = on
+      useScenePointerStore.setState({ start: on })
+    }
+    // Whether the hand places the start: its disc is then the one thing on the scene a press takes, beside the camera
+    const isPlacing = () => placing && startShown && !useWorkspace.getState().hidden
+    // The part of the disc a press of this kind at (x, y) takes: its middle, else its rim
+    const startOn = (x: number, y: number, pointerType: string): Handle => {
+      if (!isPlacing() || !seeStart()) return ''
+      const slop = pointerType === 'touch' ? HANDLE_SLOP_TOUCH : HANDLE_SLOP
+      if (Math.hypot(x - knobX, y - knobY) <= slop) return 'start'
+      return offRim(startSeen, x, y) <= slop ? 'spread' : ''
+    }
+    const endPlacing = () => useScenePointerStore.setState({ placing: false })
+
+    // The cursor on a handle at (x, y): grab on the axis's tip and the start's middle, a resize cursor along the depth's
+    // rail and across the start's rim
+    const handleCursor = (handle: Handle, held: boolean, x: number, y: number) =>
+      handle === 'axis' || handle === 'start' ? (held ? 'grabbing' : 'grab') : handle === 'spread' ? acrossCursor(x - startSeen.rimX, y - startSeen.rimY) :
+        handles.wayX > 0 ? 'nesw-resize' : 'nwse-resize'
     // What stands at the hole's place, as the lines said over the scene name it (stead_words.ts), and a setting of the
     // Black Hole card, which goes by its row's name alone where no hole stands
     const nameNow = () => placedOf(useParticleStore.getState())
@@ -1103,6 +1165,14 @@ function ParticleCanvas () {
     // A handle's settings said as its sliders write them: as the pointer comes on it, and as a drag moves it
     const sayHandle = (handle: Handle, moving: boolean) => {
       const state = useParticleStore.getState()
+      if (handle === 'start' || handle === 'spread') {
+        const { spawnX, spawnY, spawnRadius } = SIMULATION_SETTING_SPECS
+        const said = handle === 'start' ? `${spawnX.label} · ${spawnY.label}` : spawnRadius.label
+        const value = handle === 'start' ? `${spawnX.format(state.spawnX)} · ${spawnY.format(state.spawnY)}` : spawnRadius.format(state.spawnRadius)
+        if (moving) sayValue(said, value)
+        else say(said, value)
+        return
+      }
       const { blackHoleDepth } = SIMULATION_SETTING_SPECS
       const { way, lean } = axisKeys(state)
       const said = handle === 'axis' ? `${SIMULATION_SETTING_SPECS[way].label} · ${SIMULATION_SETTING_SPECS[lean].label}` : nameSetting(blackHoleDepth)
@@ -1134,11 +1204,13 @@ function ParticleCanvas () {
       if (useParticleStore.getState().blackHoleFollowing || holeSeen.radius < EDGE_LEAST_RADIUS) return false
       return Math.abs(Math.hypot(x - holeSeen.x, y - holeSeen.y) - holeSeen.radius) <= EDGE_SLOP
     }
-    // The resize cursor across the edge at (x, y): the way out from the hole's middle, to the nearest eighth
-    const edgeCursor = (x: number, y: number) => {
-      const angle = ((Math.atan2(y - holeSeen.y, x - holeSeen.x) / DEGREE) % 180 + 180) % 180
+    // The resize cursor across an edge that lies (across, down) from its middle, to the nearest eighth; and the hole's
+    // edge's at (x, y)
+    const acrossCursor = (across: number, down: number) => {
+      const angle = ((Math.atan2(down, across) / DEGREE) % 180 + 180) % 180
       return angle < 22.5 || angle >= 157.5 ? 'ew-resize' : angle < 67.5 ? 'nwse-resize' : angle < 112.5 ? 'ns-resize' : 'nesw-resize'
     }
+    const edgeCursor = (x: number, y: number) => acrossCursor(x - holeSeen.x, y - holeSeen.y)
 
     // Heads the hole for (x, y) on the screen, through the camera of the last frame (scene.headHoleFor): its
     // place in the scene stays inside the frame
@@ -1164,6 +1236,17 @@ function ParticleCanvas () {
         return
       }
       const live = sceneIsLive()
+      // While the start is placed its disc alone answers: the hole under it is not offered
+      if (live && isPlacing()) {
+        const part = startOn(x, y, 'mouse')
+        setCanvasCursor(part !== '' ? handleCursor(part, false, x, y) : shiftHeld ? 'move' : '')
+        touchHandles = false
+        tellHandles(false, part)
+        tellPointer(false, false)
+        if (part !== '' && part !== hotHandle) sayHandle(part, false)
+        hotHandle = part
+        return
+      }
       // With the deck put away nothing is drawn over the picture, and no handle is there to take
       const near = live && !useParticleStore.getState().blackHoleFollowing && !useWorkspace.getState().hidden && seeHandles() &&
         Math.hypot(x - holeSeen.x, y - holeSeen.y) <= handles.reach
@@ -1172,7 +1255,7 @@ function ParticleCanvas () {
       const overEdge = live && handle === '' && !overSecond && onEdgeAt(x, y)
       const overHole = live && handle === '' && !overSecond && !overEdge && picksUpHole(x, y, 'mouse')
       const slides = live && shiftHeld
-      setCanvasCursor(handle !== '' ? handleCursor(handle, false) : overEdge ? edgeCursor(x, y) : overHole || overSecond ? 'grab' : slides ? 'move' : '')
+      setCanvasCursor(handle !== '' ? handleCursor(handle, false, x, y) : overEdge ? edgeCursor(x, y) : overHole || overSecond ? 'grab' : slides ? 'move' : '')
       touchHandles = false
       tellHandles(near, handle)
       tellPointer(overHole, false, overEdge, overSecond)
@@ -1876,7 +1959,7 @@ function ParticleCanvas () {
     // step is undone, and one of its settings (`key`) written a step off and back, which the history joins,
     // drops as no move at all and takes what stood ahead with (note of setting_history.ts). A drag that wrote
     // nothing has nothing to take back
-    const unwriteDrag = (patch: Parameters<typeof useParticleStore.setState>[0], key: AxisKeys['lean'] | 'companionDistance') => {
+    const unwriteDrag = (patch: Parameters<typeof useParticleStore.setState>[0], key: AxisKeys['lean'] | 'companionDistance' | 'spawnX') => {
       const step = dragStep
       dragStep = null
       if (!step) return
@@ -1931,6 +2014,78 @@ function ParticleCanvas () {
       if (blackHoleDepth !== state.blackHoleDepth) useParticleStore.setState({ blackHoleDepth })
       sayHandle('depth', true)
       markUsed('depth')
+    }
+
+    // The start's middle laid under the pointer, as far from it as it was taken, on the plane the flight begins in
+    // (scene.placeStartFor), in whole units: with Shift along the one line, across or up, it has gone further along since
+    // the press; within SNAP_SLOP of the line of flight it holds on to it, which Alt lets it pass
+    const dragStart = (x: number, y: number, alongOne: boolean, free: boolean) => {
+      const state = useParticleStore.getState()
+      if (!scene.placeStartFor(x + grabOffsetX, y + grabOffsetY, state.farZ, startPlace)) {
+        sayLimit('The start is edge on', 'Turn the camera to face it')
+        return
+      }
+      let { x: right, y: up } = startPlace
+      if (alongOne && Math.abs(right - startFromX) >= Math.abs(up - startFromY)) up = startFromY
+      else if (alongOne) right = startFromX
+      const snap = SNAP_SLOP * state.spawnRadius / Math.max(startSeen.a, startSeen.c)
+      if (!free && startSeen.whole && Math.abs(right) <= snap) right = 0
+      if (!free && startSeen.whole && Math.abs(up) <= snap) up = 0
+      const { min, max } = SIMULATION_SETTING_SPECS.spawnX
+      if (Math.max(Math.abs(right), Math.abs(up)) > max) sayLimit('The start goes no farther')
+      const spawnX = Math.round(Math.min(Math.max(right, min), max))
+      const spawnY = Math.round(Math.min(Math.max(up, min), max))
+      if (spawnX !== state.spawnX || spawnY !== state.spawnY) writeDrag(START_STEP, { spawnX, spawnY })
+      showStart()
+      sayHandle('start', true)
+      markUsed('start')
+    }
+
+    // The start widened by a drag of its rim, so the rim follows the pointer: its radius times the pointer's distance from
+    // its middle over the press's, both on the plane it stands in
+    const spreadStart = (x: number, y: number) => {
+      const state = useParticleStore.getState()
+      if (!scene.placeStartFor(x, y, state.farZ, startPlace)) return
+      const { min, max } = SIMULATION_SETTING_SPECS.spawnRadius
+      const wanted = spreadFrom * Math.hypot(startPlace.x - state.spawnX, startPlace.y - state.spawnY) / spreadAt
+      if (wanted < min) sayLimit('The start gets no narrower')
+      else if (wanted > max) sayLimit('The start gets no wider')
+      const spawnRadius = Math.round(Math.min(Math.max(wanted, min), max))
+      if (spawnRadius !== state.spawnRadius) useParticleStore.setState({ spawnRadius })
+      showStart()
+      sayHandle('spread', true)
+      markUsed('start')
+    }
+
+    // The start's own keys, while it is placed: W A S D move it as they move the hole, the brackets size it as they size
+    // the hole, Escape ends it. False for another key
+    const startKey = (event: KeyboardEvent) => {
+      const { spawnX: aside, spawnRadius: wide } = SIMULATION_SETTING_SPECS
+      if (event.key === 'Escape') {
+        endPlacing()
+        return 'The start is placed'
+      }
+      const key = holeKeyOf(event.code, event.key)
+      const larger = key === 'larger'
+      if (!key || !(larger || key === 'smaller' || key in HOLE_KEY_STEPS)) return ''
+      takeFromLoops(START_KEYS)
+      const state = useParticleStore.getState()
+      if (larger || key === 'smaller') {
+        const by = event.shiftKey ? START_KEY_WIDER_FINE : START_KEY_WIDER
+        const spawnRadius = Math.round(Math.min(Math.max(state.spawnRadius * (larger ? by : 1 / by), wide.min), wide.max))
+        useParticleStore.setState({ spawnRadius })
+        sayHandle('spread', true)
+      } else {
+        const step = Math.max(state.farZ * START_KEY_SHARE * (event.shiftKey ? 0.2 : 1), 1)
+        const [stepX, stepY] = HOLE_KEY_STEPS[key as keyof typeof HOLE_KEY_STEPS]
+        const laid = (value: number) => Math.round(Math.min(Math.max(value, aside.min), aside.max))
+        useParticleStore.setState({ spawnX: laid(state.spawnX + stepX * step), spawnY: laid(state.spawnY - stepY * step) })
+        sayHandle('start', true)
+      }
+      showStart()
+      markUsed('start')
+      const { spawnX, spawnY, spawnRadius } = useParticleStore.getState()
+      return `The start is ${aside.format(spawnX)} right, ${aside.format(spawnY)} up, ${wide.format(spawnRadius)} in radius`
     }
 
     // The second hole carried to under the pointer, as far from it as it was grabbed, in the plane the pair
@@ -2084,6 +2239,14 @@ function ParticleCanvas () {
         unwriteDrag({ [lean]: tiltFrom, [way]: axisFrom }, lean)
       } else if (gesture === 'depth' && dragged && !keep) {
         useParticleStore.setState({ blackHoleDepth: depthFrom })
+      } else if (gesture === 'start' && dragged && !keep) {
+        unwriteDrag({ spawnX: startFromX, spawnY: startFromY }, 'spawnX')
+      } else if (gesture === 'spread' && dragged && !keep) {
+        useParticleStore.setState({ spawnRadius: spreadFrom })
+      } else if ((gesture === 'start' || gesture === 'spread') && dragged) {
+        // The picture shows a slow flight's new start only as it comes: the word says what is there and what is not yet
+        quietUntil = 0
+        say('New particles start here', 'Refill starts them all here', WAY_BACK_STANDS_MS)
       } else if (gesture === 'second' && dragged && !keep) {
         // The knobs as they stood: the pair is where its turn since the press would have brought it untouched
         unwriteDrag({ companionDistance: distanceFrom, companionPhase: phaseFrom }, 'companionDistance')
@@ -2204,13 +2367,22 @@ function ParticleCanvas () {
       lockAsked = false
       dragStep = null
       const falls = descending()
-      const handle = gestureButton !== 0 || falls ? '' : handleOn(x, y, event.pointerType)
+      const places = !falls && gestureButton === 0 && isPlacing()
+      const handle = gestureButton !== 0 || falls ? '' : places ? startOn(x, y, event.pointerType) : handleOn(x, y, event.pointerType)
       if (falls) {
         gesture = 'gaze'
         pressLook()
       } else if (gestureButton !== 0) {
         gesture = 'slide'
         startSlide(false)
+      } else if (handle === 'start' || handle === 'spread') {
+        gesture = handle
+        grabOffsetX = knobX - x
+        grabOffsetY = knobY - y
+        startFromX = state.spawnX
+        startFromY = state.spawnY
+        spreadFrom = state.spawnRadius
+        spreadAt = scene.placeStartFor(x, y, state.farZ, startPlace) ? Math.max(Math.hypot(startPlace.x - startFromX, startPlace.y - startFromY), 1) : spreadFrom
       } else if (handle !== '') {
         // The handle goes on from where it stands, as far from the pointer as it was taken
         gesture = handle
@@ -2222,19 +2394,19 @@ function ParticleCanvas () {
         axisNear = !handles.far
         depthFrom = state.blackHoleDepth
         railFrom = alongRail(handles, x, y)
-      } else if (picksUpSecond(x, y, event.pointerType)) {
+      } else if (!places && picksUpSecond(x, y, event.pointerType)) {
         gesture = 'second'
         grabOffsetX = secondSeen.x - x
         grabOffsetY = secondSeen.y - y
         distanceFrom = state.companionDistance
         phaseFrom = state.companionPhase
-      } else if (!touch && onEdgeAt(x, y)) {
+      } else if (!places && !touch && onEdgeAt(x, y)) {
         gesture = 'size'
         sizeFrom = state.blackHoleSize
         edgeX = holeSeen.x
         edgeY = holeSeen.y
         edgeFrom = Math.max(Math.hypot(x - edgeX, y - edgeY), 1)
-      } else if (picksUpHole(x, y, event.pointerType)) {
+      } else if (!places && picksUpHole(x, y, event.pointerType)) {
         gesture = 'hole'
         grabOffsetX = holeSeen.x - x
         grabOffsetY = holeSeen.y - y
@@ -2258,6 +2430,13 @@ function ParticleCanvas () {
       canvas.dataset.gesture = gesture
       // A finger that drags anything but a handle puts its handles away; a hand that carries a hole shows none
       if (gesture !== 'axis' && gesture !== 'depth') {
+        if (gesture === 'start' || gesture === 'spread') {
+          takeFromLoops(START_KEYS)
+          const { spawnX, spawnY, spawnRadius } = useParticleStore.getState()
+          startFromX = spawnX
+          startFromY = spawnY
+          spreadFrom = spawnRadius
+        }
         hideTouchHandles()
         tellHandles(false, '')
       }
@@ -2277,7 +2456,11 @@ function ParticleCanvas () {
       } else if (gesture === 'axis' || gesture === 'depth') {
         tellPointer(false, false)
         tellHandles(true, gesture, true)
-        setCanvasCursor(handleCursor(gesture, true))
+        setCanvasCursor(handleCursor(gesture, true, pressX, pressY))
+      } else if (gesture === 'start' || gesture === 'spread') {
+        tellPointer(false, false)
+        tellHandles(false, gesture, true)
+        setCanvasCursor(handleCursor(gesture, true, pressX, pressY))
       } else if (gesture === 'orbit' || gesture === 'slide' || gesture === 'gaze') {
         setCanvasCursor('grabbing')
       }
@@ -2344,6 +2527,8 @@ function ParticleCanvas () {
       else if (gesture === 'slide') slideCamera(x, y)
       else if (gesture === 'axis') dragAxis(x, y)
       else if (gesture === 'depth') dragDepth(x, y)
+      else if (gesture === 'start') dragStart(x, y, event.shiftKey, event.altKey)
+      else if (gesture === 'spread') spreadStart(x, y)
       else if (gesture === 'second') carrySecond()
       if (!lockAsked && gestureType === 'mouse' && drags() &&
         (x <= 0 || y <= 0 || x >= window.innerWidth - LOCK_EDGE || y >= window.innerHeight - LOCK_EDGE)) askLock()
@@ -2450,6 +2635,12 @@ function ParticleCanvas () {
           rightUpAt = event.timeStamp
           openMenu(event.clientX, event.clientY, false)
         } else if (gestureButton === 1) resetView()
+        // A press on the start that did not drag moves nothing; one beside it says the start is placed
+        else if (was === 'start' || was === 'spread') tapStep = null
+        else if (isPlacing()) {
+          tapStep = null
+          endPlacing()
+        }
         // With Mouse Look on a click gives the camera the mouse, wherever it falls
         else if (gestureType === 'mouse' && useWorkspace.getState().hand.mouseLook) takeMouse()
         // A press on a handle that did not drag moves nothing, and is no click on the hole under it
@@ -2597,6 +2788,15 @@ function ParticleCanvas () {
       // A descent's own keys carry on from where its last is going (descentKey)
       if (!descending()) stopMotion(true)
       const status = statusRef.current
+      if (isPlacing()) {
+        const placed = startKey(event)
+        if (placed !== '') {
+          event.preventDefault()
+          event.stopPropagation()
+          if (status) status.textContent = placed
+          return
+        }
+      }
       // Back to the view before the hand's last look round, and with Shift forward again
       if (event.key === 'Backspace') {
         event.preventDefault()
@@ -2756,6 +2956,10 @@ function ParticleCanvas () {
     sceneHand.lookFrom = lookFromSide
     sceneHand.frameHole = frameHole
     sceneHand.takeStill = takeStill
+    sceneHand.fillField = () => {
+      fieldRenewed = true
+      sayOverScene('The whole field starts here')
+    }
 
     const handleMotionChange = () => {
       input.reducedMotion = motionQuery.matches
@@ -2860,6 +3064,29 @@ function ParticleCanvas () {
       input.unsettled = !state.settleField
       fieldRenewed = true
     })
+    // The start placed by its button, and shown for a moment as its rows alone move it: a preset or a link moves more
+    const unsubscribePlacing = useScenePointerStore.subscribe((state, before) => {
+      if (state.placing === before.placing) return
+      placing = state.placing
+      showStart()
+      if (!placing) {
+        hotHandle = ''
+        tellHandles(false, '')
+        setCanvasCursor('')
+      }
+    })
+    const unsubscribeStart = useParticleStore.subscribe((state, before) => {
+      if (state.spawnX === before.spawnX && state.spawnY === before.spawnY && state.spawnRadius === before.spawnRadius) return
+      const now = state as unknown as Record<string, unknown>
+      const was = before as unknown as Record<string, unknown>
+      for (const key of SIMULATION_SETTING_KEYS) if (now[key] !== was[key] && !(START_KEYS as readonly string[]).includes(key)) return
+      window.clearTimeout(peekId)
+      peekId = window.setTimeout(() => {
+        peekId = 0
+        showStart()
+      }, START_PEEK_MS)
+      showStart()
+    })
     const unsubscribeLook = useParticleStore.subscribe((state) => { if (looking && (state.isPaused || !state.openingOver)) freeMouse() })
     const unsubscribeHand = useWorkspace.subscribe(({ hand }, { hand: was }) => {
       if (hand.mouseLook === was.mouseLook) return
@@ -2958,6 +3185,9 @@ function ParticleCanvas () {
       stopTilt()
       unsubscribeStore()
       unsubscribeSettle()
+      unsubscribePlacing()
+      unsubscribeStart()
+      window.clearTimeout(peekId)
       unsubscribeLook()
       unsubscribeHand()
       unsubscribeScreen()
@@ -3001,6 +3231,7 @@ function ParticleCanvas () {
         delete sceneHand.lookFrom
         delete sceneHand.frameHole
         delete sceneHand.takeStill
+        delete sceneHand.fillField
       }
       canvas.removeEventListener('webglcontextlost', handleContextLost)
       canvas.removeEventListener('webglcontextrestored', handleContextRestored)

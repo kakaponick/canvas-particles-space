@@ -63,6 +63,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   // has no picture
   const float NEAREST_BIRTH = ${NEAREST_BIRTH.toFixed(1)};
 
+
   // The births in orbit of a past are spread over its steps, as a stream gives birth all along: each matter in
   // orbit waits, standing as it was made, until its own step among the u_orbitSpan steps from the one numbered
   // u_orbitFrom on (ownBirth), and is born in orbit there, so what it has lived by the past's end is spread as
@@ -344,7 +345,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
     for (int attempt = 0; attempt < RESPAWN_TRIES; attempt++) {
       float angle = chance() * TWO_PI;
       float radius = s_spawnRadius * sqrt(chance());
-      at = vec2(cos(angle), sin(angle)) * radius;
+      at = spawnMiddle() + vec2(cos(angle), sin(angle)) * radius;
       if ((turn > 0.0 && distance(vec3(at, bornZ), stillAt) < turn) ||
         (pairStill && pairHeld(vec3(at, bornZ), bodyAt(0), bodyAt(1), bodyShadow(0, unit), bodyShadow(1, unit)).x < 0.0)) {
         bornZ = endZ;

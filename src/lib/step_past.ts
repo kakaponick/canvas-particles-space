@@ -123,7 +123,7 @@ export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
   }
 
   // The longest the light of a place of the field takes to the camera, frames past the delay every body shares
-  // ("shared"; "light" its speed a frame): twice the field's depth straight and PAST_WINDS of the heavier hole's r_s / c
+  // ("shared"; "light" its speed a frame): twice the field's depth and its column's way aside straight, and PAST_WINDS of the heavier hole's r_s / c
   // round it. A delay solved along the stepped past is held within it, and one that comes to it, or below -shared (light
   // that reaches the camera before it left), met no root: the secant ran off along a past the cursor could not reach in
   // its pieces, and a kept delay so lost seeded the next frame's solve there and kept the past open for good, which drew
@@ -131,7 +131,7 @@ export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
   // of 24 000 particles with a delay past 1 000 frames, to 30 767, where PAST_REACH held it; 15.12.2026). While the
   // camera moves with the growth PAST_REACH holds it still
   float pastMost (float shared, float light) {
-    return 2.0 * s_farZ / (pastScale() * light) + shared + PAST_WINDS * max(pastShadow[0], pastShadow[1]) / (SHADOW_RADII * light);
+    return 2.0 * (s_farZ + length(vec2(s_spawnX, s_spawnY))) / (pastScale() * light) + shared + PAST_WINDS * max(pastShadow[0], pastShadow[1]) / (SHADOW_RADII * light);
   }
 
   // Whether a place "from" the lone still hole stands within its turnaround radius, where its static frame holds what

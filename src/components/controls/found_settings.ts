@@ -32,6 +32,8 @@ const OTHER_WORDS: Partial<Record<RowKey, readonly string[]>> = {
   // The field
   numParticles: ['number of particles', 'amount', 'amount of particles', 'dots', 'points'],
   farZ: ['view distance', 'draw distance'],
+  spawnX: ['origin', 'source', 'emitter', 'start position', 'start coordinates', 'impact parameter'],
+  spawnY: ['origin', 'source', 'emitter', 'start position', 'start coordinates'],
   baseSpeed: ['speed', 'pace', 'velocity', 'slow motion', 'slow down', 'slower', 'faster', 'time scale', 'time speed'],
   flightDirection: ['reverse', 'backward', 'backwards', 'rewind'],
   particleSize: ['dot size', 'point size'],

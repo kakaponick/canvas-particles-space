@@ -111,6 +111,8 @@ function InteractionHints () {
   const second = useScenePointerStore(state => state.second)
   const handle = useScenePointerStore(state => state.handle)
   const handling = useScenePointerStore(state => state.handling)
+  // The disc the flight begins in stands over the scene to be placed
+  const placing = useScenePointerStore(state => state.placing && state.start)
   // Mouse Look: a click on the scene gives the camera the mouse, and does nothing else
   const mouseLook = useWorkspace(state => state.hand.mouseLook) && !isTouchScreen
   const looking = useScenePointerStore(state => state.looking)
@@ -172,19 +174,25 @@ function InteractionHints () {
       ? planet ? ['Drag the tip to lean the planet\'s axis', 'Its length is Facing Latitude'] : ['Drag the tip to lay the spin\'s axis', 'Its length is Spin Tilt']
       : handle === 'depth'
         ? [`Drag the knob for the ${name}'s depth`]
-        : carrying
-          ? (isTouchScreen ? ['Lift to drop'] : ['Release to drop', 'Esc puts it back'])
-          : second
-            ? ['Drag to place the second hole']
-            : overEdge
-              ? [`Drag the rim to size the ${name}`, `${SIZING} sizes it too`]
-              : overHole
-                ? [`Drag to move the ${name}`, `Its rim or ${SIZING} sizes it`, ...(mouseLook ? ['Click to look round'] : ['Click to let it follow', 'Double-click to frame it'])]
-                : keyboard
-                  ? look ? [look, ...keys] : keys
-                  : hints.filter((hint): hint is string => Boolean(hint)).slice(0, HINTS_AT_ONCE)
+        : handle === 'start'
+          ? ['Drag to move where particles start', 'Shift keeps to one line']
+          : handle === 'spread'
+            ? ['Drag the rim to widen the start']
+            : placing
+              ? ['Drag the ring\'s middle to move the start', 'Its rim to widen it', isTouchScreen ? 'Tap beside it when done' : 'Esc when done']
+              : carrying
+                ? (isTouchScreen ? ['Lift to drop'] : ['Release to drop', 'Esc puts it back'])
+                : second
+                  ? ['Drag to place the second hole']
+                  : overEdge
+                    ? [`Drag the rim to size the ${name}`, `${SIZING} sizes it too`]
+                    : overHole
+                      ? [`Drag to move the ${name}`, `Its rim or ${SIZING} sizes it`, ...(mouseLook ? ['Click to look round'] : ['Click to let it follow', 'Double-click to frame it'])]
+                      : keyboard
+                        ? look ? [look, ...keys] : keys
+                        : hints.filter((hint): hint is string => Boolean(hint)).slice(0, HINTS_AT_ONCE)
   // What the pointer is on, or the hand holds: its words come at once, where the idle hints come slowly
-  const pointed = carrying || overHole || overEdge || handle !== '' || handling || second
+  const pointed = carrying || overHole || overEdge || handle !== '' || handling || second || placing
   // The way to every control ends the line while the line has a hint or the keys to end, a button for a
   // finger, which has no question mark
   const sheet = !pointed && (keyboard || hints.some(Boolean))

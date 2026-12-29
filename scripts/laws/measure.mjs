@@ -456,4 +456,52 @@ export default function measure ({ law }, m) {
       }
     }
   })
+
+  law('The mark of the flight\'s start stands where the camera shows the birth disc: each point of its rim, taken to the screen by itself, lies on the ellipse layStart gives, the place startPlaceFor finds under its middle and under the rim is the one they stand at, at any pose of the camera, zoomed and off the line of flight; from the camera at rest Spawn X as far as Field Depth stands on the edge of the frame\'s long side', t => {
+    const { createStartSeen, offRim } = m.start_sight
+    const { lookAt } = m.camera_pose
+    const seen = createStartSeen()
+    const place = { x: 0, y: 0 }
+    const poses = [
+      ['at rest', AT_REST],
+      ['as the page opens, aside', { spawnX: 1800, spawnY: -900 }],
+      ['Yaw 40, Pitch 25, aside', { cameraYaw: 40, cameraPitch: 25, spawnX: -600, spawnY: 1200, spawnRadius: 1500 }],
+      ['Yaw 70, Zoom 3', { cameraYaw: 70, cameraZoom: 3, spawnX: 700 }],
+      ['Yaw -30, Pitch 60, Roll 20, a deep field', { cameraYaw: -30, cameraPitch: 60, cameraRoll: 20, farZ: 12000, spawnX: 4000, spawnY: 3000 }]
+    ]
+    for (const [what, settings] of poses) {
+      const { scene, input } = sceneOf(m, { cameraFloat: 0, cameraSpin: 0, cameraBank: 0, fieldEnabled: false, blackHoleFollowing: false, ...settings })
+      for (let frame = 0; frame < 2; frame++) scene.advance(1 / REFERENCE_FPS, input)
+      const start = input.settings
+      const { composite, step } = scene.frame
+      const pose = new Float64Array(12)
+      m.camera_pose.cameraPose(step.cameraYaw, step.cameraPitch, step.cameraRoll, step.cameraLookYaw, step.cameraLookPitch, step.cameraMoveRight, step.cameraMoveUp, step.cameraMoveIn, step.holeDepth, pose)
+      scene.seeStart(seen, start)
+      t.is(`${what}: the whole disc is seen`, seen.seen && seen.whole, true)
+      const point = { x: 0, y: 0, depth: 0 }
+      let widest = 0
+      let apart = 0
+      let found = 0
+      for (let k = 0; k < 24; k++) {
+        const angle = k * Math.PI / 12
+        const x = start.spawnX + start.spawnRadius * Math.cos(angle)
+        const up = start.spawnY + start.spawnRadius * Math.sin(angle)
+        lookAt(pose, step.vanishX, step.vanishY, x, -up, start.farZ, step.holeDepth, step.focal, point)
+        const atX = composite.zoomX + (point.x - composite.shakeX - composite.zoomX) * composite.cameraZoom
+        const atY = composite.zoomY + (point.y - composite.shakeY - composite.zoomY) * composite.cameraZoom
+        widest = Math.max(widest, offRim(seen, atX, atY))
+        if (scene.placeStartFor(atX, atY, start.farZ, place)) found++
+        apart = Math.max(apart, Math.hypot(place.x - x, place.y - up))
+      }
+      t.is(`${what}: the rim's points a place is found under, of 24`, found, 24)
+      t.below(`${what}: the rim's points off the ellipse, CSS pixels at the widest`, widest, 1e-6)
+      t.below(`${what}: the places found under them off their own, scene units at the widest`, apart, 1e-5)
+      scene.placeStartFor(seen.x, seen.y, start.farZ, place)
+      t.below(`${what}: the place found under the middle off Spawn X and Spawn Y, scene units`, Math.hypot(place.x - start.spawnX, place.y - start.spawnY), 1e-5)
+    }
+    const { scene, input } = sceneOf(m, { ...AT_REST, cameraSpin: 0, cameraBank: 0, fieldEnabled: false, spawnX: 5000, farZ: 5000 })
+    scene.advance(1 / REFERENCE_FPS, input)
+    scene.seeStart(seen, input.settings)
+    t.near('Spawn X at Field Depth, CSS pixels across', seen.x, WIDTH, 1e-6)
+  })
 }

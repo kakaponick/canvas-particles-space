@@ -1,16 +1,33 @@
 # The field's birth
 
+## The flight begins in a disc off the line of flight
+
+The flight's matter is born in a disc across the line of flight, Field Depth away: Spawn X right and Spawn Y up of that line, Spawn Radius wide. It flies straight toward the camera's plane, a column whose distance from the hole is its impact parameter.
+
+- Spawn Y is up and the scene's y runs down, so it is read with its sign turned: `spawnMiddle` in the step, `SpawnSettings.x` and `.y` on the main thread.
+- What has left the field and how long a newborn's past is are told from the hole's place beside the disc's middle: a hole aside of the disc and a disc as far aside the other way are one world.
+- What flies when the disc moves goes on; the new place shows as matter is made anew, or at once by `renewField` (Refill).
+- Expansion grows from the line of flight, so it carries off a disc far aside sooner.
+
+Reads: `s_spawnX`, `s_spawnY` (`START_COPIES` of `step_numbers.ts`), `s_spawnRadius`, `s_farZ`.
+
+Changes with it: `start_sight.ts`, where the camera shows the disc and the place on it under a pointer.
+
+Checked: `scripts/laws/birth.mjs` holds every way a past is worked out, the hole moved or the disc, and the step's text of what has left; `scripts/laws/measure.mjs` the mark.
+
+Gated: no.
+
 ## What leaves the field is made anew
 
 The flight's matter that leaves the field is made anew at its far end (`rebirth`): past the camera, past the far end going away, and out of its side, farther from the main hole than any place of the column and still going away from it (`stepSpace`). So however long the scene runs, the stream keeps its particles.
 
-- The column is the birth disc's radius about the line of flight, camera to far end. The sphere about the hole through its farthest place holds the whole column, and what passes it going away has left for good: nothing unbound is pulled back, and what is bound left past the far end already.
+- The column is the birth disc's radius about the line its middle flies along, camera to far end. The sphere about the hole through its farthest place holds the whole column, and what passes it going away has left for good: nothing unbound is pulled back, and what is bound left past the far end already.
 - What stands at the main hole is the one it is measured from; a second hole and matter in orbit (made anew past Orbit Reach) are not tested.
 - Under Expansion the side is not tested: its own law says what has left (`expand`, and a shrinking space's horizon, `leftSpace`: flight.md, "Space grows between the flight's matter").
 
 Reads:
 
-- `s_holeWorldX`..`s_holeWorldZ`, `s_spawnRadius`, `s_farZ`, from which the step works out the column's farthest place; `s_expansion`, under which it is not tested.
+- `s_holeWorldX`..`s_holeWorldZ`, `s_spawnX`, `s_spawnY`, `s_spawnRadius`, `s_farZ`, from which the step works out the column's farthest place; `s_expansion`, under which it is not tested.
 
 Changes with it:
 

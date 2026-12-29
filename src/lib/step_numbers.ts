@@ -1,6 +1,6 @@
 // The numbers the field's step is handed (field_step.ts), each read in the shader by a name.
-// - STEP_KEYS, the step's own (STEP_COPIES, then STEP_WORKED), gives the order they go up in (fillStepNumbers), the
-//   vec4s they fill and each name, s_<name>; the compiler holds it against StepSettings.
+// - STEP_KEYS, the step's own (FIELD_COPIES, then STEP_WORKED), and the lists after it give the order they go up in
+//   (fillStepNumbers), the vec4s they fill and each name, s_<name>; the compiler holds them against StepSettings.
 // - An effect's own numbers, sent only while it is on, go up packed into a uniform of their own, by one list too
 //   (packed): it gives each number's place among the floats, its shader name and the uniform's declaration, so the
 //   order sent cannot part from the order read.
@@ -31,7 +31,7 @@ export function packed<Key extends string> (uniform: string, prefix: string, key
 // The settings the step takes unchanged, by the store's keys: each is a number of StepSettings and the shader's
 // s_<key>, handed over by copyStepSettings in one loop, so a slider the step reads is a key here plus its reading in
 // the shader. A number worked out from several takes its own name in StepSettings (STEP_WORKED)
-export const STEP_COPIES = [
+const FIELD_COPIES = [
   'frameDrag', 'ringFeedCapture', 'ringFeedReach', 'ringFeedSkim', 'particleSize', 'particleSizeMin',
   'threeDEndFade', 'gravityFarClock', 'orbitalStrength', 'orbitalSwirlSpeed', 'gravityFalloff',
   'frameDragFalloff', 'expansionRedshift', 'orbitReach', 'gravityInertia', 'farZ', 'depthFade',
@@ -42,6 +42,9 @@ export const STEP_COPIES = [
   'fieldOrbitHeat', 'particleDoppler', 'particleBeam', 'particleDopplerTint', 'discKelvin',
   'particleGlowLeast', 'speedVarianceTail'
 ] as const
+// Where the flight begins, off the line of flight; after every other number, as FRAME_KEYS says why
+const START_COPIES = ['spawnX', 'spawnY'] as const
+export const STEP_COPIES = [...FIELD_COPIES, ...START_COPIES] as const
 export type StepCopy = typeof STEP_COPIES[number]
 // The state they are copied from: the scene's settings, whose defaults are the specs' (simulation_specs.ts)
 export type StepCopied = Readonly<Record<StepCopy, number>>
@@ -57,7 +60,7 @@ const STEP_WORKED = [
   'orbitSense', 'cameraClimb', 'burst', 'burstX', 'burstY', 'burstZ', 'burstVX', 'burstVY', 'burstVZ', 'burstRadius',
   'burstIndex', 'burstLost', 'burstBodyVX', 'burstBodyVY', 'burstBodyVZ', 'burstKickX', 'burstKickY', 'burstKickZ', 'burstSeed', 'clipMargin'
 ] as const satisfies readonly (keyof StepSettings)[]
-const STEP_KEYS = [...STEP_COPIES, ...STEP_WORKED] as const
+const STEP_KEYS = [...FIELD_COPIES, ...STEP_WORKED] as const
 const DERIVED_KEYS = [
   'hasHole', 'ringFed', 'revealing', 'inertial', 'spawnRadius', 'speedVariance', 'flightBefore', 'newbornFrom', 'newbornFlight', 'pairStood'
 ] as const
@@ -76,7 +79,7 @@ const SPUN_KEYS = ['spinGrowth', 'spinReach', 'spinTop', 'spinCapture'] as const
 // A pair's static frame in a growing space; after them all for the same reason
 const PAIR_GROWN_KEYS = ['pairTurn', 'pairMainLift', 'pairSecondLift', 'pairMainPush', 'pairMainCapture', 'pairMainTop', 'pairSecondPush',
   'pairSecondCapture', 'pairSecondTop'] as const satisfies readonly (keyof StepSettings)[]
-const STEP = packed('u_step', 's', [...STEP_KEYS, ...DERIVED_KEYS, ...FRAME_KEYS, ...FRAME_DERIVED_KEYS, ...BLAST_KEYS, ...LENS_KEYS, ...SPUN_KEYS, ...PAIR_GROWN_KEYS])
+const STEP = packed('u_step', 's', [...STEP_KEYS, ...DERIVED_KEYS, ...FRAME_KEYS, ...FRAME_DERIVED_KEYS, ...BLAST_KEYS, ...LENS_KEYS, ...SPUN_KEYS, ...PAIR_GROWN_KEYS, ...START_COPIES])
 
 // The holes as a list, the main one first, each a row of vec4s of the bodies' table. The table goes up in u_step after
 // the step's numbers: every program that reads those reads it, in the one upload.
@@ -171,6 +174,7 @@ export function fillStepNumbers (out: Float32Array, settings: StepSettings, spaw
   for (const key of LENS_KEYS) out[STEP.slot[key]] = finite(settings[key])
   for (const key of SPUN_KEYS) out[STEP.slot[key]] = finite(settings[key])
   for (const key of PAIR_GROWN_KEYS) out[STEP.slot[key]] = finite(settings[key])
+  for (const key of START_COPIES) out[STEP.slot[key]] = finite(settings[key])
   for (let at = 0; at < BODY_TABLE.length; at++) {
     const [, ...from] = BODY_TABLE[at]
     for (let k = 0; k < BODIES; k++) {

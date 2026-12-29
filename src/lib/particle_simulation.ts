@@ -69,6 +69,9 @@ export interface SpawnSettings {
   // Particles spawn in a disc of this radius, so the tunnel reads round on every aspect ratio. The
   // radius sets how many bright strokes pass close to the camera
   radius: number
+  // The disc's middle in the scene's axes, off the line of flight: Spawn X, and Spawn Y down (rebirth of step_birth.ts)
+  x: number
+  y: number
   // The flight's speed toward the camera a particle is born with, before its speed share: Base Speed the
   // way Direction says, scene units per 60 Hz frame. At Inertia 1 it is the flight, as rebirth on the card
   // (step_birth.ts) gives a particle made anew
@@ -404,8 +407,8 @@ export function spawnParticle (field: ParticleField, i: number, z: number, spawn
   const random = spawn.random
   const angle = nextRandom(random) * Math.PI * 2
   const radius = spawn.radius * Math.sqrt(nextRandom(random))
-  field.x[i] = Math.cos(angle) * radius
-  field.y[i] = Math.sin(angle) * radius
+  field.x[i] = spawn.x + Math.cos(angle) * radius
+  field.y[i] = spawn.y + Math.sin(angle) * radius
   field.z[i] = z
   field.vx[i] = 0
   field.vy[i] = 0
@@ -788,9 +791,11 @@ export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
   // (expansionHolds); elsewhere the falls
   const expanding = step.expansion !== 0 && (!pulls || expansionHolds(step)) ? expansionSpan(step, spawn) : 0
   if (!pulls) return expanding
-  // The field's farthest place from the hole: its column of the birth disc's radius about the line of flight,
-  // from the camera to the far end; within Gravity Reach for the falls
-  const aside = Math.sqrt(step.holeWorldX * step.holeWorldX + step.holeWorldY * step.holeWorldY) + spawn.radius
+  // The field's farthest place from the hole: its column of the birth disc's radius about the line its middle flies
+  // along (Spawn X, Spawn Y), from the camera to the far end; within Gravity Reach for the falls
+  const offX = step.holeWorldX - step.spawnX
+  const offY = step.holeWorldY + step.spawnY
+  const aside = Math.sqrt(offX * offX + offY * offY) + spawn.radius
   const along = Math.max(step.holeWorldZ, step.farZ - step.holeWorldZ)
   const edge = Math.sqrt(aside * aside + along * along)
   const farthest = Math.min(edge, step.gravityReach * unit)
@@ -871,7 +876,9 @@ const expansionHolds = (step: StepSettings) => placingHolds('grown', step)
  */
 function expansionSpan (step: StepSettings, spawn: SpawnSettings) {
   const rate = Math.abs(step.expansion)
-  const size = Math.sqrt(step.farZ * step.farZ + 4 * EXPANSE_SIDE * EXPANSE_SIDE * spawn.radius * spawn.radius)
+  // (the column's far side, as far again as its middle stands off the line space grows from)
+  const side = 2 * EXPANSE_SIDE * spawn.radius + Math.sqrt(step.spawnX * step.spawnX + step.spawnY * step.spawnY)
+  const size = Math.sqrt(step.farZ * step.farZ + side * side)
   const least = step.expansion > 0 ? step.farZ : EXPANSE_MIDDLE * step.farZ
   const steps = Math.ceil(EXPANSE_SPANS * (ROUNDING + Math.log(size / least)) / rate / SETTLE_SCALE)
   return Number.isFinite(steps) && steps > 0 ? steps : 0
@@ -1020,7 +1027,9 @@ function flowSpeed (step: StepSettings, spawn: SpawnSettings) {
   // The slowest share of the flight a particle is born with (spawnParticle, rebirth), the birth disc's place
   // nearest the hole and the angular momentum of a birth at its edge farthest aside
   const slowest = step.speed * Math.min(1 + SPEED_LEAST * spawn.speedVariance, 1 + SPEED_MOST * spawn.speedVariance)
-  const nearestAside = Math.max(Math.sqrt(step.holeWorldX * step.holeWorldX + step.holeWorldY * step.holeWorldY) - spawn.radius, 0)
+  const offX = step.holeWorldX - step.spawnX
+  const offY = step.holeWorldY + step.spawnY
+  const nearestAside = Math.max(Math.sqrt(offX * offX + offY * offY) - spawn.radius, 0)
   const nearestAlong = step.farZ - step.holeWorldZ
   const most = birth[ASIDE] * slowest
   const spin = Math.sqrt(step.spinRight * step.spinRight + step.spinUp * step.spinUp + step.spinToward * step.spinToward)
@@ -1031,7 +1040,9 @@ function flowSpeed (step: StepSettings, spawn: SpawnSettings) {
   let energy = 0.5 * slowest * slowest + birth[POTENTIAL]
   const second = hasSecond(step)
   // The second hole's least potential over the births: nearest it, and with the most angular momentum about it
-  const secondAside = second ? Math.sqrt(step.companionWorldX * step.companionWorldX + step.companionWorldY * step.companionWorldY) : 0
+  const secondX = step.companionWorldX - step.spawnX
+  const secondY = step.companionWorldY + step.spawnY
+  const secondAside = second ? Math.sqrt(secondX * secondX + secondY * secondY) : 0
   if (second) {
     const secondNearest = Math.max(secondAside - spawn.radius, 0)
     const secondAlong = step.farZ - step.companionWorldZ
@@ -1666,6 +1677,8 @@ export function syncSpawn (spawn: SpawnSettings, state: SimulationSettings, spee
   spawn.speedTail = state.speedVarianceTail
   spawn.glowLeast = state.particleGlowLeast
   spawn.radius = state.spawnRadius
+  spawn.x = state.spawnX
+  spawn.y = -state.spawnY
   // The newborn are made at the flight the card's rebirth makes them at, the one the scene last worked out
   spawn.speed = speed
 }

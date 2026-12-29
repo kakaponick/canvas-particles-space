@@ -11,6 +11,10 @@ command is called stands in `node scripts/pod.mjs --help`.
 
 - **A landing** is cents: an RTX 3070 at $0.13 an hour, raised with `--hours 1 --rate 0.6 --budget 1 --cpus 14`, runs
   the build, the mirrors and every law; `node scripts/land.mjs log` tells their seconds.
+- **The yes is asked by hours and dollars, after a dry run**: a yes asked for one card at its usual price (RTX 3070, $0.13)
+  found none in 15 minutes and had to be asked again for the A4000 that stood free at $0.25. `up shared --hours 1 --rate 0.4
+  --budget 1 --dry` rents nothing and prints the cards in stock with their prices: name in the question the dearest rate you
+  would take, not a card.
 - **A long film**: the minutes and the price of a strong card and of cheap ones stand in the header of
   `scripts/pod_film.mjs`. Its parts go side by side on one pod: one alone takes nearly as long as four.
 - **Pods of one card seldom have one driver**: of three RTX A4000 raised by one plan each had its own (595.91.07, 595.112.07,

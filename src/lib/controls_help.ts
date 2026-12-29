@@ -6,7 +6,7 @@ import { capital, type Stead } from './stead_words'
 
 // What one press does whole, with no hand on the scene: the card calls what the key calls (controls_list.tsx)
 export type Press = 'front' | 'side' | 'top' | 'back' | 'left' | 'below' | 'reset' | 'previous' | 'next' | 'descent' | 'switch' | 'frame' | 'centre' |
-  'play' | 'hole' | 'edge' | 'sky' | 'undo' | 'redo' | 'compare' | 'hide' | 'bench'
+  'play' | 'hole' | 'edge' | 'sky' | 'start' | 'undo' | 'redo' | 'compare' | 'hide' | 'bench'
 
 // One of the few presses a row holds: the word of the row that is pressed, its whole name, and its key
 export interface Aim {
@@ -63,6 +63,8 @@ export interface ControlState {
   rides: boolean
   flies: boolean
   paired: boolean
+  // The particles are on, so the hand can place where they start
+  starts: boolean
 }
 
 // The group of what stands at the hole's place goes by its name, so the card tells it by this
@@ -70,7 +72,7 @@ export const STEAD_GROUP = 'stead'
 
 const ARROWS = ['←', '↑', '↓', '→'] as const
 
-const VIEW = ({ trackpad, mouseLook, narrow, turn, flies }: ControlState): ControlGroup => ({
+const VIEW = ({ trackpad, mouseLook, narrow, turn, flies, starts }: ControlState): ControlGroup => ({
   group: 'The view',
   rows: [
     { does: capital(turn), mouse: ['(drag)'], keys: ARROWS, touch: ['(swipe)'], act: 'orbit' },
@@ -104,6 +106,7 @@ const VIEW = ({ trackpad, mouseLook, narrow, turn, flies }: ControlState): Contr
     { does: 'Next view', keys: ['Shift', 'Backspace'], act: 'next', press: 'next' },
     { does: 'A finer step', keys: ['Shift', '(a key above)'] },
     ...(flies ? [{ does: 'Flight speed', mouse: ['Shift', '(wheel)'], keys: ['PgUp', 'PgDn'], act: 'scroll' } as const] : []),
+    ...(starts ? [{ does: 'Place where particles start', mouse: ['(drag its disc)'], touch: ['(drag its disc)'], act: 'start', press: 'start' } as const] : []),
     { does: 'Go down into the hole', keys: ['G'], act: 'descent', press: 'descent' }
   ]
 })
@@ -202,4 +205,4 @@ export const isListed = (row: ControlRow, touch: boolean) => row.press !== undef
 
 // How many rows the card lists at its longest, its settings among them, for the columns that keep it short
 // (deck/card.tsx), which it sets before the list has come
-export const CONTROL_ROWS = 52
+export const CONTROL_ROWS = 53

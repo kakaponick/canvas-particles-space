@@ -34,6 +34,7 @@ import { copyState, putState, type StateCopy } from './state_copy'
 import type { StateNames } from './state_file'
 import { blastCrossing, blastReach, createBlastFrame, sampleBlast, layBlastSweep, layBlastSeen, layBlastWaves } from './blast'
 import { getRingdownTiming, type RingdownTiming } from './ringdown'
+import { createStartSeen, layStart, startPlaceFor, type StartSeen, type StartSettings } from './start_sight'
 import { cameraVelocity, layCameraMotion, layMotionLens, motionPlace, type CameraRates } from './camera_motion'
 import { CAMERA_WAVE_FLOATS, layCameraWave } from './camera_wave'
 import { RING_TERM_FLOATS, RING_TONES, createRing, layRinging, layHoleRing } from './ring_modes'
@@ -219,6 +220,11 @@ export interface Scene {
   // pair's own plane. False while there is no such place: no second hole apart from the main one, or the plane
   // edge on to the pointer
   placeSecondFor: (x: number, y: number, out: { distance: number, phase: number, gap: number }) => boolean
+  // Where the camera of the last frame shows the disc the flight of `start` begins in, CSS pixels, into `out` (layStart
+  // of start_sight.ts), and the Spawn X and Spawn Y the screen's (`x`, `y`) shows on that disc's plane (startPlaceFor),
+  // false where it shows none: the mark of the start and the hand that drags it
+  seeStart: (out: StartSeen, start: StartSettings) => void
+  placeStartFor: (x: number, y: number, farZ: number, out: { x: number, y: number }) => boolean
   // Whether the renderer is up: false while the WebGL context is lost, and while the driver still compiles
   // the programs, which it does on threads of its own while the page goes on (startRendererPrograms). The
   // renderer is made the first time this is asked after they are done; with `wait` it is made now, waiting
@@ -557,6 +563,8 @@ function createSceneParts (seed: number, input: SceneInput) {
     speedTail: input.settings.speedVarianceTail,
     glowLeast: input.settings.particleGlowLeast,
     radius: input.settings.spawnRadius,
+    x: input.settings.spawnX,
+    y: -input.settings.spawnY,
     speed: 0
   }
 
@@ -1663,6 +1671,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       measureBeams(frame.system), { flown: system, holes: systemHoles }, parts.made.clocks.state ?? null
     )
     measured.field.past = past()
+    if (parts.made.clocks.state) {
+      const seen = createStartSeen()
+      layStart(seen, parts.made.clocks.state, frame.composite, settings, pose)
+      if (seen.whole) measured.field.start = { x: seen.x, y: seen.y, radius: seen.a }
+    }
     if (light && renderer) measured.light = renderer.readLight(light[0], light[1], light[2], light[3])
     return measured
   }
@@ -1697,6 +1710,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       holeOnScreen(holeDrawn, frame.composite)
       holeHeadingFor(out, x, y, hole, holeDrawn, settings, pose, parts.made.clocks.state?.fieldAtHole ?? 0, pointerSeen)
     },
+    seeStart: (out, start) => layStart(out, start, frame.composite, settings, pose),
+    placeStartFor: (x, y, farZ, out) => startPlaceFor(out, x, y, farZ, frame.composite, settings, pose),
     placeSecondFor: (x, y, out) => {
       const { state } = parts.made.clocks
       return state !== null && pair.since < 0 && frame.composite.companionRadius > 0 && secondCarriedTo(

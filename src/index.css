@@ -1265,19 +1265,27 @@ textarea {
   fill: theme('colors.background');
 }
 
+/* The start's middle outside the frame: its knob stands at the edge, hollow, as an axis's far tip is */
+.scene-start[data-off] .scene-knob {
+  fill: theme('colors.background');
+}
+
 .scene-handles[data-hot='axis'] [data-handle='axis'] .scene-mark-ink,
-.scene-handles[data-hot='depth'] [data-handle='depth'] .scene-mark-ink {
+.scene-handles[data-hot='depth'] [data-handle='depth'] .scene-mark-ink,
+.scene-handles[data-hot='spread'] [data-handle='spread'] .scene-mark-ink {
   stroke-width: 2.5px;
 }
 
 .scene-handles[data-hot='axis'] [data-handle='axis'] .scene-knob,
-.scene-handles[data-hot='depth'] [data-handle='depth'] .scene-knob {
+.scene-handles[data-hot='depth'] [data-handle='depth'] .scene-knob,
+.scene-handles[data-hot='start'] [data-handle='start'] .scene-knob {
   r: 6.5px;
   stroke-width: 2px;
 }
 
 .scene-handles[data-hot='axis'] [data-handle='axis'] .scene-knob-ground,
-.scene-handles[data-hot='depth'] [data-handle='depth'] .scene-knob-ground {
+.scene-handles[data-hot='depth'] [data-handle='depth'] .scene-knob-ground,
+.scene-handles[data-hot='start'] [data-handle='start'] .scene-knob-ground {
   r: 10.5px;
 }
 
@@ -1296,12 +1304,14 @@ textarea {
   }
 
   .scene-handles[data-hot='axis'] [data-handle='axis'] .scene-knob,
-  .scene-handles[data-hot='depth'] [data-handle='depth'] .scene-knob {
+  .scene-handles[data-hot='depth'] [data-handle='depth'] .scene-knob,
+  .scene-handles[data-hot='start'] [data-handle='start'] .scene-knob {
     r: 9px;
   }
 
   .scene-handles[data-hot='axis'] [data-handle='axis'] .scene-knob-ground,
-  .scene-handles[data-hot='depth'] [data-handle='depth'] .scene-knob-ground {
+  .scene-handles[data-hot='depth'] [data-handle='depth'] .scene-knob-ground,
+  .scene-handles[data-hot='start'] [data-handle='start'] .scene-knob-ground {
     r: 12px;
   }
 }
@@ -1320,14 +1330,17 @@ textarea {
     stroke: CanvasText;
   }
 
-  .scene-handle[data-far] .scene-knob {
+  .scene-handle[data-far] .scene-knob,
+  .scene-start[data-off] .scene-knob {
     fill: Canvas;
   }
 
   .scene-handles[data-hot='axis'] [data-handle='axis'] .scene-mark-ink,
   .scene-handles[data-hot='depth'] [data-handle='depth'] .scene-mark-ink,
+  .scene-handles[data-hot='spread'] [data-handle='spread'] .scene-mark-ink,
   .scene-handles[data-hot='axis'] [data-handle='axis'] .scene-knob,
-  .scene-handles[data-hot='depth'] [data-handle='depth'] .scene-knob {
+  .scene-handles[data-hot='depth'] [data-handle='depth'] .scene-knob,
+  .scene-handles[data-hot='start'] [data-handle='start'] .scene-knob {
     stroke: Highlight;
   }
 }

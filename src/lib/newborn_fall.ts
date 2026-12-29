@@ -82,7 +82,7 @@ const DAMPED_WORK = 3
 
 // The past's numbers, in place: a number passed to or returned by a function the engine does not inline is boxed, an
 // allocation a call (docs/render.md, "The per-frame path allocates nothing")
-const fall = new Float64Array(21)
+const fall = new Float64Array(23)
 // The law's: the pull is k r^-n; HORIZON is the radius whose lapse is 0, the mass's Schwarzschild radius
 const K = 0
 const N = 1
@@ -109,6 +109,9 @@ const GAMMA = 18
 // A newborn's look (bornLook): Speed Tail and Glow Floor
 const TAIL = 19
 const GLOW = 20
+// The birth disc's middle in the scene's axes (Spawn X, Spawn Y)
+const DISC_X = 21
+const DISC_Y = 22
 
 // The tables: for each node a height a fall begins from, and eight rows of CELLS + 1: the far half's time from the
 // start over the fall's scale and its slope; the near half's time left to the capture radius and its slope; below
@@ -174,7 +177,9 @@ export function fallCarries (step: StepSettings, spawn: SpawnSettings, steps: nu
   // half's table is in the log of the way between them
   const heavy = step.holeRadius * unit * step.holeMass
   if (!(capture > heavy / SHADOW_RADII * (1 + 1e-6))) return false
-  const holeAside = Math.sqrt(step.holeWorldX * step.holeWorldX + step.holeWorldY * step.holeWorldY)
+  const offX = step.holeWorldX - step.spawnX
+  const offY = step.holeWorldY + step.spawnY
+  const holeAside = Math.sqrt(offX * offX + offY * offY)
   const deep = step.farZ - step.holeWorldZ
   const nearest = Math.sqrt(Math.max(holeAside - spawn.radius, 0) ** 2 + deep * deep)
   if (!(nearest > NEAREST_CAPTURES * capture) || !(reach > NEAREST_CAPTURES * capture)) return false
@@ -811,6 +816,8 @@ export function prepareFall (step: StepSettings, disc: number, variance: number,
   fall[HOLE_Z] = step.holeWorldZ
   fall[FAR] = step.farZ
   fall[DISC] = disc
+  fall[DISC_X] = step.spawnX
+  fall[DISC_Y] = -step.spawnY
   fall[VARIANCE] = variance
   fall[TAIL] = step.speedVarianceTail
   fall[GLOW] = step.particleGlowLeast
@@ -818,7 +825,9 @@ export function prepareFall (step: StepSettings, disc: number, variance: number,
   const reach = fall[REACH]
   const capture = fall[CAPTURE]
   // The far end's births, and every newborn's own fall
-  const holeAside = Math.sqrt(step.holeWorldX * step.holeWorldX + step.holeWorldY * step.holeWorldY)
+  const offX = step.holeWorldX - step.spawnX
+  const offY = step.holeWorldY + step.spawnY
+  const holeAside = Math.sqrt(offX * offX + offY * offY)
   const deep = step.farZ - step.holeWorldZ
   let low = Math.sqrt(Math.max(holeAside - disc, 0) ** 2 + deep * deep)
   let high = Math.sqrt((holeAside + disc) ** 2 + deep * deep)
@@ -991,8 +1000,8 @@ export function placeNewborn (field: ParticleField, i: number, palette: PaletteS
     for (let attempt = 0; attempt < RESPAWN_TRIES; attempt++) {
       const angle = chance() * Math.PI * 2
       const disc = fall[DISC] * Math.sqrt(chance())
-      x = Math.cos(angle) * disc
-      y = Math.sin(angle) * disc
+      x = fall[DISC_X] + Math.cos(angle) * disc
+      y = fall[DISC_Y] + Math.sin(angle) * disc
       if (!taken || (x - hx) * (x - hx) + (y - hy) * (y - hy) + deep * deep >= capture * capture) {
         placed = true
         break

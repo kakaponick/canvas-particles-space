@@ -26,6 +26,11 @@ development and on any build opened with `?agent`, and `window.space.help()` lis
   in the user's own Chrome, the server runs with `--autoConnect` (Chrome 144+, remote debugging turned on at
   `chrome://inspect/#remote-debugging`); changes then land in their saved settings, so `reset` what you
   changed unless the change was the task.
+- A setting taken at birth (`spawnX`, `spawnY`, `colorPalette`) shows as particles are made anew: `() =>
+  window.space.step(1, { seed: 1 })` starts the whole scene over with it (the field, the pair, the orbiting
+  stars, the trails) and pauses; `window.space.play()`, then `window.space.frames(60)`, grows the trails before a
+  screenshot. `() => window.space.measure().field.start` gives where the camera shows the disc particles start in: its
+  middle and its radius, CSS pixels.
 - The live scene has a random seed and a cursor: a picture that must come out the same twice is a film.
 - GL warnings are judged on a production build (`npx vite preview --port <p> --strictPort` in the
   checkout, its `dist/` first brought from a pod by `node scripts/pod.mjs run --pod shared --no-page --back

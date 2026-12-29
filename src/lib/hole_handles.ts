@@ -29,7 +29,8 @@ export const HANDLE_SLOP_TOUCH = 22
 export const AXIS_AT_CAMERA = 5
 const DIAGONAL = Math.SQRT1_2
 
-export type Handle = '' | 'axis' | 'depth'
+// The hole's two, and the flight's start's (start_sight.ts): its middle and its rim
+export type Handle = '' | 'axis' | 'depth' | 'start' | 'spread'
 
 // The settings the axis's tip lays: its way on the screen, from up round to the left, and its lean. A planet does not
 // turn by the hole's spin: its own axis is Roll and Facing Latitude

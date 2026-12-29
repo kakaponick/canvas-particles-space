@@ -296,8 +296,11 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   const { flightKick, hubbleDrag } = m.base_speed
   const dragged = new Float64Array(3)
   const handed = new Float64Array(3)
+  // The birth disc's middle, off the line of flight (spawnMiddle of step_expansion.ts)
+  const middleX = step.spawnX ?? 0
+  const middleY = -(step.spawnY ?? 0)
   // The column's farthest place from the hole, past which what goes away leaves
-  const edgeSq = (Math.hypot(hole[0], hole[1]) + spawnRadius) ** 2 + Math.max(hole[2], farZ - hole[2]) ** 2
+  const edgeSq = (Math.hypot(hole[0] - middleX, hole[1] - middleY) + spawnRadius) ** 2 + Math.max(hole[2], farZ - hole[2]) ** 2
 
   // wellOf, pullAt, wellPull and ownClock of step_laws.ts, for a hole whose shadow is `shadow` across, its well's
   // `lift` (holeWell of units.ts, 1 - r_s / r at no growth)
@@ -969,7 +972,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       ky = carried[4]
       kz = carried[5]
       const away = ownX * x + ownY * y + ownZ * (z - step.holeDepth)
-      const side = z > farZ || x * x + y * y > (EXPANSE_SIDE * spawnRadius) ** 2
+      const side = z > farZ || (x - middleX) ** 2 + (y - middleY) ** 2 > (EXPANSE_SIDE * spawnRadius) ** 2
       if (expansion > 0) carriedOut = side && !orbiting
       else carriedOut = !orbiting && (x * x + y * y + (z - step.holeDepth) ** 2 < (EXPANSE_MIDDLE * farZ) ** 2 || (side && inertial && away > 0))
     }
@@ -1795,8 +1798,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     for (let attempt = 0; attempt < RESPAWN_TRIES; attempt++) {
       const angle = chance() * 2 * Math.PI
       const r = spawnRadius * Math.sqrt(chance())
-      ax = Math.cos(angle) * r
-      ay = Math.sin(angle) * r
+      ax = middleX + Math.cos(angle) * r
+      ay = middleY + Math.sin(angle) * r
       if (turn > 0 && Math.hypot(ax - hole[0], ay - hole[1], bornZ - hole[2]) < turn) {
         bornZ = endZ
         deep = bornZ - centre[2]

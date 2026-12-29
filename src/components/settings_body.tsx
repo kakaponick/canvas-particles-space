@@ -19,6 +19,7 @@ import FrameRateControl, { MeasuredFps } from './controls/frame_rate_control'
 import RenderScaleControl from './controls/render_scale_control'
 import SliderControl from './controls/slider_control'
 import PresetControl from './controls/preset_control'
+import StartControls from './controls/start_controls'
 import { TitlePlayer, TitleTime } from './controls/title_player'
 
 // Every row below is its own small component bound to its own setting, so moving one (or a click on the
@@ -156,7 +157,13 @@ function SettingsBody () {
           {/* The field, then its motion, then the look of a particle and the colors it is drawn in */}
           <SettingSlider field="numParticles" />
           <SettingSlider field="farZ" />
-          <SettingSlider field="spawnRadius" />
+          {/* Where the flight begins: the disc's middle and its size, by the rows or on the scene itself */}
+          <SettingsGroup label="Start">
+            <SettingSlider field="spawnX" />
+            <SettingSlider field="spawnY" />
+            <SettingSlider field="spawnRadius" />
+            <StartControls />
+          </SettingsGroup>
           <SettingsGroup label="Motion">
             <SettingSlider field="baseSpeed" />
             <SettingSlider field="flightDirection" />

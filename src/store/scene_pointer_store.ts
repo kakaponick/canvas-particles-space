@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { Handle, HandlesSeen } from '../lib/hole_handles'
 import type { SceneStill } from '../lib/scene_still'
+import type { StartSeen } from '../lib/start_sight'
 import { sayOverFilm, useFilmStore } from './film_store'
 
 // The gestures on the scene the visitor has tried, so their hints retire one by one (interaction_hints.tsx)
@@ -48,6 +49,8 @@ export interface InteractionsUsed {
   handle: boolean
   // Dragged the knob of the hole's depth
   depth: boolean
+  // Placed the flight's start on the scene: its middle or its rim dragged
+  start: boolean
   // Carried the second hole
   second: boolean
   // Went down into the hole or left it: G, the button over the scene, the menu
@@ -103,6 +106,11 @@ interface ScenePointerState {
   // The handles on the main hole are on show (hole_handles.ts): a resting mouse is near an anchored hole, a
   // finger has tapped the hole, or a hand drags one
   handles: boolean
+  // The flight's start is being placed on the scene (togglePlacing): its disc stands over the picture for the hand to
+  // drag till a click beside it, Escape or the same button ends it. `start`: the disc is on show, for that or for a
+  // moment as its rows move it
+  placing: boolean
+  start: boolean
   // The handle a resting pointer is on or a hand drags, and whether a hand drags it
   handle: Handle
   handling: boolean
@@ -129,7 +137,7 @@ interface ScenePointerState {
 const USED_KEY = 'scene-used-v1'
 const NOT_USED: InteractionsUsed = {
   move: false, click: false, drag: false, scroll: false, orbit: false, zoom: false, pan: false, menu: false, centre: false, frame: false, point: false, size: false, views: false,
-  opposite: false, reset: false, previous: false, next: false, deck: false, handle: false, depth: false, second: false, descent: false, descend: false, play: false, gaze: false, look: false,
+  opposite: false, reset: false, previous: false, next: false, deck: false, handle: false, depth: false, start: false, second: false, descent: false, descend: false, play: false, gaze: false, look: false,
   undo: false, redo: false, compare: false, hide: false, dragLine: false, dragFree: false, sizeWheel: false
 }
 // A hint speaks of a gesture whatever it lands on: a double click, a handle, a hole dragged, a way down. The act that
@@ -152,6 +160,8 @@ export const useScenePointerStore = create<ScenePointerState>()(() => ({
   carrying: false,
   second: false,
   handles: false,
+  placing: false,
+  start: false,
   handle: '',
   handling: false,
   looking: false,
@@ -218,6 +228,8 @@ export const sceneHand: {
   lookFrom?: (side: ViewSide) => void
   // Brings the hole to the middle of the view at a size that shows what is round it, eased
   frameHole?: () => void
+  // The field made anew from where the flight begins now, as if it had flown from there all along
+  fillField?: () => void
   // A still of the next frame the scene draws with nothing left out, for a preset (scene_still.ts); a paused
   // scene is drawn once for it. Null where the scene is not the viewer's to see yet
   takeStill?: () => Promise<SceneStill | null>
@@ -234,4 +246,13 @@ export const sceneSeen: {
   // The handles on the main hole, told while they are on show: the record the canvas keeps of them, read at
   // the call and not kept
   handles?: (seen: HandlesSeen) => void
+  // The disc the flight begins in, the same way. `off`: its middle is outside the frame, and the knob stands at the
+  // frame's edge toward it
+  start?: (seen: StartSeen, knobX: number, knobY: number, off: boolean) => void
 } = {}
+
+/** Puts the flight's start on the scene for the hand to place, or away again (particle_canvas.tsx draws and takes it) */
+export function togglePlacing () {
+  const placing = !useScenePointerStore.getState().placing
+  useScenePointerStore.setState({ placing })
+}
