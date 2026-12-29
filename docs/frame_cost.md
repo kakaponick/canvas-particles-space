@@ -148,6 +148,7 @@ Parted by a hole (28.12.2026, the same card and command, `cameraPitch` 0, `galax
 | `blackHoleSize` 0.5, parted | 8 056 | 215 | 130 | 370 |
 
 **What sets it.**
+- **Its stars one by one** (`galaxy_crowd.ts`) take 1 170 to 1 400 µs of an RTX PRO 4000 Blackwell beside rays of 3 140 to 4 400 (29.12.2026): some 4 million dealt out, nine in ten nowhere. Their list is 2 600 to 2 720 µs of the main thread on a frame whose camera, clock or shape moved.
 - **Parted, every ray is marched in two draws**, each its own side of the centre, for a quarter more than one march.
 - **The rays are their steps times the pixels the disc covers.** Seen from high a ray
   reads the map and the finer gas once; from low it reads the map (`STRIP_READS`) at each step, lower still the upright sheets

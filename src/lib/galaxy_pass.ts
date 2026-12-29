@@ -1,7 +1,7 @@
 // The galaxy on the card (galaxy.ts; programs in galaxy_shaders.ts).
 // - tiles are laid when the seed or the gas's law moves; the disc's map, and the shade its dust casts round the middle,
 //   when the galaxy's clock or shape does
-// - a frame marches the rays, draws the stars and joins both with the field's trails into the layer the composite reads in
+// - a frame marches the rays, draws the stars, those of the families and the crowd's, and joins all with the field's trails into the layer the composite reads in
 //   the trails' stead (body_layer.ts): so the galaxy takes none of its sixteen samplers and stands behind the lens
 // - where something stands at the centre and the galaxy reaches both sides of it, each side has a march and a draw of the
 //   stars of its own, the rays beyond turned by the hole there (PARTED_GLSL), and goes into the bodies' layers (body_layer.ts)
@@ -10,9 +10,11 @@ import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, programDone, startProg
 import { getUniform, put2, put4, rowUniforms, setUniform2f, setUniform1f } from './gl_uniforms'
 import { LAID, LEFT, NEVER, createViewSets, type BodyCamera, type BodyLayers, type BodyPass } from './body_layer'
 import { GALAXY_ACROSS, type GalaxyFrame } from './galaxy'
+import { CROWD_AXES, CROWD_BATCH, CROWD_FLOATS, GIANT, createGalaxyCrowd } from './galaxy_crowd'
 import { DUST_FORWARD, gasWidth } from './nebula'
 import {
-  GALAXY_EDGE, GALAXY_MAP_HEIGHT, GALAXY_MAP_WIDTH, GALAXY_ROWS, GALAXY_SHADE_HEIGHT, GALAXY_SHADE_LAYERS, GALAXY_SHADE_WIDTH, GALAXY_STARS_MOST, GALAXY_TILE, galaxyJoinFragmentShaderSource,
+  GALAXY_CROWD_ATTRIBUTES, GALAXY_EDGE, GALAXY_FAMILY, GALAXY_MAP_HEIGHT, GALAXY_MAP_WIDTH, GALAXY_ROWS, GALAXY_SHADE_HEIGHT, GALAXY_SHADE_LAYERS, GALAXY_SHADE_WIDTH, GALAXY_STARS_MOST, GALAXY_TILE, galaxyCrowdFragmentShaderSource,
+  galaxyCrowdVertexShaderSource, galaxyJoinFragmentShaderSource,
   galaxyMapFragmentShaderSource, galaxyMarchFragmentShaderSource, galaxyScreenVertexShaderSource, galaxyShadeFragmentShaderSource, galaxyStarFragmentShaderSource,
   galaxyStarVertexShaderSource, galaxyTileFragmentShaderSource
 } from './galaxy_shaders'
@@ -33,7 +35,7 @@ const REACHES = Math.hypot(GALAXY_EDGE, 7)
 // and how far out most of its light is given: half of GALAXY_ACROSS, its disc
 const SHINES = 0.5 * GALAXY_ACROSS
 
-export const GALAXY_PROGRAMS = ['tile', 'map', 'shade', 'march', 'stars', 'join'] as const
+export const GALAXY_PROGRAMS = ['tile', 'map', 'shade', 'march', 'stars', 'crowd', 'join'] as const
 export type GalaxyBuilds = Record<typeof GALAXY_PROGRAMS[number], ProgramBuild | null>
 export type GalaxyBuilt = Record<typeof GALAXY_PROGRAMS[number], WebGLProgram>
 
@@ -46,6 +48,7 @@ export function startGalaxyPrograms (gl: WebGL2RenderingContext): GalaxyBuilds {
     shade: over(galaxyShadeFragmentShaderSource),
     march: over(galaxyMarchFragmentShaderSource),
     stars: startProgram(gl, galaxyStarVertexShaderSource, galaxyStarFragmentShaderSource, {}),
+    crowd: startProgram(gl, galaxyCrowdVertexShaderSource, galaxyCrowdFragmentShaderSource, GALAXY_CROWD_ATTRIBUTES),
     join: over(galaxyJoinFragmentShaderSource)
   }
 }
@@ -97,16 +100,22 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
   gl.drawBuffers(shadeLayers)
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   // The light of the march and the stars, as large as the picture: of all of it and, from the first frame that parts it, of what
-  // lies before the centre
+  // lies before the centre; and where the march last drawn met its dust, by which the stars after it are dimmed
   const views = createViewSets(
-    () => ({ light: null as WebGLTexture | null, buffers: [gl.createFramebuffer(), gl.createFramebuffer()], layers: 0, width: 0, height: 0 }),
-    ({ light }) => {
+    () => ({
+      light: null as WebGLTexture | null, dusts: null as WebGLTexture | null, buffers: [gl.createFramebuffer(), gl.createFramebuffer()],
+      marches: [gl.createFramebuffer(), gl.createFramebuffer()], layers: 0, width: 0, height: 0
+    }),
+    ({ light, dusts }) => {
       gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.galaxyLight)
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, light)
+      gl.activeTexture(gl.TEXTURE0 + ARRAY_UNITS.galaxyDusts)
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, dusts)
       gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
     })
   let kept = views.sets[0]
 
+  const marched = [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]
   function size ({ width, height, second }: BodyCamera, layers: number) {
     kept = views.take(second)
     if (width === kept.width && height === kept.height && layers <= kept.layers) return
@@ -114,16 +123,22 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
     kept.height = height
     kept.layers = layers
     gl.deleteTexture(kept.light)
+    gl.deleteTexture(kept.dusts)
+    kept.dusts = array(ARRAY_UNITS.galaxyDusts, width, height, 1, 1, false)
     kept.light = array(ARRAY_UNITS.galaxyLight, width, height, layers, 1, false)
     for (let layer = 0; layer < layers; layer++) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, kept.buffers[layer])
       gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, kept.light, 0, layer)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, kept.marches[layer])
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, kept.light, 0, layer)
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, kept.dusts, 0, 0)
+      gl.drawBuffers(marched)
     }
   }
 
   const samplers = {
     u_galaxyTiles: ARRAY_UNITS.galaxyTiles, u_galaxyMap: ARRAY_UNITS.galaxyMap, u_galaxyRays: ARRAY_UNITS.galaxyLight,
-    u_galaxyShade: ARRAY_UNITS.galaxyShade,
+    u_galaxyShade: ARRAY_UNITS.galaxyShade, u_galaxyDusts: ARRAY_UNITS.galaxyDusts,
     u_trails: TEXTURE_UNITS.scene
   }
   const uniformsOf = (program: WebGLProgram) => {
@@ -139,6 +154,8 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
   uniformsOf(built.shade)
   const marchUniforms = uniformsOf(built.march)
   const starUniforms = uniformsOf(built.stars)
+  const crowdUniforms = uniformsOf(built.crowd)
+  const crowdAxes = gl.getUniformLocation(built.crowd, 'u_crowdAxes')
   const joinUniforms = uniformsOf(built.join)
   const tileAt = gl.getUniformLocation(built.tile, 'u_tile')
   const tileGasAt = gl.getUniformLocation(built.tile, 'u_tileGas')
@@ -147,6 +164,27 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
   const starArray = gl.createVertexArray()
   const corners = gl.createBuffer()
   let cornersFor = 0
+
+  // The crowd's: the corners of one batch, and a row for each batch of the frame's list
+  const crowd = createGalaxyCrowd()
+  const crowdArray = gl.createVertexArray()
+  const crowdRows = gl.createBuffer()
+  const crowdCorners = gl.createBuffer()
+  let crowdSent = -1
+  gl.bindVertexArray(crowdArray)
+  gl.bindBuffer(gl.ARRAY_BUFFER, crowdRows)
+  gl.bufferData(gl.ARRAY_BUFFER, crowd.batches.byteLength, gl.DYNAMIC_DRAW)
+  Object.values(GALAXY_CROWD_ATTRIBUTES).forEach((location, k) => {
+    gl.enableVertexAttribArray(location)
+    gl.vertexAttribPointer(location, 4, gl.FLOAT, false, 4 * CROWD_FLOATS, 16 * k)
+    gl.vertexAttribDivisor(location, 1)
+  })
+  const batchIndex = new Uint16Array(6 * CROWD_BATCH)
+  for (let i = 0; i < batchIndex.length; i++) batchIndex[i] = 4 * Math.floor(i / 6) + (i % 6 < 3 ? i % 6 : 6 - i % 6)
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, crowdCorners)
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, batchIndex, gl.STATIC_DRAW)
+  gl.bindVertexArray(null)
+  gl.bindBuffer(gl.ARRAY_BUFFER, null)
 
   type Uniforms = typeof marchUniforms
   function putColour (uniform: Uniforms['galaxyOld'] | Uniforms['galaxyYoung'] | Uniforms['galaxyHydrogen'], colour: SceneColor) {
@@ -170,6 +208,7 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
     put4(gl, u.galaxyCurve, 'bend', bend, 'scale', 1 / Math.asinh(f.galaxyContrast), 'trail', trail, 'glare', 1 / WHITE_LIGHT)
     put4(gl, u.galaxyFront, 'reach', f.galaxyFront * KPC_PER_KLY, 'depth', Math.max(f.galaxyFrontDepth, 0.01) * KPC_PER_KLY, 'strength', f.galaxyFront > 0 ? f.galaxyFrontLight : 0, 'delay', f.galaxyFrontDelay)
     put2(gl, u.galaxyPart, 'side', side, 'which', which)
+    put2(gl, u.galaxyCrowd, 'least', crowd.least, 'giant', GIANT * f.galaxyStarLight)
     putColour(u.galaxyOld, f.old)
     putColour(u.galaxyYoung, f.young)
     putColour(u.galaxyHydrogen, f.hydrogen)
@@ -241,7 +280,7 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
   }
 
   function drawStars (f: GalaxyFrame, width: number, height: number, ratio: number) {
-    const count = Math.min(Math.round(f.galaxyStars), GALAXY_STARS_MOST)
+    const count = Math.floor(Math.min(f.galaxyStars, GALAXY_STARS_MOST) / GALAXY_FAMILY) * GALAXY_FAMILY
     if (count <= 0 || f.galaxyStarLight <= 0) return
     gl.bindVertexArray(starArray)
     if (count > cornersFor) {
@@ -263,15 +302,39 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
     gl.bindVertexArray(null)
   }
 
+  function drawCrowd (width: number, height: number, ratio: number) {
+    if (crowd.count === 0) return
+    gl.useProgram(built.crowd)
+    gl.bindVertexArray(crowdArray)
+    if (crowdSent !== crowd.version) {
+      crowdSent = crowd.version
+      gl.bindBuffer(gl.ARRAY_BUFFER, crowdRows)
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, crowd.batches, 0, CROWD_FLOATS * crowd.count)
+      gl.bindBuffer(gl.ARRAY_BUFFER, null)
+      gl.uniform3fv(crowdAxes, crowd.axes, 0, 9 * CROWD_AXES)
+    }
+    setUniform2f(gl, crowdUniforms.resolution, width, height)
+    setUniform1f(gl, crowdUniforms.pixelRatio, ratio)
+    gl.enable(gl.BLEND)
+    gl.blendFunc(gl.ONE, gl.ONE)
+    gl.drawElementsInstanced(gl.TRIANGLES, 6 * CROWD_BATCH, gl.UNSIGNED_SHORT, 0, crowd.count)
+    gl.disable(gl.BLEND)
+    gl.bindVertexArray(null)
+  }
+
   // The rays' light and the stars', all of it or of one side of the centre (`side`, as galaxyPart's), into a layer of the light
   function gather (f: GalaxyFrame, { width, height, ratio, zoom, zoomX, zoomY, bends }: BodyCamera, layer: number, side: number) {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, kept.buffers[layer])
+    gl.bindFramebuffer(gl.FRAMEBUFFER, kept.marches[layer])
     gl.useProgram(built.march)
     send(marchUniforms, f, ratio, zoom, zoomX, zoomY, 0, side, 0, bends)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, kept.buffers[layer])
     gl.useProgram(built.stars)
     send(starUniforms, f, ratio, zoom, zoomX, zoomY, 0, side, 0, bends)
     drawStars(f, width, height, ratio)
+    gl.useProgram(built.crowd)
+    send(crowdUniforms, f, ratio, zoom, zoomX, zoomY, 0, side, 0, bends)
+    drawCrowd(width, height, ratio)
   }
 
   function draw (f: GalaxyFrame, camera: BodyCamera, layers: BodyLayers, behind: boolean, before: boolean) {
@@ -281,6 +344,7 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
     gl.disable(gl.BLEND)
     layMap(f, layTiles(f))
     layShade(f)
+    crowd.lay(f, camera)
     gl.viewport(0, 0, width, height)
     gather(f, camera, 0, camera.parted && behind ? 2 : 0)
     if (parted) gather(f, camera, 1, 1)
@@ -300,10 +364,13 @@ export function createGalaxyPass (gl: WebGL2RenderingContext, built: GalaxyBuilt
   }
 
   function dispose () {
-    for (const buffer of [...tileBuffers, mapBuffer, shadeBuffer, ...views.sets.flatMap(({ buffers }) => buffers)]) gl.deleteFramebuffer(buffer)
-    for (const texture of [tiles, map, shade, ...views.sets.map(({ light }) => light)]) gl.deleteTexture(texture)
+    for (const buffer of [...tileBuffers, mapBuffer, shadeBuffer, ...views.sets.flatMap(({ buffers, marches }) => [...buffers, ...marches])]) gl.deleteFramebuffer(buffer)
+    for (const texture of [tiles, map, shade, ...views.sets.flatMap(({ light, dusts }) => [light, dusts])]) gl.deleteTexture(texture)
     gl.deleteVertexArray(starArray)
     gl.deleteBuffer(corners)
+    gl.deleteVertexArray(crowdArray)
+    gl.deleteBuffer(crowdRows)
+    gl.deleteBuffer(crowdCorners)
     for (const name of GALAXY_PROGRAMS) gl.deleteProgram(built[name])
   }
 

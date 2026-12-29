@@ -117,6 +117,88 @@ export default function galaxy ({ law }, m) {
     t.near('and its distance, over that straight on', place(above, [0, 0, 0])[2] / place(face, [0, 0, 0])[2], 1, 1e-6)
   })
 
+  law('The stars of a galaxy drawn one by one give on the picture the light its rays leave to them, from afar, from near and from within', t => {
+    const K = m.galaxy_crowd
+    // A batch's rows are handed as uniforms
+    const text = S.galaxyCrowdVertexShaderSource.replace(/\bin vec4 a_/g, 'uniform vec4 a_')
+    const run = readGlsl(`uniform float u_vertex;\nvec4 gl_Position;\n${cutFunction(text, 'main').text
+      .replaceAll('gl_VertexID', 'int(u_vertex)')
+      .replace(/uniform (?:highp )?sampler2DArray \w+;/g, '')
+      .replace(/textureLod\(u_galaxyMap, (.+), level\)/g, 'vec4(0.0)')
+      .replace(/texelFetch\(u_galaxyDusts, .+, 0\);/g, 'vec4(0.0);')}`)
+    const share = cutFunction(S.galaxyMarchFragmentShaderSource, 'drawnShare').text
+    const drawn = readGlsl(share)
+    const [width, height] = [1920, 1080]
+    const views = [
+      ['the whole of it, 52 degrees off its pole, as the Spiral Galaxy preset', { galaxySize: 16, cameraPitch: 52 }, 6.8],
+      ['its bulge from the side, 34 times nearer', { galaxySize: 16, cameraPitch: 89 }, 34],
+      ['400 times nearer', { galaxySize: 16, cameraPitch: 80 }, 400],
+      ['from close over it', { galaxySize: 900, cameraPitch: 70 }, 1],
+      ['from within, at the Sun\'s distance', { galaxySize: 100000, cameraPitch: 80, galaxyAcross: -26.7 }, 1]
+    ]
+    for (const [name, set, zoom] of views) {
+      const { scene, input } = sceneOf(m, { fieldEnabled: false, galaxy: 1, galaxyPace: 0, galaxyClock: 40, blackHoleSize: 0, galaxyDust: 0, galaxyYoungLight: 0, cameraFloat: 0, cameraYaw: 0, ...set })
+      scene.advance(1 / 60, input)
+      const f = scene.frame.galaxy
+      const crowd = K.createGalaxyCrowd()
+      crowd.lay(f, { width, height, ratio: 1, zoom, zoomX: width / 2, zoomY: height / 2 })
+      const v = f.view
+      const long = f.focal * zoom
+      const sent = {
+        u_galaxyBody: [f.galaxyThick, f.galaxyStars, 1, 1], u_galaxyShape: [1, f.galaxyBarLength, f.galaxyBar, f.galaxyBulge], u_galaxyCrowd: [crowd.least, K.GIANT],
+        u_galaxyEye: [v[0], v[1], v[2], f.focal], u_galaxyRight: [v[3], v[4], v[5], f.middleX], u_galaxyDown: [v[6], v[7], v[8], f.middleY], u_galaxyAhead: [v[9], v[10], v[11], 24],
+        u_galaxyZoom: [width / 2, height / 2, zoom, 1], u_galaxyOld: [1, 1, 1, 0], u_galaxyLight: [1, 0, 1, 0], u_resolution: [width, height], u_pixelRatio: [1],
+        u_galaxyPart: [0, 0], u_crowdAxes: [...crowd.axes]
+      }
+      // One star of so many, by a step that shares no factor with a batch
+      const all = crowd.count * K.CROWD_BATCH
+      const step = Math.max(Math.floor(all / 60000) | 1, 1)
+      let sum = 0
+      let square = 0
+      let shown = 0
+      let first = true
+      for (let star = 0; star < all; star += step) {
+        const row = Math.floor(star / K.CROWD_BATCH) * K.CROWD_FLOATS
+        const at = k => [...crowd.batches.subarray(row + 4 * k, row + 4 * k + 4)]
+        const [light, x, y] = run({}, 'main();', ['v_light.g', 'gl_Position.x', 'gl_Position.y'], { ...first ? sent : {}, u_vertex: [4 * (star % K.CROWD_BATCH)], a_ring: at(0), a_rise: at(1), a_name: at(2) })
+        first = false
+        if (light > 0 && Math.abs(x) < 1 && Math.abs(y) < 1) {
+          sum += light
+          square += light * light
+          shown++
+        }
+      }
+      // A star's light over its point (starPoint), then the same along the picture's rays: density by drawn share
+      const point = 2 * Math.PI * K.starPoint(1) ** 2
+      const shape = { thick: f.galaxyThick, bar: f.galaxyBar, barLength: f.galaxyBarLength, bulge: f.galaxyBulge, young: 0 }
+      let gathered = 0
+      const [columns, rows, deep] = [32, 18, 400]
+      const far = Math.hypot(v[0], v[1], v[2])
+      for (let i = 0; i < columns * rows; i++) {
+        const x = ((i % columns + 0.5) / columns - 0.5) * width / long
+        const y = ((Math.floor(i / columns) + 0.5) / rows - 0.5) * height / long
+        const way = [0, 1, 2].map(k => v[9 + k] + x * v[3 + k] + y * v[6 + k])
+        const size = Math.hypot(...way)
+        const middle = -(v[0] * way[0] + v[1] * way[1] + v[2] * way[2]) / size
+        const off = Math.hypot(...[0, 1, 2].map(k => v[k] + middle * way[k] / size))
+        const high = v[2] + middle * way[2] / size
+        const [near_, far_] = [Math.asinh((Math.max(middle - 25, 0) - middle) / 0.3), Math.asinh(25 / 0.3)]
+        for (let k = 0; k < deep; k++) {
+          const u = near_ + (k + 0.5) / deep * (far_ - near_)
+          const d = middle + 0.3 * Math.sinh(u)
+          const place = [0, 1, 2].map(axis => v[axis] + d * way[axis] / size)
+          if (Math.abs(place[2]) > 7) continue
+          const density = [K.CROWD_DISC, K.CROWD_BAR, K.CROWD_BALL].reduce((all_, kind) => all_ + K.crowdDensity(kind, ...place, shape), 0)
+          gathered += density * drawn({ least: crowd.least * K.crowdGlow(off, high, way[2] / size, f.galaxyThick) * d * d }, '', ['drawnShare(least).x'])[0] * 0.3 * Math.cosh(u) * (far_ - near_) / deep
+        }
+      }
+      gathered *= width * height / (columns * rows)
+      t.above(`${name}: the share of the stars dealt out that is seen`, shown / Math.ceil(all / step), 0.005)
+      // Three sigma of the light the sampled stars came to, and a tenth or so that the corners of the cells lack (LOOSE)
+      t.near(`${name}: their light on the picture over what the rays leave to them, ${far.toFixed(1)} kiloparsecs off`, sum * step * point / gathered, 1, 0.14 + 3 * Math.sqrt(square) / sum)
+    }
+  })
+
   law('A frame lays the galaxy\'s map and its shade when its clock or its shape moves or a seek puts the clock back, its gas\'s tiles when the gas does, and none of them else: not the camera, the light or the front', t => {
     const calls = []
     const { scene, input } = sceneOf(m, { fieldEnabled: false, galaxy: 1, galaxyPace: 0, cameraSpin: 5 }, { calls })

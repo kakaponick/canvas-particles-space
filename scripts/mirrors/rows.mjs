@@ -59,6 +59,7 @@ export const shaderTexts = m => ({
   'echo sheet table': m.blast_echo_moving.echoSheetFragmentShaderSource,
   'echo sheet outrun table': m.blast_echo_moving.echoSheetOutrunShaderSource,
   'galaxy map': m.galaxy_shaders.galaxyMapFragmentShaderSource,
+  'galaxy crowd': m.galaxy_shaders.galaxyCrowdVertexShaderSource,
   'galaxies meet': m.galaxies_meet_shaders.meetStepFragment,
   step: m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL),
   sheet: m.webgl_shaders.gridVertexShaderSource,
@@ -1685,6 +1686,32 @@ export function mirrorRows (m) {
       inputs: [0, 0.3, 2.6, 8.2, 8.5, 15, 25].map(r => ({ r })),
       // Radians a million years: over the slider's 13 600 a float's last digit of a rate turns nothing by a pixel
       tolerance: 1e-7
+    },
+    {
+      name: 'crowdDensity',
+      law: 'how much light the stars of a galaxy\'s disc, bar and ball give at a place, by which they are dealt out, and what a star has to show against',
+      sides: [
+        glsl('galaxy crowd', 'crowdDensity', {
+          gives: ['crowdDensity(int(kind), vec3(x, y, z))'],
+          uniforms: ({ thick, reach }) => ({ u_galaxyBody: [thick, 1, 1, 1], u_galaxyShape: [1, reach, 1.5, 0.7] })
+        }),
+        ts('galaxy_crowd.ts', 'crowdDensity', ({ kind, x, y, z, thick, reach }) => [m.galaxy_crowd.crowdDensity(kind, x, y, z, { thick, bar: 1.5, barLength: reach, bulge: 0.7, young: 1 })])
+      ],
+      // The middle, the bulge, the bar's end, the Sun's distance and the halo; the plane and off it, the sliders' ends
+      inputs: each({ kind: [0, 1, 2], x: [0, 0.3, 2.5, 8.2], y: [-0.4, 3], z: [0, 0.2, -2.5], thick: [0.1, 1, 5], reach: [0.1, 1, 2] }),
+      // A dozen terms, the dearest an exponent of some tens, whose last digit is a millionth of it
+      tolerance: 2e-5
+    },
+    {
+      name: 'crowdGlow',
+      law: 'how bright the sky about a star of a galaxy is, by how far off the middle its line passes: what it has to show against',
+      sides: [
+        glsl('galaxy crowd', 'crowdGlow', { gives: ['crowdGlow(vec3(x, 0.0, z), slope)'], uniforms: ({ thick }) => ({ u_galaxyBody: [thick, 1, 1, 1] }) }),
+        ts('galaxy_crowd.ts', 'crowdGlow', ({ x, z, slope, thick }) => [m.galaxy_crowd.crowdGlow(Math.hypot(x, z), z, slope, thick)])
+      ],
+      // The middle, the bulge, the Sun's distance and past the disc; from the pole, aslant and along the plane
+      inputs: each({ x: [0, 0.3, 2, 8.2, 25], z: [0, 0.4, -3], slope: [1, -0.4, 0.01, 0], thick: [0.1, 1, 5] }),
+      tolerance: 2e-5
     },
     {
       name: 'roundPull',

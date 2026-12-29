@@ -8,13 +8,18 @@
 //   map;
 // - march (galaxyMarchFragmentShaderSource): each pixel's ray through disc, bar and halo: light given, and taken by
 //   dust;
-// - stars (galaxyStarVertexShaderSource): clusters, hydrogen clouds and brightest stars, each a light of its own;
+// - stars (galaxyStarVertexShaderSource): clusters, hydrogen clouds and the brightest young stars, each a light of its own;
+// - crowd (galaxyCrowdVertexShaderSource): every other star that shows, old and young, at its place in space (galaxy_crowd.ts);
 // - join (galaxyJoinFragmentShaderSource): the galaxy's light on the screen's scale, the field's trails over it.
 //
 // Lengths are kiloparsecs in the galaxy's own frame: x and y its plane, turning with its arms, z its north. Times are
 // millions of years.
 
 import { GALAXY_CORE, GALAXY_COROTATION, GALAXY_SPEED, GALAXY_PATTERN } from './galaxy'
+import {
+  CROWD_AXES, CROWD_BALL, CROWD_BAR, CROWD_DISC, DISC_LAYERS, DISC_LIGHT, GLOWS, GLOW_ALONG, GLOW_LEAST, GIANT, GIANT_LAST, GIANT_SLOPE, MIDDLE_LIGHTS, YOUNG_GIANT, YOUNG_HEIGHT,
+  YOUNG_LAST, YOUNG_LEAST, YOUNG_SLOPE
+} from './galaxy_crowd'
 import { dustDims, SCREEN_DIMMED } from './nebula'
 import { SCREEN_GAMMA } from './shift_light'
 import { declareRows, type UniformRows } from './uniform_rows'
@@ -32,6 +37,8 @@ export const GALAXY_TILE = 2048
 export const GALAXY_EDGE = 25
 /** The most stars drawn one by one */
 export const GALAXY_STARS_MOST = 400000
+/** Lights of a family: a cluster's glow, two clouds of hydrogen, 16 of the cluster's stars, 6 blue giants of the field */
+export const GALAXY_FAMILY = 25
 
 export const GALAXY_ROWS = {
   // Camera's place in the galaxy's frame; focal length, device pixels
@@ -63,6 +70,8 @@ export const GALAXY_ROWS = {
   // Light front from the middle: distance gone, depth of the light behind it, strength, how much of its light's extra
   // way to the camera delays it
   galaxyFront: ['reach', 'depth', 'strength', 'delay'],
+  // The stars of the crowd: how bright one has to be to show (GalaxyCrowd's least), the light of the brightest
+  galaxyCrowd: ['least', 'giant'],
   galaxyOld: ['colour.r', 'colour.g', 'colour.b', ''],
   galaxyYoung: ['colour.r', 'colour.g', 'colour.b', ''],
   galaxyHydrogen: ['colour.r', 'colour.g', 'colour.b', ''],
@@ -156,19 +165,22 @@ const FRAME_GLSL = `${declareRows(GALAXY_ROWS)}
   const float PATTERN = ${number(GALAXY_PATTERN)};
   // Layer heights, each the h of sech^2(z/h): twice the length it dies away over far from the plane. Old stars 300
   // parsecs, thick disc 900 (Juric and others 2008), some of the bright ones' younger and so nearer the plane
-  const float OLD_HEIGHT = 0.46;
-  const float THICK_HEIGHT = 1.6;
+  const float OLD_HEIGHT = ${number(DISC_LAYERS[1][1])};
+  const float THICK_HEIGHT = ${number(DISC_LAYERS[0][1])};
   // Stars born in the last thousand million years, half the disc's visible light, stand no higher than 100 parsecs
   // (Bovy and others 2012): the dust among them can hide them whole
-  const float THICK = 0.18;
-  const float THIN_HEIGHT = 0.15;
-  const float THIN = 0.5;
+  const float THICK = ${number(DISC_LAYERS[0][0])};
+  const float THIN_HEIGHT = ${number(DISC_LAYERS[2][1])};
+  const float THIN = ${number(DISC_LAYERS[2][0])};
   // Young stars and dust lie in thinner sheets, which rise and sink about the plane (the map); THROWN of the gas, blown
   // off them, stands higher
-  const float YOUNG_SHEET = 0.060;
+  const float YOUNG_SHEET = ${number(YOUNG_HEIGHT)};
   const float DUST_SHEET = 0.075;
   const float THROWN_HEIGHT = 0.45;
   const float THROWN = 0.42;
+
+  // The depths of dust each ray tells the place of, in the green (the march's dusts)
+  const vec3 DUST_MARKS = vec3(0.25, 1.0, 3.0);
 
   // Angular speed at radius r, radians a million years. Twin on the main thread: galaxyTurning in galaxy.ts
   float turning (float r) {
@@ -205,6 +217,41 @@ const SHADE_GLSL = `  const float SHADE_NEAR = 0.15;
   const float SLOPE_NEAR = 0.026;
   const float SLOPE_SPAN = ${number(Math.asinh(3 / 0.026))};
   const float SLOPE_LAST = ${number(SHADE_SLOPES - 1)};
+`
+
+const overSquares = (row: number) => `vec3(${MIDDLE_LIGHTS[row].slice(1).map(width => number(1 / width ** 2)).join(', ')})`
+const middleRow = (rows: readonly number[], part: number) => rows.map(row => number(MIDDLE_LIGHTS[row][part])).join(', ')
+
+// The stars drawn one by one against the light of all (galaxy_crowd.ts)
+const CROWD_GLSL = `
+  // How bright the galaxy is about a line: at "side" it passes the middle, "slope" of its way it climbs. Twin on the main
+  // thread: crowdGlow in galaxy_crowd.ts
+  float crowdGlow (vec3 side, float slope) {
+    float b2 = dot(side, side);
+    // exp(-x) and sech^2(x) near enough, as fractions
+    vec4 x = vec4(${GLOWS.map(([, narrow]) => number(narrow)).join(', ')}) * b2;
+    vec4 old = 1.0 / (1.0 + x * (1.0 + x * (0.5 + x * (1.0 / 6.0 + x / 24.0))));
+    float y = sqrt(b2) / 3.3;
+    vec3 high = vec3(THICK_HEIGHT, OLD_HEIGHT, THIN_HEIGHT) * u_galaxyBody_thick;
+    vec3 z = max(abs(side.z) - ${number(GLOW_ALONG)} * abs(slope), 0.0) / high;
+    z *= z;
+    vec3 c = 1.0 + z * (0.5 + z * (1.0 / 24.0 + z / 720.0));
+    return ${number(GLOW_LEAST)} + dot(old, vec4(${GLOWS.map(([bright]) => number(bright)).join(', ')}))
+      + ${number(DISC_LIGHT)} / (1.0 + y * (1.0 + y * (0.5 + y * (1.0 / 6.0 + y / 24.0)))) * dot(vec3(THICK, 1.0 - THIN, THIN) / (c * c), 1.0 / sqrt(slope * slope + high * high / 10.89));
+  }
+
+  // The share of the old stars' light, and of the young ones', drawn as stars where one shows from "least" of the brightest's
+  // on: a star of light x gives 1 - least / x of itself, so none comes or goes at once
+  vec2 drawnShare (float least) {
+    const float OLD = ${number(1 - GIANT_SLOPE)};
+    const float YOUNG = ${number(YOUNG_SLOPE - 1)};
+    const float YOUNG_WHOLE = ${number((YOUNG_LAST ** (1 - YOUNG_SLOPE) - 1) / (YOUNG_SLOPE - 1))};
+    float old = clamp(least, ${number(GIANT_LAST)}, 1.0);
+    float young = clamp(least * ${number(YOUNG_LEAST)}, ${number(YOUNG_LAST)}, 1.0);
+    float a = pow(old, OLD);
+    float b = pow(young, -YOUNG);
+    return vec2((1.0 - a) - OLD / ${number(GIANT_SLOPE)} * (a - old), ((b - 1.0) / YOUNG - (b - young) / ${number(YOUNG_SLOPE)}) / YOUNG_WHOLE);
+  }
 `
 
 // Hashes of whole numbers (Jarzynski and Olano, "Hash Functions for GPU Rendering", 2020), the same on every card
@@ -330,25 +377,11 @@ ${HASH_GLSL}
     return sum;
   }
 
-  // Grain of the stars too many to draw one by one: one in each cell of two texels, few bright, many faint
-  float sand (vec2 texel, uint salt) {
-    vec2 at = texel * 0.5;
-    vec2 cell = floor(at);
-    float sum = 0.0;
-    for (int k = 0; k < 9; k++) {
-      vec2 one = cell + vec2(float(k % 3) - 1.0, float(k / 3) - 1.0);
-      vec3 a = draw3(uvec3(uvec2(mod(one, ${number(GALAXY_TILE / 2)})), salt + uint(u_tile.y) * 97u));
-      vec2 off = 2.0 * (at - one - a.xy);
-      sum += min(pow(1.0 - a.z, -0.75), 30.0) * exp(-1.8 * dot(off, off));
-    }
-    return sum;
-  }
-
   void main () {
     vec2 q = gl_FragCoord.xy * u_tile.z;
     if (u_tile.x > 1.5) {
       // Tile 2, finer than the map, read at the pixel, each channel told against its own mean: r the dust's web, g
-      // glowing hydrogen's knots, b the young stars' patches, a the grain of the stars too many to draw
+      // glowing hydrogen's knots, b the young stars' patches
       vec2 bent = vec2(swing(q, 4.0, 6, 0.62, 0.0, 1e9, 1511u), swing(q, 4.0, 6, 0.62, 0.0, 1e9, 1523u));
       vec2 rough = vec2(swing(q, 32.0, 5, 0.75, 0.0, 1e9, 1531u), swing(q, 32.0, 5, 0.75, 0.0, 1e9, 1543u));
       vec2 w = q + 0.020 * bent + 0.0024 * rough;
@@ -367,7 +400,7 @@ ${HASH_GLSL}
         min(exp(mix(0.7, 2.2, deep) * mix(0.55, 1.0, own) * thread + mix(0.75, 0.15, own) * billow + 0.2 * patchy + 0.15 * grit - mix(1.2, 3.0, deep)), 10.0),
         lit.x * exp(1.1 * grit - 0.6) * exp(1.3 * swing(q, 7.0, 4, 0.7, 0.0, 1e9, 1621u) - 0.8),
         exp(0.85 * swing(q + 0.008 * bent, 6.0, 8, 0.72, 0.0, 1e9, 1613u) - 0.36) + 5.0 * lit.y,
-        sand(gl_FragCoord.xy, 1619u)
+        1.0
       );
       return;
     }
@@ -571,7 +604,10 @@ ${SHADE_GLSL}
   uniform sampler2DArray u_galaxyShade;
 ${HASH_GLSL}
   // rgb: light reaching the camera; a: the share of the light behind the galaxy its dust lets by, in the green
-  out vec4 light;
+  layout(location = 0) out vec4 light;
+  // Where along the ray, from its nearest to the galaxy's middle on, its dust reaches each of DUST_MARKS, or ends short of it;
+  // the depth of all of it
+  layout(location = 1) out vec4 dusts;
 
   const int STEPS_MOST = 192;
   // The height the steps are closest under, and the one the gas and the young stars lie within: a hundredth of the thrown
@@ -585,12 +621,8 @@ ${HASH_GLSL}
   const float ALONG = 0.65;
   const float GROWS = 0.16;
   const float LEAST = 0.02;
-  // Hydrogen's light against its new stars'; the swing of the stars' grain
+  // Hydrogen's light against its new stars'
   const float GLOWS = 2.0;
-  const float GRAIN = 0.5;
-  // The halo's grain against its light; the pixel width, kiloparsecs, past which its stars run together
-  const float HALO_GRAIN = 0.8;
-  const float STAR_APART = 0.009;
   // The depth across the disc past which more dust stands behind the same clouds
   const float CLOUDS = 2.3;
   // Dust depth, or young stars' light, under which a step's gas is not read finer
@@ -599,6 +631,7 @@ ${HASH_GLSL}
   const float STANDS = 0.8;
 
 ${LAYER_GLSL}
+${CROWD_GLSL}
   vec4 erfs (vec4 x) {
     vec4 xx = x * x;
     vec4 a = 0.147 * xx;
@@ -629,6 +662,10 @@ ${LAYER_GLSL}
     return textureGrad(u_galaxyMap, vec3(at, 0.0), a, b);
   }
 
+  // The height the gas blown off the plane is read at on either side, half of it above and half below, and its clouds' size,
+  // kiloparsecs: wider than the plane's, as it has spread
+  const float LOFT = 0.25;
+  const float LOFT_SIZE = 8.5;
   // The third tile's size, kiloparsecs, on the plane and on an upright sheet; its gas's life and first-seen age,
   // millions of years
   const float FINE = 6.0;
@@ -642,6 +679,29 @@ ${LAYER_GLSL}
   const float BENT = 0.85;
   const float BENDS = 2.0;
   const float LANED = 0.85;
+
+  // The tile's web (.x) and patches (.y) over a place, carried as the map's gas is (carried): two generations, each sheared from
+  // its birth. "a", "b": the pixel's footprint
+  vec2 spun (vec2 p, vec2 a, vec2 b, float size, float life, float youngest, uint salt) {
+    float r2 = max(dot(p, p), 1e-4);
+    float r = sqrt(r2);
+    float slows = SPEED / pow(r2 + CORE * CORE, 1.5);
+    float at = u_galaxyWave_clock / life + 0.19;
+    vec2 sum = vec2(0.0);
+    for (int k = 0; k < 2; k++) {
+      float lived = at + 0.5 * float(k);
+      float born = floor(lived);
+      float age = lived - born;
+      vec3 off = draw3(uvec3(uint(int(born) + 100000), uint(k), salt + uint(u_galaxyZoom_seed) * 31u));
+      float old = youngest + age * life;
+      float angle = -drifting(r) * old + TAU * off.z;
+      vec2 aside = vec2(-p.y, p.x) * old * slows;
+      vec2 da = turned(a + aside * dot(p, a), angle) / size;
+      vec2 db = turned(b + aside * dot(p, b), angle) / size;
+      sum += (1.0 - abs(2.0 * age - 1.0)) * textureGrad(u_galaxyTiles, vec3(turned(p, angle) / size + off.xy, 2.0), da, db).rb;
+    }
+    return sum;
+  }
 
   // Gas finer than the map, over a place of the disc: dust, hydrogen's knots, young stars' patches, each against its
   // mean. "a", "b": the pixel's footprint on the disc.
@@ -696,21 +756,7 @@ ${LAYER_GLSL}
     float feathers = 0.75 * smoothstep(0.0, 1.1, stirs.b) * smoothstep(0.6, 2.2, held) * min(u_galaxyWave_strength, 1.0)
       * smoothstep(0.7, 0.1, takes);
 
-    float slows = SPEED / pow(r2 + CORE * CORE, 1.5);
-    float at = u_galaxyWave_clock / FINE_LIFE + 0.19;
-    vec2 spurs = vec2(0.0);
-    for (int k = 0; k < 2; k++) {
-      float lived = at + 0.5 * float(k);
-      float born = floor(lived);
-      float age = lived - born;
-      vec3 off = draw3(uvec3(uint(int(born) + 100000), uint(k), 3u + uint(u_galaxyZoom_seed) * 31u));
-      float old = FINE_YOUNG + age * FINE_LIFE;
-      float angle = -drifting(r) * old + TAU * off.z;
-      vec2 aside = vec2(-p.y, p.x) * old * slows;
-      vec2 da = turned(a + aside * dot(p, a), angle) / FINE;
-      vec2 db = turned(b + aside * dot(p, b), angle) / FINE;
-      spurs += (1.0 - abs(2.0 * age - 1.0)) * textureGrad(u_galaxyTiles, vec3(turned(p, angle) / FINE + off.xy, 2.0), da, db).rb;
-    }
+    vec2 spurs = spun(p, a, b, FINE, FINE_LIFE, FINE_YOUNG, 3u);
     float lit = 0.0;
     float when = u_galaxyWave_clock / KNOT_LIFE + 0.31;
     for (int k = 0; k < 2 && over.b > 0.01; k++) {
@@ -758,18 +804,6 @@ ${LAYER_GLSL}
     return sum;
   }
 
-  // Grain of the stars too many to draw, at a place of the plane it is seen on. At any distance the brightest stand out
-  // by themselves, so the tile is read where a texel spans a pixel across "b" (two scales at once) and evened along "a"
-  vec3 grain (vec2 p, vec2 a, vec2 b) {
-    float scale = log2(max(length(b), 1e-5) * ${number(GALAXY_TILE)});
-    float under = floor(scale);
-    float to = exp2(-under);
-    float near = textureGrad(u_galaxyTiles, vec3(p * to, 2.0), a * to, b * to).a;
-    float far = textureGrad(u_galaxyTiles, vec3(p * 0.5 * to + 0.31, 2.0), a * 0.5 * to, b * 0.5 * to).a;
-    // The two scales' difference tints some stars red, some blue
-    return max(mix(near, far, scale - under) + (near - far) * vec3(0.13, 0.0, -0.13), 0.0);
-  }
-
   // Dust depth from the middle to "at", in the green, off the shade
   float shaded (vec3 at) {
     float r = max(length(at.xy), 1e-4);
@@ -815,6 +849,7 @@ ${LAYER_GLSL}
     float c = dot(eye.xy, eye.xy) - EDGE * EDGE;
     float root = b * b - wayAcross * c;
     light = vec4(0.0, 0.0, 0.0, 1.0);
+    dusts = vec4(100.0, 100.0, 100.0, 0.0);
     if (root <= 0.0) return;
     root = sqrt(root);
     float faceIn = (-sign(way.z) * TOP - eye.z) / way.z;
@@ -829,14 +864,14 @@ ${LAYER_GLSL}
     // any stretch of the ray exact. A: the middle itself, the bulge in two, the bar. B: the bar's long thin part, the
     // halo in three, each twice as wide as the last
     float stretch = u_galaxyShape_barLength;
-    vec4 longA = 1.0 / vec4(0.045, 0.24, 0.62, 1.45 * stretch);
-    vec4 wideA = 1.0 / vec4(0.045, 0.22, 0.50, 0.56);
-    vec4 highA = 1.0 / vec4(0.040, 0.19, 0.42, 0.40);
-    vec4 longB = 1.0 / vec4(2.35 * stretch, 1.15, 2.4, 5.0);
-    vec4 wideB = 1.0 / vec4(0.58, 1.10, 2.4, 5.0);
-    vec4 highB = 1.0 / vec4(0.20, 0.80, 1.7, 3.6);
-    vec4 massA = vec4(24.0 * u_galaxyLight_core, 34.0 * u_galaxyShape_bulge, 7.2 * u_galaxyShape_bulge, 1.7 * u_galaxyShape_bar);
-    vec4 massB = vec4(0.95 * u_galaxyShape_bar, vec3(0.16, 0.013, 0.0011) * u_galaxyShape_bulge);
+    vec4 longA = 1.0 / (vec4(${middleRow([0, 1, 2, 3], 1)}) * vec4(1.0, 1.0, 1.0, stretch));
+    vec4 wideA = 1.0 / vec4(${middleRow([0, 1, 2, 3], 2)});
+    vec4 highA = 1.0 / vec4(${middleRow([0, 1, 2, 3], 3)});
+    vec4 longB = 1.0 / (vec4(${middleRow([4, 5, 6, 7], 1)}) * vec4(stretch, 1.0, 1.0, 1.0));
+    vec4 wideB = 1.0 / vec4(${middleRow([4, 5, 6, 7], 2)});
+    vec4 highB = 1.0 / vec4(${middleRow([4, 5, 6, 7], 3)});
+    vec4 massA = vec4(${middleRow([0, 1, 2, 3], 0)}) * vec4(u_galaxyLight_core, vec2(u_galaxyShape_bulge), u_galaxyShape_bar);
+    vec4 massB = vec4(${middleRow([4, 5, 6, 7], 0)}) * vec4(u_galaxyShape_bar, vec3(u_galaxyShape_bulge));
     vec4 qa = way.x * way.x * longA * longA + way.y * way.y * wideA * wideA + way.z * way.z * highA * highA;
     vec4 qb = eye.x * way.x * longA * longA + eye.y * way.y * wideA * wideA + eye.z * way.z * highA * highA;
     vec4 qc = eye.x * eye.x * longA * longA + eye.y * eye.y * wideA * wideA + eye.z * eye.z * highA * highA;
@@ -872,7 +907,7 @@ ${LAYER_GLSL}
     float high = 1.6 * DUST_SHEET * u_galaxyBody_thick;
     float inside = smoothstep(20.0, 14.0, away) * smoothstep(4.0, 0.5, abs(eye.z) / high);
     float upright = max(1.0 - smoothstep(0.022, 0.060, slant), inside * smoothstep(0.35, 0.07, abs(way.z)));
-    float combed = max(smoothstep(0.20, 0.08, slant), upright);
+    float combed = max(smoothstep(0.42, 0.10, slant), upright);
     float before = 0.0;
     float after = 0.0;
     vec2 wayFlat = way.xy / sqrt(wayAcross);
@@ -897,11 +932,26 @@ ${LAYER_GLSL}
       fine = mix(vec3(1.0), fineOver(crossing, wayFlat * along, vec2(-wayFlat.y, wayFlat.x) * pixel * meets, over, even, apart, combed), seen);
     }
 
+    // The gas blown off has clouds of its own, over the plane and under it, each read where the ray passes its height: as the
+    // camera turns they slide against the plane's
+    vec2 lofts = vec2(1.0);
+    for (int k = 0; k < 2 && combed < 1.0 && u_galaxyLight_dust > 0.0; k++) {
+      float t = ((k == 0 ? LOFT : -LOFT) * u_galaxyBody_thick - eye.z) / way.z;
+      vec2 p = eye.xy + t * way.xy;
+      if (t <= from || t >= to || dot(p, p) > 400.0) continue;
+      float cloud = spun(p, wayFlat * (pixel * t / abs(way.z)), vec2(-wayFlat.y, wayFlat.x) * pixel * t, LOFT_SIZE, FINE_LIFE, FINE_YOUNG, 40u + uint(k)).x / even.r;
+      cloud = mix(1.0, cloud, (1.0 - combed) * smoothstep(0.6, 2.0, length(p)) * smoothstep(0.0, 0.4, t));
+      if (k == 0) lofts.x = cloud;
+      else lofts.y = cloud;
+    }
+
     vec3 DIMS = dimming();
-    // blues: young stars' light reaching the camera; olds: the halo's and bulge's outskirts'
-    float blues = 0.0;
-    float olds = 0.0;
+    // What a star has to give to be drawn by itself, over the square of its distance
+    float least = u_galaxyCrowd_least * crowdGlow(eye - dot(eye, way) * way, way.z);
     vec3 through = vec3(1.0);
+    float met = 0.0;
+    float ended = 0.0;
+    vec3 marks = vec3(1e9);
     vec3 sum = vec3(0.0);
     float t0 = from;
     float z0 = eye.z + from * way.z;
@@ -931,20 +981,20 @@ ${LAYER_GLSL}
       vec4 givesB = gainB * (nextB - doneB);
       doneA = nextA;
       doneB = nextB;
-      vec3 gives = u_galaxyOld_colour * (dot(givesA, vec4(1.0)) + dot(givesB, vec4(1.0)));
-      olds += through.g * dot(givesB.yzw, vec3(1.0));
+      float tm = 0.5 * (t0 + t1);
+      // What is not drawn as stars
+      vec2 rest = 1.0 - drawnShare(least * tm * tm);
+      vec3 gives = u_galaxyOld_colour * (givesA.x + rest.x * (dot(givesA.yzw, vec3(1.0)) + dot(givesB, vec4(1.0))));
 
-      vec3 at = eye + 0.5 * (t0 + t1) * way;
+      vec3 at = eye + tm * way;
       float r = length(at.xy);
       float cut = 1.0 / (1.0 + exp((r - 17.0) / 1.6));
       float thick = u_galaxyBody_thick;
       // The old disc, bluer outward
       float thickDisc = exp(-r / 3.3) * cut * THICK * layer(z0, z1, THICK_HEIGHT * thick) * deep;
-      // Low over the plane the thick disc's stars stand in the halo's place
-      olds += through.g * apart * thickDisc * 1.35;
       float oldDisc = thickDisc + exp(-r / 3.3) * cut * ((1.0 - THIN) * layer(z0, z1, OLD_HEIGHT * thick) + THIN * layer(z0, z1, THIN_HEIGHT * thick)) * deep;
       vec3 oldLight = mix(u_galaxyOld_colour, vec3(0.84, 0.89, 1.06), smoothstep(2.0, 9.0, r));
-      gives += oldLight * oldDisc * 1.35;
+      gives += oldLight * oldDisc * (rest.x * ${number(DISC_LIGHT)});
       vec3 dims = vec3(0.0);
       if (within && r < 20.0) {
         if (stepped > 0.0) over = overAt(mix(crossing, at.xy, stepped), wayFlat, pixel * 0.5 * (t0 + t1), pixel * t1 * mix(1.0 / abs(way.z), 1.0, stepped) + sqrt(wayAcross) * deep * stepped);
@@ -961,15 +1011,15 @@ ${LAYER_GLSL}
         // The stars that light a knot blow its dust away
         here.r /= 1.0 + 0.25 * over.b * here.g;
         float youngs = over.g * here.b * bright * u_galaxyLight_young;
-        gives += u_galaxyYoung_colour * youngs;
-        blues += through.g * youngs;
+        gives += u_galaxyYoung_colour * (youngs * rest.y);
         // Hydrogen round its new stars, which shines by the square of its density
         gives += mix(u_galaxyHydrogen_colour, vec3(0.94, 0.92, 1.0), 0.85 * here.g / (here.g + 7.0)) * (over.b * making(r) * here.g * GLOWS * bright * u_galaxyLight_hydrogen * u_galaxyLight_young);
         // A column's dust is clouds with gaps finer than the picture: however thick, it lets by what the gaps do
         float column = CLOUDS * (1.0 - exp(-over.r * here.r / CLOUDS));
         float above = lofted > SEEN ? overWide(at.xy, 0.8 * deep * sqrt(wayAcross)) : 0.0;
         // Blown-off dust stands far above where the ray crosses the plane: that spot's lanes are not its own
-        float blown = CLOUDS * (1.0 - exp(-above * mix(here.r, broken.r, apart) / CLOUDS));
+        float loft = mix(lofts.y, lofts.x, smoothstep(-0.12, 0.12, at.z / thick));
+        float blown = CLOUDS * (1.0 - exp(-above * mix(loft, broken.r, apart) / CLOUDS));
         float thrown = lofted * mix(blown, above * stood.r, upright);
         float depth = u_galaxyLight_dust * (column * (1.0 - THROWN) * layer(z0 - sheet, z1 - sheet, DUST_SHEET * thick) * deep + thrown);
         dims = depth * DIMS;
@@ -1003,91 +1053,99 @@ ${LAYER_GLSL}
       vec3 out_of = mix((1.0 - let_by) / max(dims, 1e-4), vec3(1.0), step(dims, vec3(1e-4)));
       sum += through * gives * out_of;
       through *= let_by;
+      if (dims.g > 1e-5) {
+        vec3 part = (DUST_MARKS - met) / dims.g;
+        marks = mix(marks, t0 + deep * part, step(0.0, part) * step(part, vec3(1.0)));
+        met += dims.g;
+        if (dims.g > 0.002) ended = t1;
+      }
       t0 = t1;
       z0 = z1;
     }
-    // Stars' grain: on the plane the young ones' (the old disc's is too even to show much). The halo's stands on the
-    // plane through the middle that faces the camera, a share of its own light in its own colour at every angle
-    float grainy = GRAIN * sqrt(min(u_galaxyBody_starLight, 4.0)) * min(u_galaxyBody_stars, 1.0);
-    if (grainy > 0.0) {
-      vec3 sand = vec3(0.0);
-      // No grain where the ray crosses the plane past the disc (the halo alone lights there) or never, nor on a low ray
-      // that crosses by the camera: one tile point would stretch into a stripe
-      float onto = (1.0 - upright) * smoothstep(360.0, 200.0, dot(crossing, crossing));
-      onto *= ahead > 0.0 ? mix(1.0, smoothstep(0.1, 0.4, ahead), apart) : 0.0;
-      if (onto > 0.0) {
-        // A tile's star is some two and a half pixels across and a slanting ray flattens it: the tile is evened along
-        // the ray until round, its swing kept up to a slant of four
-        float slants = 1.0 / abs(way.z);
-        // Lower it would be evened away: there the tile is drawn out along the ray by powers of two, two at once. It
-        // turns with the ray round the middle, so a pixel takes in as much across as at the middle's distance, but lies
-        // askew where the ray passes the middle by: there the first way stays
-        vec2 lies = vec2(dot(crossing, vec2(-wayFlat.y, wayFlat.x)), dot(crossing, wayFlat));
-        float across = max(abs(dot(eye.xy, wayFlat)), 0.25 * meets);
-        float drawn = apart * smoothstep(0.25, 0.5, across / meets) * smoothstep(1.0, 0.4, abs(lies.x) / (meets * slants));
-        vec3 points = vec3(0.0);
-        if (drawn < 1.0) {
-          points = grain(crossing, wayFlat * pixel * meets * (2.5 * slants - 1.5), vec2(-wayFlat.y, wayFlat.x) * pixel * meets);
-          points = even.a + (points - even.a) * sqrt(min(slants, 4.0));
-        }
-        if (drawn > 0.0) {
-          float press = clamp(log2(meets * slants / across), 0.0, 6.0);
-          float least = floor(press);
-          vec2 wide = vec2(across * pixel, 0.0);
-          vec3 pressed = mix(grain(lies * vec2(1.0, exp2(-least)), wide, wide.yx), grain(lies * vec2(1.0, exp2(-least - 1.0)), wide, wide.yx), press - least);
-          points = mix(points, pressed, drawn);
-        }
-        sand = onto * (points / even.a - 1.0) * (u_galaxyYoung_colour * blues + (0.04 + 0.14 * smoothstep(2.0, 6.0, length(crossing))) * sum);
-      }
-      float middle = -dot(eye, way);
-      // Within or close by the halo its stars stand all round, on no plane: no grain there. The more a pixel holds, the
-      // evener they are, as the root of their number
-      float far = smoothstep(12.0, 30.0, middle) * min(STAR_APART / max(middle * pixel, 1e-6), 1.0);
-      if (far > 0.0) {
-        vec3 side = eye + middle * way;
-        // Read at another place of the tile than the disc's, or each star shows twice, a few pixels apart
-        vec2 faces = vec2(dot(side, u_galaxyRight_to), dot(side, u_galaxyDown_to)) + vec2(5.17, 2.63);
-        sand += far * HALO_GRAIN * (grain(faces, vec2(middle * pixel, 0.0), vec2(0.0, middle * pixel)).g / even.a - 1.0) * olds * u_galaxyOld_colour;
-        // Edge on, the ray meets the disc's stars at every distance: they stand on that plane too
-        if (upright > 0.0) sand += upright * far * (grain(faces, vec2(middle * pixel, 0.0), vec2(0.0, middle * pixel)) / even.a - 1.0) * (u_galaxyYoung_colour * blues + 0.74 * max(sum - olds * u_galaxyOld_colour, 0.0));
-      }
-      sum = max(sum + sand * grainy, 0.0);
-    }
+    dusts = vec4(min(marks, max(ended, 0.0)) + dot(eye, way), met);
     // Half floats' limit, with room for the stars' light over it, colour kept: Core at its end exceeds it
     light = vec4(sum * min(1.0, 60000.0 / max(max(sum.r, sum.g), max(sum.b, 1.0))), through.g);
   }
 `
 
-export const galaxyStarVertexShaderSource = `${HEAD}${PARTED_GLSL}
-${FRAME_GLSL}
-${HASH_GLSL}
+// Shared by the two programs of stars: where one is seen, and what dust stands before it
+const STAR_GLSL = `
   uniform sampler2DArray u_galaxyMap;
+  uniform sampler2DArray u_galaxyDusts;
   uniform vec2 u_resolution;
   uniform float u_pixelRatio;
-  out vec2 v_at;
-  flat out vec3 v_light;
-  // Where in the gas's pattern a hydrogen cloud is cut from; x < 0: a point of light
-  flat out vec3 v_cloud;
+
+  vec4 overAt (vec2 p, float level) {
+    return textureLod(u_galaxyMap, vec3(atan(p.y, p.x) / TAU, asinh(length(p) / RINGS) / RING_SPAN, 0.0), level);
+  }
 
   // A young star's own colour: one in ten a red supergiant, the rest deep blue to white
   vec3 starry (float own) {
     return own > 0.9 ? vec3(1.25, 0.72, 0.42) : u_galaxyYoung_colour * mix(vec3(0.92, 0.98, 1.06), vec3(1.2, 1.1, 0.92), own * own * 1.2);
   }
 
+  // The lens's point, device pixels. Twin on the main thread: starPoint in galaxy_crowd.ts
+  float starPoint () {
+    return max(0.55 * u_pixelRatio, 0.55);
+  }
+
+  // How many pixels a star's light over a square kiloparsec fills "off" the camera: a pixel off the axis is less of the sky
+  float spreadsTo (vec3 off) {
+    float focal = u_galaxyEye_focal * u_galaxyZoom_zoom;
+    float far2 = dot(off, off);
+    float aslant = sqrt(far2) / max(dot(off, u_galaxyAhead_to), 0.01);
+    return focal * focal * aslant * aslant * aslant / far2;
+  }
+
+  // Where a star "off" the camera is seen, device pixels, and how much brighter past the centre; false: not in this draw
+  bool seenAt (vec3 off, inout float shines, out vec2 px) {
+    vec3 seen = off;
+    px = vec2(0.0);
+    if (dot(off, u_galaxyAhead_to) < 0.01) return false;
+    if (u_galaxyPart_side > 0.0) {
+      // Which side of the centre it stands on, along its own ray
+      bool beyond = dot(off, off) > dot(u_galaxyCentre_at - u_galaxyEye_at, off);
+      if (beyond != (u_galaxyPart_side > 1.5)) return false;
+      if (beyond) seen = seenPast(u_galaxyEye_at, off, vec4(u_galaxyCentre_at, u_galaxyCentre_bends), shines);
+    }
+    float ahead = dot(seen, u_galaxyAhead_to);
+    if (ahead < 0.01) return false;
+    px = vec2(dot(seen, u_galaxyRight_to), dot(seen, u_galaxyDown_to)) * (u_galaxyEye_focal / ahead) + vec2(u_galaxyRight_middleX, u_galaxyDown_middleY);
+    px = u_galaxyZoom_centre + (px - u_galaxyZoom_centre) * u_galaxyZoom_zoom;
+    return true;
+  }
+
+  // Depth of the dust from the camera to a star at "at", seen at "px" along "way", in the green: what the ray there met before it
+  // (the march's dusts), so nothing of the far side shows through the disc
+  float dustTo (vec2 px, vec3 at, vec3 way) {
+    vec4 met = texelFetch(u_galaxyDusts, ivec3(clamp(ivec2(px), ivec2(0), ivec2(u_resolution) - 1), 0), 0);
+    float along = dot(at, way);
+    vec3 deep = min(DUST_MARKS, met.w);
+    if (along < met.x) return deep.x * clamp(1.0 - (met.x - along) / max(0.4 * (met.y - met.x), 0.05), 0.0, 1.0);
+    if (along < met.y) return mix(deep.x, deep.y, (along - met.x) / (met.y - met.x));
+    if (along < met.z) return mix(deep.y, deep.z, (along - met.y) / (met.z - met.y));
+    return min(deep.z + (along - met.z) * (deep.z - deep.y) / max(met.z - met.y, 0.01), met.w);
+  }
+`
+
+export const galaxyStarVertexShaderSource = `${HEAD}${PARTED_GLSL}
+${FRAME_GLSL}
+${HASH_GLSL}
+${STAR_GLSL}
+  out vec2 v_at;
+  flat out vec3 v_light;
+  // Where in the gas's pattern a hydrogen cloud is cut from; x < 0: a point of light
+  flat out vec3 v_cloud;
+
   float bell (float a, float b) {
     return sqrt(-2.0 * log(max(1.0 - a, 1e-7))) * cos(TAU * b);
   }
 
-  vec4 overAt (vec2 p, float level) {
-    return textureLod(u_galaxyMap, vec3(atan(p.y, p.x) / TAU, asinh(length(p) / RINGS) / RING_SPAN, 0.0), level);
-  }
-
   void main () {
-    // Lights in families of 32, in order: a cluster's glow, two hydrogen clouds, 16 stars of the cluster, 6 blue giants
-    // of the field, 7 red old stars
+    // Lights in families, in order: a cluster's glow, two hydrogen clouds, 16 stars of the cluster, 6 blue giants of the field
     int light = gl_VertexID >> 2;
-    int one = light & 31;
-    uint family = uint(light >> 5);
+    int one = light % ${GALAXY_FAMILY};
+    uint family = uint(light / ${GALAXY_FAMILY});
     vec2 corner = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1)) * 2.0 - 1.0;
     uint seed = uint(u_galaxyZoom_seed) * 131u;
     vec3 a = draw3(uvec3(uint(light), 1u, seed));
@@ -1106,8 +1164,6 @@ ${HASH_GLSL}
     float glows = 0.0;
     float width = 0.0;
     vec4 over;
-    // Dust before a cluster seen from the side, against the mean
-    float veil = 1.0;
     if (one < 19 && one != 2) {
       vec3 g = draw3(uvec3(family, 11u, seed));
       vec3 h = draw3(uvec3(family, 12u, seed));
@@ -1120,7 +1176,6 @@ ${HASH_GLSL}
       vec2 middle = turned(vec2(r, 0.0), TAU * g.z + drifting(r) * u_galaxyWave_clock);
       if (heaped) middle += 0.2 * vec2(bell(heap.x, heap.y), bell(heap.z, h.z));
       over = overAt(middle, 2.0);
-      veil = 0.25 + 1.9 * fract(h.y * 13.0);
       // It shines where stars are being made, and goes out as the arm passes on
       float made = over.g / (making(r) * mix(0.03, 1.0, smoothstep(1.9, 4.5, r)) + 1e-4) * 0.36;
       float there = smoothstep(h.x, h.x + 0.12, pow(made, 1.5));
@@ -1165,61 +1220,33 @@ ${HASH_GLSL}
       colour = u_galaxyHydrogen_colour;
       v_cloud = vec3(c.xy, 0.0);
     } else {
-      bool blue = one < 25;
-      float r = -(blue ? 3.4 : 3.1) * log(max(a.x * a.y, 1e-6));
+      float r = -3.4 * log(max(a.x * a.y, 1e-6));
       if (r > 20.0) return;
       vec2 middle = turned(vec2(r, 0.0), TAU * a.z + drifting(r) * u_galaxyWave_clock);
-      over = overAt(middle, blue ? 1.0 : 2.0);
+      over = overAt(middle, 1.0);
       // Cut a thousandth short of the layer's end, so the last stars leave no edge
       float tall = atanh(clamp(1.998 * b.x - 0.999, -0.999, 0.999));
-      if (blue) {
-        float made = over.g / (making(r) * mix(0.03, 1.0, smoothstep(1.9, 4.5, r)) + 1e-4) * 0.45;
-        shines = 0.8e-4 * min(pow(1.0 - b.y, -0.85), 40.0) * smoothstep(b.z, b.z + 0.15, made) * u_galaxyLight_young;
-        at = vec3(middle, over.a * thick + 0.06 * thick * tall);
-        colour = starry(c.z);
-      } else {
-        shines = 1.3e-5 * min(pow(1.0 - b.y, -0.75), 24.0);
-        at = vec3(middle, OLD_HEIGHT * thick * tall);
-        colour = u_galaxyOld_colour * mix(vec3(1.0), vec3(1.15, 0.86, 0.62), c.z);
-      }
+      float made = over.g / (making(r) * mix(0.03, 1.0, smoothstep(1.9, 4.5, r)) + 1e-4) * 0.45;
+      shines = ${YOUNG_GIANT} * min(pow(1.0 - b.y, -0.85), 40.0) * smoothstep(b.z, b.z + 0.15, made) * u_galaxyLight_young;
+      at = vec3(middle, over.a * thick + YOUNG_SHEET * thick * tall);
+      colour = starry(c.z);
     }
     shines *= u_galaxyBody_starLight;
     if (shines + glows <= 0.0) return;
 
     vec3 off = at - u_galaxyEye_at;
-    float ahead = dot(off, u_galaxyAhead_to);
-    if (ahead < 0.01) return;
     float far2 = dot(off, off);
-    vec3 seen = off;
-    if (u_galaxyPart_side > 0.0) {
-      // Which side of the centre it stands on, along its own ray
-      bool beyond = dot(off, off) > dot(u_galaxyCentre_at - u_galaxyEye_at, off);
-      if (beyond != (u_galaxyPart_side > 1.5)) return;
-      if (beyond) seen = seenPast(u_galaxyEye_at, off, vec4(u_galaxyCentre_at, u_galaxyCentre_bends), shines);
-      ahead = dot(seen, u_galaxyAhead_to);
-      if (ahead < 0.01) return;
-    }
-    vec2 px = vec2(dot(seen, u_galaxyRight_to), dot(seen, u_galaxyDown_to)) * (u_galaxyEye_focal / ahead) + vec2(u_galaxyRight_middleX, u_galaxyDown_middleY);
-    px = u_galaxyZoom_centre + (px - u_galaxyZoom_centre) * u_galaxyZoom_zoom;
-
-    // Dust to the camera: the column read where the light crosses the sheet (for a high star seen from low, far from
-    // its own place); of the sheet it stands in, only the camera's side
-    float slope = off.z / sqrt(far2);
-    float height = at.z - over.a * thick;
-    float side = 0.5 * (1.0 + (slope < 0.0 ? -1.0 : 1.0) * tanh(height / (DUST_SHEET * thick)));
-    float crossed = clamp(height / (abs(off.z) < 1e-4 ? 1e-4 : off.z), 0.0, 1.0);
-    vec2 through = at.xy - crossed * off.xy;
-    float column = dot(through, through) < 400.0 ? overAt(through, 2.0).r : 0.0;
-    float depth = column * u_galaxyLight_dust * min(side / max(abs(slope), 0.03), 12.0) * mix(veil, 1.0, smoothstep(0.07, 0.3, abs(slope)));
-    colour *= exp(-depth * dimming());
+    vec2 px;
+    if (!seenAt(off, shines, px)) return;
+    colour *= exp(-dustTo(px, at, off / sqrt(far2)) * dimming());
 
     // A star spreads over the lens's point, never under a pixel; a wide light keeps its brightness, and under the
     // point's width its total light
     float focal = u_galaxyEye_focal * u_galaxyZoom_zoom;
-    float point = max(0.55 * u_pixelRatio, 0.55);
+    float point = starPoint();
     float wide2 = width * width * focal * focal / far2;
     float sigma = sqrt(point * point + wide2);
-    float peak = shines * focal * focal / (far2 * TAU * point * point) + glows * wide2 / (sigma * sigma);
+    float peak = shines * spreadsTo(off) / (TAU * point * point) + glows * wide2 / (sigma * sigma);
     vec3 shown = colour * peak;
     float most = max(shown.r, max(shown.g, shown.b));
     const float LEAST = 0.0015;
@@ -1255,6 +1282,113 @@ export const galaxyStarFragmentShaderSource = `${HEAD}
       shape = mix(shape, ragged, v_cloud.z);
     }
     light = vec4(v_light * shape, 0.0);
+  }
+`
+
+/** The rows of the crowd's batches (GalaxyCrowd), four floats each */
+export const GALAXY_CROWD_ATTRIBUTES = { a_ring: 1, a_rise: 2, a_name: 3 }
+
+export const galaxyCrowdVertexShaderSource = `${HEAD}${PARTED_GLSL}
+${FRAME_GLSL}
+${HASH_GLSL}
+${CROWD_GLSL}
+${STAR_GLSL}
+  in vec4 a_ring; // the squares of its radii, where round its axis it starts and how far it goes
+  in vec4 a_rise; // from where to where along the axis, the count its first star comes after, one over its stars a count
+  in vec4 a_name; // whose axes, the most light a cubic kiloparsec there, the batch's first star, its salt
+  uniform vec3 u_crowdAxes[${3 * CROWD_AXES}];
+  out vec2 v_at;
+  flat out vec3 v_light;
+
+  // Light of a kind's old stars a cubic kiloparsec. Twin on the main thread: crowdDensity in galaxy_crowd.ts
+  float crowdDensity (int kind, vec3 p) {
+    if (kind == ${CROWD_DISC}) {
+      float r = length(p.xy);
+      vec3 high = vec3(THICK_HEIGHT, OLD_HEIGHT, THIN_HEIGHT) * u_galaxyBody_thick;
+      vec3 c = cosh(min(abs(p.z) / high, 20.0));
+      return ${number(DISC_LIGHT)} * exp(-r / 3.3) / (1.0 + exp((r - 17.0) / 1.6)) * dot(vec3(THICK, 1.0 - THIN, THIN) * 0.5 / high, 1.0 / (c * c));
+    }
+    vec3 pp = p * p;
+    if (kind == ${CROWD_BAR}) {
+      float along = pp.x / (u_galaxyShape_barLength * u_galaxyShape_barLength);
+      return u_galaxyShape_bar * (${[3, 4].map(row => `${number(MIDDLE_LIGHTS[row][0])} * exp(-0.5 * dot(vec3(along, pp.yz), ${overSquares(row)}))`).join(' + ')});
+    }
+    return u_galaxyShape_bulge * (${[1, 2, 5, 6, 7].map(row => `${number(MIDDLE_LIGHTS[row][0])} * exp(-0.5 * dot(pp, ${overSquares(row)}))`).join('\n      + ')});
+  }
+
+  void main () {
+    int own = gl_VertexID >> 2;
+    vec2 corner = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1)) * 2.0 - 1.0;
+    v_at = corner;
+    v_light = vec3(0.0);
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+
+    int star = int(a_name.z) + own;
+    uvec3 name = uvec3(uint(star), uint(a_name.w), 21u);
+    vec3 a = draw3(name);
+    vec3 b = draw3(name + uvec3(0u, 0u, 1u));
+    int turns = int(a_name.x);
+    bool young = turns == 2;
+    // Its light over the brightest's, by how many of its cell outshine it
+    float count = a_rise.z + (float(star) + a.x) * a_rise.w;
+    float bright = pow(count, young ? ${number(-1 / YOUNG_SLOPE)} : ${number(-1 / GIANT_SLOPE)});
+
+    float r = sqrt(mix(a_ring.x, a_ring.y, a.y));
+    float round = a_ring.z + a.z * a_ring.w;
+    vec3 at = u_crowdAxes[3 * turns] * (r * cos(round)) + u_crowdAxes[3 * turns + 1] * (r * sin(round)) + u_crowdAxes[3 * turns + 2] * mix(a_rise.x, a_rise.y, b.x);
+    if (abs(at.z) > 7.0 || dot(at.xy, at.xy) > EDGE * EDGE) return;
+
+    // Whether it stands there: as often as light does, against the most of its cell
+    float thick = u_galaxyBody_thick;
+    vec3 colour;
+    float shines = u_galaxyCrowd_giant * bright;
+    float giant = 1.0;
+    if (young) {
+      vec4 over = overAt(at.xy, 2.0);
+      float c = cosh(min(abs(at.z) / (YOUNG_SHEET * thick), 20.0));
+      float there = u_galaxyLight_young * over.g * 0.5 / (YOUNG_SHEET * thick * c * c) / a_name.y;
+      if (b.y > there) return;
+      shines *= ${number(YOUNG_GIANT / GIANT)} * max(there, 1.0);
+      giant = ${number(YOUNG_LEAST)};
+      at.z += over.a * thick;
+      colour = starry(b.z);
+    } else {
+      if (b.y * a_name.y > crowdDensity(turns == 0 ? ${CROWD_DISC} : turns == 1 ? ${CROWD_BAR} : ${CROWD_BALL}, at)) return;
+      vec3 own = turns == 0 ? mix(u_galaxyOld_colour, vec3(0.84, 0.89, 1.06), smoothstep(2.0, 9.0, r)) : u_galaxyOld_colour;
+      // Giants of the tip are cooler than those under them, all together the light of the rest
+      colour = own * mix(vec3(0.90, 1.03, 1.20), vec3(1.12, 0.96, 0.76), b.z);
+    }
+
+    vec3 off = at - u_galaxyEye_at;
+    float far2 = dot(off, off);
+    // As much of it as the rays leave out (drawnShare)
+    vec3 way = off / sqrt(far2);
+    float least = max(u_galaxyCrowd_least * giant * crowdGlow(at - dot(at, way) * way, way.z) * far2, young ? ${number(YOUNG_LAST)} : ${number(GIANT_LAST)});
+    if (bright <= least) return;
+    shines *= 1.0 - least / bright;
+    vec2 px;
+    if (!seenAt(off, shines, px)) return;
+    vec2 past = abs(px - 0.5 * u_resolution) - 0.5 * u_resolution;
+    if (max(past.x, past.y) > 40.0) return;
+    colour *= exp(-dustTo(px, at, way) * dimming());
+
+    float point = starPoint();
+    vec3 shown = colour * (shines * spreadsTo(off) / (TAU * point * point));
+    float most = max(shown.r, max(shown.g, shown.b));
+    float reach = point * clamp(sqrt(2.0 * log(max(most / 0.0015, 1.0))), 2.2, 9.0) + 0.5;
+    v_light = shown;
+    v_at = corner * reach / point;
+    gl_Position = vec4((px + corner * reach) / u_resolution * 2.0 - 1.0, 0.0, 1.0);
+  }
+`
+
+export const galaxyCrowdFragmentShaderSource = `${HEAD}
+  in vec2 v_at;
+  flat in vec3 v_light;
+  out vec4 light;
+
+  void main () {
+    light = vec4(v_light * exp(-0.5 * dot(v_at, v_at)), 0.0);
   }
 `
 

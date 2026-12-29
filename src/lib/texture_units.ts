@@ -145,6 +145,8 @@ export const ARRAY_UNITS = {
   galaxyMap: TEXTURE_UNITS.echoSheet,
   galaxyShade: TEXTURE_UNITS.clockTable,
   galaxyLight: TEXTURE_UNITS.echoGrid,
+  // Where along each ray the galaxy's dust reaches so deep, which the programs of its stars alone read
+  galaxyDusts: TEXTURE_UNITS.rayImage,
   // A pair's rays (pair_rays_pass.ts), every pixel's, which the composite reads, and every eighth one's, which their own pass
   // alone reads
   pairRays: TEXTURE_UNITS.bloom,

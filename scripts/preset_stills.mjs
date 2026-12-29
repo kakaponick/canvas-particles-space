@@ -49,6 +49,11 @@ if (args[0] === 'check') {
   process.exit(0)
 }
 
+// A preset named without --only would have every one of them drawn anew, eight minutes of a pod
+if (args.length > 0 && (args.length !== 2 || args[0] !== '--only')) {
+  console.error(`preset_stills.mjs takes "check" or "--only <preset>,<preset>", not: ${args.join(' ')}`)
+  process.exit(2)
+}
 const option = name => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
 podFirst(import.meta.url, { back: ['public/presets'] })
 const server = await serve(process.env.SPACE_DIST ?? path.join(root, 'dist'))

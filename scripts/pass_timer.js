@@ -41,6 +41,7 @@
     ['galaxy shade', /out vec4 shade0/],
     ['galaxy rays', /sampler2DArray u_galaxyShade/],
     ['galaxy stars', /v_cloud/],
+    ['galaxy crowd', /u_crowdAxes/],
     ['galaxy join', /u_galaxyRays/],
     ['sun beam', /u_sunPlate/],
     ['sun reach', /float open = 0\.0;/],

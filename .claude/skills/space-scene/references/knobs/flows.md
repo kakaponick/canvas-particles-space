@@ -44,8 +44,8 @@ its path; only the lens and `gridRide` act on it. Its light is its brightness, s
   one and the plunge are Kerr's in the spin's equator: with `blackHoleSpin` high the disc reaches in to 0.62
   Schwarzschild radii going with the spin (4.5 against it), and a Swirl 0 fall is turned the way the hole spins.
 - `flowALife` long on a ring is a steady ring, short a twinkle; `flowACount` adds and takes particles at once.
-- A spiral galaxy is three flows where its stars are to be seen moving or torn away (a small galaxy falling in);
-  one to look at is `galaxy` (galaxy.md). The three: an old disc without arms and a long Life; young stars on 2 arms of pitch
+- A spiral galaxy is three flows where its stars are to be torn away (a small galaxy falling in); any other, its
+  stars seen moving included, is `galaxy` (galaxy.md). The three: an old disc without arms and a long Life; young stars on 2 arms of pitch
   about 13, width 0.15, From equal to To, Falloff 1 (a flat rotation curve), a Life a small share of an
   orbit, so they light the arms and drift off them; a bulge turning as a wheel (Falloff 0).
 - Seen from low over its plane a bulge of Flare 1 stands a box (a thick disc's heights grow with the radius

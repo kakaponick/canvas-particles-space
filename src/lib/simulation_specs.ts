@@ -2318,10 +2318,10 @@ export const SIMULATION_SETTING_SPECS = {
     galaxyRoughness: spoken(spec('Roughness', 0.5, 1, 0.01, share(0), 'Higher: finer detail; 79% = real', { default: 0.79, real: 0.79, gate: ['galaxy'] }), 'Galaxy Roughness'),
     // Ends: 0.1, precision: a disc a map's texel thick; 5, nature's: a small irregular galaxy's, a third as high as it is wide
     galaxyThick: curved(spoken(spec('Thickness', 0.1, 5, 0.01, times(2), 'Its disc\'s height; 1 = real', { default: 1, real: 1, gate: ['galaxy'] }), 'Galaxy Thickness'), 2),
-    // Ends: 0, none; 400 000, frame time
-    galaxyStars: curved(spoken(spec('Star Count', 0, 400000, 1000, count, 'Its brightest stars, one by one', { default: 256000, gate: ['galaxy', 'galaxyStarLight'] }), 'Galaxy Star Count'), 2),
+    // Ends: 0, none, the crowd's neither; 400 000, frame time
+    galaxyStars: curved(spoken(spec('Star Count', 0, 400000, 1000, count, 'Its brightest young stars, in clusters', { default: 200000, gate: ['galaxy', 'galaxyStarLight'] }), 'Galaxy Star Count'), 2),
     // Ends: 0, none; 100, where the picture stops: each star white and touching the next
-    galaxyStarLight: curved(spoken(spec('Star Light', 0, 100, 0.01, times(2), 'Brightness of the stars drawn one by one', { default: 1, gate: ['galaxy', 'galaxyStars'] }), 'Galaxy Star Light'), 3),
+    galaxyStarLight: curved(spoken(spec('Star Light', 0, 100, 0.01, times(2), 'Light of each star; 1 = real, more = fewer', { default: 1, real: 1, gate: ['galaxy', 'galaxyStars'] }), 'Galaxy Star Light'), 3),
     // Ends: 1, the light as it is; 100 000, where the picture stops: the halo as bright as the disc
     galaxyContrast: curved(spoken(spec('Range', 1, 100000, 1, plain(0), 'Higher: faint parts lifted to the middle', { default: 180, gate: ['galaxy'] }), 'Galaxy Range'), 4),
     galaxySeed: spoken(spec('Seed', 0, 999, 1, count, 'Another galaxy of the same kind', { default: 1, gate: ['galaxy'] }), 'Galaxy Seed'),

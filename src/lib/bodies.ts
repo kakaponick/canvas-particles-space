@@ -51,7 +51,7 @@ interface BodyRow {
 const always = () => true
 
 export const BODIES = {
-  galaxy: { asked: ({ galaxy }) => galaxy.brightness > 0, parts: { galaxy: { programs: 6, taken: always } }, falls: true, create: createGalaxyBody },
+  galaxy: { asked: ({ galaxy }) => galaxy.brightness > 0, parts: { galaxy: { programs: 7, taken: always } }, falls: true, create: createGalaxyBody },
   cluster: { asked: ({ cluster }) => cluster.brightness > 0, parts: { cluster: { programs: 4, taken: always } }, falls: true, create: createClusterBody },
   meet: { asked: ({ meeting }) => meeting.brightness > 0, parts: { meet: { programs: 4, taken: always } }, falls: true, create: createMeetBody },
   earth: { asked: ({ earth }) => earth.light > 0, parts: { earth: { programs: 1, taken: always } }, falls: false, create: createEarthBody },

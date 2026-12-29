@@ -67,7 +67,7 @@ const LAWS = {
   'how a planet that wears a map is turned, and the sun of its own': ['planet_turn.ts'],
   'the universe\'s clock: how far light has come, the age and the stars made by then': ['cosmic_clock.ts'],
   'a nebula: its turbulent gas, its dust and the stars that light both, and the maps of the sky they are laid into, built (gl_program.ts) and sent (gl_uniforms.ts) from the ground': ['nebula.ts', 'nebula_map.ts'],
-  'a spiral galaxy: its stars, gas and dust in closed form, their light along a ray, the dust between its middle and each place, and the layer they are drawn into, built and sent from the ground': ['galaxy.ts', 'galaxy_shaders.ts', 'galaxy_pass.ts'],
+  'a spiral galaxy: its stars, gas and dust in closed form, their light along a ray, the dust between its middle and each place, and the layer they are drawn into, built and sent from the ground': ['galaxy.ts', 'galaxy_crowd.ts', 'galaxy_shaders.ts', 'galaxy_pass.ts'],
   'a star cluster: where its stars stand, what each is, how it is exposed': ['star_cluster.ts'],
   'two galaxies that meet: the way of the two by their halos and their friction, and the pull a star flies in': ['galaxies_meet.ts'],
   'the layers the bodies drawn by passes of their own hand the composite, its part that lays them, and what stands at the centre: the ball that hides matter and the plane that parts it': ['body_layer.ts', 'composite_layers.ts', 'centre.ts'],

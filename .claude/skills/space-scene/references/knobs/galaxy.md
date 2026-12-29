@@ -59,6 +59,11 @@ Milky Way at the defaults; the `Spiral Galaxy` preset is one ready.
   250 seconds; 10 to 30 shows it within a shot. A track on `galaxyClock`, or a cut that must come back to the same
   galaxy, takes `galaxyPace` 0 and keeps `galaxySeed`, which moves every cloud.
 - Hydrogen past `galaxyHydrogenLight` 8 reads as lamps; its red over blue arms stays red to there.
+- **Its stars stand in space**, old ones all through the disc, the bulge and the halo. Seen whole the galaxy is smooth, as a real
+  one is; they show from some 10 parsecs a pixel of 1080p (`galaxySize` 280 with `cameraZoom` 1, or 28 with 10), part by depth
+  as the camera moves, and drift by themselves with `galaxyPace`. `galaxyStarLight` past 1 shows them from
+  farther off, each brighter and as many times fewer. `galaxyStars` counts only the bright young ones in clusters along the
+  arms: more of it adds none of these, but 0 takes these away too.
 - Its finest threads and knots are some 3 parsecs, a pixel of 1080p at `galaxySize` 950 with `cameraZoom` 1, or 95 with 10:
   past it they are soft.
 - **A telescope's photograph**: the "As" rows came nearest theirs by `scripts/photo_match.mjs`. Add its stars and
