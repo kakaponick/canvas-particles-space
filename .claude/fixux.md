@@ -130,7 +130,9 @@ says what the scene now does.
   actions a try (Esc, a drag, a click) -> 1, the wheel with the left button held, the camera turning meanwhile.
 - 29.12.2026, undo by the mouse: a trip to the bar's arrow or a key -> the side button under the thumb, forward for redo; the browser's own
   Back left the page there. The hand's paces are steps of the undo, by keys and by the mouse.
-- Next: a drag taken back by the mouse (the right button while the left is held), and by Esc on a slider and the gizmo.
+- 29.12.2026, a drag taken back: on the scene, a card and a timeline's key by Esc alone, on a slider and the gizmo by nothing, where Esc closed
+  a card not kept -> by Esc or the right button in all of them. Picked keyframes let go by a click on a lane's empty time.
+- Next: a seek of a film dragged by its bar goes back by neither: Esc or the right button to the second it began from.
 - Decided: «a11y with mouse 4 + 5 keys» (29.12.2026), of Ctrl+Z: the side buttons undo and redo.
 
 ## The page of the pods, the card and the work on them

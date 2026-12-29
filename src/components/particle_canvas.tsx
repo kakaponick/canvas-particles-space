@@ -40,6 +40,7 @@ import {
   wheelDescent
 } from '../store/descent_hand'
 import { HAND_NAMES, formatPace } from '../lib/hand_names'
+import { hushMenu } from '../lib/drag_cancel'
 import { wheelPace } from '../lib/value_scroll'
 import { HAND, HAND_PACE, useWorkspace } from '../store/workspace_store'
 import { useFilmStore } from '../store/film_store'
@@ -2741,6 +2742,11 @@ function ParticleCanvas () {
     // The middle button's press starts no scroll of the browser's, where it still tells the mouse's own event
     const handleMouseDown = (event: MouseEvent) => {
       if (event.button === 1) event.preventDefault()
+      // The right button pressed while another holds a gesture takes it back, as Escape does, and opens no menu
+      if (event.button === 2 && gestureButton !== 2 && gestureType === 'mouse' && cancelByKey()) {
+        event.preventDefault()
+        hushMenu()
+      }
     }
 
     // Escape takes back the gesture under way: the hole goes back to where it was, the camera turns back. The

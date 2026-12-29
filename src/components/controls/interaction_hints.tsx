@@ -171,7 +171,7 @@ function InteractionHints () {
   const phrases = looking
     ? [!used.lookFree && 'Click to free the mouse', !used.lookPace && 'Hold and scroll to turn faster or slower'].filter((hint): hint is string => Boolean(hint))
     : handling
-      ? (isTouchScreen ? ['Lift to set it'] : ['Release to set it', 'Esc puts it back'])
+      ? (isTouchScreen ? ['Lift to set it'] : ['Release to set it', 'Esc or right-click puts it back'])
       : handle === 'axis'
         ? planet ? ['Drag the tip to lean the planet\'s axis', 'Its length is Facing Latitude'] : ['Drag the tip to lay the spin\'s axis', 'Its length is Spin Tilt']
         : handle === 'depth'
@@ -181,9 +181,9 @@ function InteractionHints () {
             : handle === 'spread'
               ? ['Drag the rim to widen the start']
               : placing
-                ? ['Drag the ring\'s middle to move the start', 'Its rim to widen it', isTouchScreen ? 'Tap beside it when done' : 'Esc when done']
+                ? ['Drag the ring\'s middle to move the start', 'Its rim to widen it', isTouchScreen ? 'Tap beside it when done' : 'Click beside it when done']
                 : carrying
-                  ? (isTouchScreen ? ['Lift to drop'] : ['Release to drop', 'Esc puts it back'])
+                  ? (isTouchScreen ? ['Lift to drop'] : ['Release to drop', 'Esc or right-click puts it back'])
                   : second
                     ? ['Drag to place the second hole']
                     : overEdge

@@ -24,7 +24,7 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   5. on a hole the pointer can pick up: the hole carried;
   6. a mouse or pen with Shift: a slide of the view;
   7. else the camera circled round the hole.
-- **Escape takes a gesture back**, and so do a `pointercancel` and a lost capture: a carried hole heads back
+- **Escape takes a gesture back**, and so do the right button pressed meanwhile, a `pointercancel` and a lost capture: a carried hole heads back
   where it was, a sized one takes its size back, a handle's settings and the second hole's go back, a camera
   turned or slid goes back with Auto Orbit as it stood, a pinch's zoom, pan and roll go back. Leaving the
   window ends a gesture as it stands.

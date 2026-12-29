@@ -5,13 +5,14 @@ import { markUsed, sceneHand, type ViewSide } from '../store/scene_pointer_store
 import { useParticleStore } from '../store/particle_store'
 import { useFilmStore } from '../store/film_store'
 import { activePresetOf, usePresetStore } from '../store/preset_store'
-import { useHistory, viewBack } from '../store/setting_history'
+import { byHand, useHistory, viewBack } from '../store/setting_history'
 import { CLEAR_SHARE, COLUMN_REM, MOTION_CARD, cardShown, useWorkspace } from '../store/workspace_store'
 import { cameraLoops } from '../lib/camera_loops'
 import { hasHole, enterDescent } from '../store/descent_hand'
 import { useBesideCards } from '../hooks/use_beside_cards'
 import { isDescending } from '../lib/descent_camera'
 import { uprightAt } from '../lib/camera_hand'
+import { watchCancel } from '../lib/drag_cancel'
 import { cameraAtHome } from '../lib/camera_keys'
 import { cameraPose, POSE_SLOTS } from '../lib/camera_pose'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
@@ -117,6 +118,12 @@ function useRoving (ref: RefObject<HTMLElement | null>) {
 }
 
 const turn = (yaw: number, pitch: number, eased = true) => sceneHand.turnBy?.(yaw, pitch, eased)
+
+// What a turn of the camera writes, which a drag taken back gives back
+const viewNow = () => {
+  const { cameraYaw, cameraPitch, cameraMoveRight, cameraMoveUp, cameraMoveIn, cameraSpin, loops } = useParticleStore.getState()
+  return { cameraYaw, cameraPitch, cameraMoveRight, cameraMoveUp, cameraMoveIn, cameraSpin, loops }
+}
 
 function lookFrom (side: ViewSide) {
   markUsed('views')
@@ -225,6 +232,11 @@ function Gizmo () {
       if (Math.hypot(event.clientX - held.fromX, event.clientY - held.fromY) < held.slop) return
       held.dragging = true
       event.currentTarget.setPointerCapture(event.pointerId)
+      const from = viewNow()
+      watchCancel(() => {
+        press.current = null
+        byHand(() => useParticleStore.setState(from))
+      })
     }
     // Not eased, so the camera follows the pointer; the drag is one history step
     turn((event.clientX - held.lastX) * GIZMO_DEGREES_PER_PIXEL * held.across, (event.clientY - held.lastY) * GIZMO_DEGREES_PER_PIXEL, false)

@@ -3,12 +3,14 @@ import { ArrowDown, ArrowUp, Pause, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useBesideCards } from '../hooks/use_beside_cards'
 import { descentDepth, descentEnd, descentLeast, isDescending } from '../lib/descent_camera'
+import { watchCancel } from '../lib/drag_cancel'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
 import { PHOTON_SPHERE } from '../lib/units'
-import { atLast, hoversLast, leaveDescent, playDescent, sendDescent, setFreeFall, stepDescent } from '../store/descent_hand'
+import { atLast, hoversLast, leaveDescent, playDescent, sendDescent, setFreeFall, stepDescent, stopDescent } from '../store/descent_hand'
 import { useFilmStore } from '../store/film_store'
 import { useParticleStore, type ParticleState } from '../store/particle_store'
 import { useScenePointerStore } from '../store/scene_pointer_store'
+import { byHand } from '../store/setting_history'
 import { useWorkspace } from '../store/workspace_store'
 
 // The descent's own controls, in place of the view's (scene_nav.tsx): the depth, a gauge of the way down to the view's
@@ -110,7 +112,15 @@ function Gauge () {
       title="Drag to go down or up"
       onPointerDown={(event) => {
         if (event.button !== 0) return
-        event.currentTarget.setPointerCapture(event.pointerId)
+        const rail = event.currentTarget
+        const { pointerId } = event
+        rail.setPointerCapture(pointerId)
+        const { cameraFall } = useParticleStore.getState()
+        watchCancel(() => {
+          if (rail.hasPointerCapture(pointerId)) rail.releasePointerCapture(pointerId)
+          stopDescent()
+          byHand(() => useParticleStore.setState({ cameraFall }))
+        })
         send(event, false)
       }}
       onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) send(event, true) }}

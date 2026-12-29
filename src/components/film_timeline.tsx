@@ -20,6 +20,7 @@ import {
   ARRIVALS, carriersIn, closestZoom, freeLanes, inTenths, laneName, moveBy, playheadScroll, readClip, readTimeline, rulerMarks, rulerMost, rulerSides, secondBy, secondText, valueWords, waitsIn, zoomScroll,
   type TimeView, type Timeline, type TimelineLane, type TimelineSpan
 } from '../lib/film_timeline'
+import { watchCancel } from '../lib/drag_cancel'
 import { createScroller, wheelTurn } from '../lib/scroll_motion'
 import { rankByWords, type Sought } from '../lib/word_match'
 import { categoryOf } from '../store/setting_changes'
@@ -517,6 +518,8 @@ const Lane = memo(function Lane ({ lane, timeline, waits }: LaneProps) {
   const { plan } = timeline
   const { duration } = plan
   const scrub = useScrub(duration)
+  // Where the last press on its time came down, by which its click is told from a drag along it
+  const pressedAt = useRef(0)
   const row = useRef<HTMLDivElement>(null)
   const pickedPlaces = useTimelineStore(state => placesOn(state.picks, lane.id))
   // The keys of this lane that are being moved, and by how much
@@ -584,6 +587,10 @@ const Lane = memo(function Lane ({ lane, timeline, waits }: LaneProps) {
         return
       }
       now.picks = together(now.index, now.adds)
+      watchCancel(() => {
+        press.current = null
+        dropKeys()
+      })
     }
     holdKeys(now.picks, moveBy(timeline.lanes, now.picks, pickOf(now.index), secondAt(event, cell, duration), plan))
   }
@@ -716,6 +723,14 @@ const Lane = memo(function Lane ({ lane, timeline, waits }: LaneProps) {
       <div
         {...scrub}
         data-lane-time=""
+        onPointerDownCapture={(event) => { pressedAt.current = event.clientX }}
+        // A click on its empty time lets the picked keys go, as Escape does
+        onClick={(event) => {
+          const { picks, pick } = useTimelineStore.getState()
+          if (picks.length === 0 || event.ctrlKey || event.metaKey || event.shiftKey) return
+          if ((event.target as Element).closest('[data-key]') || Math.abs(event.clientX - pressedAt.current) >= DRAG_SLOP) return
+          pick([])
+        }}
         onDoubleClick={(event) => {
           if (event.target instanceof Element && event.target.closest('[data-key]')) return
           addAt(secondAt(event, event.currentTarget, duration))

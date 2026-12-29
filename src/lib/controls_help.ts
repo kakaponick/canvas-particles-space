@@ -189,7 +189,7 @@ const PAGE = ({ keys, narrow }: ControlState): ControlGroup => {
       { does: 'Hide the interface', keys: alone('H'), act: 'hide', press: 'hide' },
       { does: 'Show the Bench alone', keys: keys ? ['Shift', 'H'] : undefined, press: 'bench' },
       { does: 'Close a card not kept open', keys: ['Esc'] },
-      { does: 'Cancel a drag', keys: ['Esc'] },
+      { does: 'Cancel a drag', mouse: ['(right-click)'], keys: ['Esc'] },
       { does: 'This card', keys: alone('?') }
     ]
   }

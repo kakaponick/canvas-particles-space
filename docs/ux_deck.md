@@ -62,7 +62,8 @@ What the deck's bar, a card as a whole and the palette keep, read before a chang
   else the one opened last, and the focus it held returns to what opened it, or held the focus as it opened,
   else to the scene (the scene's menu the same), never to the page's start.
 - **A card is placed and sized by the pointer and by the keys.** A drag of the header draws the column at
-  each edge and a line where the card would stand; Escape takes it back. The header's handle is the
+  each edge and a line where the card would stand; Escape or the right button takes it back, as they do any
+  drag of the panels (`drag_cancel.ts`). The header's handle is the
   keyboard's hold: the arrows move a floating card 16 px (1 with Shift), a docked one along its stack. The
   header's menu (its button, or a right click on the header) docks and floats it, moves a docked one up and down, and sets a floating
   card's columns and height; in a stack the header stays in sight as its rows scroll, a carried card leaves its room, a rolled one keeps its header under the pointer, and a docked card or a peek leaves its place past

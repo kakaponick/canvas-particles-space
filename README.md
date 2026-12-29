@@ -95,7 +95,7 @@ On the scene:
   the view back where the preset has it; Backspace goes back to the view before, and with Shift forward
   again. W A S D move the black hole and the square brackets size it; Enter or Space sets it down or lets it
   follow the pointer; C puts it in the middle; Page Up and Page Down raise and lower Base Speed. Shift makes
-  each step finer, Shift+F10 opens the scene's menu and Escape takes back a drag. A screen reader hears where
+  each step finer, Shift+F10 opens the scene's menu and Escape, or the right button, takes back a drag. A screen reader hears where
   the camera now stands
 - **Your own hand**: the sheet of controls (`?`) lists all of this, and under the lists sets how fast a drag
   turns the camera and the wheel zooms, which way each goes, whether the wheel is a trackpad's two fingers,

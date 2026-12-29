@@ -8,6 +8,7 @@ import { useInert } from '../../store/setting_inert'
 import { usePending } from '../../store/setting_pending'
 import { sayOverScene } from '../../store/scene_pointer_store'
 import { bringsBack } from '../../store/undo_words'
+import { watchCancel } from '../../lib/drag_cancel'
 import { wheelTurn } from '../../lib/scroll_motion'
 import { shareOf, valueAtShare } from '../../lib/slider_track'
 import { landValue, turnValue } from '../../lib/value_scroll'
@@ -471,6 +472,19 @@ function SliderControl ({
         held.lastX = event.clientX
         held.share = shareOf(held.onEnd ? loop?.to ?? value : value, min, max, curve)
         event.currentTarget.setPointerCapture(event.pointerId)
+        const { value: from, back: way } = live.current
+        const end = held.onEnd ? loop?.to : undefined
+        watchCancel(() => {
+          press.current = null
+          const { back: now, onChange: change } = live.current
+          if (loop && end !== undefined) {
+            setLoopEnd(loop, end)
+            return
+          }
+          change(from)
+          // Over a film the row was the film's own before the drag took it over, and is again
+          if (film && now?.shown && !way?.shown) now.onReset()
+        })
       }
       const fine = event.shiftKey
       held.share = Math.min(Math.max(held.share + (event.clientX - held.lastX) / held.width * (fine ? FINE_DRAG : 1), 0), 1)

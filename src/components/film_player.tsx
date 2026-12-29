@@ -219,6 +219,8 @@ const SHORTCUTS: ShortcutGroup[] = [
       { keys: ['Ctrl', 'V'], does: 'Put the copied ones at the playhead' },
       { keys: ['Delete'], does: 'Take the picked ones out of the film' },
       { keys: ['Esc'], does: 'Let them go, or put back what you are dragging' },
+      { keys: ['(click)'], does: 'On an empty place of a lane: let them go' },
+      { keys: ['(right-click)'], does: 'While dragging: put it back' },
       { keys: ['+', '-'], does: 'Zoom the timeline' },
       { keys: ['Ctrl', '(wheel)'], does: 'Zoom the timeline, with the pointer over it' }
     ]

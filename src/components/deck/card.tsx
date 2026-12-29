@@ -16,6 +16,7 @@ import ChangedList from './changed_list'
 import { hostOf, markContinued } from './hosts'
 import LatePart from './late_part'
 import { CONTROL_ROWS } from '../../lib/controls_help'
+import { watchCancel } from '../../lib/drag_cancel'
 import { sayOverScene } from '../../store/scene_pointer_store'
 import { loadFilmsCard } from '../../lib/mode_chunks'
 
@@ -260,7 +261,6 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
       window.removeEventListener('pointerup', handleUp)
       window.removeEventListener('pointercancel', handleCancel)
       window.removeEventListener('blur', handleCancel)
-      window.removeEventListener('keydown', handleKey, true)
       header.removeEventListener('lostpointercapture', handleCancel)
       if (header.hasPointerCapture(pointerId)) header.releasePointerCapture(pointerId)
       useWorkspace.getState().setCarried(null)
@@ -292,18 +292,12 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
       stop()
       if (moved) putBack()
     }
-    // Escape takes a carried card back where it was
-    const handleKey = (key: KeyboardEvent) => {
-      if (key.key !== 'Escape') return
-      key.preventDefault()
-      key.stopPropagation()
-      handleCancel()
-    }
     window.addEventListener('pointermove', handleMove)
     window.addEventListener('pointerup', handleUp)
     window.addEventListener('pointercancel', handleCancel)
     window.addEventListener('blur', handleCancel)
-    window.addEventListener('keydown', handleKey, true)
+    // A carried card goes back where it was
+    watchCancel(handleCancel)
     header.addEventListener('lostpointercapture', handleCancel)
   }
 
@@ -363,6 +357,11 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
       handle.removeEventListener('pointerup', stop)
       handle.removeEventListener('pointercancel', stop)
     }
+    const stood = useWorkspace.getState().places[id]
+    watchCancel(() => {
+      stop()
+      if (stood) keep(id, { ...stood, columns: stood.columns, height: stood.height })
+    })
     handle.addEventListener('pointermove', handleMove)
     handle.addEventListener('pointerup', stop)
     handle.addEventListener('pointercancel', stop)

@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { isDragHeld } from '../../lib/drag_cancel'
 import { createPortal } from 'react-dom'
 import { MENU, SEGMENT, SEGMENTS } from '@/components/ui/looks'
 import { cn } from '@/lib/utils'
@@ -269,8 +270,8 @@ function Editor ({ row, loop, spec }: { row: HTMLElement, loop: KnobLoop, spec: 
         close(true)
         return
       }
-      // A number's open field takes Escape for itself, and so does a menu over the row
-      if (event.key !== 'Escape' || event.target instanceof HTMLInputElement) return
+      // A number's open field takes Escape for itself, and so do a menu over the row and a drag, which it takes back
+      if (event.key !== 'Escape' || event.target instanceof HTMLInputElement || isDragHeld()) return
       if (!inside && !row.contains(event.target as Node) && event.target !== document.body) return
       event.preventDefault()
       event.stopPropagation()
