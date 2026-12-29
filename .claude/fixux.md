@@ -43,8 +43,12 @@ scene moves as meant, at the pace meant, and stands still again at once when the
   actions by the menu or the editor -> 1 on the square in the row, always there. Two numbers in the row with no word which is which ("-75° 1°")
   -> one, what the scene has now; the start is From in the editor. The other end by the axis itself. A loop stopped and begun again lost its
   way, end and length -> goes as it went. The menu of a looping row 271 px tall -> 212.
+- 29.12.2026, that row's menu: the way into the editor, 2 actions and 1 decision by the menu's "Change the loop" -> 1 press on the number, which
+  now has a choice's chevron; the line is gone. Copy gave the loop's start, 90°, beside a row that said -129° -> the number seen. Reset to 20° left
+  the value going on from 20° -> it stands there, one step to undo.
 - Next: several rows looped with one round between them, set in one place as the Camera Motion card does for the camera.
-- Decided: «stop the loop в контекстном меню?!» (29.12.2026): stopping is in the row, never in the menu. «тебе не нужен рендер симуляции для работы с
+- Decided: «stop the loop в контекстном меню?!» (29.12.2026): stopping is in the row, never in the menu. «change the loop UX?» (29.12.2026), of
+  the menu's line of that name, read as: so is changing it. «тебе не нужен рендер симуляции для работы с
   UI/UX» (29.12.2026): a loop's run is walked with no scene, the check stepping `createLoopRunner` itself. «тут референсы не нужны» (28.12.2026), of the
   editor: it is built by the page's own rows. «твой дизайн сливается друг с другом, разные поверхности ничем друг от друга не отличаются»
   (28.12.2026), of the editor on the card's own ground: it and its row are one raised block, by DESIGN.md's Raised Step Rule. Then «найди похожий

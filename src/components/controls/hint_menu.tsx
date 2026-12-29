@@ -11,7 +11,7 @@ import { lent, recordAs, recordBench } from '../../store/setting_history'
 import { useParticleStore } from '../../store/particle_store'
 import { useWorkspace } from '../../store/workspace_store'
 import { canLoop, openLoop } from '../../store/loop_store'
-import { loopOf } from '../../lib/knob_loops'
+import { loopOf, loopSeen, loopSpec } from '../../lib/knob_loops'
 import { settingName } from '../../lib/setting_names'
 import { settingsCategory } from '../../lib/settings_categories'
 import { lifeOf, settingLife } from '../../lib/life_size'
@@ -93,27 +93,32 @@ interface OpenMenu {
   returnFocus: HTMLElement | null
 }
 
+// What the scene has a setting at now where a loop leads it, which is the number its row shows; undefined where none does
+const ledTo = (key: string | undefined) => key === undefined || loopOf(useParticleStore.getState().loops, key) === null ? undefined : loopSeen[key]
+
 // What a setting's value is in life at the hole's mass, and nature's value of one that mass fixes
-function lifeOfSetting (key: string | undefined) {
+function lifeOfSetting (key: string | undefined, led: number | undefined) {
   const spec = key === undefined ? undefined : (SIMULATION_SETTING_SPECS as Record<string, SimulationSettingSpec>)[key]
   if (key === undefined || !spec || spec.unit === 'suns') return {}
   const state = useParticleStore.getState()
   const life = lifeOf(state)
   return {
-    life: settingLife(key, spec.unit, (state as unknown as Record<string, number>)[key], life),
+    life: settingLife(key, spec.unit, led ?? (state as unknown as Record<string, number>)[key], life),
     real: spec.realBy ? spec.format(realAt(spec, life.suns) as number) : undefined
   }
 }
 
 function readRow (row: HTMLElement) {
   const key = row.dataset.settingKey
-  const { life, real } = lifeOfSetting(key)
+  const led = ledTo(key)
+  const { life, real } = lifeOfSetting(key, led)
   return {
     label: row.dataset.hintLabel ?? '',
     hint: row.dataset.hint ?? '',
     reset: row.dataset.hintReset,
     changed: row.dataset.changed !== undefined || row.dataset.hintOff !== undefined,
-    value: row.dataset.hintValue,
+    // Of a row a loop leads, the number that stood in it as the menu was asked for
+    value: led === undefined || key === undefined ? row.dataset.hintValue : loopSpec(key)?.format(led),
     pastes: row.dataset.hintPaste !== undefined,
     unit: row.dataset.hintUnit,
     life: row.dataset.hintLife ?? life,
@@ -374,15 +379,13 @@ function HintMenu () {
   const items: Item[] = []
   // The row's own slider takes the keys, not one of the rows under it (a star system's bodies)
   const slides = menu.source.querySelector('[role=slider]')?.closest('[data-hint]') === menu.source
-  const looped = key !== undefined && loopOf(useParticleStore.getState().loops, key) !== null
   // The way back is offered only where there is somewhere to go back from
   if (menu.reset !== undefined && menu.changed) {
     values.push({ label: `Reset to ${menu.reset}`, icon: <RotateCcw />, keys: slides ? 'Delete' : undefined, run: done(() => menu.source.dispatchEvent(new CustomEvent('hint-reset'))) })
   }
   if (value !== undefined) {
     values.push({
-      // The row shows what the scene stands at now, and this is where the loop starts
-      label: menu.source.dataset.hintCopy ?? (looped ? `Copy ${value}, the loop's start` : `Copy ${value}`),
+      label: menu.source.dataset.hintCopy ?? `Copy ${value}`,
       icon: <Copy />,
       run: done(() => {
         const detail = { text: value }
@@ -408,9 +411,9 @@ function HintMenu () {
       })
     })
   }
-  // A slider led round by itself: the editor starts the loop and stands under the row, which ends it by a button of its own
-  if (canLoop(key)) {
-    values.push({ label: looped ? 'Change the loop' : 'Loop', icon: <Repeat />, keys: slides ? 'R' : undefined, run: done(() => openLoop(key, menu.source), false) })
+  // A slider to be led round by itself. One that is has in its row, in sight, what ends the loop and what opens its editor (loop_parts.tsx)
+  if (canLoop(key) && loopOf(useParticleStore.getState().loops, key) === null) {
+    values.push({ label: 'Loop', icon: <Repeat />, keys: slides ? 'R' : undefined, run: done(() => openLoop(key, menu.source), false) })
   }
   // The way to what a row held back waits for: its row, shown in its card
   if (menu.inert !== undefined) {
@@ -481,7 +484,7 @@ function HintMenu () {
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMenu(null)
       }}
-      className={`fixed z-[70] overflow-y-auto [scrollbar-width:thin] max-h-[calc(100dvh-16px)] w-max max-w-[min(20rem,calc(100vw-16px))] ${MENU} outline-none`}
+      className={`fixed z-[70] overflow-y-auto [scrollbar-width:thin] max-h-[calc(100dvh-16px)] w-max max-w-[min(20rem,calc(100vw-16px))] ${MENU} outline-none`} // ui-rules: the box itself is no stop, its items show their focus
       // Drawn at its place once measured, so it never flashes at the wrong spot
       style={position ? { left: position.left, top: position.top, width: position.width } : { left: 0, top: 0, visibility: 'hidden' }}
     >

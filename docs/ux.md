@@ -120,20 +120,21 @@ A narrow screen is one under 48rem, 768 px at the usual text size: large text ma
   right-click, Shift+F10, the Menu key or a finger's long press, which leaves it open as the finger lifts):
   the control's name, its hint, what its unit counts, what its value is in kilometers or suns at the hole's mass
   (`docs/scene/life_size.md`), More about it at the end of the name's line, off the way to the items; then, in runs, what a dim row waits for;
-  Reset (while the row has a way back), Copy, Paste (one step; text that is no value is refused), Loop; the Bench's.
+  Reset (while the row has a way back), Copy (the number the row shows), Paste (one step; text that is no value is
+  refused), Loop (while none leads the row); the Bench's.
   A value stands there once. A row offers it through `data-hint`, the `data-hint-*` that file's head lists,
   `data-hint-unit`, `data-inert` and `data-setting-key`, and keeps the hint as a `hidden` line tied to its
   control by `aria-describedby`.
 - **A slider is led round by a loop** (`knob_loops.ts`, `loop_store.ts`; not a choice, a switch or a row over a film), started and stopped
   by one press in its row (`loop_parts.tsx`). The sign beside the number under the pointer, R on the slider or Loop in its menu starts one
-  from where the row stands, as its last one went, and opens the editor. While it loops the row has one number, the value now, a press on
-  which opens and closes the editor, and before it, always in sight, the square that stops the loop. On the axis the
-  needle is the loop's start and a hollow square its other end, dragged there; what runs is written past React. The editor (`loop_editor.tsx`) is three more lines of the row on its own columns: the way; From and
-  To, or From and which way an angle goes round; a round's length. While a hand sets either end the loop stands at that end (`holdLoop`).
-  The editor goes with its row. Stop leaves the camera where it is drawn, and
+  from where the row stands, as its last one went, and opens the editor. While it loops the row has one number, the value now, with a choice's
+  chevron, a press on which opens and closes the editor (the menu has no line for it), and before it, always in sight, the square that stops the
+  loop. On the axis the
+  needle is the loop's start and a hollow square its other end, dragged there; what runs is written past React. The editor is three more lines of the row
+  (the head of `loop_editor.tsx`). While a hand sets either end the loop stands at that end (`holdLoop`). Stop leaves the camera where it is drawn, and
   any other setting at the loop's start. A hand that moves the camera takes what it moves from its loops (`takeFromLoops`), said, and
-  Backspace brings them back. Playback's Loops row names them all, goes to each and stops them. A reset of a category
-  or of all ends its rows' loops.
+  Backspace brings them back. Playback's Loops row names them all, goes to each and stops them. A reset of a row, a category
+  or all ends the loops of what it puts back, in one step.
 - **What plays as the page opens is the viewer's** (`opening_store.ts`, the Intro card `deck/intro_card.tsx`, opened from the deck's menu,
   the scene's menu and the palette): whether it plays at a load, its star, hole, ringing and words each by a switch, the words' text and
   its pace, and Play or Skip now. `opening.ts` reads the choice every frame, so a switch acts on an opening that plays; a part left out

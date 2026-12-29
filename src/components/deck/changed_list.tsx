@@ -11,6 +11,7 @@ import { useParticleStore } from '../../store/particle_store'
 import { DEFAULT_PRESET_ID, activePresetOf, usePresetStore } from '../../store/preset_store'
 import { PALETTE_ROW, categoryOf, changedKeys, changesOf, isOfDevice, isOfFilm, resetRows, rowKindOf, rowsTaken, takenFromFilm } from '../../store/setting_changes'
 import { recordAs } from '../../store/setting_history'
+import { settingName } from '../../lib/setting_names'
 import { CHANGED_CARD, cardShown, useWorkspace } from '../../store/workspace_store'
 import { RowBackContext, resetMarks, useRowBack, type RowBack } from '../controls/row_back'
 import { RowGrip, RowReset } from '../controls/row_parts'
@@ -51,7 +52,7 @@ const presetOrigin = ({ name, settings }: Readonly<SimulationPreset>): Origin =>
   values: name,
   back: (key) => {
     const value = rowWritten(key, settings as unknown as Record<string, unknown>)
-    return { shown: true, to: `${its(name)} ${value || 'own'}`, onReset: () => resetRows({ key }, settings), was: value === '' ? null : { name, value } }
+    return { shown: true, to: `${its(name)} ${value || 'own'}`, onReset: () => recordAs(`the reset of ${settingName(key)}`, () => resetRows({ key }, settings)), was: value === '' ? null : { name, value } }
   },
   give: keys => recordAs(`the reset to ${name}`, () => resetRows({ keys }, settings))
 })

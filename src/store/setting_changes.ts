@@ -235,8 +235,8 @@ export function resetRows (which: { key: string } | { keys: readonly string[] } 
   for (const row of rows) {
     if (shiftOfRow(row, state, base) !== null) Object.assign(next, valuesOfRow(row, base))
   }
-  // A row put back with others stands still there, or goes round as the preset has it: its loop is a part of how it stands
-  if ((typeof which === 'string' || !('key' in which)) && !(LOOPS_ROW in next)) {
+  // A row put back stands still there, or goes round as the preset has it: its loop is a part of how it stands
+  if (!(LOOPS_ROW in next)) {
     const loops = withoutLoops(state.loops, rows.map(row => row.key), base.loops as string)
     if (loops !== state.loops) next.loops = loops
   }

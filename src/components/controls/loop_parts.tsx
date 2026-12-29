@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
-import { Repeat, Square } from 'lucide-react'
+import { ChevronDown, Repeat, Square } from 'lucide-react'
 import { hasEnd, loopSeen, loopSpec, watchLoops, type KnobLoop } from '../../lib/knob_loops'
 import { loopWords } from '../../lib/loop_words'
 import { shareOf, valueAtShare } from '../../lib/slider_track'
@@ -9,8 +9,8 @@ import { pressLoop, stopLoop } from '../../store/loop_store'
 // What a slider's row adds for its loop (knob_loops.ts). With none: a button beside the number, there while the pointer is on the row,
 // that starts one. While one leads it: on the axis, the stretch it goes over, a mark of where it is now, beside the needle, which
 // stands where the loop starts, and a handle on its other end; in the number's place the value the scene has now, a press on
-// which opens the loop's editor, so a row never shows two numbers of one kind; and before it, always in sight, the one press that ends
-// the loop. What runs is written straight to the elements as a frame is drawn, never through React
+// which opens the loop's editor, so a row never shows two numbers of one kind, with the sign a choice has of a list under it; and before
+// it, always in sight, the one press that ends the loop. What runs is written straight to the elements as a frame is drawn, never through React
 
 // The places of the track the longest written value is looked for in: values between a range's ends are written longer than they
 const WRITTEN_AT = 200
@@ -153,7 +153,7 @@ export function LoopNow ({ loop, name, value: start, min, max, curve, format, op
       </button>
       <button
         type="button"
-        // The keyboard opens it by R on the slider, or from the row's menu
+        // The keyboard opens it by R on the slider
         tabIndex={-1}
         data-loop=""
         aria-haspopup="dialog"
@@ -167,6 +167,7 @@ export function LoopNow ({ loop, name, value: start, min, max, curve, format, op
         relative before:absolute before:inset-x-0 before:-bottom-2 before:top-0 before:content-[''] [@media(pointer:coarse)]:before:-inset-y-2 [@media(pointer:coarse)]:before:-inset-x-2"
       >
         <span ref={ref} className="text-right" style={{ minWidth: `${letters}ch` }} />
+        <ChevronDown aria-hidden="true" className="h-3 w-3 shrink-0 text-subtle-foreground" />
         {OVER_HANDLE}
       </button>
     </>

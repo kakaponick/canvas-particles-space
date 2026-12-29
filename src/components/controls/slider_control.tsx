@@ -2,7 +2,8 @@ import {
   useId, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent
 } from 'react'
 import { Slider } from '@/components/ui/slider'
-import { shiftBetween } from '../../store/setting_changes'
+import { resetRows, shiftBetween } from '../../store/setting_changes'
+import { recordAs } from '../../store/setting_history'
 import { useInert } from '../../store/setting_inert'
 import { usePending } from '../../store/setting_pending'
 import { sayOverScene } from '../../store/scene_pointer_store'
@@ -12,8 +13,9 @@ import { shareOf, valueAtShare } from '../../lib/slider_track'
 import { landValue, turnValue } from '../../lib/value_scroll'
 import { loopSpec } from '../../lib/knob_loops'
 import { loopWords } from '../../lib/loop_words'
+import { settingName } from '../../lib/setting_names'
 import { useFilmStore } from '../../store/film_store'
-import { canLoop, changeLoop, holdLoop, pressLoop, setLoopEnd, useLoop, useLoopEditor } from '../../store/loop_store'
+import { canLoop, holdLoop, pressLoop, setLoopEnd, useLoop, useLoopEditor } from '../../store/loop_store'
 import { LoopNow, LoopStart, LoopTrack } from './loop_parts'
 import { resetMarks, useRowBack } from './row_back'
 import { RowGrip, RowReset, RowWas, WaitsFor, type RowPart } from './row_parts'
@@ -261,10 +263,10 @@ function SliderControl ({
   }
   const fieldText = (next: number) => entryText ? entryText(next) : String(next)
 
-  // The start of a swing put back onto its other end would leave it nowhere to go: the ends change places
+  // A row a loop leads is put back to stand there, its loop ended by the same step: a reset the value went on from would be none
   const toDefault = (to: number) => {
-    onChange(to)
-    if (loop && loop.to === to && to !== value) changeLoop({ ...loop, to: value })
+    if (loop) recordAs(`the reset of ${settingName(loop.key)}`, () => resetRows({ key: loop.key }))
+    else onChange(to)
   }
 
   // The listeners are attached once and read the current props from here
@@ -625,8 +627,8 @@ function SliderControl ({
         )}
         {loop && <LoopTrack loop={loop} value={value} position={position} min={min} max={max} curve={curve} />}
         <span aria-hidden="true" className="axis-needle" style={{ left: along(position, 2), background: tinted?.needle }} />
-        {/* The slider itself carries the name and the value for screen readers */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-between gap-3 px-0.5 pb-[0.4375rem]">
+        {/* The slider itself carries the name and the value for screen readers. A loop's Stop keeps the name off by the room round its sign */}
+        <div aria-hidden="true" className={`pointer-events-none absolute inset-0 flex items-center justify-between px-0.5 pb-[0.4375rem] ${loop ? '' : 'gap-3'}`}>
           <span data-row-name="" className="min-w-0 truncate text-label text-foreground">{label}</span>
           <span className={`relative flex shrink-0 items-baseline gap-1.5 whitespace-nowrap font-mono text-data tabular-nums ${editing !== null ? 'invisible' : ''}`}>
             {/* Led by a loop the row has one number, what the scene stands at; where the loop starts is the needle, and From in its editor */}
