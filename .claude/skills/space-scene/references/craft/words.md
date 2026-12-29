@@ -71,7 +71,7 @@ A caption's keys and marks are FILM_GUIDE's ("captions"); this is what each is f
   scene a plate reads as a card from 0.6. `"plate": "auto"` darkens only as much as the picture under the
   words needs, at a cost of about 4 ms a frame while it shows; it is the cure for a contrast `Crowded:`
   line, or a darker place.
-- Words on black (a caption while `fade` is 1): a quotation, a date.
+- Words on black (a caption while `fade` is 1): a quotation, a date, a question before the picture answers.
 - Say the physics exactly, and check a claim's wording against it before drawing it: pieces of a ruler deep
   in a well are not equal, the space in them is, so draw unequal lengths with the same count of dots in each.
 - An experiment is the instrument a lab builds today, named and drawn plainly: two mirrors on a block a few

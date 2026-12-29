@@ -20,8 +20,8 @@ file of `craft/`:
 
 The idea and each shot's subject come before any knob (SKILL.md, "A film", step 1). Only then write down, second by
 second, what the viewer should see, each moment made by one or two knobs and given one thing that moves.
-Words of your own name what is on the screen, a fact with its number, and the film ends on its picture; the lines of a
-script the operator gave or asked to copy stay as they are.
+A script the operator gave stays word for word. Before writing words of your own, read the lines in the clips of
+`films/flat_galaxy` and `films/sponge`: the sample of how a film talks.
 
 The devices this scene has, each a law it keeps rather than a trick laid over it:
 

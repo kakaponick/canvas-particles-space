@@ -72,10 +72,8 @@ measure (words over the scene's own bright matter, a label too far from what it 
    disc where its photograph exists. Major.
 10. **The film does not build.** Read the idea at the head of the script and the sheets in order: every stop in one
     rhythm (the same shot length, name and sentence each time), a shot that shows nothing the one before did not, the
-    strongest picture given no more time than a minor stop, words that ask a riddle or draw a moral where they could
-    name what is seen (read `brief.md` in the film's folder first, if there is one: where it gives a script or a video
-    to copy, the lines are the operator's and are no finding). Major for a film, minor for a clip of a reel that carries
-    it elsewhere.
+    strongest picture given no more time than a minor stop. Major for a film, minor for a clip of a reel that carries it
+    elsewhere.
 
 ## What you return
 
