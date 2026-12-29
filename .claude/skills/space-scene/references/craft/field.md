@@ -44,7 +44,7 @@ back to 0 lets it go where it stands (knobs/shape.md, "A shape").
 
 A field look is grown and answers to a dozen settings at once; a flow (knobs/flows.md) is said in the shot's
 terms (where the matter is, where it goes, which way it turns), with `"warmup": 0`. Each row was seen
-at `cameraYaw` 0, `cameraPitch` 62, the field off, as `films/flows/flows.json` films them:
+at `cameraYaw` 0, `cameraPitch` 62, the field off:
 
 | The matter | Law: cause -> stroke | Settings | Grown, warm-up | What the viewer sees |
 |---|---|---|---|---|

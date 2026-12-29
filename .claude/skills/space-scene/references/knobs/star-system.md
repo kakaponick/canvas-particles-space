@@ -1,8 +1,8 @@
 # A star system
 
 Stars, planets and moons you place one by one in one list, `starSystem`: they pull each other, the holes, the field and
-the stars of `orbitCount` (a swarm by number and spread is orbiting-stars.md). Start from a preset: `Planetary System`,
-`Worlds Round a Hole`, `Triple`, `Flyby`. A said look: the bodies fly through a warm-up too, so a tracer is one still
+the stars of `orbitCount` (a swarm by number and spread is orbiting-stars.md). Start from the preset
+`Planetary System`. A said look: the bodies fly through a warm-up too, so a tracer is one still
 with a warm-up of 0, and a film that is to open on its list's phases has none either.
 
 | What | Keys |
@@ -148,11 +148,12 @@ A star with a world of its own round the hole, in the field they pull:
 ] } }
 ```
 
-The flyby, its words hung on the star's nearest pass; a system or a triple is the same line with its preset and a caption
-of its own:
+A heavy star that passes the hole once and drags it along, its words hung on its nearest pass:
 
 ```json
-{ "duration": 14, "warmup": 0, "preset": "Flyby", "captions": [{ "text": "One pass, and the hole is on its way",
+{ "duration": 14, "warmup": 0, "settings": { "fieldEnabled": false, "blackHoleSize": 2, "blackHoleX": 0.4, "cameraZoom": 2.5, "systemSpeed": 0.5, "starSystem": [
+  { "name": "Star", "mass": 0.3, "radius": 1.2, "closest": 8, "eccentricity": 1.3, "tilt": 70, "phase": -115, "heat": 4200 }
+] }, "captions": [{ "text": "One pass, and the hole is on its way",
   "from": { "event": "closest", "of": ["black hole", "Star"], "after": 0.5 },
   "to": { "event": "closest", "of": ["black hole", "Star"], "after": 4.5 } }] }
 ```

@@ -98,11 +98,11 @@ A film is one description (frame, length, seed, starting settings, a timeline) a
 every time on one card (two pods may differ): a JSON object for a few things, a script past that, a reel (`clips`) for several
 films in one video.
 
-1. **The idea, before any knob**: five lines at the head of the film's file (the one image the viewer
-   keeps, the question the film opens, the turn, the climax, the ending), then each shot's job, its one
-   subject and how its pace differs from its neighbours'; [references/films.md](references/films.md),
-   "Start from the idea", gives the scene's devices. Done when one sentence says what the viewer leaves
-   with and which shot turns it.
+1. **The operator's idea, before any knob**: their request, a project film's kept word for word (films/README.md,
+   `brief`). One that names only a subject is a brief: make it. A film nobody asked for is one sentence said to them
+   first. The head of the film's file says in a sentence what the viewer sees, then each
+   shot's one subject and how its pace differs from its neighbours'; [references/films.md](references/films.md), "Start
+   from the idea", gives the scene's devices. Done when every shot shows something the shot before did not.
 2. Read `space_guide`, a page, then the topics the idea needs (`script` for more than a few things on the timeline,
    `recipes` for an effect's keys).
 3. Run the loop for every effect the idea asks for; its tracers' settings become the film's. A film of
@@ -112,9 +112,8 @@ films in one video.
    [references/films.md](references/films.md): cut it into shots, give each shot's particles a look.
 5. **Preview the storyboard.** `space.mjs preview` with no seconds draws one frame of every shot and prints
    the timeline the film was understood as; ask also for the seconds where something changes. Done when
-   every shot's frame shows its sentence with the captions covered, the frames in order show the turn and
-   the climax without a word, and no `Crowded:` line is printed. `space_check` reads the timeline without
-   drawing: for a script's JSON, or a film too long to draw yet.
+   every shot's frame shows its sentence with the captions covered, and no `Crowded:` line is
+   printed. `space_check` reads the timeline without drawing: for a script's JSON, or a film too long to draw yet.
 6. **Render once, at the default quality** (`space.mjs render`). Done when each stretch its `Picture:` calls black, still,
    a jump, a rush or a stop is one the idea asks for (films.md, "Checking before rendering").
 7. **A review, on the operator's word.** The film is reported after the render; a review asked for goes so:

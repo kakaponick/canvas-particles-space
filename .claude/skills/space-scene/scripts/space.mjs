@@ -10,7 +10,7 @@
 //                                                          or shrunk to width pixels
 //   node space.mjs render <film> <out.mp4> [medium|high|max] [audio file]
 //
-// - A film: a .json file, a .js script that plays it forward, or a film's folder (films/waltz; its meta.json names the
+// - A film: a .json file, a .js script that plays it forward, or a film's folder (films/opening; its meta.json names the
 //   file). "--input <file.json>", anywhere on the line, is what a script reads as input.
 // - check writes the JSON a script comes to when given a place. A script and one .json film on a line read as `check
 //   <film> [out.json]` and write the script's JSON over that file: check them in two calls.

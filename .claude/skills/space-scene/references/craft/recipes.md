@@ -49,7 +49,6 @@ the shadow keeps its size and the Einstein ring, which goes as the root of the d
   runs while the ring is whole in the picture.
 - A glide with no speed at either end (a ramp of a fifth of the way each side of an even middle): a move
   that lands at speed stops the subject's change in one frame.
-- `films/dolly_zoom/dolly_zoom.js`.
 
 A pulsar whose beam passes over the Earth: the star and its beams are knobs/neutron-star.md's, the script's word
 pulsar the guide's (its script topic).
@@ -90,8 +89,8 @@ eye. A ring flow (From equal to To) beside it draws a solid tube. `films/fourth_
 
 A blast in slow motion: `lightCrossTime` a few times the real one (at 4 the light takes 3.4 s from the middle
 of a 16:9 frame to its corner) and `matterSpeed` low, with what forms after it (`blackHoleFormed`,
-`ringFormed`, the title's leaving) keyed later to match (`films/rapid/rapid.json`); or the clock's own track
-run slower (`films/dust_echo/dust_echo.js`).
+`ringFormed`, the title's leaving) keyed later to match; or the clock's own track
+run slower.
 
 ## A pull back over orders of magnitude
 

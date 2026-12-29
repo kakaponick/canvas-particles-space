@@ -30,11 +30,6 @@ export interface ScenePreset {
   sets: Partial<SimulationSettings>
 }
 
-// A four-pointed star and a ring, as SVG path data a shape of the field is written in (shape_spec.ts). The
-// ring's inner circle runs the other way round, so it is a hole in the fill
-const STAR_PATH = 'path:M50 0 Q56 44 100 50 Q56 56 50 100 Q44 56 0 50 Q44 44 50 0 Z'
-const RING_PATH = 'path:M0 50 A50 50 0 1 1 100 50 A50 50 0 1 1 0 50 Z M10 50 A40 40 0 1 0 90 50 A40 40 0 1 0 10 50 Z'
-
 // A disc of flowing matter drawn as light sees it, bent over the shadow and under it
 const TRACED_FLOW = {
   flowA: 1,
@@ -522,38 +517,9 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       nebulaStarlight: '#ffd9b0'
     }
   },
-  // The same round a hole that spins at 0.95, lowered beside its equator (knobs/camera.md, `blackHoleSpin`): the sky is an
-  // egg off to the side the turn comes from, which the camera looks at, wound round and flat where space comes toward it
-  {
-    id: 'sky-over-a-spinning-hole',
-    name: 'Sky over a Spinning Hole',
-    group: 'Light',
-    description: 'The sky closing to an egg over a camera hovering beside a fast-spinning hole',
-    sets: {
-      fieldEnabled: false,
-      blackHoleSpin: 0.95,
-      spinTilt: 59,
-      spinAxis: 90,
-      cameraFall: 1.035,
-      cameraFallLook: 109,
-      cameraRoll: 90,
-      cameraYaw: 149,
-      cameraPitch: -61,
-      starsBrightness: 3,
-      starDensity: 0.21,
-      nebula: 0.7,
-      nebulaFilaments: 0.8,
-      nebulaRoughness: 0.88,
-      nebulaLit: 1,
-      nebulaReach: 0,
-      nebulaDust: 4,
-      nebulaScatter: 2.5,
-      nebulaStarlight: '#ffd9b0'
-    }
-  },
   // The sky from inside the hole (knobs/camera.md, "Falling into the hole"), 0.3 r_s from its middle: the look a little
   // above level puts the dark's edge at the foot of the frame and the sky squeezed over it, its light redder overhead and
-  // bluer beside the dark. The nebula is dust under the starlight of the two presets above: glowing gas shines in lines, which
+  // bluer beside the dark. The nebula is dust under the starlight of the preset above: glowing gas shines in lines, which
   // from here stand in bands of every colour (gas_light.ts). Its clouds are of a setup the operator sent on 23.12.2026
   {
     id: 'inside-the-horizon',
@@ -630,7 +596,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
   },
   // A train of five flashes from far to the left, stopped as it passes the hole, seen from straight above:
   // the fronts bend round the hole and lag behind the ring of no hole, and the same light as photons on
-  // their rays. The frame of films/late_echo, in colour; Front Run scrubs the light on
+  // their rays; Front Run scrubs the light on
   {
     id: 'light-front',
     name: 'Light Front',
@@ -664,7 +630,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       bloom: 2.5
     }
   },
-  // The frame of films/infographic_style: a neutron star resting in a wide bowl of the sheet, the ray the
+  // A neutron star resting in a wide bowl of the sheet, the ray the
   // scene traces past it beside its straight dashed twin, the spin's axis with the arrow of its turn, and
   // the rings that frame dragging turns, the inner faster. The sheet faces the camera at Elevation 0, so a
   // sheet preset is seen at a slant from below it, a negative Elevation, its well hanging down the screen
@@ -783,7 +749,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       gridRideReach: 9
     }
   },
-  // The lensed grid as a measuring tool, the frame of films/curved_space: a flat grid on the sky drawn in
+  // The lensed grid as a measuring tool: a flat grid on the sky drawn in
   // toward the mass and bent outward again by the lens, over a nebula and dense stars
   {
     id: 'curved-space',
@@ -826,7 +792,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       cameraSpin: 4
     }
   },
-  // The horizon of a hole of spin 0.9 as a camera would see it, the frame of films/tiles: its grid of
+  // The horizon of a hole of spin 0.9 as a camera would see it: its grid of
   // latitudes and longitudes twisted by the spin, turning, bluer on the side that comes toward the camera,
   // and the ring's bright side taken from the spin. No haze, which would light the shadow (knobs/space-grid.md,
   // "The horizon grid")
@@ -950,7 +916,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       bloomThreshold: 0.4
     }
   },
-  // The Earth as films/earth frames it, a little smaller: a planet of the list alone, with no hole, in the Blue Marble, seven
+  // The Earth: a planet of the list alone, with no hole, in the Blue Marble, seven
   // tenths of the frame's short side across, turning under a sun at its upper left. The hole's mass its radius is told by makes
   // that radius the Earth's, 6371 km
   {
@@ -1105,66 +1071,6 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       ringdownAmplitude: 0.1,
       gridSheet: 0.6,
       gridCell: 3
-    }
-  },
-  // A star twelve radii out, three tenths of the hole's mass, holds two worlds within a tenth of its distance from the
-  // hole; a third goes round the hole itself, near enough for its image to bend. A turn takes the inner world a second
-  // and a half, the third 7 and the star 43
-  {
-    id: 'worlds-round-a-hole',
-    name: 'Worlds Round a Hole',
-    group: 'Bodies',
-    description: 'A star and its two worlds go round the hole; a third world circles close to the hole',
-    sets: {
-      ...SYSTEM_ALONE,
-      blackHoleSize: 2,
-      cameraZoom: 3.4,
-      systemSpeed: 0.2,
-      starSystem: starSystemText([
-        { name: 'Sun', mass: 0.3, radius: 0.5, closest: 12, tilt: 68, node: 5, heat: 5400 },
-        { name: 'Cinder', mass: 0.0003, radius: 0.1, round: 'Sun', closest: 0.8, tilt: 68, node: 5, phase: 30, color: '#b5694a' },
-        { name: 'Haven', mass: 0.0003, radius: 0.14, round: 'Sun', closest: 1.35, tilt: 68, node: 5, phase: -120, color: '#5b86b5' },
-        { name: 'Brink', mass: 0.0003, radius: 0.14, closest: 3.2, tilt: 68, node: 5, phase: 100, color: '#9fc7d6', light: 8 }
-      ])
-    }
-  },
-  // Two holes that circle in 4 s and a star round both in 24, far enough out that their turning does not throw it
-  {
-    id: 'triple',
-    name: 'Triple',
-    group: 'Bodies',
-    description: 'A star goes round two black holes that circle each other',
-    sets: {
-      ...SYSTEM_ALONE,
-      blackHoleSize: 2,
-      cameraZoom: 3,
-      companionSize: 0.8,
-      companionDistance: 4,
-      companionTilt: 65,
-      companionSpeed: 0.33,
-      systemSpeed: 0.33,
-      starSystem: starSystemText([
-        { name: 'Star', mass: 0.3, radius: 0.8, closest: 13, tilt: 62, node: -10, phase: -60, heat: 9000, light: 0.16 }
-      ])
-    }
-  },
-  // A star of three tenths of the hole's mass on a passage: it comes from behind at the upper left, is nearest the hole
-  // at 8.5 s and leaves past the camera at the lower left by 13 s. The hole starts left of the middle, for the pull carries
-  // it to the right, 3 % of the frame's short side a second from then on
-  {
-    id: 'flyby',
-    name: 'Flyby',
-    group: 'Bodies',
-    description: 'A heavy star passes once and drags the hole along; Restart in Star System repeats it',
-    sets: {
-      ...SYSTEM_ALONE,
-      blackHoleSize: 2,
-      blackHoleX: 0.4,
-      cameraZoom: 2.5,
-      systemSpeed: 0.5,
-      starSystem: starSystemText([
-        { name: 'Star', mass: 0.3, radius: 1.2, closest: 8, eccentricity: 1.3, tilt: 70, phase: -115, heat: 4200 }
-      ])
     }
   },
   // A star half a year after it exploded, drawn as it is (supernova.ts): the core's gas grown clear, lit by its cobalt,
@@ -1357,16 +1263,6 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     sets: { ...EARTH_ALONE }
   },
   {
-    id: 'red-sea',
-    name: 'Red Sea',
-    group: 'Earth',
-    description: 'The Nile, Sinai and the Red Sea as the space station\'s crew photographed them',
-    sets: {
-      ...EARTH_ALONE, earthLatitude: 25.44, earthLongitude: 28.2, earthHeight: 422, earthLens: 34, earthDown: 31, earthHeading: 29.85, earthCourse: 43.5, earthStretch: 150, earthDissolve: 3,
-      earthSunAt: 168.19, earthSunUp: 69.65, earthClouds: 0
-    }
-  },
-  {
     id: 'pacific-dawn',
     name: 'Pacific Dawn',
     group: 'Earth',
@@ -1396,33 +1292,6 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       earthTime: 360, earthStretch: 0, earthNight: 0.01, earthExposure: 0.55, earthContrast: 1.2, earthColor: 1, earthClear: 0.9, earthFalloff: 0
     }
   },
-  // The scene's own title, arrived by fading in, over the default flight: light behind the lens, which the
-  // hole bends, in a film's frame (bars, dark corners, grain, a fringe) under the two-colour grade of the
-  // guide's recipe "A film's own colour". One line over a hole small enough that the lens bows the words and tears none;
-  // Play in the Title card drops them into the hole
-  {
-    id: 'title-card',
-    name: 'Title Card',
-    group: 'Show',
-    description: 'A film frame: a title the lens bends, bars, grain and a two-colour grade',
-    sets: {
-      title: 1,
-      titleEntrance: 1,
-      titleText: 'EVENT HORIZON',
-      titleSize: 0.5,
-      titleOffset: -0.2,
-      titleGlow: 1.6,
-      titleDust: 0.2,
-      titleFringe: 0,
-      blackHoleSize: 5,
-      letterbox: 0.11,
-      vignette: 0.4,
-      filmGrain: 0.04,
-      lensFringe: 3,
-      gradeShadows: '#061420',
-      gradeTint: '#ffd9b0'
-    }
-  },
   // A flight no hand flies, all of it loops by formulas (loop_formula.ts): the traced disc's own look (Traced Disc above), the
   // camera round it once in 18 seconds, over the disc and under it, rolled right over between two sways, in and out by a
   // path. Every formula closes, so the round has no seam
@@ -1447,30 +1316,6 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
         { key: 'cameraMoveIn', formula: 'path(-3, 4, 0, 6)', seconds: 18 },
         { key: 'cameraLookYaw', formula: 'from + 12 * sin(3 * turn)', seconds: 18 }
       ])
-    }
-  },
-  // A shape of the field: the matter seen near a four-pointed star falls into it as toward a hole and
-  // circles its place, while the rest flies on past a hole held aside with a short reach (the row "gather
-  // into a word, a figure or a picture" of craft/field.md). Shape Morph melts the star into a ring, which turns
-  // to face the camera (Face Camera) while the flight is seen as the volume it is
-  {
-    id: 'particle-figure',
-    name: 'Particle Figure',
-    group: 'Show',
-    description: 'The field gathers into a star and circles in place; Shape Morph melts it into a ring',
-    sets: {
-      cameraYaw: 25,
-      cameraPitch: 10,
-      blackHoleX: 0.84,
-      blackHoleY: 0.72,
-      blackHoleSize: 5,
-      gravityReach: 5,
-      numParticles: 40000,
-      shape: 1,
-      shapeShare: 0.6,
-      shapeSize: 0.45,
-      shapeA: STAR_PATH,
-      shapeB: RING_PATH
     }
   }
 ]

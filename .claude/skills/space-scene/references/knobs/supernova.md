@@ -110,7 +110,7 @@ echo.
   before and just after the key shows the same black. The light crosses a sheet 4 radii before the star in
   0.6 s of the clock; one 8 behind a hole first lights some 1.15 s in, later than twice its depth by the
   hole's bend. A long `echoDecay` keeps a sheet lit long after its ring has left: at 0.35 the sheet 8 behind
-  a hole still showed grey wisps at 3.3 s of the clock and was black by 5 (`films/dust_echo/dust_echo.js`).
+  a hole still showed grey wisps at 3.3 s of the clock and was black by 5.
 - An echo whose light is the dust's alone takes `lightPower` 0 and `lightDustContrast` 1: the front's band,
   `lightWidth` 0.008 at its default, a sixth as wide as a 0.04 s flash's rise, drew a hard bright circle round
   every ring, and below `lightDustContrast` 1 a share of it stands over bare black; the echo's swell, weighted

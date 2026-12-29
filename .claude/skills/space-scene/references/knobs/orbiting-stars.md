@@ -24,8 +24,8 @@ by the same law about it (companion.md). A `frameDrag` that swings their planes 
 - A star's nearest pass and its tear are events a film hangs its seconds on: `closest` of "black hole" and "star"
   ("star 2" by number), and `torn` ("events" in the film guide, topic tracks). No tool says where else a star is along its
   orbit (of one placed as a body of a list, star-system.md's dry run does); a film that times another place (behind the
-  hole, at the far end of its orbit) reckons it from the seed's draws and Kepler's period by the far camera's clock, as
-  `films/no_hiding` does, and reads it back on stills drawn at `orbitTrail` 0: a star straight behind the hole
+  hole, at the far end of its orbit) reckons it from the seed's draws and Kepler's period by the far camera's clock,
+  and reads it back on stills drawn at `orbitTrail` 0: a star straight behind the hole
   stands as two arcs whose middles sit at the shadow's top and bottom (their angles round the shadow's middle,
   read off the JPEG; the tail lies behind each arc's bright part). Seen 3° above the plane of a circle 4 radii
   out, a degree of the orbit moves the arcs some 20° round the ring there, so a still tells the place to a

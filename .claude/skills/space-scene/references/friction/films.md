@@ -60,7 +60,7 @@ On previews, the film mode, reels, voices and the live page, newest first; frict
 
 ### A seek that shows a frame a little other than the render's (2026-11-29)
 - Missing: a picture drawn as it will stay from its first frame (a picture drawn on a 2D canvas some
-  milliseconds after it first shows comes out otherwise, in `scale` and `grs1915`), and the cause of
+  milliseconds after it first shows comes out otherwise, in `scale`), and the cause of
   `fourth_dimension_pop`'s 152 pixels at 343 s.
 - Where: `drawGraphics` in `film_graphics.ts`; docs/film_rules/player.md, "Every film seeks".
 
@@ -101,7 +101,7 @@ On previews, the film mode, reels, voices and the live page, newest first; frict
 
 ### A film made without looking: what told and what did not (2026-11-29)
 - Missing: words measured against the scene's marks (a ray, the rings), which `Crowded:` does not see.
-- Where: `films/blind/`.
+- Where: the `Crowded:` line of `space.mjs check`.
 
 ### The film mode in chrome-devtools never made its player (2026-11-29)
 - Missing: why the stage stays black, with no canvas and no error, in that browser (references/live_page.md

@@ -78,7 +78,8 @@ export default function resume ({ law }, m) {
   const STAR = [{ name: 'Star', mass: 0.3, radius: 0.8, closest: 13, heat: 5800 }, { name: 'World', mass: 0.001, radius: 0.3, closest: 5, tilt: 80, phase: 120 }]
   const FILMS = [
     ['the defaults', filmOf({})],
-    ...(process.env.RESUME_ALL ? ['Nature', 'Schwarzschild', 'Kerr', 'White Hole', ...m.preset_scenes.SCENE_PRESETS.map(preset => preset.name)] : ['Merger', 'Supernova', 'Whole Earth', 'Particle Figure']).map(name => [`the preset ${name}`, filmOf({}, { preset: name })]),
+    ...(process.env.RESUME_ALL ? ['Nature', 'Schwarzschild', 'Kerr', 'White Hole', ...m.preset_scenes.SCENE_PRESETS.map(preset => preset.name)] : ['Merger', 'Supernova', 'Whole Earth']).map(name => [`the preset ${name}`, filmOf({}, { preset: name })]),
+    ['a shape the field holds', filmOf({ blackHoleX: 0.84, blackHoleY: 0.72, blackHoleSize: 5, gravityReach: 5, shape: 1, shapeShare: 0.6, shapeSize: 0.45, shapeA: 'O' })],
     ['a star torn after the copy', filmOf({}, { preset: 'Tidal Disruption', at: 30, on: 60 })],
     ['a second hole that comes and turns', filmOf({ companionDistance: 12 }, { tracks: half('companionSize', 0.6) })],
     ['two holes that merge before the copy', filmOf({ companionSize: 0.8, companionDistance: 3 }, { at: 90 })],

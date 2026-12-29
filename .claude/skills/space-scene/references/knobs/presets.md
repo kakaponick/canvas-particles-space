@@ -18,7 +18,7 @@ preset.list() on the page gives every preset's line and what it sets; describe w
     `Gas Disc` (matter in orbit as a gas, with its heat), `Tidal Disruption`, `Star Rosette` (the orbiting stars'
     precession), `Traced Disc` (`flowTrace`), `Spiral Galaxy` (the Milky Way from outside, galaxy.md),
     `Globular Cluster`, `Open Cluster` and `Pleiades` (star-cluster.md).
-  - Light: `Einstein Ring` (the lens over a nebula, the camera circling), `Above the Horizon`, `Sky over a Spinning Hole`,
+  - Light: `Einstein Ring` (the lens over a nebula, the camera circling), `Above the Horizon`,
     `Inside the Horizon` and `Rainbow inside the Horizon` (the sky from a camera hovering over the horizon and from one falling
     inside it, over dust and over glowing gas, camera.md), `Reflection Nebula` (dust lit by the
     stars inside it, alone), `Star Cloud` and `Webb Field` (the sky alone as a telescope photographs it, stars.md), `Photon Ring` (close up, fed by infall),
@@ -31,12 +31,10 @@ preset.list() on the page gives every preset's line and what it sets; describe w
     sheet), `Merger` (`companionInspiral`: the pair closes, merges and rings once, and stays one hole until another
     preset is applied), `Supernova` (half a year after the blast), `Supernova Remnant` (some 650 years, as Webb
     photographs one), `Veil Nebula` (some 12 000 years, the shock's edge close up; its pan fits `blast` 14) and `Light Echo` (a flash crossing the dust its star shed, as Hubble saw V838 Monocerotis), a track on `blast` runs each; `Sun`,
-    `Sunspot`, `Sun in Ultraviolet`, `Eclipse` and `Red Giant` (sun.md); `Planetary System`, `Worlds Round a Hole`,
-    `Triple` (a star round two holes) and `Flyby` (a heavy star passes once and drags the hole along), star-system.md.
-  - Earth: `Nile Delta`, `Red Sea`, `Pacific Dawn`, `Orbital Sunrise` and `Whole Earth`, the real Earth from a spacecraft (earth.md);
+    `Sunspot`, `Sun in Ultraviolet`, `Eclipse` and `Red Giant` (sun.md); `Planetary System` (star-system.md).
+  - Earth: `Nile Delta`, `Pacific Dawn`, `Orbital Sunrise` and `Whole Earth`, the real Earth from a spacecraft (earth.md);
     `Earth` under Bodies is a planet of the list with a map.
-  - Show: `Title Card` (the title, the film look and the grade), `Barrel Roll` (the camera flown by formulas, three-d.md),
-    `Particle Figure` (a shape of the field).
+  - Show: `Barrel Roll` (the camera flown by formulas, three-d.md).
 - Title fonts: `unbounded`, `orbitron` (no Cyrillic: Russian falls to `system`), `geistMono`; the first and the
   last follow `titleWeight`.
 - Caption fonts: those three, `noto` (plain, for sentences and formulas) and `system` (the machine's own, so it

@@ -27,7 +27,7 @@ rings `dragRings`, `dragRingCount`, `dragRingInner`, `dragRingGap`, `dragRingPac
 - `lightPathSide` at `cameraYaw` 0 and a `cameraPitch` below 0: light going right that passes the body on the
   side toward the camera, under it on the screen, is -1.
 - `spinAxisLength` runs both ways from the centre: under a bottom caption its foot needs to end above the words,
-  which `cameraY` below 0 lifts the hole for (films/yarn: -0.5 with Axis Length 4 at Zoom 4.4). Seen down the axis
+  which `cameraY` below 0 lifts the hole for (-0.5 with Axis Length 4 at Zoom 4.4). Seen down the axis
   the turn arrow is a small ring off the hole's centre, by the camera's tilt from the axis.
 - The default `spinTilt` 80° lays the axis nearly along the sheet; 0 stands it square to it. The arrow turns
   anticlockwise seen from the axis's tip.

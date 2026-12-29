@@ -17,7 +17,7 @@ export default function filmEvents ({ law }, m) {
   const filmOf = (settings, more = {}) => ({ duration: 12, fps: 60, width: 640, height: 360, warmup: 0, settings: { ...STILL, ...settings }, ...more })
   // Two equal holes that close in a few seconds
   const PAIR = { blackHoleSize: 6, companionSize: 1, companionDistance: 3, companionInspiral: 40 }
-  // A star on a long ellipse through its tidal radius: films/flyby/flyby.js
+  // A star on a long ellipse through its tidal radius
   const TORN = {
     blackHoleSize: 2, orbitCount: 1, orbitSize: 30, orbitEccentricity: 0.92, orbitSizeSpread: 0, orbitEccentricitySpread: 0, orbitInclination: 0, orbitClosest: 4,
     orbitTidal: 1, orbitStarRadius: -0.63, orbitStarMass: -6, orbitStarIndex: 3

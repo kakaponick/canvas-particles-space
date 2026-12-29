@@ -63,7 +63,7 @@ Gated: with no second hole there is no program, texture or uniform of the pass, 
 
 `node scripts/pair_light.mjs` makes it in a minute and a half on 7 processors: 1080p, the default Black Hole Size and camera, the sheet off. Pixels off light followed ray by ray round the pair as it turns. The sky's columns are how far on the picture an image stands from where its light is seen; the worst lies beside a shadow. An edge's is the farthest of twelve ways round it; past a pixel stands only a small hole's, touching or right before the camera, a way or two of the twelve.
 
-What stands at each Distance: touching (1 + Size) is where every film that merges its pair passes last; 2.2 `binary`; 2.6 `waltz` and `graph_paper` at their closest; 3.2 `graphics`, 3.4 `unequal_merger` (Size 0.33); 4 `triple` and `fourth_dimension_pop`; 5 `merger`; 5.35 to 7 `last_parsec`; 6 `fourth_dimension`; 8 the default, `three_d` and `showreel`; 9 `immersion`; 12 `gw150914`; 13.5 `rivals`.
+What stands at each Distance: touching (1 + Size) is where every film that merges its pair passes last; 2.2 `binary`; 4 `fourth_dimension_pop`; 5 `merger`; 6 `fourth_dimension`; 8 the default.
 
 Size 1, face on:
 
@@ -141,7 +141,6 @@ The presets in their own frames, Size 0.8:
 |---|---|---|---|---|---|---|
 | 2.2, `binary` | 0.13 | 0.20 | 5.3 | 1% | 0.05 | 0.11 |
 | 5, `merger` | 0.05 | 0.12 | 3.2 | 1% | 0.08 | 0.11 |
-| 4, `triple` | 0.49 | 0.96 | 22 | 10% | 0.11 | 0.08 |
 
 Edge on, side by side is Orbit Phase 0, behind -75 and before 75; equal holes look alike from both. Before at Distance 13 the second hole stands near the camera, where a ray of the coarse table covers most.
 

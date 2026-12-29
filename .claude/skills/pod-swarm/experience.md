@@ -77,7 +77,7 @@ command is called stands in `node scripts/pod.mjs --help`.
 
 - **A tree behind master draws slower**: `git rebase master` before its drawings go to a pod. One without `PAST_SEEN` in
   `src/lib/field_feedback.ts` carries the field of a film round a spin through its past six times as long (18 s before
-  the first frame of `grs1915_free`, now 3), in every still, preview and part of a render. Timed on the RTX 3070 here, by
+  the first frame at Spin 0.98, now 3), in every still, preview and part of a render. Timed on the RTX 3070 here, by
   Vulkan as a pod draws; the shaders were ready there in under a second, so a pod's wait is the past's, not a compile.
 - **Variants of one shader are one job**, a script that edits, builds and draws them in turn, with `SPACE_DIST=dist` set
   inside it: 40 seconds each for a still in 4K, their crops pasted into one picture. A call for each lays out the tree

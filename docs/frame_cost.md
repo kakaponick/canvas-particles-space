@@ -452,10 +452,10 @@ steps the frames whose light the trails still hold, from a copy through the view
 
 | Film, second, turn | Tail, frames | A turn, ms, median (least) | A drag, pictures a second |
 |---|---|---|---|
-| `three_d` 20 s, (35°, 12°) | 2 | 36 (27) | 21.4 |
-| `three_d` 20 s, (5°, 2°) | 2 | 35 (26) | 36.7 |
-| `three_d` 5 s, (5°, 2°) | 129 | 581 (547) | 1.7 |
-| `immersion` 20 s, (35°, 12°) | 245 | 1 564 (1 552) | 0.6 |
+| A disc of flows, 20 s, (35°, 12°) | 2 | 36 (27) | 21.4 |
+| A disc of flows, 20 s, (5°, 2°) | 2 | 35 (26) | 36.7 |
+| A disc of flows, 5 s, (5°, 2°) | 129 | 581 (547) | 1.7 |
+| A jump at light's pace, 20 s, (35°, 12°) | 245 | 1 564 (1 552) | 0.6 |
 
 - The tail follows the light: it begins where the trails' own brightest light (`brightest` in the renderer) is dark,
   where the most light a half float can hold took 159 and 308 frames.
@@ -468,6 +468,6 @@ steps the frames whose light the trails still hold, from a copy through the view
 - The frame's layer of strokes: 4 bytes a pixel at the scene's size twice, 16.6 MB at 1080p and 36 MB at the pixel
   budget; no copy of the scene carries it.
 - Camera Trails off keeps 792 bytes a particle: 19 MB at 24 000, 158 MB at 200 000, given back when it is turned on.
-- A film's copies to seek to: 420 MB at `three_d`'s 20 s.
+- A film's copies to seek to: 420 MB at 20 s of a disc of flows.
 - Ray Image's table: 96 KB on the card, 64 by 128 points of three 32-bit floats, each image's multiple and its two
   slopes (32 KB before the slopes, F23).

@@ -86,7 +86,7 @@ Keys: `blackHoleSpin`, `spinTilt`, `spinAxis`; the drag `frameDrag`, `frameDragF
   plane with the field's swirl (orbiting-stars.md).
 - The ring's bright side: `ringSpinFollow` 1 takes it from the spin, so the tilt, the axis, every move of the
   camera and a merger's spin keep it right with no track. At `ringSpinFollow` 0, the default, a film drives
-  `ringSide` and `ringDoppler` along the tilt (craft/start.md, kerr_around): the approaching side at pi plus
+  `ringSide` and `ringDoppler` along the tilt: the approaching side at pi plus
   `spinAxis` in radians (0 to 6.28), its contrast growing as the sine of `spinTilt`. Under Follow Spin the
   contrast is still `ringDoppler` times that sine: `ringDoppler` 0.2, the default, leaves a fast spinner's
   ring nearly even, about 0.9 shows a bright and a dim side; raised from a film's start it lights the sides

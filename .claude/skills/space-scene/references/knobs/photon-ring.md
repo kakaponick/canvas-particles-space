@@ -19,7 +19,7 @@ off it goes dark and the disc's ring stands alone.
 
 - With nothing falling in and the sky alone behind the hole, the shadow does not read at 1080p, even at
   `starDensity` 0.55 and `starsBrightness` 2.4: the default `ringBase` 0.8 draws it as the frame's
-  brightest line, a compass circle, and `ringBase` 0.2 marks its edge in grey (`films/falling_cube`).
+  brightest line, a compass circle, and `ringBase` 0.2 marks its edge in grey.
 - `ringWidthMin` stays a hairline at any zoom, `ringWidth` grows with it.
 - A wide `ringGlowSkirt` with a high `ringGlowSkirtShare` is a halo that fills the shadow and hazes the
   sky; both shares at 0 leave the bare line whatever `ringGlow` says.

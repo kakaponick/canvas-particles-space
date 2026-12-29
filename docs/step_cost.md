@@ -135,7 +135,7 @@ waits for a shader"), so the step's compile is the browser's wait whenever the p
 | a pair with a spin (5) | 32.9; 25.6 | 6 325, 127; 5 985, 111 | 28.12.2026 |
 | The step among every program at once, `lab.mjs shaders` | 11 to 32, by its load | | the integrated card |
 | A page to its first moving frame, headless, by a fresh profile; by the browser started again on it | 14.2 to 16.4; 1.8 to 2.6 | | the RTX 3070, 27.12.2026 |
-| The film `grs1915_free` (Spin 0.98), the same | 26.5 to 34.1; 3.9 to 4.6 | | the RTX 3070, 27.12.2026 |
+| A film round a hole of Spin 0.98, the same | 26.5 to 34.1; 3.9 to 4.6 | | the RTX 3070, 27.12.2026 |
 
 ```
 node scripts/step_pair.mjs compile <the text before> <this text> --rounds 3 [--together]

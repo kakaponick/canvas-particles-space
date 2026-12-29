@@ -159,11 +159,8 @@ and meaning; `window.space.describe()` reads the same text. The groups:
 
 - **Presets**: **Default** is tuned for the look; **Schwarzschild** is a real non-rotating black hole as far as
   the scene shows one: a ray-traced lens and capture at the edge of the shadow; **Kerr** is the same hole spinning
-  at 0.99, seen side-on. Twenty-five scenes stand under headings after them, one to a thing the engine draws:
-  Matter (Accretion Ring, Gas Disc, Tidal Disruption, Star Rosette, Traced Disc, Spiral
-  Galaxy), Light (Einstein Ring, Photon Ring, Light Front, Bent Light, Warp Flight), Space (Gravity Well,
-  Curved Space, Space Lattice, Spinning Horizon, Hubble Flow, Observable Universe), Bodies (Magnetar, Earth,
-  Binary, Merger, Supernova) and Show (Title Card, Particle Figure). Over the list the card shows a still of
+  at 0.99, seen side-on. Scenes stand under headings after them, one to a thing the engine draws: Matter, Light,
+  Space, Bodies, Earth and Show. Over the list the card shows a still of
   the preset under the pointer beside what it shows. Save your own setups under a name; they stay in this
   browser. Every length around the hole is in black hole radii, so Black Hole Size alone scales it
 - **Playback**: Scene Motion (freeze the scene), **FPS Limit** (AUTO follows the display, or a cap of 30-240;
@@ -245,8 +242,7 @@ own opening is such a film, `films/opening/opening.json`, played over the viewer
 ```
 
 A longer film is easier written as a script: JavaScript that plays the film forward, where no second is
-written by hand, a part of a film is a function and a path is a function of time. It comes to the same JSON
-(`films/language/language.js` is one):
+written by hand, a part of a film is a function and a path is a function of time. It comes to the same JSON:
 
 ```js
 film({ preset: 'Schwarzschild', settings: { gridSheet: 0.6, orbitCount: 12 } })
@@ -282,28 +278,16 @@ to({ fade: 1 }, 1.5)
   caption's own is a number read from the film as it plays; Greek, mathematics and the signs of the Sun and the
   planets are bundled (Noto Sans, Noto Sans Math, Noto Sans Symbols), so they are the same on every machine; a
   caption can arrive a letter, a word or a line at a time, stand on a plate, in a column, on black, or point at a
-  distance from the hole. `films/horizon/horizon.js` is a 40 s film about the event horizon made of these.
+  distance from the hole.
 - **Several films in one**: a JSON object with `clips` is a reel, taken by the same tools: clips
   one after another, each a film's JSON, a script or a path to a film that exists, cut to a
-  stretch with `from` and `to`, joined by a cut, through black or by a dissolve. `films/reel/reel.json` goes from a
-  stretch of `horizon.js` through black to a stretch of `graphics.js`.
+  stretch with `from` and `to`, joined by a cut, through black or by a dissolve.
 - **A film that draws**: `graphics` lays shapes over the picture: a line or an arrow, a circle or an arc, a
   rectangle, a small chart with a dot that walks along its curve, a picture. A shape can ride on the scene (its
   places in black hole radii, following the hole, the zoom and the pan) and read its numbers from the film, so a
-  ring stays on the Einstein radius while a track moves it. `films/graphics/graphics.js` is a 34 s film made of these, with
-  a camera that pans from the centre of a pair to its second black hole.
-- **A film to start from**: `films/showreel/showreel.json` is a 50 s tour of what a film can do (the opening with its own
-  title, a zoom with labels on the shadow, the lens changed by keyframes, orbiting stars, the sheet, two black
-  holes merging). Rendered videos and sound files in `films/` stay out of git.
-- **Five more films** in `films/`, each built on one thing the scene can do. `exposure.json`: trails that never
-  fade and a field that only gravity moves, so the black hole draws a knot with its own pull. `rosette.json`
-  (square): orbiting stars whose precession weaves a rosette, until a growing horizon takes them. `graph_paper.json`:
-  the lens travelling over the lensed grid, wound up by Twist, then two lenses. `rapid.json` (60 fps): the opening
-  stretched until the light takes four seconds to cross the frame. `waltz.json` (vertical, 60 fps): two black
-  holes closing and parting over the sheet before they merge.
-- **The zoom on its own**: `films/zoom/zoom.json` (60 fps, silent) pushes in from 1× to 8× on the photon ring, which
-  stays a line of a pixel and a half, cuts between 1×, 2×, 4× and 8×, travels with the black hole over the lensed
-  grid at 4× and pulls back with the trails streaking behind the camera.
+  ring stays on the Einstein radius while a track moves it.
+- **Films to start from**: `node scripts/films.mjs list` names those of `films/`; `films/engine_tour` shows the scene's
+  parts in twenty short clips. Rendered videos and sound files in `films/` stay out of git.
 
 ### Watching films in the browser
 
@@ -319,7 +303,7 @@ other files, asks for those files, and they can be opened or dropped next to the
 found by themselves. Film the scene turns the scene as it is set now into a 20 s film. Under the picture there is Play
 and Pause (Space or K) and the film's progress. A setting moved while a film is on show changes the film, and your scene
 keeps its own. The arrow at the start of the bar, or Q, brings the scene back. Save MP4 renders the film on this machine at the quality chosen;
-Film file and Film text hand over the film's own text. `?film=kerr_around` in the address opens a film of the library
+Film file and Film text hand over the film's own text. `?film=dead_stars` in the address opens a film of the library
 straight away.
 
 ## Project Structure

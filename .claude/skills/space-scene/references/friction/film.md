@@ -74,32 +74,31 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 ### The lens's dark zone taken for nature's (2026-12-13)
 - Missing: a film's plan naming the knobs of the laws it draws that stand away from nature's value (a tracer's
   `lensingAbsorption` 0.25 draws a black disc half the ring wide), as it names the inert ones.
-- Where: `planFilm`, which `space.mjs check` prints; SKILL.md, "The tracer"; knobs/lensing.md, knobs.md's `Nature` preset;
-  `films/dolly_zoom`.
+- Where: `planFilm`, which `space.mjs check` prints; SKILL.md, "The tracer"; knobs/lensing.md, knobs.md's `Nature` preset.
 
 ### A film that runs the universe's clock backward keeps today's web (2026-12-13)
 - Missing: `films/scale/clips/02_back.js` driving `cosmicWebAge` with its `plasmaRadius`, from 13.79 down to 0 as
-  the wall closes, and `cosmicWeb` left still, as `films/fog_lifts` does forward.
+  the wall closes, and `cosmicWeb` left still.
 - Where: `films/scale/clips/02_back.js`; knobs/web.md.
 
 ### The spin's axis drawn above a ball ran into the bottom words (2026-12-13)
 - Missing: a length of the axis of its own below the centre, so the axis can stand up from the hole alone.
-- Where: `spinAxisLength` (knobs/sheet-marks.md gives the pan meanwhile); films/yarn at 17.8 and 25.5 s.
+- Where: `spinAxisLength` (knobs/sheet-marks.md gives the pan meanwhile).
 
 ### A sky chosen on a 720p tracer was another sky at 1080p (2026-12-13)
 - Missing: a star grid sized by the frame, as the nebula's clouds are, so a tracer shows the film's stars;
   `starCell` counts pixels.
-- Where: `starCell`; SKILL.md, "The tracer"; `films/dolly_zoom`.
+- Where: `starCell`; SKILL.md, "The tracer".
 
 ### A traced disc held through a zoom stood in blocks (2026-12-13)
 - Missing: the traced disc drawn at the zoom's own resolution, as the lens's sky is; the zoom magnifies the
   disc's finished picture, strokes and all.
-- Where: `flowTrace`, `flowASize`, `cameraZoom`; knobs/camera.md; `films/dolly_zoom`.
+- Where: `flowTrace`, `flowASize`, `cameraZoom`; knobs/camera.md.
 
 ### A caption's share of a star worked out by hand (2026-12-13)
 - Missing: `measure()` reporting the share of the star the camera sees, from the scene's own law.
 - Where: `measure` in `src/lib/scene_api.ts`; knobs/neutron-star.md (the habit: the grazing ray followed
-  from the camera's distance); `SEEN` in `films/far_side/far_side.js`.
+  from the camera's distance).
 
 ### A star's two pictures in slow motion, never without a tail (2026-12-13)
 - Missing: a shortest trace counted in the film's frames, or Trail 0 drawing the star alone; `SHORTEST_TRACE`
@@ -111,7 +110,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   (Star Surface's climb ends at the photon sphere, at 0.58 of the heat), and the star's second image inside
   1.76 Schwarzschild radii.
 - Where: `surfaceEdge` and `surfaceDepth` in `src/lib/ray_image.ts`, `neutronSeen` in
-  `src/lib/composite_bodies.ts`; `films/far_side/far_side.js`, the shot "its light goes out".
+  `src/lib/composite_bodies.ts`.
 
 ### A guide's value off its slider's step (2026-12-13)
 - Missing: the audit holding a number beside a key to its slider's step, as it holds it to the range.
@@ -121,17 +120,17 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: a body's own exposure (or the grade laid over the frame's bodies): Exposure never reaches a body,
   which lies over the graded frame; and a key light the film sets, where it stands fixed in the space round
   the hole (craft/shapes.md gives the roll and the nearer camera meanwhile).
-- Where: `drawBody` and `LIGHT` in `src/lib/film_body.ts`, `gradeExposure`; `films/falling_cube`.
+- Where: `drawBody` and `LIGHT` in `src/lib/film_body.ts`, `gradeExposure`.
 
 ### A rotation curve: one curve dashed beside a solid one, the gap between them filled (2026-12-13)
 - Missing: a series' own `dash` (a plot's `dash` dashes every series), and a fill between two series (or down
   to the axis) in a plot.
-- Where: `plot` in `src/lib/film_graphics.ts`, FILM_GUIDE's "graphics"; craft/shapes.md;
-  `films/too_fast/too_fast.js`, the shot `whole` (`onChart` lays them by hand).
+- Where: `plot` in `src/lib/film_graphics.ts`, FILM_GUIDE's "graphics"; craft/shapes.md (how
+  they are laid by hand).
 
 ### A hole set behind one letter of a title (2026-12-13)
 - Missing: measure() giving each letter's box on the frame, and a film reading it as it reads `einsteinRadius`.
-- Where: knobs/title.md (the habit); `measure` in `src/lib/scene_api.ts`; `films/bent_line`.
+- Where: knobs/title.md (the habit); `measure` in `src/lib/scene_api.ts`.
 
 ### A guide's table kept Base Speed in the unit D1 replaced (2026-12-10)
 - Missing: a check that tells a value in an old unit the slider still takes.
@@ -159,7 +158,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 
 ### A picture over the frame hid the scene's arrowhead (2026-11-29)
 - Missing: a picture under the scene's marks (craft/shapes.md, `shift`, meanwhile).
-- Where: the observatory's `draw` in `films/infographic_style/infographic_style.js`.
+- Where: `drawGraphics` in `src/lib/film_graphics.ts`.
 
 ### One clip of a reel given a new Earth, the others left with the old one (2026-11-28)
 - Missing: clips 1, 11 and 13 moved from their `globe` shapes onto a planet of `starSystem` (knobs/planet.md).
@@ -167,4 +166,4 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 
 ### Matching a reference by the reviewer's notes, not by the reference (2026-11-27)
 - Missing: a review step that shows the reviewer the reference beside each tile.
-- Where: `review.mjs`, the film-review agent; `films/infographic_style/infographic_style.js`.
+- Where: `review.mjs`, the film-review agent.

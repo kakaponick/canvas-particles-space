@@ -26,7 +26,7 @@ anywhere on the frame: "The Free Lens" below. `Nature` and `Schwarzschild` (pres
 - A shape behind the hole is drawn twice, pushed out past the Einstein ring and mirrored inside it, and a
   point exactly behind the hole's middle as the whole ring. A letter makes one joined ring only where a stroke
   lies behind that middle (a stem, a bar): a round letter centred on it, an О, draws two thin rings with black
-  between, one outside the Einstein ring and one inside, and reads as the letter's own shape (`films/bent_line`).
+  between, one outside the Einstein ring and one inside, and reads as the letter's own shape.
 - A ring wider than the frame puts the whole frame inside it, the sky shrunk and mirrored. From some 3 000
   Schwarzschild radii (`blackHoleSize` about 0.08%) the card's precision breaks the sky's far lines into dots.
 - The shadow is the one a camera there sees: a little inside the size set (1.4% at 8%, 1.7% at 30%), and an
@@ -37,7 +37,7 @@ anywhere on the frame: "The Free Lens" below. `Nature` and `Schwarzschild` (pres
   `starsBrightness` about 2.5).
 - A hole on black, shown by stars alone: a sky as dense as `starCell` 8 with `starDensity` 0.25, at
   `starsBrightness` 3 with no absorption, draws the shadow as a black disc inside a band of small mirrored
-  stars and the Einstein ring's arcs (`films/far_side/far_side.js`, its last shot); the default sky leaves
+  stars and the Einstein ring's arcs; the default sky leaves
   the frame empty there. A long lens magnifies the sky and thins it with the star: `skySize` the focal length
   times `cameraZoom` (3120 at 3.25) keeps its stars as close on the frame as at Zoom 1. A contact sheet's
   tiles lose the points: judge it in a still at the film's size, and keep Bloom off the sky, which swells

@@ -1,82 +1,21 @@
 # Films to start from
 
 A line to each film of `films/`: what it shows, and in brackets the particle looks of craft/field.md it uses
-(`node scripts/films.mjs list` names them all). A bare `zoom.json` is `films/zoom/zoom.json`. Take from the
-nearest the settings of its law; the film's shape comes from your idea (films.md, "Start from the idea").
-Bring an older film's values to today's knobs after reading the traps of each key's section.
+(`node scripts/films.mjs list` names them all). A bare `it_wakes.json` is `films/it_wakes/it_wakes.json`. Take from the
+nearest the settings of its law; a law none of them shows starts from its preset (knobs/presets.md) and its recipe. The
+film's shape comes from its brief (films.md, "Start from the idea"). Bring an older film's values to today's knobs after
+reading the traps of each key's section.
 
-One ability each:
-
-- `exposure.json`: a long exposure, the hole moved along a path drawing with its own pull (craft/recipes.md).
-- `rosette.json`: orbiting stars added one by one, their precessing ellipses laying a rosette (craft/recipes.md).
-- `zoom.json`: a push in on the hole and its orbits, the lensed grid brought in.
-- `rapid.json`: a zoom into the photon ring, its Doppler sides and flowing patches.
-- `curved_space.json`: the lensed grid alone, read through the lens.
-- `graph_paper.json`: the lensed grid bent by the lens's keys, then by a second hole.
-- `waltz.json`: two holes closing on the sheet, their wave on it, the field a whirlpool round them (an
-  infall leaned by a strong swirl).
-- `frame_drag.js`: an infall that leans into a spiral as the hole spins up, then the mirrored spiral as the
-  axis turns (straight infall, carried round a spinning hole).
+- `opening.json`: the page's own opening, a star that explodes and a black hole that forms and rings, as tracks on the
+  scene's clocks.
+- `engine_tour.json`: a reel of twenty short clips, their settings inside the file, in this order: the particle flow, the
+  camera's speed, a neighbour star feeding the hole, the Sun behind the hole, the Sun in ultraviolet, an eclipse, the
+  Moon's shadow on the Earth, the Sun setting behind the Earth, the Earth and the Moon, a pulsar, a magnetar, two holes
+  bending the sky, a merger, a flash's echo at a pair, a supernova in a galaxy, its remnant centuries on, the second
+  camera, the hole's mass, a star on the sheet, a flight near light's speed.
 - `scale/scale.json`: a pull back over 61 powers of ten on `powers` (craft/recipes.md), then time run back
   to the Big Bang on its ruler alone; a black hole at every scale it can have, the collider's limit, the
   planets, Andromeda, Virgo's infall and Laniakea's motions on the flows `powers` gives back.
-- `flows.json`: a ring from its first frame, a fall a swirl winds, a camera rising over the plane, an outflow,
-  the field off (the three flows).
-
-Films of other laws, each told by the `about` of its `meta.json` (read those before deciding none has yours):
-`opening`, `earth`, `white_hole`, `unequal_merger` (three to one), `yarn` (a tipped orbit round a spinning
-hole), `no_hiding` (a star behind the hole, seen twice), `bent_line` (type, lensed), `falling_cube`,
-`too_fast` (a rotation curve), `fog_lifts` (the primordial plasma), `last_parsec` (a pair that stalls),
-`blind` (`breathe()`, the Earth as a body).
-
-Tours and language:
-
-- `showreel.json`: a 50-second tour with labels (the opening as tracks, a zoom, the lens by keyframes,
-  orbits, the sheet, a merger).
-- `language.js`: a film as a script: shots, a path drawn by a function, a part used as a function, a loop of
-  waves, slow motion, a title card, fades.
-- `three_d.js`: a disc in the hole's equator passing before the shadow, an equator leaning with the spin, a
-  pair on a tilted orbit, a sheet whose well runs down to the hole (flows for the disc, particles on the
-  sheet).
-- `immersion.js`: one 3D descent with a camera that never stops: a Doppler-tinted jump, round the column,
-  over a disc of three flows, through its plane, tilted orbits, a merger, a dive into the traced disc.
-- `rivals.js`: two rival holes passing matter back and forth in twelve transfers, each gift closing their
-  distance, a third flow hopping between them, a merger.
-- `lanes.js`: three flows as a disc's lanes at Kepler rates, a rider weaving low over the plane and changing
-  lanes inward as the hole spins up and the inner lane falls in, then thrown out over the pole on an outflow.
-- `breath.js`: a calm film of a few minutes for a meditation (craft/timeline.md): a 4-7-8 breath under the
-  whole film by `breathe()`, `calm` on (ring of matter).
-- `horizon.js`: a film carried by its text: words on black, a definition, a formula, a label, counters read
-  from the film, a list that builds.
-- `graphics.js`: everything drawn over the picture: rings marking radii, an arrow with a label, a chart with
-  a walking dot, a second hole's orbit and a pan to it, a framed picture.
-- `infographic_style.js`: craft/shapes.md's infographic look on one frame: a glowing star in its well, a warm
-  bent path with its straight dashed twin, a corner title, leader lines, a legend, an inset.
-- `reel.json`: a reel of a stretch of `horizon.js` and one of `graphics.js`.
-
-`immersion.js`, `rivals.js` and `lanes.js` were written without a preview: check each before its first render.
-
-One law each, popular science in Russian, each with a frame of its own (the grade, knobs/grade.md):
-
-- `flyby.js`: a star torn at its tidal radius seen from straight above in false colour, an instrument's
-  margin down the left edge with vertical words (tidal disruption: a star's debris in the field's gravity;
-  its fall from far out run four times faster under the title).
-- `tiles.js`: a guessing game at the shadow's edge, the horizon grid as tiles on a still and a spinning
-  hole, then gas dropped straight that the turning space winds (straight infall, carried round a spinning
-  hole).
-- `late_echo.js`: Light Front's train of flashes passing a hole, then the same flash as photons, black and
-  white, the frame turned a quarter, words in stacks on black strips.
-- `dust_echo.js`: a blast's light echo on Dust Depth's sheet with the camera locked off and the Blast Clock
-  alone moving: the flash at the clock's own pace, run back, then 16 times slower beside a dashed ring at
-  light's speed, which the echo on dust before the star outruns; the sheet behind the star lit late, as a ring
-  round the new hole's shadow; the matter front at `matterSpeed` 0.03 at the clock's own pace (no field).
-- `standoff.js`: Expansion against the pull along one narrow current seen from the side, marks where the two
-  are even, the frame's black lifted to a pale sea green (stream past one way, a ring of matter in orbit).
-- `far_side.js`: a neutron star's portrait from 33 Schwarzschild radii through a long lens, the camera moved
-  by `blackHoleSize`: drawn as a plain ball its hot spot sets, with its own gravity bending its light the
-  spot stays on the face, and squeezed it shows all of its surface at once, a counter of the share that
-  camera sees; then its light goes out and a hole stands on black, shown by a dense sky alone (no field).
-
 - `dead_stars/dead_stars.json`: a pulsar's life as a vertical reel: its beams over the Earth (craft/recipes.md), a
   supernova from its giant to the neutron star in its clear gas in four seconds (knobs/supernova.md), a core that spins up
   as it shrinks, a star fed by its neighbour through a disc (knobs/neighbour-star.md), the Voyagers' map of fourteen
@@ -95,27 +34,6 @@ One law each, popular science in Russian, each with a frame of its own (the grad
   each other in the other, a computed motion the field plays (4, 5; knobs/shape.md, "A computed motion"); Saturn as a body of
   a star system with its rings as three flows, edge on (3); the Oort cloud at its true size (7); the planets' circles at
   their true lean before the Milky Way (9).
-
-The Ray Traced lens and spin:
-
-- `ray_closer.js`: the camera from 190 to 2.5 Schwarzschild radii by `blackHoleSize` alone.
-- `ray_deeper.js`: a dive to the photon rings at the shadow's edge, in a tall frame, lit by orbiting stars.
-- `kerr_around.js`: over a spinning hole from pole to pole, `ringSide` and `ringDoppler` following the spin.
-- `dolly_zoom.js`: a dolly zoom on the lens: the camera from 462 to 29 Schwarzschild radii on `cameraMoveIn`
-  while `cameraZoom` pays it back, the shadow and its traced disc (a band on Kepler's circles under its heat)
-  held at one size, the Einstein ring of a cloud behind the hole closing from the frame's sides; scope bars
-  (craft/recipes.md).
-
-Real black holes:
-
-- `sgr_a.js`: Sagittarius A* and S2's precessing orbit, then the S cluster (orbiting stars).
-- `m87.js`: M87* as the Event Horizon Telescope saw it, axis 17° off the line of sight (orbiting stars).
-- `grs1915.js`: GRS 1915+105's 50-second heartbeat in real time: the inner ring fills, falls in and flares,
-  a light curve drawn in step (a ring of matter carried round a spinning hole); `grs1915_free.js` the
-  same hole by a camera that leaves its circle and flies past the shadow and under it.
-- `gw150914.js`: the first gravitational wave heard: 36 and 29 solar masses closing by the real inspiral law
-  over the sheet, the camera riding the smaller hole.
-- `ogle_0462.js`: the first lone black hole, drifting across the bulge's star field, found by its lens.
 - `it_wakes.json`: a vertical short read as subtitles, Sagittarius A* asleep and awake: a disc of the field in orbit
   (`HOLE`; clips 1, 5, 11), a hot spot circling in it (1, 11: one narrow arm of a traced flow, `flowTrace`, turned by
   `flowArmTurn`, brightest where its gas flies toward us), a flash's front crossing the Galaxy (`galaxyFront`, 2, 10), the

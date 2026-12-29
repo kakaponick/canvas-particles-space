@@ -57,7 +57,7 @@ const DIFFUSE = 0.76
 // pixel's half diagonal (0.71), so a shared edge's pixel is covered whole at any slope. At 0.6 the black shows through
 // as a lattice
 const SEAM = 1.5
-// Pieces of one colour drawn as one path. A frame of falling_cube, the card waited for, took 4.5 to 9.7 ms at one, 2.0 to
+// Pieces of one colour drawn as one path. A frame of a falling cube, the card waited for, took 4.5 to 9.7 ms at one, 2.0 to
 // 4.3 at twelve and 2.4 to 7.2 at a path a colour, whose long outlines the canvas cuts on the main thread (RTX 3070)
 const PATH_PIECES = 12
 // Finer cuts than this cost frame time for no curve that shows

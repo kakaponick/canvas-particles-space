@@ -23,7 +23,7 @@ function leftByLaw (d, sweep) {
 // falls as exp(-Sharpness x^2) a width x from there
 const flareByLaw = (d, { shock, offset, sharpness }) => shock * Math.exp(-sharpness * ((d - MIDDLE) / WIDTH - offset) ** 2)
 
-// As films/dust_echo: a slow matter front on a sheet of dust at depth, a star with no hole mid-frame, a still camera,
+// A slow matter front on a sheet of dust at depth, a star with no hole mid-frame, a still camera,
 // Echo Stays Lit 0, matter at a supernova ejecta's pace, Flare Place and Flare Sharpness at their defaults
 const SLOW_FRONT = {
   fieldEnabled: false, blackHoleFormed: 0, lensingFormed: 0, ringFormed: 0, blackHoleX: 0.5, blackHoleY: 0.5,

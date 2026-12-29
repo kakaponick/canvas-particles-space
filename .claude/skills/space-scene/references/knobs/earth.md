@@ -9,11 +9,12 @@ Keys: whose camera, `earthFlight`; whose maps `earthPlace`; the camera `earthLat
 `earthDown`, `earthHeading`, `earthRoll`; its flight `earthCourse`, `earthTime`, `earthStretch`, `earthDissolve`; the sun
 `earthSunAt`, `earthSunUp`; what stands over the ground `earthClouds`, `earthWind`, `earthAir`, `earthOzone`, `earthPhoto`,
 `earthNight`; its camera's print `earthExposure`, `earthWhite`, `earthContrast`, `earthColor`, `earthClear`, `earthFalloff`.
-Start from the preset nearest the shot: `Nile Delta`, `Red Sea`, `Pacific Dawn`, `Orbital Sunrise`, `Whole Earth`.
+Start from the preset nearest the shot: `Nile Delta`, `Pacific Dawn`, `Orbital Sunrise`, `Whole Earth`.
 
 | The shot | Set over its preset |
 |---|---|
 | Down on the clouds from a window | `Nile Delta` with `earthDown` 80 |
+| The Red Sea and Sinai in the station's own photograph | `Nile Delta` with `earthLatitude` 25.44, `earthLongitude` 28.2, `earthHeight` 422, `earthLens` 34, `earthDown` 31, `earthHeading` 29.85, `earthCourse` 43.5, `earthStretch` 150, `earthDissolve` 3, `earthSunAt` 168.19, `earthSunUp` 69.65, `earthClouds` 0 |
 | The front close, its shadows long | `Pacific Dawn` with `earthLens` 24, `earthDown` 27 |
 | A crescent | `Whole Earth` with `earthSunUp` -40 |
 | Another side of the world | `Whole Earth` with `earthLongitude`; `earthTime` 0 holds it there |
@@ -38,11 +39,11 @@ Start from the preset nearest the shot: `Nile Delta`, `Red Sea`, `Pacific Dawn`,
 - **Its picture is a finished print**, so the presets set `filmKnee` 0.99; at `filmKnee` 0.8, the default, the clouds go gray.
 - **A place's fine maps end** some 20 degrees from its middle: `earthPlace` 1 holds the Nile, Sinai, the Levant and the
   Mediterranean's east, 2 the sea south of Alaska. Elsewhere, and from farther than some 5000 kilometers, `earthPlace` 0.
-- **The photographs' light holds within some 60 kilometers of its place** and for its sun, and is gone by 200. `Red Sea`,
+- **The photographs' light holds within some 60 kilometers of its place** and for its sun, and is gone by 200. The Red Sea's shot,
   `Pacific Dawn` and `Orbital Sunrise` start short of it and end inside the photograph's frame: a wider `earthLens`, another
   `earthHeading` or a longer `earthStretch` brings the frame's edge in as a seam. `earthPhoto` 0 leaves the globe's own light,
   which has none.
-- **`Red Sea` has `earthClouds` 0**: its clouds are the photograph's, and a second set would burn over them. With `earthPhoto` 0,
+- **The Red Sea's shot has `earthClouds` 0**: its clouds are the photograph's, and a second set would burn over them. With `earthPhoto` 0,
   or its place or sun moved out of the photograph's hold, the ground is left with no cloud: set `earthClouds` 2 there.
 - **The sun and the heading are told where the flight starts.** An hour of life turns the ground by 15 degrees under the sun, and
   at a station's height the sun rises or sets every 46 minutes; `earthTime` is how many times faster than in life both go.

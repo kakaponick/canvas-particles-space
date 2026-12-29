@@ -297,7 +297,7 @@ another setup of the scene is a new clip.
     { "film": { "duration": 12, "preset": "Schwarzschild" } },
     { "film": { "duration": 10, "preset": "Kerr" },
       "transition": { "kind": "dissolve", "seconds": 1 } },
-    { "film": "films/graphics/graphics.js", "from": 22, "to": 29, "name": "the pair",
+    { "film": "films/fourth_dimension/clips/03_ripple.js", "from": 22, "to": 29, "name": "the pair",
       "transition": { "kind": "black", "seconds": 0.6 } }
   ]
 }
@@ -340,7 +340,7 @@ Recipes
                                         { "film": { "duration": 8, "preset": "Schwarzschild",
                                                     "settings": { "gridSky": 0.5 } } }]
   A part of a film that is there (through the film server):
-                             { "film": "films/horizon/horizon.js", "from": 18, "to": 27 }
+                             { "film": "films/opening/opening.json", "from": 18, "to": 27 }
 
 Not in a reel: captions or shapes over the whole of it (each clip has its own), and a script for the reel
 itself (a reel is JSON; its clips may be scripts).`

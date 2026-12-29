@@ -51,7 +51,7 @@ pulsar's radio beams `neutronBeam`, `neutronPeriod`, `neutronBeamHeight`, `neutr
   hole's 29, 66% from 19 (`blackHoleSize` 12), whatever `cameraZoom`; a share for a caption is worked out for
   the camera's distance (231 / `blackHoleSize` on a 16:9 frame, lensing.md). Its surface takes what reaches it as a horizon does. Its rim is seen
   `radius` / √(1 - 0.385 / `radius`) out, 1.4 at 1.14: what is laid by the picture (a caption, a clearing) goes by that.
-- The far side in a film (`films/far_side/far_side.js`): with `spinTilt` and `neutronTilt` equal, 52 each, the
+- The far side in a film: with `spinTilt` and `neutronTilt` equal, 52 each, the
   spot goes from the middle of the face to 104 degrees round. From 33 Schwarzschild radii a plain ball
   (`neutronBend` 0) shows 84 degrees round, so the spot sets, its core hidden 2.7 s of a ten-second turn; the
   bent star at `radius` 1.14 shows 113, so the core stays on the face by the rim. Tilts of 55 put the spot 3 degrees

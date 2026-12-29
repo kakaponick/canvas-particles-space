@@ -59,7 +59,7 @@ function scenes (m) {
       }
     }
   }
-  for (const id of ['binary', 'merger', 'triple']) {
+  for (const id of ['binary', 'merger']) {
     const { sets } = m.preset_scenes.SCENE_PRESETS.find(preset => preset.id === id)
     all.push({ name: `preset ${id}`, table: 'The presets in their own frames, Size 0.8', at: `${sets.companionDistance}, \`${id}\``, settings: { ...sets, ...ALONE, cameraYaw: sets.cameraYaw ?? 0, cameraPitch: sets.cameraPitch ?? 0, companionInspiral: 0, starSystem: '' } })
   }

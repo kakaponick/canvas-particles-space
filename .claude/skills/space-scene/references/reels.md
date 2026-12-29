@@ -1,10 +1,10 @@
 # A reel: several films in one video
 
-Its keys are `space_guide`'s; `films/reel/reel.json` is one.
+Its keys are `space_guide`'s; `films/engine_tour/engine_tour.json` is one.
 
 - Reach for a reel when one film cannot be it: another setup of the scene that starts fresh (its own seed
   and warm-up), or a stretch of a film that exists
-  (`"film": "films/horizon/horizon.js"` with `from` and `to`). What one scene does by tracks stays one
+  (`"film": "films/opening/opening.json"` with `from` and `to`). What one scene does by tracks stays one
   film: a reel's clips share nothing but the frame.
 - **Check each clip alone first**: write the reel's `platforms` into the clip's own `film({ ... })` too and preview it
   with its words (`--input`, a file of the clip's `input`), so a caption under a platform's header is a `Crowded:`

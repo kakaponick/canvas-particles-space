@@ -47,7 +47,7 @@ Checked:
 
 - `pnpm test`, `scripts/laws/pair_sight.mjs`: the sky and both shadows against followed light, what stands at each horizon against the composite's place of it, an image's light against its area, a stroke's start against the end before it, a hole against its own path, bodies at rest beside it through the step's text, a flow's and the disc's light against the photon carried between the frames, the stars, and the traced disc of a hole off the middle against its strokes.
 - `scripts/laws/world.mjs`: a carried hole lands on its point; what stands in the hole's place shows the side it has toward the camera.
-- Stills: the Triple preset, whose second images are whole, and a flight between the holes with the main one behind the camera.
+- Stills: a star round a pair (Size 0.8, Distance 4), whose second images are whole, and a flight between the holes with the main one behind the camera.
 
 Gated:
 

@@ -3,7 +3,7 @@
 // (pod_first.mjs). Run it when a film is made, or when what a film draws changes:
 //
 //   node scripts/film_stills.mjs                       every film that has no still yet
-//   node scripts/film_stills.mjs --only waltz,breath   these films, drawn again
+//   node scripts/film_stills.mjs --only opening,scale   these films, drawn again
 //   node scripts/film_stills.mjs --all                 every film, drawn again
 //   node scripts/film_stills.mjs check                 every film has its still
 //

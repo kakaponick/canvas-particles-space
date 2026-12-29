@@ -64,11 +64,11 @@ export interface LibraryFilm {
   parts: LibraryPart[]
 }
 
-// How files given beside a film are matched: "films/horizon/horizon.js" is horizon.js
+// How files given beside a film are matched: "films/opening/opening.json" is opening.json
 export const baseName = (path: string) => path.trim().replace(/\\/g, '/').split('/').pop()?.toLowerCase() ?? ''
 
-// A path as the library keys it, from films/ on, in lower case: "films/horizon/horizon.js", "/films/horizon/horizon.js"
-// and "horizon/horizon.js" are one file
+// A path as the library keys it, from films/ on, in lower case: "films/opening/opening.json", "/films/opening/opening.json"
+// and "opening/opening.json" are one file
 const keyOf = (path: string) => path.trim().replace(/\\/g, '/').replace(/^(?:.*\/)?films\//, '').replace(/^\/+/, '').toLowerCase()
 
 const byKey = <T>(files: Record<string, T>) => new Map(Object.entries(files).map(([path, value]) => [keyOf(path), value]))
@@ -84,7 +84,7 @@ function byBaseName<T> (files: Map<string, T>, name: string) {
 
 const withoutExtension = (path: string) => path.replace(/\.(json|js)$/i, '')
 
-// The folder a meta.json path is of: "kerr_around", "fourth_dimension/takes/b"
+// The folder a meta.json path is of: "dead_stars", "fourth_dimension/takes/b"
 const folderOf = (path: string) => keyOf(path).replace(/\/meta\.json$/, '')
 const byFolder = <T>(files: Record<string, T>) => new Map(Object.entries(files).map(([path, value]) => [folderOf(path), value]))
 const titles = byFolder(TITLES)
@@ -159,7 +159,7 @@ export function libraryDetails (path: string): FilmDetails | null {
 
 export const LIBRARY: readonly LibraryFilm[] = libraryFilms()
 
-// `name`: a path ("films/horizon/horizon.js", "horizon/horizon"), a film's folder ("horizon") or a file's last name
+// `name`: a path ("films/opening/opening.json", "opening/opening"), a film's folder ("opening") or a file's last name
 // only one file has; null when none
 export function resolveLibraryFilm (name: string): string | null {
   const key = keyOf(name).replace(/\/+$/, '')

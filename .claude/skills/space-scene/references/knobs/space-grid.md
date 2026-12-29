@@ -133,7 +133,7 @@ haze `gridHorizonHaze`, `gridHorizonHazeFrom`, `gridHorizonHazeTo`; `gridHorizon
   own map: no light leaves a real horizon.
 - Trap: the haze lights crowded cells, so in a shadow a grid crowds (`gridHorizonCells` 12 at `blackHoleSize`
   8) the default `gridHorizonHaze` 0.3 fills the black disc with blue light. Under a black shadow set
-  `gridHorizonHaze` 0, as `films/white_hole/white_hole.js` does.
+  `gridHorizonHaze` 0.
 - `gridHorizonHazeFrom` and `gridHorizonHazeTo` raised dissolve more of the rim into a glow; brought together,
   the turn is abrupt.
 - A few meridians over many latitudes (`gridHorizonCellsAround` low, `gridHorizonCells` high) read as a

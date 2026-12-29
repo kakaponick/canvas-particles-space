@@ -51,7 +51,7 @@ its path; only the lens and `gridRide` act on it. Its light is its brightness, s
 - Seen from low over its plane a bulge of Flare 1 stands a box (a thick disc's heights grow with the radius
   and are added to each circle, not tipped with it), and a Flare below 0 throws a spike up its axis: Flare 0
   at Thickness 0.5 draws a flattened round body. A few hundred bulge stars let its light climb to its middle
-  where a thousand or more lay one flat plate (600 at Trail 1.4, `films/too_fast`). A stroke's length reads as
+  where a thousand or more lay one flat plate (600 at Trail 1.4). A stroke's length reads as
   its star's speed only at one Trail for every flow the eye compares.
 - A flow is drawn in lines that keep the brighter of two, so many particles in a narrow band merge into one
   flat band: for streaks, fewer and thinner. `flowDimmest` low gives a grain of bright and faint.

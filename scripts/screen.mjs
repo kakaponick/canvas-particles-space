@@ -4,7 +4,7 @@
 //   node scripts/screen.mjs live <film> "<what>" --by "<who>"   from a worktree: its dev server, started afresh
 //                                                          each time, plays the film at ?live=, and
 //                                                          the screen shows it. <film> is a film's folder
-//                                                          (kerr_around), a part (fourth_dimension/clips/
+//                                                          (dead_stars), a part (fourth_dimension/clips/
 //                                                          02_well.js) or a scratch film (_lab_<name>.js)
 //   node scripts/screen.mjs show <address> "<what>" --by "<who>" the screen shows any address
 //   node scripts/screen.mjs dev                             starts this worktree's dev server afresh, as live

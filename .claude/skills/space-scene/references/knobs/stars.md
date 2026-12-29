@@ -15,8 +15,7 @@ fill their cells, `starsPlacement`, `starsPerCell`; the sky's cells, `starsCellW
   `starsTwinkle` at 0.
 - Twinkle is air's, and space has none. Under a strong glow (`bloom` 4 at `bloomThreshold` 0.5, with
   `starsBrightness` 2) its swing carries a star back and forth over the threshold, so stars blink on and off
-  as blobs from frame to frame: `starsTwinkle` 0, and the stars kept under the threshold
-  (`films/too_fast`).
+  as blobs from frame to frame: `starsTwinkle` 0, and the stars kept under the threshold.
 
 - The eye's few bright stars: `starBright` 1.5 to 3 with `starsBrightness` 1.5 to 2: each burns white in the middle and
   keeps its color in its glow. One stands to a square of 6 × `starCell`: a smaller `starCell` brings more of them.

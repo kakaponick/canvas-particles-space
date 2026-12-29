@@ -70,10 +70,12 @@ measure (words over the scene's own bright matter, a label too far from what it 
    steps back or pulses for a frame (a value that jumps carried on a track), a thing that pops in at full
    size, a background that stands still while everything at its distance moves, a body drawn as a shaded
    disc where its photograph exists. Major.
-10. **The film does not build.** Read the idea at the head of the script (the image, the question, the
-    turn, the climax, the ending) and the sheets in order: every stop in one rhythm (the same shot length,
-    name and sentence each time), a climax given no more time or space than a minor stop, no turn, an
-    ending that only stops. Major for a film, minor for a clip of a reel that carries it elsewhere.
+10. **The film does not build.** Read the idea at the head of the script and the sheets in order: every stop in one
+    rhythm (the same shot length, name and sentence each time), a shot that shows nothing the one before did not, the
+    strongest picture given no more time than a minor stop, words that ask a riddle or draw a moral where they could
+    name what is seen (read `brief.md` in the film's folder first, if there is one: where it gives a script or a video
+    to copy, the lines are the operator's and are no finding). Major for a film, minor for a clip of a reel that carries
+    it elsewhere.
 
 ## What you return
 

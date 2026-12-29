@@ -74,8 +74,8 @@ const MATTER = 2.5
 // muddy swirl over a crowded grid: half as many, finer
 const COUNT = 2500
 // The mass is the scene's own black hole, as everywhere in the film: the operator's choice over a flat yellow disc
-// drawn over the picture (it hung in front of the dent's near wall) and over a neutron star. The sheet follows
-// films/infographic_style/infographic_style.js: larger cells, the throat lit by the slowing of time and by the matter
+// drawn over the picture (it hung in front of the dent's near wall) and over a neutron star. The sheet has
+// larger cells, the throat lit by the slowing of time and by the matter
 // round the hole, fading into the dark before the frame's edges, bloom spreading the light
 const RING = { ringBrightness: 2.2, ringGlow: 1.2 }
 // How far the camera creeps in on the sunk dent before the flash; after it the sheet comes back at 1

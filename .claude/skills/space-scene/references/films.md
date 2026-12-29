@@ -18,10 +18,10 @@ file of `craft/`:
 
 ## Start from the idea
 
-The idea's five lines and each shot's job come before any knob (SKILL.md, "A film", step 1; the turn is
-where what the viewer expects breaks). Only then write down, second by second, what the viewer should see,
-each moment made by one or two knobs and given one thing that moves. A film that takes a single ability of
-the scene to its end is the one people watch twice.
+The idea and each shot's subject come before any knob (SKILL.md, "A film", step 1). Only then write down, second by
+second, what the viewer should see, each moment made by one or two knobs and given one thing that moves.
+Words of your own name what is on the screen, a fact with its number, and the film ends on its picture; the lines of a
+script the operator gave or asked to copy stay as they are.
 
 The devices this scene has, each a law it keeps rather than a trick laid over it:
 
@@ -32,8 +32,8 @@ The devices this scene has, each a law it keeps rather than a trick laid over it
 - **A reveal by motion.** The camera, the zoom or the light uncovers the subject; a thing that comes into a
   pull back enters from outside the frame or grows from where it is, as its law says.
 - **Rhythm.** Neighbouring shots differ in length and in how much moves; the zoom or the camera slows at
-  every subject (a monotone curve through stops, `films/scale/clips/01_space.js`), and the climax follows
-  its quietest moment. Give the climax a shot of its own, longer, with fewer words: a film whose every stop
+  every subject (a monotone curve through stops, `films/scale/clips/01_space.js`). The strongest picture gets
+  a shot of its own, longer, with fewer words: a film whose every stop
   reads "name top right, sentence at the bottom" is a slideshow.
 - **One ruler.** Whatever measures (a grid, a counter, a scale bar) is the scene's own and moves with it,
   so the viewer reads the scale untold.
@@ -95,7 +95,7 @@ them. The engine already shoots as an operator would (the keys' default ease, th
 - Move several axes together and overlap them: start the next move before the last lands (a `meanwhile`
   for one axis while another moves), the turn leading the travel by a beat.
 - Write a long move as one path of back-to-back `to()` calls through poses; a wait between moves is a held
-  shot, kept only where meant. `films/grs1915_free/grs1915_free.js` is a camera that never stops.
+  shot, kept only where meant.
 - Keep the subject a little off centre while the camera travels and let it settle as the move lands; a
   slight overshoot (`spring`) sells a whip.
 - Approach by moving the camera (`cameraMoveIn`); `cameraZoom` is a longer lens. Into a well from

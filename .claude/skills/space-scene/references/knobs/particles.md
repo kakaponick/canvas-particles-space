@@ -70,8 +70,8 @@ universe.
   in short sides cubed a second squared, is 0.277 times Gravity times the shadow's radius as a share of the
   short side), the field is dark between matter falling in and matter receding. Trap: that sphere stands
   in a column 5 000 deep crossed at Hubble's pace -> seen straight on, radial streaks and no ring. It shows
-  as one narrow current seen from the side (`spawnRadius` 150, `cameraYaw` 70) with marks at that radius
-  (`films/standoff/standoff.js`): matter from within two thirds of it turns back and falls, from beyond it
+  as one narrow current seen from the side (`spawnRadius` 150, `cameraYaw` 70) with marks at that radius:
+  matter from within two thirds of it turns back and falls, from beyond it
   leaves.
 
 ## Matter in orbit: the field moved by gravity alone

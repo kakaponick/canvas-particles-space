@@ -8,7 +8,7 @@ Keys: `plasma`, `plasmaRadius`, `plasmaDepth`, `plasmaColor`, `plasmaHotColor`, 
 - A pull back drives `plasmaRadius` and `plasmaDepth` as their descriptions give, so the frame beyond the
   observable universe is never dark.
 - A frame full of it (`plasmaRadius` 0) in a hot colour near white stands flat white past `plasma` 1.4: the
-  mottles pass the grade's knee (`films/fog_lifts` opens at 1.35; 2.6 was two seconds of blank white).
+  mottles pass the grade's knee (1.35 keeps them; 2.6 was two seconds of blank white).
 - Nothing is seen through it: the cosmic web stands inside the wall alone, with `plasmaRadius` 0 not at all.
 - Going back in time the wall closes in: at 380 000 years the whole universe is plasma (`plasmaRadius` 0),
   hotter before; warm `plasmaColor` and `plasmaHotColor` from an orange 3000 K through white to blue.

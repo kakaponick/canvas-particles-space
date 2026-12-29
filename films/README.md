@@ -44,10 +44,10 @@ They lie in the main checkout, the first line of `git worktree list`, since a wo
 
 ```json
 {
-  "title": "Around a spinning hole",
-  "about": "Over a spinning hole from pole to pole, the ring's bright side following the spin.",
-  "kind": "film",
-  "film": "kerr_around.js",
+  "title": "Sixty-one orders",
+  "about": "From the Planck length to the edge of the observable universe in one pull back.",
+  "kind": "reel",
+  "film": "scale.json",
   "created": "2026-11-25T20:31:30+03:00",
   "made": [
     { "model": "claude-opus-5-5", "agent": "Claude Code", "at": "2026-11-25", "did": "wrote the film" }
@@ -72,7 +72,8 @@ They lie in the main checkout, the first line of `git worktree list`, since a wo
   `node scripts/films.mjs made <film> --model <id> --agent "<harness>" --did "<what>"`. A line with
   `"from": "git"` was read from the `Co-Authored-By` lines of the commits made before `meta.json` existed, one
   per model, with the count of its commits and its first and last day.
-- `brief`: the brief's file, when the film has one.
+- `brief`: the brief's file, the operator's request word for word with the link of a video they gave, written once `films.mjs
+  new` has made the folder: it refuses one that exists.
 - `scores`: kept for an eval's scores; nothing writes it yet.
 
 A take's `meta.json` has the same keys without `title` and `about`, which are the film's.

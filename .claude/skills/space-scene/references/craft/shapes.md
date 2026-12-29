@@ -1,7 +1,7 @@
 # Shapes over the picture
 
-`graphics` in the JSON, `draw` in a script; the kinds, places and keys are FILM_GUIDE's ("graphics"), and
-`films/graphics/graphics.js` uses every kind. This is what each is for.
+`graphics` in the JSON, `draw` in a script; the kinds, places and keys are FILM_GUIDE's ("graphics").
+This is what each is for.
 
 - A shape is for what words cannot point at: a radius (a circle), a direction or a cause (an arrow), a law
   (a plot), a thing from outside the scene (an image). One or two on the screen at a time; each is
@@ -26,9 +26,7 @@
   the hole's far side (the camera round past the hole, the line about 8 degrees off its line of sight),
   where the lens pulls it into arcs, `redshift` lowered to keep it in sight: from behind the line it reaches
   the hole in front of it and turns black on the shadow first. The hole moves on the frame by
-  `blackHoleY`; a pan moves only the point the zoom holds still. `films/falling_cube` follows one cube from
-  rest to the rim at `redshift` 1 with a closed form of the sum (`seenTime`, within 3e-7 of it) and frames
-  it from the body's own seen places. Its key light is fixed in the space round the hole, from above the
+  `blackHoleY`; a pan moves only the point the zoom holds still. A body's key light is fixed in the space round the hole, from above the
   sheet's near side: seen face on (`cameraPitch` 0) it comes from below the frame, and `cameraRoll` 180
   with the body on the hole's +x side lights it from above. No exposure reaches it, since it lies over the
   graded frame and a white body is already at its brightest: at `redshift` 1 its end goes brown and out,
@@ -59,11 +57,10 @@
 - A plot dashes all its series or none and fills nothing: a curve dashed beside a solid one, or the gap
   between two filled, is a `line` laid on the plot's box at `[left + x * width, top + (1 - y) * height]` of
   the frame (ranges 0 to 1), the fill drawn before the plot so the curves lie over its edges, and a label at a
-  curve's end a caption there (`onChart` in `films/too_fast/too_fast.js`).
+  curve's end a caption there.
 - Pictures the films already have, cut out on a clear ground: `films/fourth_dimension/earth.png`, the Earth
   from Apollo 17 (NASA), its disc 0.78 of the half side; `films/pictures/sun.png`, the Sun in white light
-  from SDO (NASA, 28.11.2026), its disc the whole picture; `films/infographic_style/observatory.png`, a
-  generated observatory; `films/graphics/ring.png`, a framed picture of the photon ring;
+  from SDO (NASA, 28.11.2026), its disc the whole picture;
   `films/pictures/probe.png`, a space probe that turns (craft/props.md). Use one of these before
   drawing a body as a shaded circle, which reads as a sticker. Say in a caption what a picture is when it is
   not the scene's own: a diagram, an observation, a simulation.
@@ -154,7 +151,7 @@
 ## An infographic look
 
 A scientific illustration: the scene a quiet stage, the one thing the film is about lit on it, the words at
-the edges. `films/infographic_style/infographic_style.js` puts every rule below on one frame.
+the edges.
 
 - **Cold stage, one warm accent.** The grids, the stars and a body stay blue (`gridColor`, a body's
   `fill`); the subject of the sentence (a path, a ring, a term) takes one warm colour, the same in the shape

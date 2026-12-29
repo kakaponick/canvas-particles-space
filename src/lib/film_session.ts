@@ -27,7 +27,7 @@ import { sceneHooks } from './scene_hooks'
 const engine = () => import('./film_live')
 const PROGRESS_MS = 250
 // The address that opens a film of the library straight away, at a second when it names one:
-// ?film=kerr_around&t=12. A film's folder names it, a part its path in films/ (fourth_dimension_pop/clips/01_down)
+// ?film=dead_stars&t=12. A film's folder names it, a part its path in films/ (fourth_dimension_pop/clips/01_down)
 const TIME_PARAM = 't'
 // How often the deck is shown the film's own values as its tracks move them, in ms, while it shows any
 const MIRROR_MS = 250

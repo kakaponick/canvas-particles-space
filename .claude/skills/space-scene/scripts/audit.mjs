@@ -1160,7 +1160,7 @@ if (!fs.existsSync(mapPath)) {
 // still uses it, with its line. The threads that plan them started with the audit (planFilms)
 const films = await filmsPlan
 for (const text of films.problems) problem(text)
-if (films.planned < 20) problem(`only ${films.planned} films of films/ were planned; update this check`)
+if (films.planned < 10) problem(`only ${films.planned} films of films/ were planned; update this check`)
 
 // 11. The guides say what the code does. A recipe a guide gives (the film guide's, the script guide's
 // example, a fenced film of the skill) plans with nothing inert and without a note, so one that sets a knob

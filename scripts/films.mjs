@@ -74,7 +74,7 @@ export function takeNames (film) {
     .sort()
 }
 
-// The file of a film given by its name ("kerr_around"), its folder ("films/kerr_around"), a take
+// The file of a film given by its name ("dead_stars"), its folder ("films/dead_stars"), a take
 // ("fourth_dimension/takes/b"), a loose file of films/ ("_lab_x.js") or any path to a file; null when none
 export function findFilm (given) {
   const name = slash(given.trim()).replace(/\/+$/, '')
@@ -97,7 +97,7 @@ export function findFilm (given) {
 
 // Every film or part of one, by its path in films/: a film folder's top files (its own and any other cut), its clips/,
 // voices/ and posters/, each take's files, and the loose scratch films at the top of films/; data a film reads
-// (last_parsec's letters/) is none. The page's library bundles the same files (PLAYABLE in src/lib/film_library.ts)
+// is none. The page's library bundles the same files (PLAYABLE in src/lib/film_library.ts)
 export function filmFiles () {
   const found = []
   const add = (folder, depth) => {
@@ -270,7 +270,7 @@ function madeLine (named) {
 
 const writeMeta = (folder, meta) => fs.writeFileSync(path.join(folder, 'meta.json'), JSON.stringify(meta, null, 2) + '\n')
 
-// The folder a film or a take is named by: "kerr_around", "films/kerr_around", "fourth_dimension/b"
+// The folder a film or a take is named by: "dead_stars", "films/dead_stars", "fourth_dimension/b"
 function folderOf (given) {
   const name = slash(given).replace(/^films\//, '').replace(/\/+$/, '')
   const [film, ...take] = name.split('/').filter(part => part !== 'takes')

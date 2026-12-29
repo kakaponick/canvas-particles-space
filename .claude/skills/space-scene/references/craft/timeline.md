@@ -42,8 +42,7 @@ lengths are still changing: a shot made a second longer moves everything after i
 - `'spring'` runs about an eighth past its target before it settles, so a value near its range's end is
   held at the end (the check says so): move such a value with `'out'`.
 - A shot, a word or a cut that answers what the bodies do hangs on it: `wait('torn')`, `at('merger', 0.5, ...)`
-  (SCRIPT_GUIDE), never on a second read off a preview, which the next change of an orbit or of a law leaves behind:
-  `films/flyby/flyby.js` waits so for its star's tear, which its written seconds had told 4.5 s late.
+  (SCRIPT_GUIDE), never on a second read off a preview, which the next change of an orbit or of a law leaves behind.
 - Sound: `space_check` lists the seconds the script marked (`mark`, and every shot's start), which a
   soundtrack is laid on; a narration goes the other way, each spoken line's length given as `input` and the
   shot waiting that long.
@@ -62,9 +61,9 @@ lengths are still changing: a shot made a second longer moves everything after i
 
 ## A long calm film: a meditation
 
-A film to breathe with runs minutes, up to an hour, and nothing in it startles. Start from
-`films/breath/breath.js`: a ring of matter whose camera moves in a little on the in-breath, two rounds of
-4-7-8 named in words, then the hole keeping the rhythm alone.
+A film to breathe with runs minutes, up to an hour, and nothing in it startles: a ring
+of matter whose camera moves in a little on the in-breath, two rounds of 4-7-8 named in words, then the hole keeping the
+rhythm alone.
 
 - **The breath under the whole film.** One `breathe()` near the top, before any shot: a value or two swing
   with it to the film's end as one repeating track, so an hour costs a few keys. Breathe what the eye reads

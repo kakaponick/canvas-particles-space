@@ -84,8 +84,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: the cause (`discReach` came to 7.85 radii, inside the map; the flow's gate reads no spread), and a
   traced band as wide as its heat reaches; a band whose births thin out toward its outer edge, so the disc ends
   where its light does and not at a cut. 4.1 and 5.8 (to 7.0 radii) trace; 4.45 with `flowASpread` 6.5 does not.
-- Where: `flowASpread`, `flowTrace`, `drawDiscMap` (particle_renderer.ts), `discReach` (scene.ts);
-  `films/dolly_zoom`.
+- Where: `flowASpread`, `flowTrace`, `drawDiscMap` (particle_renderer.ts), `discReach` (scene.ts).
 
 ### A shift's size round a spinning hole read by a tracer of one's own (2026-12-13)
 - Missing: `lab.mjs` reading the step's shift as a card rounds it over a frame of matter in the equator, against
@@ -100,7 +99,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   exposure, its light spread over its path and added (it holds its head's light and keeps the brighter of two);
   births clumped along an arm (its knots) and a dust lane on its inner edge.
 - Where: `placeAt` and `band` in `src/lib/line_shaders.ts`, `docs/scene/flows.md`; knobs/flows.md, "A spiral
-  galaxy is three flows" (the habits); `films/too_fast` 59 to 64 s and both takes' rims.
+  galaxy is three flows" (the habits).
 
 ### A law's reference with the hole left out (2026-12-12)
 - Missing: a law's reference written with every body of the scene it runs in: de Sitter's geodesic, the hole left
@@ -171,7 +170,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 ### Where growth and a pull are even, in the whole field (2026-12-06)
 - Missing: a field that can be a sheet across the sight (knobs/particles.md, "Expansion", gives the side
   view meanwhile).
-- Where: `films/standoff/standoff.js`.
+- Where: `spawnParticle` in `src/lib/particle_simulation.ts`.
 
 ### A pair that spiralled in stays one hole when a live film loops (2026-12-05)
 - Missing: a live film's wrap restarting the pair (knobs/companion.md gives the hold key meanwhile).
