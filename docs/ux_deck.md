@@ -11,8 +11,9 @@ What the deck's bar, a card as a whole and the palette keep, read before a chang
   letter, and no letter goes past an open menu to the page's keys. With a menu open the next opens once the pointer
   rests on its name (`REST_MS`, begun anew by a move down): the straight way to a switch crosses it. From inside a
   menu the arrows left and right go into the next one, on its first row, and a menu closes as the focus leaves it. A
-  family's menu lists its categories, each one arrow stop, its name underlined while its card stands, its changed
-  count and, where it can be off, its switch, which Space flips; a category that draws nothing is in the second ink. A long
+  family's menu lists its categories, each one arrow stop, its changed
+  count and, where it can be off, its switch, which Space flips; a category that draws nothing is in the second ink. A row with no
+  switch is one button from end to end. A standing card has no sign there: a press brings it forth, as it opens one that does not stand. A long
   family's rows stand in groups, a rule over the first of each (`apart`).
 - **The bar begins with the scene's name** (`PresetInUse`), its preset's, in a slot no name widens, with a small
   square after it once the setup differs from it (`changedFrom`, the test of the preset's own row in its card

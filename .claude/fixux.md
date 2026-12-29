@@ -105,7 +105,10 @@ hundred and keeps an eye on what is changed; done, the scene or the setting stan
 - 28.12.2026, five reviews and all their findings: a switch reached straight from its family's name (10 of 18 ways lost →
   none), the bar's counts from the scene it names (27 on an untouched Whole Earth → 0), a docked card back in its place,
   settings found by common words (fov, resolution, slow motion).
-- Next: a card's head in large text, which still leaves a narrow window.
+- 29.12.2026, a family's menu: a row with no switch pressed at its right end did nothing over 57 of its 246 px, and its light under the
+  pointer stopped there too -> the whole row. The underline of a standing card, which everywhere else says "press me" -> no sign. The row
+  reached by the arrows has the ground the pointer's has.
+- Next: Presets stands in the bar twice at 48rem and over, by the scene's name and first in View.
 - Decided: «текущая оценка - 5/10» (28.12.2026), of the bar as it stood before. «фикси все находки» (28.12.2026), the counts
   from the preset among them.
 

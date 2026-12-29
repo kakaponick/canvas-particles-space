@@ -147,7 +147,8 @@ function PresetWord () {
 }
 
 // The row of a category in a family's menu: its name opens its card; where it has a switch, the switch
-// stands beside the name as an item of the menu too, and a category that draws nothing and has none says so
+// stands beside the name as an item of the menu too, and a category that draws nothing and has none says so. A row with no
+// switch is one button from end to end. A card that stands has no sign here: a press does the same with it, and it is in sight
 function MenuRow ({ category, onOpen }: { category: SettingsCategory, onOpen: (id: string) => void }) {
   const { id, title, icon: Icon } = category
   const word = useParticleStore(state => offWord(category, state))
@@ -176,37 +177,34 @@ function MenuRow ({ category, onOpen }: { category: SettingsCategory, onOpen: (i
           flipCategory(category)
         }}
         className={cn(
-          'flex min-w-0 flex-1 items-center gap-2 pl-2 pr-1 text-left text-label transition-colors duration-100 hover:bg-accent focus-visible:-outline-offset-2',
+          'flex min-w-0 flex-1 items-center gap-2 pl-2 text-left text-label transition-colors duration-100 hover:bg-accent focus-visible:bg-accent focus-visible:-outline-offset-2',
+          turned !== null && 'pr-1',
           turned === false || word || waits ? 'text-muted-foreground' : 'text-foreground'
         )}
       >
         <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-        {/* Underlined while its card stands, as the bar's button of a standing card is */}
-        <span className={cn('truncate', id === 'presets' ? 'shrink-0' : 'min-w-0 flex-1', shown && 'leading-5 underline decoration-foreground decoration-1 underline-offset-[3px]')}>{title}</span>
+        <span className={cn('truncate', id === 'presets' ? 'shrink-0' : 'min-w-0 flex-1')}>{title}</span>
         {id === 'presets' && <PresetWord />}
         <span aria-hidden="true" className="w-[2ch] shrink-0 text-right font-mono text-micro tabular-nums text-muted-foreground">{changed > 0 ? changed : ''}</span>
         <span className="sr-only">{`${turned === null && word ? `, ${word}` : ''}${turned === null ? '' : turned && !waits ? ', drawn' : ', not drawn'}${changed > 0 ? `, ${changed} changed` : ''}${shown ? ', open' : ''}`}</span>
+        {/* No on and off (a paused scene, a neutral grade): the word, where a switch would stand, the count in its column */}
+        {turned === null && <span aria-hidden="true" className="-ml-1 w-14 shrink-0 pr-2 text-right font-mono text-micro text-muted-foreground">{word}</span>}
       </button>
-      <span className="flex w-14 shrink-0 items-center justify-end">
-        {turned !== null
-          ? (
-            <button
-              type="button"
-              role="menuitemcheckbox"
-              tabIndex={-1}
-              aria-checked={turned}
-              aria-label={`Draw ${title}`}
-              title={turned ? `Turn off ${title}` : `Turn on ${title}`}
-              onClick={() => flipCategory(category)}
-              // Its own ground under the pointer: the press reaches farther than the pill, and where it begins must show
-              className="group/switch flex h-full w-full items-center justify-end pr-2 transition-colors duration-100 hover:bg-accent focus-visible:-outline-offset-2"
-            >
-              <SwitchMark on={turned} />
-            </button>
-          )
-          // No on and off (a paused scene, a neutral grade): the word, where a switch would stand
-          : word !== '' && <span aria-hidden="true" className="pr-2 font-mono text-micro text-muted-foreground">{word}</span>}
-      </span>
+      {turned !== null && (
+        <button
+          type="button"
+          role="menuitemcheckbox"
+          tabIndex={-1}
+          aria-checked={turned}
+          aria-label={`Draw ${title}`}
+          title={turned ? `Turn off ${title}` : `Turn on ${title}`}
+          onClick={() => flipCategory(category)}
+          // Its own ground under the pointer: the press reaches farther than the pill, and where it begins must show
+          className="group/switch flex w-14 shrink-0 items-center justify-end pr-2 transition-colors duration-100 hover:bg-accent focus-visible:-outline-offset-2"
+        >
+          <SwitchMark on={turned} />
+        </button>
+      )}
     </li>
   )
 }
@@ -481,7 +479,7 @@ function AllFamilies ({ named }: { named: boolean }) {
           aria-label="Categories of settings"
           onKeyDown={handleKey}
           // Under its button, in two columns of families; across the whole of a narrow screen, in one
-          className="raised scroll-quiet absolute left-0 top-full z-[59] max-h-[calc(100dvh-var(--bar))] w-72 border border-t-0 border-input bg-popover p-1 outline-none max-md:fixed max-md:inset-x-0 max-md:top-[var(--bar)] max-md:w-auto max-md:border-x-0 md:w-[36rem]"
+          className="raised scroll-quiet absolute left-0 top-full z-[59] max-h-[calc(100dvh-var(--bar))] w-72 border border-t-0 border-input bg-popover p-1 outline-none max-md:fixed max-md:inset-x-0 max-md:top-[var(--bar)] max-md:w-auto max-md:border-x-0 md:w-[36rem]" // ui-rules: the box itself is no stop, its rows show their focus
         >
           {/* The columns are on a box of its own: on the one that scrolls, what is too tall would go on sideways */}
           <div role="none" className="md:columns-2 md:gap-2">

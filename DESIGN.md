@@ -264,8 +264,8 @@ stands; a tool with nothing to do (undo with no step) is `muted-foreground` at h
 with no hand. A count is Micro in JetBrains Mono: a family's in `subtle-foreground` in the
 room every name has at its right, so the names stand evenly, a named tool's in a slot of its own, a nought in
 `subtle-foreground` while it counts nothing, a tool's without its name a small `primary` pill on the sign's corner. Hairlines
-part the tools by purpose, never one from the next. A menu is a 16rem `card` list under its name: icon, name, underlined while
-its card stands, the count, and in a 3.5rem cell of its own the category's switch, the row's own pill, or the word
+part the tools by purpose, never one from the next. A menu is a 16rem `card` list under its name: icon, name,
+the count, and in a 3.5rem cell of its own the category's switch, the row's own pill, or the word
 of a category that has none and draws nothing; the name of a category that draws nothing is `muted-foreground`, and under 48rem the
 Presets row says the preset in use after its name in Micro `muted-foreground`. The palette's list is the same ground,
 32rem wide: the line under the arrows is on `accent`, what was typed is underlined in the name, a setting's value
