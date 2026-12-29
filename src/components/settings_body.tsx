@@ -3,6 +3,7 @@ import { useParticleStore } from '../store/particle_store'
 import { HAND, HAND_PACE, useWorkspace } from '../store/workspace_store'
 import { PALETTE_ROW } from '../store/setting_changes'
 import { FLOW_KEYS } from '../lib/flows'
+import { HAND_NAMES, formatPace } from '../lib/hand_names'
 import { lifeLine, lifeOf } from '../lib/life_size'
 import { PLAIN_SETTING_NAMES } from '../lib/simulation_specs'
 import { FacedBodies } from './controls/faced_bodies'
@@ -38,8 +39,6 @@ function MotionRow () {
   )
 }
 
-const formatPace = (pace: number) => `${pace.toFixed(2)}\u00d7`
-
 // The mouse turning the camera as in a game, and how fast (particle_canvas.tsx, takeMouse): the user's own hand,
 // kept with the deck and in no preset
 function MouseLookRows () {
@@ -54,7 +53,8 @@ function MouseLookRows () {
       </SettingsRow>
       <SliderControl
         id="hand-mouse"
-        label="Mouse Look Pace"
+        label={HAND_NAMES.mouse}
+        undoes
         value={mouse}
         min={HAND_PACE.min}
         max={HAND_PACE.max}

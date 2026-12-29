@@ -19,6 +19,8 @@ import { COARSE, HAND, HAND_PACE, showDeck, toggleBenchAlone, useWorkspace, type
 import { ResetAll, SettingsRow, SettingsSwitch } from '../controls/settings_section'
 import { Keys } from '../controls/shortcut_list'
 import SliderControl from '../controls/slider_control'
+import { HAND_NAMES, formatPace } from '../../lib/hand_names'
+import { recordHand } from '../../store/setting_history'
 import { stepBack, stepOn } from './commands'
 
 // The card of the scene's controls (the question mark, the bar's menu, the scene's menu): what the hand can
@@ -29,24 +31,22 @@ import { stepBack, stepOn } from './commands'
 // the scene stands (the descent's own controls down there, a trackpad's gestures for a trackpad, a finger's on a touch
 // screen). A chunk of its own, fetched when it is first opened
 
-const pace = (value: number) => `${value.toFixed(2)}×`
-
-// The paces of the hand and its switches: what each is called, and what it does in one line. Mouse Look and its pace
+// The paces of the hand and its switches: what each does in one line; their names are HAND_NAMES'. Mouse Look and its pace
 // stand in the Camera card, by the two angles they turn (settings_body.tsx)
 type Pace = 'orbit' | 'zoom' | 'look' | 'descent'
-const PACES: readonly { key: Pace, label: string, hint: string }[] = [
-  { key: 'orbit', label: 'Turn Pace', hint: 'How far a drag turns the camera' },
-  { key: 'zoom', label: 'Zoom Pace', hint: 'How far the wheel or a pinch zooms' },
-  { key: 'look', label: 'Descent Look Pace', hint: 'How fast the camera turns to what you pick' },
-  { key: 'descent', label: 'Descent Pace', hint: 'How fast the camera goes down by itself' }
+const PACES: readonly { key: Pace, hint: string }[] = [
+  { key: 'orbit', hint: 'How far a drag turns the camera' },
+  { key: 'zoom', hint: 'How far the wheel or a pinch zooms' },
+  { key: 'look', hint: 'How fast the camera turns to what you pick' },
+  { key: 'descent', hint: 'How fast the camera goes down by itself' }
 ]
 // `desk`: of the wheel, the trackpad or the keyboard, which a touch screen has none of
-const ALL_SWITCHES: readonly { key: Exclude<keyof Hand, Pace | 'mouse' | 'mouseLook'>, label: string, hint: string, desk?: boolean }[] = [
-  { key: 'invertOrbit', label: 'Invert Vertical Drag', hint: 'A drag up tips the camera down' },
-  { key: 'invertZoom', label: 'Invert Zoom', hint: 'The wheel away from you zooms out', desk: true },
-  { key: 'trackpad', label: 'Trackpad', hint: 'Two fingers slide the view; a pinch zooms', desk: true },
-  { key: 'glide', label: 'Glide', hint: 'The camera runs on a little after a drag' },
-  { key: 'keys', label: 'Single-key Shortcuts', hint: 'Off: / ? H and \\ do nothing', desk: true }
+const ALL_SWITCHES: readonly { key: Exclude<keyof Hand, Pace | 'mouse' | 'mouseLook'>, hint: string, desk?: boolean }[] = [
+  { key: 'invertOrbit', hint: 'A drag up tips the camera down' },
+  { key: 'invertZoom', hint: 'The wheel away from you zooms out', desk: true },
+  { key: 'trackpad', hint: 'Two fingers slide the view; a pinch zooms', desk: true },
+  { key: 'glide', hint: 'The camera runs on a little after a drag' },
+  { key: 'keys', hint: 'Off: / ? H and \\ do nothing', desk: true }
 ]
 const SWITCHES = ALL_SWITCHES.filter(({ desk }) => !COARSE || !desk)
 const HAND_ROWS: readonly (keyof Hand)[] = [...PACES, ...SWITCHES].map(({ key }) => key)
@@ -287,37 +287,37 @@ function HandSettings () {
   const hand = useWorkspace(state => state.hand)
   const { setHand } = useWorkspace.getState()
   const moved = HAND_ROWS.filter(key => hand[key] !== HAND[key])
-  // The hand's settings are the deck's, and no step of the settings' history holds them
-  const reset = <ResetAll count={moved.length} of="the controls" step={false} onReset={() => setHand(Object.fromEntries(moved.map(key => [key, HAND[key]])))} />
+  const reset = <ResetAll count={moved.length} of="the controls" onReset={() => recordHand('the reset of the controls', () => setHand(Object.fromEntries(moved.map(key => [key, HAND[key]]))))} />
   return (
     <Group name="Control settings" reset={reset}>
-      {PACES.map(({ key, label, hint }) => (
+      {PACES.map(({ key, hint }) => (
         <SliderControl
           key={key}
           id={`hand-${key}`}
-          label={label}
+          label={HAND_NAMES[key]}
+          undoes
           value={hand[key]}
           min={HAND_PACE.min}
           max={HAND_PACE.max}
           step={HAND_PACE.step}
           curve="log"
-          formatValue={pace}
+          formatValue={formatPace}
           resetValue={HAND[key]}
           description={hint}
           onChange={value => setHand({ [key]: value })}
         />
       ))}
-      {SWITCHES.map(({ key, label, hint }) => (
+      {SWITCHES.map(({ key, hint }) => (
         <SettingsRow
           key={key}
-          label={label}
+          label={HAND_NAMES[key]}
           help={hint}
           shift={hand[key] === HAND[key] ? null : hand[key] ? 'up' : 'down'}
           resetTo={HAND[key] ? 'on' : 'off'}
           onReset={() => setHand({ [key]: HAND[key] })}
           valueText={hand[key] ? 'on' : 'off'}
         >
-          {describedBy => <SettingsSwitch on={hand[key]} onToggle={() => setHand({ [key]: !hand[key] })} label={label} describedBy={describedBy} />}
+          {describedBy => <SettingsSwitch on={hand[key]} onToggle={() => setHand({ [key]: !hand[key] })} label={HAND_NAMES[key]} describedBy={describedBy} />}
         </SettingsRow>
       ))}
     </Group>

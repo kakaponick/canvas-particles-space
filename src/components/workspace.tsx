@@ -13,6 +13,7 @@ import LoopEditor from './controls/loop_editor'
 import Bar from './deck/bar'
 import Card from './deck/card'
 import { isCard } from './deck/cards'
+import { stepBack, stepOn } from './deck/commands'
 import { askPalette, drawChangeOnce } from './deck/hosts'
 import Tips from './deck/tips'
 
@@ -195,6 +196,32 @@ function Workspace () {
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
+
+  // The mouse's side buttons, back and forward (4 and 5), take a step back and on wherever the pointer is, the film's while one is on
+  // show, in place of the browser's own Back, which would leave the page. In a text field they go over what was typed. Heard as the
+  // mouse's own events, since a button pressed while another is held brings no pointer's press
+  useEffect(() => {
+    const isSide = (event: MouseEvent) => event.button === 3 || event.button === 4
+    const press = (event: MouseEvent) => {
+      if (!isSide(event)) return
+      event.preventDefault()
+      // A drag under way is the hand's: no step goes from under it
+      if ((event.buttons & 7) !== 0) return
+      const back = event.button === 3
+      if (isTextEntry(document.activeElement)) document.execCommand(back ? 'undo' : 'redo')
+      else if (back) stepBack()
+      else stepOn()
+    }
+    const hold = (event: MouseEvent) => { if (isSide(event)) event.preventDefault() }
+    window.addEventListener('mousedown', press, true)
+    window.addEventListener('mouseup', hold, true)
+    window.addEventListener('auxclick', hold, true)
+    return () => {
+      window.removeEventListener('mousedown', press, true)
+      window.removeEventListener('mouseup', hold, true)
+      window.removeEventListener('auxclick', hold, true)
+    }
   }, [])
 
   // Every category's rows, some nine hundred, are built once and after the page's first paint, in slices the page goes on

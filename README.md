@@ -136,7 +136,7 @@ keyboard's focus, and after a long press of a finger.
   arrows move it a hundredth of its range and Page Up and Page Down a tenth (with Shift one step and ten),
   Home and End go to its ends, and Delete or a double click puts it back on its default. A choice between
   named options is a list, a setting of two states a switch
-- **Undo and redo**: Ctrl+Z takes back the last step on the settings (a drag, a preset, a reset, the hole
+- **Undo and redo**: Ctrl+Z, or the mouse's side button back, takes back the last step on the settings (a drag, a preset, a reset, the hole
   moved or sized), and Ctrl+Shift+Z or Ctrl+Y puts it again; the bar's two buttons name the step. Looking
   round has a history of its own: with the scene in focus Backspace goes back to the view before and
   Shift+Backspace forward again, and the Previous view button over the scene goes back too

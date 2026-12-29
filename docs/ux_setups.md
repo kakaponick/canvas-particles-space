@@ -60,7 +60,8 @@ What the lists of the deck keep, read before a change to one of them or to a ste
   not. The Bench on show stays, as Default's, when the preset in use is deleted. Two tabs of a browser share
   the Benches (`deck_merge.ts`).
 - **Every step on the settings is taken back and put again** (`setting_history.ts`): Ctrl+Z, and Ctrl+Shift+Z
-  or Ctrl+Y; the bar's two buttons (under 48rem the deck's menu) name the step. A step is one move of the
+  or Ctrl+Y; the mouse's side buttons, back and forward, wherever the pointer is; the bar's two buttons (under 48rem the
+  deck's menu) name the step. The hand's own settings are steps too, all but Mouse Look's switch, which a press of its own turns. A step is one move of the
   hand, read off the store, whatever moved the setting: writes of one kind under one press, or closer than 800
   ms, are one (the camera's settings are a kind, the hole's place another, any other setting its own), and
   what sets many at once is one named step (`recordAs`: a preset applied, a reset, a paste, a setup loaded,

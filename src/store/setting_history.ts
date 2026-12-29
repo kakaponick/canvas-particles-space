@@ -11,6 +11,7 @@ import {
   DEVICE_SETTING_KEYS, PLAIN_SETTING_NAMES, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SYSTEM_SPECS, SIMULATION_TEXT_SPECS,
   type SimulationSettingSpec
 } from '../lib/simulation_specs'
+import { HAND_NAMES, formatPace } from '../lib/hand_names'
 import { loopsWords } from '../lib/loop_words'
 import { sceneHooks, type SceneStood } from '../lib/scene_hooks'
 import { placedOf } from '../lib/stead_words'
@@ -22,7 +23,7 @@ import { activePresetOf, keptPreset, usePresetStore, type KeptPreset } from './p
 import { markUsed, sayOverScene } from './scene_pointer_store'
 import { LOOPS_ROW, VIEW_KEYS, categoryOf, rowOf } from './setting_changes'
 import { holdForComparison, settingsHeld } from './settings_persistence'
-import { deckShown, putBench, showDeck, useWorkspace, type DeckShown } from './workspace_store'
+import { deckShown, putBench, showDeck, useWorkspace, type DeckShown, type Hand } from './workspace_store'
 
 // Writes of one kind that follow each other this closely are one step: a drag writes at the pointer's rate,
 // a key held down at the keyboard's, the wheel's zoom frame by frame
@@ -72,6 +73,11 @@ export interface Step {
 }
 
 const KEYS: readonly string[] = [...SIMULATION_SETTING_KEYS, ...DEVICE_SETTING_KEYS]
+// The hand's own settings (workspace_store.ts) stand in a step beside the scene's, each under its key with this before it
+const HAND_MARK = 'hand.'
+const HAND_KEYS = (Object.keys(HAND_NAMES) as (keyof typeof HAND_NAMES)[]).map(key => `${HAND_MARK}${key}`)
+const handOf = (hand: Hand): Values => Object.fromEntries(HAND_KEYS.map(key => [key, hand[key.slice(HAND_MARK.length) as keyof Hand]]))
+const handName = (key: string) => key.startsWith(HAND_MARK) ? HAND_NAMES[key.slice(HAND_MARK.length) as keyof typeof HAND_NAMES] : undefined
 const HOLE_KEYS = new Set(['blackHoleX', 'blackHoleY', 'blackHoleFollowing'])
 
 function kindOf (keys: readonly string[]) {
@@ -235,6 +241,13 @@ export function startSettingHistory () {
     }
     note(changed, then, now, performance.now())
   })
+  useWorkspace.subscribe(({ hand: is }, { hand: was }) => {
+    if (is === was || applying || !useParticleStore.getState().openingOver || lent()) return
+    const now = handOf(is)
+    const then = handOf(was)
+    const changed = HAND_KEYS.filter(key => now[key] !== then[key])
+    if (changed.length > 0) note(changed, then, now, performance.now())
+  })
 }
 
 /**
@@ -275,6 +288,8 @@ export function recordAs<Result> (label: string, run: () => Result, moment: Scen
 
 /** The same for what lays the Bench alone and writes no setting: a preset on show to compare with stays on show */
 export const recordBench = (label: string, run: () => void) => { if (lent()) run(); else recordStep(label, run) }
+/** The same for the hand's own settings, which are none of the scene's either */
+export const recordHand = recordBench
 
 function recordStep<Result> (label: string, run: () => Result, moment: SceneStood | null = null): Result {
   if (group || applying) return run()
@@ -337,7 +352,11 @@ export function recordPreset (label: string, write: () => string | null): string
 function apply (values: Values, preset: string | undefined, wrote?: { id: string, to: Kept, benched: boolean }) {
   applying = true
   try {
-    useParticleStore.setState(values as Partial<ParticleState>)
+    const hands = Object.keys(values).filter(key => key.startsWith(HAND_MARK))
+    if (hands.length > 0) useWorkspace.getState().setHand(Object.fromEntries(hands.map(key => [key.slice(HAND_MARK.length), values[key]])) as Partial<Hand>)
+    if (hands.length < Object.keys(values).length) {
+      useParticleStore.setState(Object.fromEntries(Object.entries(values).filter(([key]) => !key.startsWith(HAND_MARK))) as Partial<ParticleState>)
+    }
     if (wrote) {
       usePresetStore.getState().putPreset(wrote.id, wrote.to, preset)
       if (wrote.benched) putBench(wrote.id, wrote.to?.bench)
@@ -429,7 +448,7 @@ export const lastStep = (): Step | null => past[past.length - 1] ?? null
 export function movedLast (most: number): string[] {
   const keys = new Set<string>()
   for (let at = past.length - 1; at >= 0 && keys.size < most; at--) {
-    if (past[at].label === undefined) for (const key of Object.keys(past[at].after)) keys.add(rowOf(key))
+    if (past[at].label === undefined) for (const key of Object.keys(past[at].after)) if (!key.startsWith(HAND_MARK)) keys.add(rowOf(key))
   }
   return [...keys].slice(0, most)
 }
@@ -445,6 +464,7 @@ export function written (key: string, value: unknown) {
   const spec = specOf(key)
   if (spec && typeof value === 'number') return spec.format(value)
   if (key === 'renderScale') return `${value}\u00d7`
+  if (key.startsWith(HAND_MARK) && typeof value === 'number') return formatPace(value)
   if (typeof value === 'boolean') return value ? 'on' : 'off'
   if (typeof value !== 'string') return ''
   if (key in SIMULATION_SYSTEM_SPECS) return systemCount(value)
@@ -470,6 +490,8 @@ export function stepName (step: Step): string {
   if (keys.length !== 1) return `${keys.length} settings`
   const system = systemStepOf(step)
   if (system) return system.name
+  const hands = handName(keys[0])
+  if (hands) return hands
   const spec = specOf(keys[0]) ?? OTHER_NAMES[keys[0]]
   return spec?.spokenName ?? spec?.label ?? PLAIN_SETTING_NAMES[keys[0]] ?? keys[0]
 }

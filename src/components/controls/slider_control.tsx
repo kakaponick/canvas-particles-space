@@ -50,6 +50,8 @@ interface SliderControlProps extends RowPart {
   // The axis alone, with no cells for a mark and a reset round it, for a row that builds its own (a colour
   // of the palette)
   bare?: boolean
+  // It sets no setting of the scene, yet a step of the undo holds it (the hand's own paces)
+  undoes?: boolean
   // How the range spreads along the track: the value at a share p of it is min + (max - min) * p^curve, and
   // a range that crosses zero is spread so from zero each way (SimulationSettingSpec.curve); 'log', every power of ten
   // alike; absent or 1, evenly
@@ -211,6 +213,7 @@ function SliderControl ({
   idle,
   life,
   bare = false,
+  undoes = false,
   readValue,
   entryText
 }: SliderControlProps) {
@@ -491,13 +494,13 @@ function SliderControl ({
   }
 
   // The row put back where its reset puts it, by a key or a double click: said, with the way back, since either may be a
-  // slip. The hand's own paces are no step of a history, and are promised none
+  // slip. What no step of a history holds is promised none
   const putBack = () => {
     const to = back ? back.to : markValue === undefined ? '' : formatValue(markValue)
     if (back ? !back.shown : markValue === undefined || value === markValue) return
     if (back) back.onReset()
     else if (markValue !== undefined) toDefault(markValue)
-    sayOverScene(`${name} back to ${to}`, settingKey === undefined && part === undefined ? '' : bringsBack())
+    sayOverScene(`${name} back to ${to}`, settingKey === undefined && part === undefined && (!undoes || film) ? '' : bringsBack())
   }
 
   // The keys of the focused slider, taken ahead of the slider's own: an arrow one step (a hundredth of a

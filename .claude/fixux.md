@@ -128,8 +128,10 @@ says what the scene now does.
   while Mouse Look is off, drawn as if it did -> dim, its menu says why.
 - 29.12.2026, Mouse Look itself: left by Esc alone, a key, though a click enters it -> by a click too, on either button. Its pace tried, 3
   actions a try (Esc, a drag, a click) -> 1, the wheel with the left button held, the camera turning meanwhile.
-- Next: the pace has one way back, to its default: no step of the undo holds it, so the pace before the last is lost.
-- Decided: nothing yet.
+- 29.12.2026, undo by the mouse: a trip to the bar's arrow or a key -> the side button under the thumb, forward for redo; the browser's own
+  Back left the page there. The hand's paces are steps of the undo, by keys and by the mouse.
+- Next: a drag taken back by the mouse (the right button while the left is held), and by Esc on a slider and the gizmo.
+- Decided: «a11y with mouse 4 + 5 keys» (29.12.2026), of Ctrl+Z: the side buttons undo and redo.
 
 ## The page of the pods, the card and the work on them
 

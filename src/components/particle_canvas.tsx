@@ -39,6 +39,7 @@ import {
   cancelLook, dragLookBy, leaveDescent, lookBy, lookInDescent, pinchDescent, playDescent, pressLook, scrollLook, stepDescent, stepLook, stopDescent, toggleDescent,
   wheelDescent
 } from '../store/descent_hand'
+import { HAND_NAMES, formatPace } from '../lib/hand_names'
 import { wheelPace } from '../lib/value_scroll'
 import { HAND, HAND_PACE, useWorkspace } from '../store/workspace_store'
 import { useFilmStore } from '../store/film_store'
@@ -1358,7 +1359,7 @@ function ParticleCanvas () {
       lookPress.pace = wheelPace(lookPress.pace, pixels, HAND_PACE.min, HAND_PACE.max, HAND.mouse)
       const mouse = Math.round(lookPress.pace * 100) / 100
       useWorkspace.getState().setHand({ mouse })
-      sayValue('Mouse Look Pace', `${mouse.toFixed(2)}\u00d7`)
+      sayValue(HAND_NAMES.mouse, formatPace(mouse))
       markUsed('lookPace')
     }
     // A move of the mouse, at once and at Mouse Look Pace. A view's ease has the camera to itself
@@ -2335,7 +2336,7 @@ function ParticleCanvas () {
     }
 
     const handlePointerDown = (event: PointerEvent) => {
-      if (looking && event.pointerType === 'mouse' && event.button !== 1) lookPress = { at: event.timeStamp, paced: false, pace: useWorkspace.getState().hand.mouse }
+      if (looking && event.pointerType === 'mouse' && (event.button === 0 || event.button === 2)) lookPress = { at: event.timeStamp, paced: false, pace: useWorkspace.getState().hand.mouse }
       if (!sceneIsLive() || looking) return
       dropRetake()
       const touch = event.pointerType === 'touch'

@@ -169,7 +169,7 @@ const SETTING: ControlGroup = {
     { does: 'Lowest, highest', keys: ['Home', 'End'] },
     { does: 'Type a value', mouse: ['(click its number)'], keys: ['Enter'], touch: ['(tap its number)'] },
     { does: 'Reset it', mouse: ['(double-click)'], keys: ['Delete'], touch: ['(press and hold, then Reset)'] },
-    { does: 'Loop it, or change its loop', mouse: ['(click the loop sign by its number)'], keys: ['R'], touch: ['(press and hold, then Loop)'] },
+    { does: 'Loop it, or change its loop', mouse: ['(click its loop sign)'], keys: ['R'], touch: ['(press and hold, then Loop)'] },
     { does: 'Switch a category in its menu', keys: ['Space'] }
   ]
 }
@@ -182,8 +182,8 @@ const PAGE = ({ keys, narrow }: ControlState): ControlGroup => {
     group: 'Everywhere',
     rows: [
       { does: 'Find a setting or a command', keys: alone('/') },
-      { does: 'Undo', keys: ['Ctrl', 'Z'], touch: button('back'), act: 'undo', press: 'undo' },
-      { does: 'Redo', keys: ['Ctrl', 'Shift', 'Z'], touch: button('forward'), act: 'redo', press: 'redo' },
+      { does: 'Undo', mouse: ['(mouse 4)'], keys: ['Ctrl', 'Z'], touch: button('back'), act: 'undo', press: 'undo' },
+      { does: 'Redo', mouse: ['(mouse 5)'], keys: ['Ctrl', 'Shift', 'Z'], touch: button('forward'), act: 'redo', press: 'redo' },
       { does: 'The scene\'s menu', mouse: ['(right-click)'], keys: ['Shift', 'F10'], touch: ['(press and hold)'], act: 'menu' },
       { does: 'Compare with the preset', keys: alone('\\'), act: 'compare', press: 'compare' },
       { does: 'Hide the interface', keys: alone('H'), act: 'hide', press: 'hide' },

@@ -325,27 +325,25 @@ interface ResetAllProps {
   to?: string
   // Says on its face that it goes to the defaults, where what stands over it names something else
   spelt?: boolean
-  // No step of a history holds it, so no way back is promised (the hand's own settings)
-  step?: boolean
   onReset: () => void
 }
 
 // Back to the defaults for every moved setting of a category, or of a list of them, at one press: the step is
 // taken back like any other (Ctrl+Z), and the line over the scene or the film says so. It keeps its place and its width
 // while there is nothing to reset, so what stands beside it never moves
-export function ResetAll ({ count, of, to, spelt = false, step = true, onReset }: ResetAllProps) {
+export function ResetAll ({ count, of, to, spelt = false, onReset }: ResetAllProps) {
   const width = spelt ? 'w-[7.75rem]' : 'w-[4.5rem]'
   if (count === 0) return <span aria-hidden="true" className={cn('h-6 shrink-0', width)} />
   const one = count === 1
   const settings = `${count} ${one ? 'setting' : 'settings'}`
   const where = to ?? (one ? 'its default' : 'their defaults')
   const whose = of ? `${settings} of ${of}` : settings
-  const wayBack = step ? bringsBack(count) : ''
+  const wayBack = bringsBack(count)
   return (
     <button
       type="button"
       aria-label={`Reset ${whose} to ${where}`}
-      title={`Back to ${where}: ${settings}${wayBack && `. ${wayBack}`}`}
+      title={`Back to ${where}: ${settings}. ${wayBack}`}
       onClick={(event) => {
         // The button goes with what it reset; the focus stays in the panel
         event.currentTarget.closest<HTMLElement>('[data-card]')?.focus()
