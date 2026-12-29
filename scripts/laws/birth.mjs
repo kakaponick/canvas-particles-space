@@ -344,7 +344,13 @@ export default function birth ({ law, waiting }, m) {
     ['the stream placed', { baseSpeed: 0, orbitalStrength: 40, spinTilt: 0 }],
     ['the stream in passes', { baseSpeed: 0, orbitalStrength: 40, blackHoleSpin: 0.5 }],
     ['a pair', { baseSpeed: 0.5, companionSize: 0.5 }],
-    ['the stream round a pair', { baseSpeed: 0, orbitalStrength: 40, companionSize: 0.5 }]
+    ['the stream round a pair', { baseSpeed: 0, orbitalStrength: 40, companionSize: 0.5 }],
+    ...[0, 500000].flatMap(spawnRadius => [
+      [`the crossings, Spawn Radius ${spawnRadius}`, { baseSpeed: 0.5, spawnRadius }],
+      [`the falls placed, Spawn Radius ${spawnRadius}`, { baseSpeed: 0, spawnRadius }],
+      [`the stream placed, Spawn Radius ${spawnRadius}`, { baseSpeed: 0, orbitalStrength: 40, spinTilt: 0, spawnRadius }],
+      [`the stream in passes, Spawn Radius ${spawnRadius}`, { baseSpeed: 0, orbitalStrength: 40, blackHoleSpin: 0.5, spawnRadius }]
+    ])
   ]
   law('The flight begins in a disc whose middle Spawn X and Spawn Y set, right and up of the line of flight: every newborn stands within Spawn Radius of it, and a hole off a disc on the line has the newborn and the past, record for record, of a disc as far off a hole on the line, by every way the main thread works a past out',
     SHIFTED, ([, extra]) => {
@@ -362,7 +368,7 @@ export default function birth ({ law, waiting }, m) {
         const field = frame.field
         let aside = 0
         for (let i = 0; i < PARTICLES; i++) aside = Math.max(aside, Math.hypot(field.x[i] - input.settings.spawnX, field.y[i] + input.settings.spawnY))
-        return { settle: frame.fieldSettle, placed: frame.fieldPlaced, redrawn: frame.fieldRedrawn, aside, sent: Array.from(sent.subarray(0, PARTICLES * FIELD_FLOATS)), numbers: [frame.step.spawnX, frame.step.spawnY] }
+        return { radius: input.settings.spawnRadius, settle: frame.fieldSettle, placed: frame.fieldPlaced, redrawn: frame.fieldRedrawn, aside, sent: Array.from(sent.subarray(0, PARTICLES * FIELD_FLOATS)), numbers: [frame.step.spawnX, frame.step.spawnY] }
       }
       const hole = birthsOf({ blackHoleX: 0.5 + RIGHT / 1920, blackHoleY: 0.5 + DOWN / 1080 })
       const disc = birthsOf({ spawnX: -RIGHT * perPixel, spawnY: DOWN * perPixel })
@@ -378,7 +384,7 @@ export default function birth ({ law, waiting }, m) {
     },
     (t, parts) => parts.forEach(({ hole, disc, apart }, at) => {
       const [what] = SHIFTED[at]
-      t.below(`${what}: the newborn farthest from the disc's middle, of Spawn Radius`, disc.aside / defaults.spawnRadius, 1 + 1e-6)
+      t.below(`${what}: the newborn farthest from the disc's middle, past Spawn Radius, scene units`, disc.aside - disc.radius, 0.05)
       t.near(`${what}: the past's steps on the card`, disc.settle, hole.settle, 1)
       t.near(`${what}: the past's steps placed`, disc.placed, hole.placed, 1)
       t.is(`${what}: whether the card runs it in passes`, disc.redrawn, hole.redrawn)
@@ -1445,7 +1451,7 @@ export default function birth ({ law, waiting }, m) {
       { orbitalStrength: 40, baseSpeed: 0, gravityFalloff: 0 }, { orbitalStrength: 40, baseSpeed: 0, gravityFalloff: 12 }, { orbitalStrength: 40, baseSpeed: 0, gravityInertia: 0.5 },
       { orbitalStrength: 40, baseSpeed: 0, gravityInertia: 0 }, { orbitalStrength: 5, baseSpeed: 0, orbitalSwirlSpeed: 0.5 }, { orbitalStrength: 40, baseSpeed: 0, blackHoleX: 0.3 },
       { orbitalStrength: 40, baseSpeed: 0, blackHoleSpin: 0.9, spinTilt: 0 }, { orbitalStrength: 200, baseSpeed: 0, blackHoleSpin: 0.998, spinTilt: 180 },
-      { orbitalStrength: -40, baseSpeed: 0, orbitalSwirlSpeed: 1.3 }, { orbitalStrength: 1000, baseSpeed: 0, gravityInertia: 0.5, orbitalSwirlSpeed: 1.5, gravityRelativity: 0 }]) {
+      { orbitalStrength: -40, baseSpeed: 0, orbitalSwirlSpeed: 1.3 }, { orbitalStrength: 40, baseSpeed: 0, orbitalSwirlSpeed: 2 }, { orbitalStrength: 1000, baseSpeed: 0, gravityInertia: 0.5, orbitalSwirlSpeed: 1.5, gravityRelativity: 0 }]) {
       const { placed, past } = placingAt(settings)
       t.is(`with ${JSON.stringify(settings)}, placed in the stream's state`, placed, true)
       t.is(`with ${JSON.stringify(settings)}, the steps of their past on the card`, past, 0)
@@ -1541,7 +1547,7 @@ export default function birth ({ law, waiting }, m) {
   law('Under Orbital Force with no flight a body the stream\'s state carries keeps the step\'s law: a birth at the far end, a fifth and four fifths of the birth disc from the hole\'s axis, ends within 0.2% of its cycle of the frame the step\'s model at four times its pieces ends it in, read to a tenth of a frame, and spends as many steps in each sixth of a decade of its distance from the hole within 0.2% of its cycle; at Orbital Force 10, 40 and 200, Relativity 0, Pull Falloff 0 and 4, Inertia 0 and 0.5, Swirl Speed 0.5, Far Clock 0 and the hole aside', t => {
     for (const settings of [{ orbitalStrength: 10 }, { orbitalStrength: 40 }, { orbitalStrength: 200 }, { orbitalStrength: 40, gravityRelativity: 0 }, { orbitalStrength: 40, gravityFalloff: 0 },
       { orbitalStrength: 40, gravityFalloff: 4 }, { orbitalStrength: 40, gravityInertia: 0 }, { orbitalStrength: 40, gravityInertia: 0.5 }, { orbitalStrength: 5, orbitalSwirlSpeed: 0.5 },
-      { orbitalStrength: -40, farClock: 0 }, { orbitalStrength: 40, blackHoleX: 0.3 }, { orbitalStrength: -40, orbitalSwirlSpeed: 1.3 }, { orbitalStrength: 40, blackHoleSpin: 0.9, spinTilt: 0 },
+      { orbitalStrength: -40, farClock: 0 }, { orbitalStrength: 40, blackHoleX: 0.3 }, { orbitalStrength: -40, orbitalSwirlSpeed: 1.3 }, { orbitalStrength: 40, orbitalSwirlSpeed: 2 }, { orbitalStrength: 40, blackHoleSpin: 0.9, spinTilt: 0 },
       { orbitalStrength: 200, blackHoleSpin: 0.998, spinTilt: 180 }, { orbitalStrength: -40, blackHoleSpin: 0.7, spinTilt: 0, farClock: 0, frameDrag: 3 }]) {
       const scene = swirlScene({ ...settings, baseSpeed: 0 })
       for (const share of [0.2, 0.8]) {

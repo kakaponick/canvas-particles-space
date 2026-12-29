@@ -291,7 +291,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // past the far end or the birth disc's side while space grows; while it shrinks, within EXPANSE_MIDDLE of Field Depth
   // of the middle, or past the far end or the side going from the middle
   const expansion = step.expansion
-  const { EXPANSE_SIDE, EXPANSE_MIDDLE } = m.step_laws
+  const { EXPANSE_SIDE, EXPANSE_LEAST, EXPANSE_MIDDLE } = m.step_laws
   const { NEAREST_BIRTH } = m.step_birth
   const { flightKick, hubbleDrag } = m.base_speed
   const dragged = new Float64Array(3)
@@ -972,7 +972,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       ky = carried[4]
       kz = carried[5]
       const away = ownX * x + ownY * y + ownZ * (z - step.holeDepth)
-      const side = z > farZ || (x - middleX) ** 2 + (y - middleY) ** 2 > (EXPANSE_SIDE * spawnRadius) ** 2
+      const side = z > farZ || x * x + y * y > Math.max(EXPANSE_SIDE * (spawnRadius + 2 * Math.hypot(middleX, middleY)), EXPANSE_LEAST * farZ) ** 2
       if (expansion > 0) carriedOut = side && !orbiting
       else carriedOut = !orbiting && (x * x + y * y + (z - step.holeDepth) ** 2 < (EXPANSE_MIDDLE * farZ) ** 2 || (side && inertial && away > 0))
     }

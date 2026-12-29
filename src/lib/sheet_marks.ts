@@ -53,8 +53,8 @@ export const MARK_ROW_TURN = 4
 export const MARK_ROW_RINGS = 5
 // A star's loops: the most shells, a row each (a shell's loops are one loop turned about the magnetic axis), and the
 // most loops round the axis in one shell
-export const MAX_FIELD_FEET = 4
-export const MAX_FIELD_LINES = 12
+export const MAX_FIELD_FEET = 12
+export const MAX_FIELD_LINES = 72
 export const MARK_ROW_FIELD = MARK_ROW_RINGS + MAX_DRAG_RINGS
 // A row a shell: at each point ln(field over the pole's, times light's climb from there) (traceLoop), which the loops'
 // light is read by

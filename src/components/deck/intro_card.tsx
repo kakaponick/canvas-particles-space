@@ -132,7 +132,7 @@ function Pace () {
       value={pace}
       min={OPENING_PACE.min}
       max={OPENING_PACE.max}
-      step={0.05}
+      step={0.01}
       curve="log"
       formatValue={paceWords}
       resetValue={OPENING_FIRST.pace}

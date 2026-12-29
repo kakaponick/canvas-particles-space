@@ -90,9 +90,10 @@ the scene as an agent" keeps the rules.
   name="description">`. Preview deployments sit behind Vercel's sign-in: check a change to the routes with the
   project's bypass secret in an `x-vercel-protection-bypass` header.
 - **A number that shapes the picture is a knob** (CLAUDE.md), since agents make films from the knobs alone:
-  what a film cannot set, it cannot show. A knob that is a multiple of nature: `frameDrag`. What frame time,
-  memory or precision holds and stays in the code: a step count, a buffer's size, a floor against a division
-  by zero. A slider's end that none of CLAUDE.md's three reasons sets is a defect, fixed when found.
+  what a film cannot set, it cannot show.
+- **An end is found by doubling past it** (CLAUDE.md, "Every control opens as far as it goes") in the scene that
+  shows the knob most: near, zoomed, aside, the camera turned. One set by nature's range, by taste or by
+  "enough" is a defect, opened when found: `real` and the hint tell nature's.
 - **`units.ts`** holds each of nature's constants and the scene's units with the law it comes from; GLSL takes
   them by interpolation (the step's in `step_laws.ts`, the composite's in `composite_shader.ts`). Light's law
   calls `SHADOW_RADII` `CRITICAL_IMPACT`, an alias there; a constant's inverse or square written elsewhere is

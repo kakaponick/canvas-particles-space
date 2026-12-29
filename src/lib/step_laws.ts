@@ -14,7 +14,7 @@ import { BOUNDS_GLSL } from './step_bounds'
 import { BODY_LAWS_GLSL } from './step_bodies'
 import { LAST_ORBIT, LEAST_CLIMB, PAIR_FLOOR, PHOTON_SPHERE, SHADOW_RADII, horizonRadius, leastRoom } from './units'
 // The step's units and bounds, for the modules and the step's model that read them here (step_bounds.ts)
-export { BIRTH_BAND_LEAST, BIRTH_CAPTURE_PAD, BIRTH_OFF_CAPTURE, BIRTH_OFF_WELL, EXPANSE_MIDDLE, EXPANSE_SIDE, ORBIT_FORCE_UNIT, SPEED_LEAST, SPEED_MOST, VISCOUS_KEEP, speedTail } from './step_bounds'
+export { BIRTH_BAND_LEAST, BIRTH_CAPTURE_PAD, BIRTH_OFF_CAPTURE, BIRTH_OFF_WELL, EXPANSE_LEAST, EXPANSE_MIDDLE, EXPANSE_SIDE, ORBIT_FORCE_UNIT, SPEED_LEAST, SPEED_MOST, VISCOUS_KEEP, speedTail } from './step_bounds'
 
 // The most pieces a particle that keeps its speed is stepped in off the sheet for each 60 Hz frame of its step (a bound
 // the shader's time holds: a frame of frameScale 6 takes 768, run only by a particle that needs them), and the share of

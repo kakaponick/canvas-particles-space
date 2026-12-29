@@ -899,6 +899,7 @@ export function laySwirl (work = Infinity) {
 // The share of the birth disc whose distance from the hole's axis lies in node j's cell
 function cellShare (j: number) {
   const disc = law[DISC]
+  if (!(disc > 0)) return 1 / SWIRL_NODES
   const offX = law[HOLE_X] - law[DISC_X]
   const offY = law[HOLE_Y] - law[DISC_Y]
   const aside = Math.sqrt(offX * offX + offY * offY)

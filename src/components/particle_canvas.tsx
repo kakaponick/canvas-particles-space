@@ -2028,9 +2028,11 @@ function ParticleCanvas () {
       let { x: right, y: up } = startPlace
       if (alongOne && Math.abs(right - startFromX) >= Math.abs(up - startFromY)) up = startFromY
       else if (alongOne) right = startFromX
-      const snap = SNAP_SLOP * state.spawnRadius / Math.max(startSeen.a, startSeen.c)
-      if (!free && startSeen.whole && Math.abs(right) <= snap) right = 0
-      if (!free && startSeen.whole && Math.abs(up) <= snap) up = 0
+      // SNAP_SLOP pixels where the pointer is, on that plane
+      const { x: atX, y: atY } = startPlace
+      const snap = !free && scene.placeStartFor(x + grabOffsetX + SNAP_SLOP, y + grabOffsetY, state.farZ, startPlace) ? Math.hypot(startPlace.x - atX, startPlace.y - atY) : 0
+      if (Math.abs(right) <= snap) right = 0
+      if (Math.abs(up) <= snap) up = 0
       const { min, max } = SIMULATION_SETTING_SPECS.spawnX
       if (Math.max(Math.abs(right), Math.abs(up)) > max) sayLimit('The start goes no farther')
       const spawnX = Math.round(Math.min(Math.max(right, min), max))
@@ -2041,14 +2043,14 @@ function ParticleCanvas () {
       markUsed('start')
     }
 
-    // The start widened by a drag of its rim, so the rim follows the pointer: its radius times the pointer's distance from
-    // its middle over the press's, both on the plane it stands in
+    // The start widened by a drag of its rim, so the rim follows the pointer: its radius and what the pointer's distance
+    // from its middle has grown by since the press, both on the plane it stands in
     const spreadStart = (x: number, y: number) => {
       const state = useParticleStore.getState()
       if (!scene.placeStartFor(x, y, state.farZ, startPlace)) return
       const { min, max } = SIMULATION_SETTING_SPECS.spawnRadius
-      const wanted = spreadFrom * Math.hypot(startPlace.x - state.spawnX, startPlace.y - state.spawnY) / spreadAt
-      if (wanted < min) sayLimit('The start gets no narrower')
+      const wanted = spreadFrom + Math.hypot(startPlace.x - state.spawnX, startPlace.y - state.spawnY) - spreadAt
+      if (wanted < min) sayLimit('All from one line')
       else if (wanted > max) sayLimit('The start gets no wider')
       const spawnRadius = Math.round(Math.min(Math.max(wanted, min), max))
       if (spawnRadius !== state.spawnRadius) useParticleStore.setState({ spawnRadius })
@@ -2072,7 +2074,7 @@ function ParticleCanvas () {
       const state = useParticleStore.getState()
       if (larger || key === 'smaller') {
         const by = event.shiftKey ? START_KEY_WIDER_FINE : START_KEY_WIDER
-        const spawnRadius = Math.round(Math.min(Math.max(state.spawnRadius * (larger ? by : 1 / by), wide.min), wide.max))
+        const spawnRadius = Math.round(Math.min(Math.max(larger ? Math.max(state.spawnRadius * by, state.spawnRadius + 1) : Math.min(state.spawnRadius / by, state.spawnRadius - 1), wide.min), wide.max))
         useParticleStore.setState({ spawnRadius })
         sayHandle('spread', true)
       } else {

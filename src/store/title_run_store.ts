@@ -5,6 +5,7 @@
 import { create } from 'zustand'
 import { useFilmStore } from './film_store'
 import { useParticleStore } from './particle_store'
+import { LOOP_SECONDS } from '../lib/knob_loops'
 import { recordAs } from './setting_history'
 
 export interface TitleTimes {
@@ -14,7 +15,8 @@ export interface TitleTimes {
   leave: number
 }
 
-export const TITLE_SECONDS = { min: 0.1, max: 60 } as const
+// A part's length: the ends of a loop's round, for its reasons (LOOP_SECONDS)
+export const TITLE_SECONDS = LOOP_SECONDS
 const FIRST_TIMES: TitleTimes = { arrive: 1.2, stand: 2, leave: 2.4 }
 // The empty scene after the words have gone, before they come again or the scene stands as its settings have it
 const GONE_SECONDS = 0.8

@@ -6,7 +6,7 @@ import { discHeatPeak } from './disc_heat'
 import { type RingEnergy, clearRingEnergy } from './ring_energy'
 import { nextRandom, type Random } from './random'
 import { createGridSettings, type GridSettings } from './space_grid'
-import { EXPANSE_MIDDLE, EXPANSE_SIDE, LEAST_MARGIN, SPEED_LEAST, SPEED_MOST, speedTail } from './step_bounds'
+import { EXPANSE_LEAST, EXPANSE_MIDDLE, EXPANSE_SIDE, LEAST_MARGIN, SPEED_LEAST, SPEED_MOST, speedTail } from './step_bounds'
 import {
   REFERENCE_FPS, SHADOW_RADII, CRITICAL_IMPACT, GROWN_MOST, PHOTON_SPHERE, growthOf, noReturn, spunGrowth, turnaroundLift, turnaroundRadius,
   type World
@@ -876,8 +876,8 @@ const expansionHolds = (step: StepSettings) => placingHolds('grown', step)
  */
 function expansionSpan (step: StepSettings, spawn: SpawnSettings) {
   const rate = Math.abs(step.expansion)
-  // (the column's far side, as far again as its middle stands off the line space grows from)
-  const side = 2 * EXPANSE_SIDE * spawn.radius + Math.sqrt(step.spawnX * step.spawnX + step.spawnY * step.spawnY)
+  // (out to the side a body leaves by, as expand of step_expansion.ts has it)
+  const side = 2 * Math.max(EXPANSE_SIDE * (spawn.radius + 2 * Math.sqrt(step.spawnX * step.spawnX + step.spawnY * step.spawnY)), EXPANSE_LEAST * step.farZ)
   const size = Math.sqrt(step.farZ * step.farZ + side * side)
   const least = step.expansion > 0 ? step.farZ : EXPANSE_MIDDLE * step.farZ
   const steps = Math.ceil(EXPANSE_SPANS * (ROUNDING + Math.log(size / least)) / rate / SETTLE_SCALE)

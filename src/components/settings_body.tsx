@@ -59,6 +59,7 @@ function MouseLookRows () {
         min={HAND_PACE.min}
         max={HAND_PACE.max}
         step={HAND_PACE.step}
+        curve="log"
         formatValue={formatPace}
         resetValue={HAND.mouse}
         description="How far the mouse turns the camera"

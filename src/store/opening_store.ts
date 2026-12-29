@@ -6,7 +6,9 @@ import { TITLE_TEXT_MAX_LENGTH } from '../lib/title_life'
 import { useFilmStore } from './film_store'
 import { useParticleStore } from './particle_store'
 
-export const OPENING_PACE = { min: 0.25, max: 4 } as const
+// The ends of its pace: 0.01, a second of it in a hundred, slower than which a 60 Hz frame moves nothing a pixel; 1 000, the
+// whole 31 s of it in two frames
+export const OPENING_PACE = { min: 0.01, max: 1000 } as const
 /** The opening as the page comes with it */
 export const OPENING_FIRST: Readonly<OpeningChoice> = { plays: true, star: true, hole: true, rings: true, words: false, text: 'Experience\nthe speed of light', pace: 1 }
 

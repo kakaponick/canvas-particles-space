@@ -190,11 +190,12 @@ uniform, texture, program or per-particle value, `docs/render_adding.md` too. Ev
 
 - **Each fact has one home**, which `docs/settings.md` names; a guide quotes a slider's value only beside its
   key.
-- **A number that shapes the picture is a knob** (a strength, falloff, reach, rate, share or colour), its
-  spec's default the value you would have written into the code; where physics gives the value, the knob is
-  a multiple of it, 1 the real thing. Only what frame time, memory or precision holds stays in the code, with
-  a comment saying so. Each slider's end lies where nature puts its range, where the picture stops changing,
-  or where frame time, memory or precision stops it, and the spec's comment says which.
+- **A number that shapes the picture is a knob**, its spec's default the value the code would have held;
+  where physics gives the value, a multiple of it, 1 the real thing. Only what frame time, memory or precision
+  holds stays in the code.
+- **Every control opens as far as it goes** (the operator, 29.12.2026), a loop's round too: its end
+  moves out until past it no still or motion changes, its law has no answer, or frame time, memory or
+  precision, measured, stops it. Its range's comment names the stop.
 - **Every length around the hole is in its radii**, so Black Hole Size alone scales it.
 - **Nature's constants and the scene's units have one home**, `src/lib/units.ts`: imported, or interpolated
   into GLSL, never written again as a literal, in another form or under a new name.

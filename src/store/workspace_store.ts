@@ -68,8 +68,10 @@ export interface Hand {
   keys: boolean
 }
 export const HAND: Hand = { orbit: 1, zoom: 1, look: 1, descent: 1, mouseLook: false, mouse: 1, invertOrbit: false, invertZoom: false, trackpad: false, glide: true, keys: true }
-// The ends of the paces
-export const HAND_PACE = { min: 0.25, max: 4, step: 0.05 }
+// The ends of the paces: 0.01, where a drag across a 4K screen turns the camera 12 degrees and a notch of the wheel zooms by
+// 0.2%, a step or two of what the hand writes; 20, where one pixel turns it 6 degrees, past an arrow key's step, and one
+// notch runs through the whole zoom
+export const HAND_PACE = { min: 0.01, max: 20, step: 0.01 }
 
 // How much of a narrow screen the one card takes: its header alone, under the hole, or nearly all of it
 export type SheetSize = 'low' | 'half' | 'full'

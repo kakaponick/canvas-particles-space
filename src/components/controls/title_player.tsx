@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { Play, Repeat, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { readRound } from '../../lib/loop_words'
+import { readRound, roundWords } from '../../lib/loop_words'
 import { useFilmStore } from '../../store/film_store'
 import { useParticleStore } from '../../store/particle_store'
 import {
@@ -13,8 +13,8 @@ import SliderControl from './slider_control'
 // The title's animation as the hand plays it (title_run_store.ts): one press runs the words in, lets them stand and takes them
 // out, on a strip cut by the seconds each part takes; the ways and the seconds stand in the rows under it
 
-const inSeconds = (value: number) => value.toFixed(1)
-const secondsWords = (value: number) => `${Number(value.toFixed(1))} s`
+const inSeconds = (value: number) => value.toFixed(value < 10 ? 2 : 1)
+const secondsWords = (value: number) => roundWords(Number(value.toFixed(2)))
 
 const PARTS: readonly { part: keyof TitleTimes, name: string, hint: string }[] = [
   { part: 'arrive', name: 'In', hint: 'How long the words take to arrive' },
@@ -118,7 +118,7 @@ export function TitleTime ({ of: part, label, spoken }: { of: keyof TitleTimes, 
       value={value}
       min={TITLE_SECONDS.min}
       max={TITLE_SECONDS.max}
-      step={0.1}
+      step={TITLE_SECONDS.step}
       curve="log"
       formatValue={secondsWords}
       readValue={readRound}

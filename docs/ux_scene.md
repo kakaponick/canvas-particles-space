@@ -294,7 +294,7 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   turns the camera, so the two modes of one drag are told apart before the press; grabbing while a hole or
   the camera is carried. The gizmo's is grab.
 - **The hand's own settings stand under the lists of the card of controls** (`deck/controls_list.tsx`; `Hand`,
-  `workspace_store.ts`), rows like a card's, kept with the deck: Turn Pace, Zoom Pace, Descent Look Pace and Descent Pace, 0.25× to 4× of the
+  `workspace_store.ts`), rows like a card's, kept with the deck: Turn Pace, Zoom Pace, Descent Look Pace and Descent Pace, 0.01× to 20× of the
   page's own; Invert Vertical Drag and Invert Zoom; Trackpad; Glide; Single-key Shortcuts. Mouse Look and Mouse Look
   Pace, the hand's too, stand in the Camera card under the angles they turn. Turn Pace is the
   scene's drag alone, Zoom Pace the wheel's and a trackpad's pinch, in a descent too; Descent Look Pace is the turn the

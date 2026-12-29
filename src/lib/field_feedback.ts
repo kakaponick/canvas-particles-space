@@ -312,6 +312,11 @@ const PAST_BUDGET_MOST = 2_000_000
 // 30 Hz, or a page whose own frame is slow, is not taken for a card held
 const PAST_GAP_MOST = 50
 const PAST_GAP_AIM = 25
+// What the most a slice may hold grows by with each slice done in a frame that was not held: a frame is held by another
+// tab, a sound or a collection too, and what one such frame took off has to come back, or the rest of a long past
+// crawls (2 steps a frame of 24 000). At this rate 40-fold is back in some 190 slices, and on a card too slow for it a
+// slice goes from PAST_GAP_AIM up to PAST_GAP_MOST in 35 and is cut again
+const PAST_BUDGET_REGAIN = 1.02
 // The newborn placed on the main thread before their past (send) are placed a slice a paced frame, counted in
 // the law's evaluations (orbitSpent in orbit_age.ts: one takes some 50 to 130 ns on the RTX machine's CPU) and
 // in what a newborn costs besides, as many: one sent as it was made (SEND_WORK, its fall's speed, bornSpeed),
@@ -700,7 +705,7 @@ export function createFieldFeedback<Target> (
   let pastWaits = 0
   let pastBudget = PAST_BUDGET_FIRST
   // and the most a slice of the past under way may hold: PAST_BUDGET_MOST until a frame the card held past
-  // PAST_GAP_MOST lowers it (paceReady)
+  // PAST_GAP_MOST lowers it, and from there slowly back (paceReady)
   let pastBudgetMost = PAST_BUDGET_MOST
 
   const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
@@ -1254,8 +1259,8 @@ export function createFieldFeedback<Target> (
   // How soon it was done sizes the next: by the first ask, twice as much; still on it at the third, half
   //
   // A frame the card was held past PAST_GAP_MOST by the caller's clock (`gap`) sizes the next slice to
-  // PAST_GAP_AIM of it at that pace, and no slice of this past grows past that again: where the page waits for
-  // the card to show a frame (a visible tab), the older slice is always done by the next ask, so the doubling
+  // PAST_GAP_AIM of it at that pace, and the slices grow past that by PAST_BUDGET_REGAIN alone: where the page waits
+  // for the card to show a frame (a visible tab), the older slice is always done by the next ask, so the doubling
   // alone took the slices to PAST_BUDGET_MOST and held every tab of the browser a second a frame (200 000
   // particles from the defaults on the RTX 3070, 15.12.2026)
   function paceReady (gap: number) {
@@ -1273,6 +1278,7 @@ export function createFieldFeedback<Target> (
     gl.deleteSync(older)
     pastFences[0] = pastFences[1]
     pastFences[1] = null
+    if (!held) pastBudgetMost = Math.min(pastBudgetMost * PAST_BUDGET_REGAIN, PAST_BUDGET_MOST)
     if (pastWaits === 0 && !held) pastBudget = Math.min(pastBudget * 2, pastBudgetMost)
     else if (pastWaits >= 2) pastBudget = Math.max(pastBudget / 2, PAST_BUDGET_LEAST)
     pastWaits = 0

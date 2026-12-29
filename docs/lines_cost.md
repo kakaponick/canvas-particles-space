@@ -56,8 +56,8 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '<Traced D
 - **Light and matter at one radius on the sheet** (B5): the sheet's measure at each vertex costs nothing the card
   tells; a photon's 32 pieces (`PHOTON_PIECES`) cost some 50 µs over 16 at 2 048 photons, only while Photons is
   on. The photons' table read by its clock (`tickAt`) costs nothing the card tells.
-- The draws a frame makes: Field Lines 4 draws of 12 336 instances, each line's half drawing its own part of the
-  row; Drag Rings 6 draws; a flow's particle a quad of four corners by six indices. Field Lines' rows are laid
+- The draws a frame makes: Field Lines a draw a shell, each line's half drawing its own part of the row, at the
+  most 12 shells of 72 lines some 790 µs a frame on the RTX 2000 Ada (4 of 12 lines 30); Drag Rings 6 draws; a flow's particle a quad of four corners by six indices. Field Lines' rows are laid
   once while the hole grows on the screen.
 - A whole step leaves the flows out (a frame not shown skips them): a flow is timed by its draws.
 - **A corner of a slice a piece does not need costs by its run and its triangles** (F24, some 0.23 ns a corner on

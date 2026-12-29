@@ -348,8 +348,10 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
     vec3 start = horizonFrom(p, hole, lift);
     expandedFrom = dot(start, start);
     vec3 own = expandHalf(p, u, flight, pace, hole, lift > 0.0);
-    vec2 aside = p.xy - spawnMiddle();
-    bool side = p.z > s_farZ || dot(aside, aside) > EXPANSE_SIDE * EXPANSE_SIDE * s_spawnRadius * s_spawnRadius;
+    // (from the line space grows from: a disc aside of it goes twice as far out before its matter is made anew, and one
+    // narrower than the view's share to that share, where a jet was made anew as soon as space had carried it a radius on)
+    float reach = max(EXPANSE_SIDE * (s_spawnRadius + 2.0 * length(spawnMiddle())), EXPANSE_LEAST * s_farZ);
+    bool side = p.z > s_farZ || dot(p.xy, p.xy) > reach * reach;
     vec3 from = p - vec3(0.0, 0.0, s_holeDepth);
     if (s_expansion > 0.0) return side;
     return dot(from, from) < EXPANSE_MIDDLE * EXPANSE_MIDDLE * s_farZ * s_farZ || (side && s_inertial > 0.5 && dot(from, own) > 0.0);

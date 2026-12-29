@@ -304,6 +304,14 @@ const spoken = (setting: SpecDraft, spokenName: string): SpecDraft => ({ ...sett
 // Gives a spec the panel's curve (SimulationSettingSpec.curve), for a range of an order of magnitude or more
 const curved = (setting: SpecDraft, curve: number | 'log'): SpecDraft => ({ ...setting, curve })
 
+// The same over every power of ten, its value shown to three figures, as the hand sets it, and to the digits of its
+// step at the finest
+const decades = (setting: SpecDraft): SpecDraft => ({
+  ...setting,
+  curve: 'log',
+  format: value => UNIT_FORMATS[setting.unit](value, value === 0 ? 0 : Math.min(Math.max(2 - Math.floor(Math.log10(Math.abs(value))), 0), setting.digits))
+})
+
 // Gives a spec the words a screen reader says its value in (SimulationSettingSpec.speak)
 const said = (setting: SpecDraft, speak: (value: number) => string): SpecDraft => ({ ...setting, speak })
 
@@ -453,8 +461,8 @@ const FLOW_SHARED_SPECS: Record<Exclude<FlowSharedKey, 'flowRingFeed' | 'flowRin
   flowArmTurn: spoken(spec('Arm Turn', -180, 180, 1, deg(0), 'Where the first spiral arm starts', { default: FLOW_STATE['flowArmTurn'], gate: [anyFlow] }), 'Flow Arm Turn')
 }
 
-// A slider's ends lie where nature puts its range, where the picture stops changing, or where frame time,
-// memory or precision stops it (CLAUDE.md, "A number that shapes the picture is a knob"); the "Ends:" comment
+// A slider's ends lie where past them no still or motion changes, where its law has no answer, or where frame
+// time, memory or precision, measured, stops it (CLAUDE.md, "Every control opens as far as it goes"); the "Ends:" comment
 // over a spec says which, end by end. A share from 0 to 1, an angle round the whole turn, a switch and a
 // choice need none: those ends are the quantity's own. An end the comment calls open is not settled yet: the
 // stills of its scene did not show it, the picture still moved at 32 times the range, or frame time sets it,
@@ -462,10 +470,11 @@ const FLOW_SHARED_SPECS: Record<Exclude<FlowSharedKey, 'flowRingFeed' | 'flowRin
 // comments name:
 // - its own range: what the number can be at all (none of a strength, both ways of a sign, an axis turned
 //   over, a share of something whole)
-// - nature's: the range a law or the sky gives it, named
-// - where the picture stops: past the end the frame moves by under a quarter of what the slider's own range
-//   moves it (stills of the knob's scene at its defaults, a 1080p film 2 s in, at the end and at a doubling
-//   of the range past it), or the law holds it there
+// - the law: past the end it has no answer, named. Nature's own range is no stop (`real` and the hint tell it):
+//   an end a comment still calls nature's is to be opened
+// - where the picture stops: at a doubling past the end the picture, its motion too, is the same as at the end
+//   or is lost (white, black, noise), in the scene that shows the knob most (docs/settings.md, "An end is found
+//   by doubling past it"), or the law holds it there
 // - a pixel: a width under one draws no thinner, only dimmer
 // - the frame rate: a pace past half a turn (half a cycle) in a 60 Hz frame reads backward
 // - the longest film: a span of time past an hour (MAX_DURATION in film.ts) is never run through in a film
@@ -600,14 +609,16 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, alike; 3.74, where the picture stops: from there the few widest bodies cover the frame, 5% of it
     // burnt to white at 3.74, 15% at 4.5, 29% at 5.5 and 86% at 7.48 (1080p stills at the defaults)
     particleSizeSpread: curved(spoken(spec('Size Spread', 0, 3.74, 0.01, plain(2), 'How much the particles differ in width', { default: 0.5, gate: ['fieldEnabled', 'lightEnergy'] }), 'Particle Size Spread'), 2),
-    // Ends: 50, where the picture stops: 12.5 moves the frame 14% as much as the default to 50 does; 10 000,
-    // where the picture stops: 20 000 moves the frame 5% as much as the default to 5 000 does
-    // The disc's middle off the line of flight, along the gizmo's axes, y up. Ends: where the picture stops: the frame
-    // shows half its long side as far aside as a place is deep, so past the deepest field's far end, 50 000, a flight
-    // begins and flies outside the frame at every depth (law: scripts/laws/world.mjs)
-    spawnX: curved(spec('Spawn X', -50000, 50000, 10, scene, 'Birth disc to the right, in scene units', { default: 0, gate: ['fieldEnabled'] }), 3),
-    spawnY: curved(spec('Spawn Y', -50000, 50000, 10, scene, 'Birth disc up, in scene units', { default: 0, gate: ['fieldEnabled'] }), 3),
-    spawnRadius: curved(spec('Spawn Radius', 50, 10000, 50, scene, 'Birth disc radius, in scene units', { default: 700, gate: ['fieldEnabled'] }), 3),
+    // The disc's middle off the line of flight, along the gizmo's axes, y up. Ends: 500 000 each way, where the picture stops
+    // and precision: seen from the page's own camera a stream 50 000 aside still moves the frame by 1.0 level of 255 in the
+    // mean, 500 000 aside by 0.1 (1080p stills at Base Speed 0.5); past it a card's float tells places 0.06 apart, 4% of
+    // what the default flight moves in a 60 Hz frame
+    spawnX: curved(spec('Spawn X', -500000, 500000, 1, scene, 'Birth disc to the right, in scene units', { default: 0, gate: ['fieldEnabled'] }), 5),
+    spawnY: curved(spec('Spawn Y', -500000, 500000, 1, scene, 'Birth disc up, in scene units', { default: 0, gate: ['fieldEnabled'] }), 5),
+    // Ends: 0, its own range: every particle on one line; 500 000, frame time: the past of so wide a field is 323 000 steps,
+    // 97 s of an RTX A40 before the page shows it at 24 000 particles and ten minutes at 200 000 (Settle Field First),
+    // and it grows with the radius
+    spawnRadius: curved(spec('Spawn Radius', 0, 500000, 1, scene, 'Birth disc radius; 0 = one line', { default: 700, gate: ['fieldEnabled'] }), 5),
     fieldAtHole: spec('Field at Hole', 0, 1, 0.01, share(0), 'Field centered on the hole; 0 = the frame', { default: 0 }),
     // Ends: -215, where the picture stops: space shrinks the field 36-fold in a 60 Hz frame, into the middle's
     // sphere (2% of Field Depth) where every particle is made anew, so none draws a stroke, the ring stands alone
@@ -781,9 +792,9 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: ±1 000, where the picture stops: the stream's draw is then 20 times the circular orbit's rate, so
     // matter turns with the stream within a twentieth of an orbit, as it does at any draw past it (E21)
     orbitalStrength: spec('Orbital Force', -1000, 1000, 5, plain(0), 'Swirl around the hole; sign sets direction', { default: 0, real: 0, gate: ['blackHoleSize', 'fieldEnabled'] }),
-    // Ends: 0, a medium at rest, which only brakes; 1.4, where nature puts its range: just short of the escape
-    // speed, sqrt(2) of the circular, past which a medium would hold nothing bound
-    orbitalSwirlSpeed: spec('Swirl Speed', 0, 1.4, 0.01, times(2), 'Swirl\'s speed, × a circular orbit\'s', { default: 1, real: 1, gate: ['orbitalStrength'] }),
+    // Ends: 0, a medium at rest, which only brakes; 2, the law: the medium turns at the speed of light at the
+    // innermost stable orbit
+    orbitalSwirlSpeed: spec('Swirl Speed', 0, 2, 0.01, times(2), 'Swirl\'s speed, × a circular orbit\'s', { default: 1, real: 1, gate: ['orbitalStrength'] }),
     orbitalSpinFollow: spec('Swirl Follows Spin', 0, 1, 0.01, share(0), 'Swirl turns about the spin\'s axis', { default: 1, gate: ['blackHoleSpin|companionSize'] }),
     // Ends: 0, any spin turns the swirl; 16, where the picture stops: 32 moves the frame 7% as much as the
     // default to 4 does
@@ -821,9 +832,9 @@ export const SIMULATION_SETTING_SPECS = {
     threeDFrontWaves: spoken(spec('Front Waves', 0, 1, 0.01, share(0), 'Matter front moves what is in front too', { default: 0, real: 1, gate: ['blast'] }), 'Front Layer Waves')
   }),
   ...within('neutron-star', {
-    // Ends: 1 000 K and 10^7 K, nature's: a star cooled for the universe's age and past a newborn one; above
-    // 10^5 K the colour is one blue white, which Neutron Star brightens
-    neutronHeat: curved(spoken(spec('Pole Heat', 1000, 10000000, 1000, kelvin(0), 'Heat at its magnetic poles', { default: 1000000, gate: ['starSystem=neutron'] }), 'Neutron Star Pole Heat'), 3),
+    // Ends: 1 000 K, where the picture stops: a dark star; 10^10 K, where it stops: one blue white, which Neutron
+    // Star brightens
+    neutronHeat: decades(spoken(spec('Pole Heat', 1000, 10000000000, 1000, kelvin(0), 'Heat at its magnetic poles', { default: 1000000, gate: ['starSystem=neutron'] }), 'Neutron Star Pole Heat')),
     // Ends: 1, its own range: poles no hotter than the equator; 10, where the picture stops (to 19 moves
     // nothing)
     neutronCaps: spoken(spec('Cap Contrast', 1, 10, 0.05, times(2), 'Poles over equator in heat; 1 = even', { default: 2, gate: ['starSystem=neutron'] }), 'Neutron Star Cap Contrast'),
@@ -835,9 +846,8 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0.2°, past nature's least, the polar cap of the slowest pulsars (sqrt(R Ω / c) at 12 s, 0.26°);
     // 90°, its own range: a hemisphere
     neutronSpotSize: spoken(spec('Spot Size', 0.2, 90, 0.1, deg(1), 'The hot spot\'s radius round the pole', { default: 12, gate: ['starSystem=neutron', 'neutronSpot'] }), 'Neutron Star Spot Size'),
-    // Ends: 10^8 G and 10^16 G, nature's: a millisecond pulsar's field and past the strongest magnetar's
-    // (10^15)
-    neutronField: said(spoken(spec('Dipole Field', 8, 16, 0.1, gauss, 'Field at its magnetic poles', { default: 14, gate: ['starSystem=neutron', 'neutronLoopLight|neutronBeam', 'neutronTwist|neutronBeam'] }), 'Neutron Star Dipole Field'), gaussSaid),
+    // Ends: 0, 1 gauss, the beam at its lowest; 10^16 G, where the picture stops: 10^20 draws the same
+    neutronField: said(spoken(spec('Dipole Field', 0, 16, 0.1, gauss, 'Field at its magnetic poles', { default: 14, gate: ['starSystem=neutron', 'neutronLoopLight|neutronBeam', 'neutronTwist|neutronBeam'] }), 'Neutron Star Dipole Field'), gaussSaid),
     // Its top is nature's: the largest twist a static field of any star holds, the
     // shallowest's, 1.127 rad at a radius of 15 Schwarzschild radii (magnetosphere.ts); past a star's own largest no static field
     // exists, its magnetosphere opens, and the field is drawn at that largest
@@ -855,9 +865,9 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, none; 4, where the beams' picture stops: they burn white out to the edge of a frame at Size 4, and more
     // light only thickens the white
     neutronBeam: curved(spoken(spec('Radio Beams', 0, 4, 0.01, times(2), 'Beams from its magnetic poles; 0 = none', { default: 0, real: 'none', gate: ['starSystem=neutron'] }), 'Neutron Star Radio Beams'), 2),
-    // Ends: nature's, 0.0014 s, the fastest pulsar known (PSR J1748-2446ad, 716 turns a second), and 76 s, the slowest
-    // (PSR J0901-4046)
-    neutronPeriod: curved(spoken(spec('Pulsar Period', 0.0014, 76, 0.0001, seconds(4), 'The longer its turn, the narrower beams', { default: 1, gate: ['starSystem=neutron', 'neutronBeam'] }), 'Neutron Star Pulsar Period'), 8),
+    // Ends: 0.0001, where the picture stops: the light cylinder on the star, so the beam is as wide as it goes; 1
+    // 000, where it stops: a beam under a pixel
+    neutronPeriod: decades(spoken(spec('Pulsar Period', 0.0001, 1000, 0.0001, seconds(4), 'The longer its turn, the narrower beams', { default: 1, gate: ['starSystem=neutron', 'neutronBeam'] }), 'Neutron Star Pulsar Period')),
     // Ends: 0, the surface itself; 10, where the picture stops: past it a beam opens further only beyond where the radio
     // leaves, 280 star radii out at a period of a second, and a fast pulsar's is held where its last open line runs level
     neutronBeamHeight: curved(spoken(spec('Emission Height', 0, 10, 0.05, times(2), 'Where the radio leaves; 1 = as measured', { default: 1, real: 1, gate: ['starSystem=neutron', 'neutronBeam'] }), 'Neutron Star Emission Height'), 2),
@@ -961,8 +971,8 @@ export const SIMULATION_SETTING_SPECS = {
     sunLimb: spoken(spec('Limb Darkening', 0, 2, 0.01, times(2), 'Its rim against its middle; 1 = real', { default: 1, real: 1, gate: ['starSystem=sun', '!sunSeen'] }), 'Sun Limb Darkening'),
     // Ends: 0, smooth; 3, where the picture stops: every lane black
     sunGranules: spoken(spec('Granules', 0, 3, 0.01, times(2), 'How far its boiling cells stand out', { default: 1, gate: ['starSystem=sun', '!sunSeen'] }), 'Sun Granules'),
-    // Ends: 0.02, nature's: a white dwarf's side of the range; 100, nature's: a supergiant with a cell a radius wide
-    sunCells: curved(spoken(spec('Granule Size', 0.02, 100, 0.001, percent(3), '% of its radius; a red giant some 45', { default: 0.187, real: 0.187, gate: ['starSystem=sun', '!sunSeen'] }), 'Sun Granule Size'), 5),
+    // Ends: 0.02, where the picture stops: cells too fine to see; 500, where it stops: one cell is the whole face
+    sunCells: curved(spoken(spec('Granule Size', 0.02, 500, 0.001, percent(3), '% of its radius; a red giant some 45', { default: 0.187, real: 0.187, gate: ['starSystem=sun', '!sunSeen'] }), 'Sun Granule Size'), 5),
     sunActivity: spoken(spec('Activity', 0, 1, 0.01, share(0), 'How many active regions; 0 = none', { default: 0.6, gate: ['starSystem=sun'] }), 'Sun Activity'),
     // Ends: 0, none; 4, nature's: the greatest spots seen
     sunSpots: curved(spoken(spec('Spot Size', 0, 4, 0.01, times(2), 'Against a common spot; 0 = none', { default: 1, gate: ['starSystem=sun', 'sunActivity'] }), 'Sun Spot Size'), 2),
@@ -970,17 +980,19 @@ export const SIMULATION_SETTING_SPECS = {
     sunPenumbra: spoken(spec('Spot Fibers', 0, 2, 0.01, times(2), 'Threads round a spot, seen from near', { default: 1, gate: ['starSystem=sun', '!sunSeen', 'sunActivity', 'sunSpots'] }), 'Sun Spot Fibers'),
     // Ends: 0, none; 6, where the picture stops: patches white at the limb
     sunFaculae: curved(spoken(spec('Faculae', 0, 6, 0.01, times(2), 'Bright patches near the limb', { default: 1, gate: ['starSystem=sun', '!sunSeen', 'sunActivity', 'sunSpots'] }), 'Sun Faculae'), 2),
-    // Ends: 0, round; 4, nature's: a supergiant's limb out by a tenth
-    sunUneven: curved(spoken(spec('Uneven Limb', 0, 4, 0.01, times(2), 'How far from round a giant is', { default: 0, gate: ['starSystem=sun', '!sunSeen'] }), 'Sun Uneven Limb'), 2),
+    // Ends: 0, round; 4, a supergiant's limb out by a tenth; 2 000, where the picture stops: its rays cover the frame
+    sunUneven: curved(spoken(spec('Uneven Limb', 0, 2000, 0.01, times(2), 'How far from round a giant is', { default: 0, gate: ['starSystem=sun', '!sunSeen'] }), 'Sun Uneven Limb'), 6),
     // Ends: 0, none; 10, where the picture stops: air as bright as the face
     sunAir: curved(spoken(spec('Thin Air', 0, 10, 0.01, times(2), 'A giant\'s wide faint atmosphere', { default: 0, gate: ['starSystem=sun', '!sunSeen'] }), 'Sun Thin Air'), 2),
     // Ends: 0, sharp; 100, where the picture stops: a round blot
     sunSoft: curved(spoken(spec('Softness', 0, 100, 0.1, percent(1), 'The telescope\'s blur, % of its radius', { default: 0, gate: ['starSystem=sun'] }), 'Sun Softness'), 2),
     // Ends: 0, one picture; 3, where the picture stops: three pictures that share no cell
     sunBands: spoken(spec('Band Spread', 0, 3, 0.01, times(2), 'How far a giant\'s three colors differ', { default: 0.7, gate: ['starSystem=sun', '!sunSeen', 'sunGranules'] }), 'Sun Band Spread'),
-    sunSeed: spoken(spec('Seed', 0, 999, 1, count, 'Another star of the same kind', { default: 34, gate: ['starSystem=sun'] }), 'Sun Seed'),
-    // Ends: 1.5, nature's: below it the regions' own loops would be cut open; 5, where the picture stops: a plain dipole's far lines
-    sunSource: spoken(spec('Open Field From', 1.5, 5, 0.05, plain(2), 'Field runs straight past this many radii', { default: 2.5, real: 2.5, gate: ['starSystem=sun', 'sunSeen|sunCorona'] }), 'Sun Open Field From'),
+    // Ends: 0, the first; 9 999, precision: the noise is read at up to 2.17 times it, where a card's float tells places a 500th of the noise's tile apart
+    sunSeed: curved(spoken(spec('Seed', 0, 9999, 1, count, 'Another star of the same kind', { default: 34, gate: ['starSystem=sun'] }), 'Sun Seed'), 2),
+    // Ends: 1.01, its own range: at 1 the field has no height to stand in; 40, where the picture stops: a plain
+    // dipole's far lines
+    sunSource: curved(spoken(spec('Open Field From', 1.01, 40, 0.01, plain(2), 'Field runs straight past this many radii', { default: 2.5, real: 2.5, gate: ['starSystem=sun', 'sunSeen|sunCorona'] }), 'Sun Open Field From'), 3),
     // Ends: 0, none; 4, where the picture stops: the regions white
     sunLoops: curved(spoken(spec('Loops', 0, 4, 0.01, times(2), 'Light of the gas on its field\'s lines', { default: 1, gate: ['starSystem=sun', 'sunSeen'] }), 'Sun Loops'), 2),
     // Ends: 0, none; 16, memory: nearly every line the scene keeps, twenty-one megabytes of them
@@ -1167,9 +1179,11 @@ export const SIMULATION_SETTING_SPECS = {
     freeLens: spoken(spec('Strength', 0, 1, 0.01, share(0), 'Share of its bend; 0 = no lens', { default: 0 }), 'Free Lens Strength'),
     // Ends: 0, none; 102, a ring round the whole of a 16:9 frame from its middle
     freeLensRadius: curved(spoken(spec('Einstein Radius', 0, 102, 0.1, percent(1), 'Its ring, % of the short side', { default: 12, gate: ['freeLens'] }), 'Free Lens Einstein Radius'), 2),
-    // Ends: half a frame past either edge, where the default ring is long out of the frame: a lens can come in and leave
-    freeLensX: spoken(spec('Position X', -0.5, 1.5, 0.001, share(1), 'Its middle, left to right', { default: 0.28, gate: ['freeLens'] }), 'Free Lens Position X'),
-    freeLensY: spoken(spec('Position Y', -0.5, 1.5, 0.001, share(1), 'Its middle, top to bottom', { default: 0.42, gate: ['freeLens'] }), 'Free Lens Position Y'),
+    // Ends: -20 and 21, where the picture stops: the widest ring twenty frames past either edge, whose light barely
+    // bends the frame (from six frames to twenty-four, 5 levels of 255)
+    freeLensX: curved(spoken(spec('Position X', -20, 21, 0.001, share(1), 'Its middle, left to right', { default: 0.28, gate: ['freeLens'] }), 'Free Lens Position X'), 2),
+    // Ends: as Position X's
+    freeLensY: curved(spoken(spec('Position Y', -20, 21, 0.001, share(1), 'Its middle, top to bottom', { default: 0.42, gate: ['freeLens'] }), 'Free Lens Position Y'), 2),
     // Ends: 0, a galaxy's halo, whose bend is the same at every distance; 8, where the picture stops: half a ring past the
     // ring 4% of the bend is left
     freeLensFalloff: curved(spoken(spec('Falloff', 0, 8, 0.05, plain(2), '1 = a point mass · 0 = a galaxy\'s halo', { default: 1, real: 1, gate: ['freeLens'] }), 'Free Lens Falloff'), 2),
@@ -1309,22 +1323,25 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, none; 4, where the picture stops: from 2 it moves the frame less than from the default to 2 did, the
     // fireball's face burnt white (720p stills, as every number below)
     supernova: curved(spoken(spec('Exploding Star', 0, 4, 0.01, times(2), 'The star, its blast, its remnant; 0 = none', { default: 0, gate: ['blast|star'] }), 'Exploding Star'), 2),
-    // Ends: 0.01, a breakout's third of a day over 3.7 s of the clock; 4 000, eighteen years in its first second
-    supernovaPace: curved(spoken(spec('Star Pace', 0.01, 4000, 0.01, plain(2), 'Star\'s days per second, at the start', { default: 12, gate: ['supernova', 'blast'] }), 'Star Pace'), 4),
+    // Ends: 0.001, where the picture stops: the star yet to break; 40 000 000, where it stops: the remnant has faded
+    // to black
+    supernovaPace: decades(spoken(spec('Star Pace', 0.001, 40000000, 0.001, plain(3), 'Star\'s days per second, at the start', { default: 12, gate: ['supernova', 'blast'] }), 'Star Pace')),
     // Ends: 0.2, ten thousand years within 3 s; 1 000, where the picture stops: from 33 on the days run evenly and it
     // moves the frame 2% as much as the default to 33 does
     supernovaRush: curved(spoken(spec('Star Rush', 0.2, 1000, 0.01, seconds(2), 'Seconds until star time runs 2.7 × faster', { default: 1.1, gate: ['supernova', 'blast'] }), 'Star Rush'), 3),
     // Ends: 0.01, a point; 3, three times the frame's reach (the corner of a 16:9 frame is 1.02 short sides from its
     // middle): the camera stands deep inside
     supernovaSize: curved(spoken(spec('Size', 0.01, 3, 0.005, share(1), 'Shock radius at 10 s, % of short side', { default: 0.36, gate: ['supernova', 'blast'] }), 'Remnant Size'), 2),
-    // Ends: 0.1, all but its full size within a second; 1, even, as matter that nothing slows flies
-    supernovaGrowth: spoken(spec('Growth', 0.1, 1, 0.01, plain(2), '1 = even growth · lower: fast, then slow', { default: 0.45, gate: ['supernova', 'blast'] }), 'Remnant Growth'),
-    // Ends: nature's: 0.5, a star stripped by its companion; 60, a very massive star's
-    supernovaMass: curved(spoken(spec('Ejecta', 0.5, 60, 0.5, plain(1), 'Suns of matter thrown out', { default: 10, real: 10, gate: ['supernova', 'blast'] }), 'Ejecta Mass'), 2),
-    // Ends: nature's: 0.05, the faintest supernovae; 30, a hypernova
-    supernovaEnergy: curved(spoken(spec('Energy', 0.05, 30, 0.05, times(2), 'Energy of motion, × 10^51 erg', { default: 1, real: 1, gate: ['supernova', 'blast'] }), 'Blast Energy'), 2),
-    // Ends: nature's: 0.01, the hot bubble an older blast left; 3 000, a dense cloud
-    supernovaGas: curved(spoken(spec('Surrounding Gas', 0.01, 3000, 0.01, plain(2), 'Atoms a cm³ the shock runs into', { default: 20, gate: ['supernova', 'blast'] }), 'Surrounding Gas'), 3),
+    // Ends: 0, its full size at once; 10, where the picture stops: it stands still
+    // at first and is gone from the frame at once
+    supernovaGrowth: curved(spoken(spec('Growth', 0, 10, 0.01, plain(2), '1 = even growth · lower: fast, then slow', { default: 0.45, gate: ['supernova', 'blast'] }), 'Remnant Growth'), 2),
+    // Ends: 0.005, the ball gone clear within its first second; 100 000, where the picture stops: matter so slow no
+    // shock is lit
+    supernovaMass: decades(spoken(spec('Ejecta', 0.005, 100000, 0.005, plain(3), 'Suns of matter thrown out', { default: 10, real: 10, gate: ['supernova', 'blast'] }), 'Ejecta Mass')),
+    // Ends: 0.0001 and 3 000, where the picture stops: an old remnant dark, and its shock alone
+    supernovaEnergy: decades(spoken(spec('Energy', 0.0001, 3000, 0.0001, times(4), 'Energy of motion, × 10^51 erg', { default: 1, real: 1, gate: ['supernova', 'blast'] }), 'Blast Energy')),
+    // Ends: 0.0001 and 100 000, where the picture stops: an old remnant dark, and its shock alone
+    supernovaGas: decades(spoken(spec('Surrounding Gas', 0.0001, 100000, 0.0001, plain(4), 'Atoms a cm³ the shock runs into', { default: 20, gate: ['supernova', 'blast'] }), 'Surrounding Gas')),
     // Ends: 0, none; 1, more than a white dwarf's blast makes (0.6)
     supernovaNickel: curved(spoken(spec('Nickel', 0, 1, 0.005, plain(3), 'Suns of nickel, whose decay lights it', { default: 0.07, real: 0.07, gate: ['supernova', 'blast'] }), 'Nickel'), 2),
     // Ends: nature's: 0, none; 1 500, the fastest pulsars known, which leave their old remnant behind
@@ -1335,19 +1352,19 @@ export const SIMULATION_SETTING_SPECS = {
     supernovaKnotLight: curved(spoken(spec('Knot Light', 0, 10, 0.01, times(2), 'Brightness of the ejecta\'s lace', { default: 1, gate: ['supernova', 'blast'] }), 'Knot Brightness'), 2),
     // Ends: 0.0002, where the picture stops: a needle is under a pixel and drawn as one; 0.02, blots no needle is told in
     supernovaKnotSize: curved(spoken(spec('Knot Size', 0.0002, 0.02, 0.0001, plain(4), 'Of the shock\'s radius', { default: 0.0009, gate: ['supernova', 'blast', 'supernovaKnots'] }), 'Knot Size'), 2),
-    // Ends: 0, points; 12, needles as long as the shell is wide, which hide it
-    supernovaHairs: curved(spoken(spec('Hairs', 0, 12, 0.1, times(1), 'How long the lace\'s needles are', { default: 0.8, gate: ['supernova', 'blast', 'supernovaKnots'] }), 'Knot Hairs'), 2),
-    // Ends: 0, a smooth ball; 1.5, fingers a fifth of the ball's radius long
-    supernovaLumps: spoken(spec('Lumps', 0, 1.5, 0.01, times(2), 'Higher: a more ragged fireball', { default: 0.5, gate: ['supernova', 'blast'] }), 'Ejecta Lumps'),
+    // Ends: 0, points; 5 000, where the picture stops: needles past the frame, too thin to see
+    supernovaHairs: curved(spoken(spec('Hairs', 0, 5000, 0.1, times(1), 'How long the lace\'s needles are', { default: 0.8, gate: ['supernova', 'blast', 'supernovaKnots'] }), 'Knot Hairs'), 5),
+    // Ends: 0, a smooth ball; 150, where the picture stops: a few white shreds of it are left
+    supernovaLumps: curved(spoken(spec('Lumps', 0, 150, 0.01, times(2), 'Higher: a more ragged fireball', { default: 0.5, gate: ['supernova', 'blast'] }), 'Ejecta Lumps'), 4),
     // Ends: 0, none; 4, a fog white where it is thickest
     supernovaHaze: curved(spoken(spec('Haze', 0, 4, 0.01, times(2), 'Smoky glow between the shocks', { default: 1, gate: ['supernova', 'blast'] }), 'Remnant Haze'), 2),
     // Ends: 0, none; 10, an old remnant's threads burnt to white
     supernovaSheets: curved(spoken(spec('Shock Light', 0, 10, 0.01, times(2), 'Brightness of the shock\'s thin sheets', { default: 1, gate: ['supernova', 'blast'] }), 'Shock Brightness'), 2),
-    // Ends: 0, no broad folds; 0.3, folds some 6% of its radius deep, past which the ribbons cross and lose their run
-    supernovaFolds: spoken(spec('Shock Folds', 0, 0.3, 0.005, share(1), 'How far the shock\'s sheets are folded', { default: 0.12, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Folds'),
-    // An old shock's threads (supernova_threads.ts). Ends: 0, a front with its broad waves alone; 4, where its ripples
-    // stand as high as they are long and the front folds over itself
-    supernovaRipples: spoken(spec('Ripples', 0, 4, 0.01, times(2), 'How crumpled an old shock\'s sheets are', { default: 1.1, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Ripples'),
+    // Ends: 0, no broad folds; 20, where the picture stops: the ribbons folded out of sight
+    supernovaFolds: curved(spoken(spec('Shock Folds', 0, 20, 0.005, share(1), 'How far the shock\'s sheets are folded', { default: 0.12, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Folds'), 4),
+    // An old shock's threads (supernova_threads.ts). Ends: 0, a front with its broad waves alone; 500, where the
+    // picture stops: no thread is told from the next
+    supernovaRipples: curved(spoken(spec('Ripples', 0, 500, 0.01, times(2), 'How crumpled an old shock\'s sheets are', { default: 1.1, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Ripples'), 4),
     // Ends: 0.5%, frame time: a step is a sixth of a ripple, and a ray takes no more than its count; 20%, over
     // half the broad waves' length (33%)
     supernovaRippleSize: curved(spoken(spec('Ripple Size', 0.005, 0.2, 0.001, share(1), 'Longest ripple, % of the radius', { default: 0.019, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Ripple Size'), 2),
@@ -1355,30 +1372,30 @@ export const SIMULATION_SETTING_SPECS = {
     supernovaDrawn: spoken(spec('Drawn Out', 1, 12, 0.1, times(1), 'How much longer threads are than wide', { default: 1.2, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Drawn Out'),
     // Ends: 0.001%, where a thread is under a pixel at the most zoom; 0.5%, a band as wide as a young shock's rim
     supernovaThread: curved(spoken(spec('Thread Width', 0.00001, 0.005, 0.00001, share(3), 'Thickness of a sheet, % of the radius', { default: 0.00002, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Thread Width'), 3),
-    // Ends: 0, every line in one place; 1%, thrice as deep as the two bright sheets lie apart
-    supernovaCooling: curved(spoken(spec('Cooling Depth', 0, 0.01, 0.00001, share(3), 'How far hydrogen lies behind oxygen', { default: 0.00005, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Cooling Depth'), 3),
+    // Ends: 0, every line in one place; 1, where the picture stops: hydrogen lies a whole radius behind, out of sight
+    supernovaCooling: curved(spoken(spec('Cooling Depth', 0, 1, 0.00001, share(3), 'How far hydrogen lies behind oxygen', { default: 0.00005, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Cooling Depth'), 6),
     // Ends: none of the gas cooled, and all of it
     supernovaCooled: spoken(spec('Cooled Gas', 0, 1, 0.01, share(0), '0 = oxygen alone · 1 = red and gold', { default: 0.43, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Cooled Gas'),
     // Ends: next to none of the shock in a cloud, and nearly all of it
     supernovaCover: spoken(spec('Cloud Cover', 0, 1, 0.01, share(0), 'How much of the shock is in a cloud', { default: 0.46, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Cloud Cover'),
-    // Ends: 0, whole sheets; 12, where only shreds are left of them
-    supernovaTorn: spoken(spec('Torn', 0, 12, 0.1, times(1), 'Higher: the cooled gas breaks into shreds', { default: 8, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Torn'),
-    // Ends: 0.01, threads alone; 2, where a sheet seen face on keeps four fifths of its light
-    supernovaVeil: curved(spoken(spec('Sheet Veil', 0.01, 2, 0.01, times(2), 'Light kept by sheets seen face on', { default: 0.16, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Sheet Veil'), 2),
-    // Ends: 0, black sky outside the clouds; 1, threads there as bright as the clouds' own
-    supernovaBare: spoken(spec('Bare Shock', 0, 1, 0.01, share(0), 'Faint red threads outside the clouds', { default: 0.04, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Bare Shock'),
+    // Ends: 0, whole sheets; 600, where the picture stops: the sheets burnt to white
+    supernovaTorn: curved(spoken(spec('Torn', 0, 600, 0.1, times(1), 'Higher: the cooled gas breaks into shreds', { default: 8, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Torn'), 3),
+    // Ends: 0.01, threads alone; 10, where the picture stops: 60 draws the same
+    supernovaVeil: curved(spoken(spec('Sheet Veil', 0.01, 10, 0.01, times(2), 'Light kept by sheets seen face on', { default: 0.16, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Sheet Veil'), 3),
+    // Ends: 0, black sky outside the clouds; 1 000, where the picture stops: the front burnt to one red sheet
+    supernovaBare: curved(spoken(spec('Bare Shock', 0, 1000, 0.01, share(0), 'Faint red threads outside the clouds', { default: 0.04, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Bare Shock'), 6),
     // The net of cooled gas behind the front. Ends: 0.6%, frame time: a step is a third of a mesh, and the pass
     // takes 1.7 times what it does at the default; 10%, a mesh as wide as the front's own folds, a few films of it in a close-up
     supernovaNetSize: curved(spoken(spec('Net Mesh', 0.006, 0.1, 0.0001, share(2), 'Width of a loop, % of the radius', { default: 0.0118, gate: ['supernova', 'blast', 'supernovaSheets', 'supernovaNetLight'] }), 'Shock Net Mesh'), 2),
     // Ends: 0.4%, a single film right behind the ribbons; 6%, frame time: the pass takes twice what it does at
     // the default
     supernovaNetDepth: curved(spoken(spec('Net Depth', 0.004, 0.06, 0.001, share(1), 'How far behind the front the net ends', { default: 0.018, gate: ['supernova', 'blast', 'supernovaSheets', 'supernovaNetLight'] }), 'Shock Net Depth'), 2),
-    // Ends: 0, the ribbons alone; 8, a net burnt to white that hides them
-    supernovaNetLight: curved(spoken(spec('Net Light', 0, 8, 0.01, times(2), 'Brightness of the loops behind the front', { default: 1.1, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Net Light'), 2),
+    // Ends: 0, the ribbons alone; 1 000, where the picture stops: the net burnt to white
+    supernovaNetLight: curved(spoken(spec('Net Light', 0, 1000, 0.01, times(2), 'Brightness of the loops behind the front', { default: 1.1, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Net Light'), 5),
     // Ends: 0, light as it adds; 4, where the picture stops: the brightest crest is no brighter than a veil
     supernovaStretch: curved(spoken(spec('Photo Stretch', 0, 4, 0.01, times(2), 'Tones bright threads down, as photos do', { default: 0.24, gate: ['supernova', 'blast', 'supernovaSheets'] }), 'Shock Photo Stretch'), 2),
-    // Ends: 0, round; 2, a quarter longer than it is wide
-    supernovaLopsided: spoken(spec('Lopsided', 0, 2, 0.01, times(2), 'How far from round the blast is', { default: 1, gate: ['supernova', 'blast'] }), 'Remnant Lopsided'),
+    // Ends: 0, round; 1 000, where the picture stops: its lobes are past the frame
+    supernovaLopsided: curved(spoken(spec('Lopsided', 0, 1000, 0.01, times(2), 'How far from round the blast is', { default: 1, gate: ['supernova', 'blast'] }), 'Remnant Lopsided'), 4),
     // Ends: 0, none; 4, its beads burnt to white
     supernovaRing: curved(spoken(spec('Old Ring', 0, 4, 0.01, times(2), 'A ring the star shed; the shock lights it', { default: 0, gate: ['supernova', 'blast'] }), 'Old Ring'), 2),
     // Ends: 0.01, inside the star; 1.1, the frame's reach
@@ -1389,11 +1406,11 @@ export const SIMULATION_SETTING_SPECS = {
     supernovaRingTurn: spoken(spec('Ring Turn', -90, 90, 1, deg(0), 'Turns the ring about the vertical', { default: 0, gate: ['supernova', 'blast', 'supernovaRing'] }), 'Old Ring Turn'),
     // Ends: 0, none; 4, a light that hides the filaments, 2.9% of the frame burnt to white
     supernovaWind: curved(spoken(spec('Pulsar Wind', 0, 4, 0.01, times(2), 'Glow blown by a pulsar left inside', { default: 0, gate: ['supernova', 'blast'] }), 'Pulsar Wind'), 2),
-    // Ends: 0.05, a spark at the middle; 1, the shock itself, which holds it
-    supernovaWindSize: spoken(spec('Wind Size', 0.05, 1, 0.01, share(0), 'Of the shock\'s radius', { default: 0.8, gate: ['supernova', 'blast', 'supernovaWind'] }), 'Pulsar Wind Size'),
+    // Ends: 0.05, a spark at the middle, 0.01 the same; 8, where the picture stops: the wind fills the frame
+    supernovaWindSize: curved(spoken(spec('Wind Size', 0.05, 8, 0.01, share(0), 'Of the shock\'s radius', { default: 0.8, gate: ['supernova', 'blast', 'supernovaWind'] }), 'Pulsar Wind Size'), 2),
     supernovaFilter: spoken(choice('Seen by', SUPERNOVA_EYES, 'Whose filters color the remnant\'s lines', { default: 0, gate: ['supernova', 'blast'] }), 'Remnant Seen by'),
-    // Ends: a hundred remnants to choose from
-    supernovaSeed: spoken(spec('Shape', 0, 99, 1, plain(0), 'Another number, another remnant', { default: 0, gate: ['supernova', 'blast|star'] }), 'Remnant Seed'),
+    // Ends: 0, the first; 16 777 215, precision: the last whole number a card's float tells from the next
+    supernovaSeed: curved(spoken(spec('Shape', 0, 16777215, 1, plain(0), 'Another number, another remnant', { default: 0, gate: ['supernova', 'blast|star'] }), 'Remnant Seed'), 5),
     blastBirth: spoken(spec('Births Field', 0, 1, 1, onOff, 'On: the field shows behind the front', { default: 0 }), 'Blast Births Field'),
     // Ends: 0, none; 14, ten times its white point (1.43..1.46, the star on, 2 s in)
     starPeakGlow: curved(spoken(spec('Peak Glow', 0, 14, 0.05, times(2), 'Star brightness just before it explodes', { default: 1.4, gate: ['star'] }), 'Star Peak Glow'), 2),
@@ -1453,25 +1470,27 @@ export const SIMULATION_SETTING_SPECS = {
     // reach: the corner of a 4K screen at a pixel ratio of 1 is 2 203 px from its middle
     dustScale: curved(spoken(spec('Scale', 1, 2400, 1, px(0), 'Size of the dust structures', { default: 220, gate: ['blast|dustVolume'] }), 'Dust Scale'), 3),
     dustVolume: spoken(spec('Volume', 0, 1, 0.01, share(0), '0 = a flat sheet · 1 = clouds in space', { default: 0 }), 'Dust Volume'),
-    // Ends: 0.02, a cloud of the hole's own size; 1.5, a shell the camera at rest stands inside of (0.89 short sides from
-    // the hole in a 16:9 frame), whose ring crosses the frame at once
-    dustShell: curved(spoken(spec('Shell Size', 0.02, 1.5, 0.01, share(0), 'Radius of the dust shell, % of short side', { default: 0.4, real: 'none', gate: ['dustVolume'] }), 'Dust Shell Size'), 2),
+    // Ends: 0.02, a cloud of the hole's own size; 30, where the picture stops: its near wall is behind the camera
+    dustShell: curved(spoken(spec('Shell Size', 0.02, 30, 0.01, share(0), 'Radius of the dust shell, % of short side', { default: 0.4, real: 'none', gate: ['dustVolume'] }), 'Dust Shell Size'), 4),
     // Ends: 0.05, a skin; 1, dust from the blast out
     dustShellDepth: spoken(spec('Shell Depth', 0.05, 1, 0.01, share(0), '100% = dust from the blast outward', { default: 0.45, real: 'none', gate: ['dustVolume'] }), 'Dust Shell Depth'),
     // Ends: 0, none; 8, a lit cloud is an even sheet, past what light thrown once stands for (blast_dust.ts)
     dustDims: curved(spoken(spec('Dims Behind', 0, 8, 0.01, times(2), 'How much dust dims what lies behind it', { default: 1, gate: ['dustVolume'] }), 'Dust Dims Behind'), 2),
-    // Ends: 0, black dust; 2, dust as bright as the fading echo on it
-    dustStarlight: curved(spoken(spec('Starlight', 0, 2, 0.01, times(2), 'Light on dust the flash has not reached', { default: 0.1, gate: ['dustVolume'] }), 'Dust Starlight'), 2),
-    // Ends: 0, turbulence of one kind every way; 2, threads thinner than the maps hold
-    dustThreads: spoken(spec('Drawn Out', 0, 2, 0.01, times(2), 'Higher: folds drawn out into threads', { default: 1, gate: ['dustVolume'] }), 'Dust Drawn Out'),
+    // Ends: 0, black dust; 5 000, where the picture stops: the shell burnt to white
+    dustStarlight: curved(spoken(spec('Starlight', 0, 5000, 0.01, times(2), 'Light on dust the flash has not reached', { default: 0.1, gate: ['dustVolume'] }), 'Dust Starlight'), 6),
+    // Ends: 0, turbulence of one kind every way; 20, where the picture stops: threads thinner than the maps hold
+    dustThreads: curved(spoken(spec('Drawn Out', 0, 20, 0.01, times(2), 'Higher: folds drawn out into threads', { default: 1, gate: ['dustVolume'] }), 'Dust Drawn Out'), 3),
     // Ends: 0, none; 1.5, hollows that open into one another and leave walls alone
     dustHollows: spoken(spec('Hollows', 0, 1.5, 0.01, times(2), 'Round holes blown in the dust; 0 = none', { default: 0.6, gate: ['dustVolume'] }), 'Dust Hollows'),
     // Ends: 0, none; 1, a hollow as thick with dust as the clouds
     dustHaze: curved(spoken(spec('Haze', 0, 1, 0.0005, share(2), 'Thin dust left in the hollows', { default: 0.005, gate: ['dustVolume'] }), 'Dust Haze'), 2),
     // Ends: 0, none; 20, a hollow burnt to white a tenth of the shell round the core
     dustCore: curved(spoken(spec('Core Lights Dust', 0, 20, 0.05, times(2), 'Steady light of the core left behind', { default: 0, gate: ['blast', 'dustVolume'] }), 'Core Lights Dust'), 2),
-    dustSeed: spoken(spec('Shape', 0, 99, 1, plain(0), 'Another number, other clouds', { default: 0, gate: ['dustVolume'] }), 'Dust Shape'),
-    dustForward: spoken(spec('Thrown Forward', 0, 0.95, 0.01, plain(2), 'How far forward dust throws light', { default: 0.54, real: 0.54, gate: ['blast', 'echoPower|dustCore', 'dustVolume'] }), 'Dust Thrown Forward'),
+    // Ends: 0, the first; 16 777 215, precision: the last whole number a card's float tells from the next
+    dustSeed: curved(spoken(spec('Shape', 0, 16777215, 1, plain(0), 'Another number, other clouds', { default: 0, gate: ['dustVolume'] }), 'Dust Shape'), 5),
+    // Ends: ±0.99, the law: at ±1 all the light goes straight on or straight back, and the share thrown any other way
+    // is none
+    dustForward: spoken(spec('Thrown Forward', -0.99, 0.99, 0.01, plain(2), 'How far forward dust throws light', { default: 0.54, real: 0.54, gate: ['blast', 'echoPower|dustCore', 'dustVolume'] }), 'Dust Thrown Forward'),
     dustThreshold: spoken(spec('Sparseness', 0, 1, 0.01, share(0), 'Higher: fewer, thinner wisps', { default: 0.55, gate: ['blast|dustVolume'] }), 'Dust Sparseness'),
     dustSweep: spec('Matter Clears Dust', 0, 1, 0.01, share(0), 'How fully the matter wipes out the dust', { default: 1, gate: ['blast'] }),
     // Where the dust lies is the scene's choice, which nature gives no value: real 'none'. Ends: -190, where the
@@ -1800,9 +1819,8 @@ export const SIMULATION_SETTING_SPECS = {
     titleTrailLag: curved(spoken(spec('Trail Spacing', 0, 1, 0.01, share(0), 'How far each copy lags, % of the fall', { default: 0.13, gate: ['title', 'titleTrail'] }), 'Title Trail Spacing'), 2)
   }),
   ...within('space-grid', {
-    // Ends: 2 and 40, what the grid's four levels of decades are laid to cover (composite_grid.ts): past them a
-    // level's lines no longer meet the next's
-    gridCell: curved(spoken(spec('Spacing', 2, 40, 0.5, percent(1), 'Cell of the sheet and the lensed grid', { default: 4, gate: ['gridSheet|gridSky'] }), 'Grid Spacing'), 2),
+    // Ends: 0.3, where the picture stops: the lines cover the sky; 100, where it stops: one line crosses the frame
+    gridCell: curved(spoken(spec('Spacing', 0.3, 100, 0.1, percent(1), 'Cell of the sheet and the lensed grid', { default: 4, gate: ['gridSheet|gridSky'] }), 'Grid Spacing'), 3),
     gridSheet: spoken(spec('Sheet', 0, 1, 0.01, share(0), 'Curved sheet under the hole; 0 = off', { default: 0 }), 'Sheet Brightness'),
     // The well is laid only while something stands on the sheet (advance, where it lays the sheet)
     // A multiple of nature's depth: 1 is Flamm's paraboloid at Well Shape 1 and Well Width 1, round a spin Kerr's
@@ -2168,12 +2186,20 @@ export const SIMULATION_SETTING_SPECS = {
     // 203 px from its middle, and the card draws barbs this long in no time its clock can tell (bench.mjs passes;
     // docs/frame_cost.md)
     dragRingHead: curved(spoken(spec('Ring Head', 0, 2400, 0.5, px(1), 'Arrowhead on each arc; 0 = none', { default: 7, gate: ['dragRings', 'blackHoleSize'] }), 'Drag Ring Head'), 4),
-    fieldLines: curved(spec('Field Lines', 0, 4, 0.05, times(2), 'A star\'s magnetic field\'s lines; 0 = none', { default: 0, gate: ['starSystem=neutron', 'blackHoleSize'] }), 2),
-    fieldLineFeet: spoken(spec('Line Shells', 1, 4, 1, count, 'How many shells of loops are drawn', { default: 2, gate: ['fieldLines|neutronLoopLight', 'starSystem=neutron', 'blackHoleSize'] }), 'Field Line Shells'),
-    fieldLineCount: spoken(spec('Line Count', 1, 12, 1, count, 'Loops round the axis in each shell', { default: 4, gate: ['fieldLines|neutronLoopLight', 'starSystem=neutron', 'blackHoleSize'] }), 'Field Line Count'),
-    fieldLineLength: curved(spoken(spec('Line Length', 1, 200, 0.5, radii(1), 'How far out the outermost loop reaches', { default: 12, gate: ['fieldLines|neutronLoopLight', 'starSystem=neutron', 'blackHoleSize'] }), 'Field Line Length'), 2),
-    fieldLineWidth: curved(spoken(spec('Line Width', 0.25, 12, 0.05, px(2), 'Width of the field lines\' stroke', { default: 1.4, gate: ['fieldLines', 'starSystem=neutron', 'blackHoleSize'] }), 'Field Line Width'), 2),
-    fieldLineDash: curved(spoken(spec('Line Dash', 0, 4, 0.01, radii(2), 'Its dash and gap, in radii; 0 = solid', { default: 0, gate: ['fieldLines', 'starSystem=neutron', 'blackHoleSize'] }), 'Field Line Dash'), 2)
+    // Ends: 0, none; 64, where the picture stops: lines white across their width, 250 moves the frame 0.5% as much as 0 to 64
+    // does (stills)
+    fieldLines: curved(spec('Field Lines', 0, 64, 0.05, times(2), 'A star\'s magnetic field\'s lines; 0 = none', { default: 0, gate: ['starSystem=neutron', 'blackHoleSize'] }), 2),
+    // Ends: 1, its own range; 12, memory: a row of the marks' table each (MAX_FIELD_FEET)
+    fieldLineFeet: spoken(spec('Line Shells', 1, 12, 1, count, 'How many shells of loops are drawn', { default: 2, gate: ['fieldLines|neutronLoopLight', 'starSystem=neutron', 'blackHoleSize'] }), 'Field Line Shells'),
+    // Ends: 1, its own range; 72, memory: a turn in the program each, a loop every 5 degrees (MAX_FIELD_LINES)
+    fieldLineCount: spoken(spec('Line Count', 1, 72, 1, count, 'Loops round the axis in each shell', { default: 4, gate: ['fieldLines|neutronLoopLight', 'starSystem=neutron', 'blackHoleSize'] }), 'Field Line Count'),
+    // Ends: 1, the star's own surface; 1 000, where the picture stops: 5 000 moves the frame 3% as much as none to 1 000
+    // does (stills)
+    fieldLineLength: curved(spoken(spec('Line Length', 1, 1000, 0.5, radii(1), 'How far out the outermost loop reaches', { default: 12, gate: ['fieldLines|neutronLoopLight', 'starSystem=neutron', 'blackHoleSize'] }), 'Field Line Length'), 2),
+    // Ends: 0.25, a pixel, as Ring Width's; 800, where the picture stops: the whole frame white, 2 400 no whiter (stills)
+    fieldLineWidth: curved(spoken(spec('Line Width', 0.25, 800, 0.05, px(2), 'Width of the field lines\' stroke', { default: 1.4, gate: ['fieldLines', 'starSystem=neutron', 'blackHoleSize'] }), 'Field Line Width'), 2),
+    // Ends: 0, solid; 64, where the picture stops: a dash as long as the default loops, 400 the same picture (stills)
+    fieldLineDash: curved(spoken(spec('Line Dash', 0, 64, 0.01, radii(2), 'Its dash and gap, in radii; 0 = solid', { default: 0, gate: ['fieldLines', 'starSystem=neutron', 'blackHoleSize'] }), 'Field Line Dash'), 2)
   }),
   ...within('stars', {
     // Ends: 0, none; 29, ten times its white point (2.87..2.91, the default scene)
@@ -2196,8 +2222,7 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, none; 40, white all over
     starHaze: curved(spoken(spec('Haze', 0, 40, 0.01, times(2), 'Light of stars too faint to tell apart', { default: 0, gate: PHOTOGRAPHED }), 'Star Haze'), 3),
     starGalaxies: spoken(spec('Galaxies', 0, 1, 0.01, share(0), 'Share of its points that are far galaxies', { default: 0, gate: PHOTOGRAPHED }), 'Far Galaxies'),
-    // Ends: 2 600, the coolest red dwarfs and giants, which no star of the sky is drawn cooler than (photoHeat); 40 000, the
-    // hottest blue stars
+    // Ends: 2 600 and 40 000, where the law holds it: no star of the sky is drawn cooler or hotter (photoHeat)
     starHeat: curved(spoken(spec('Heat', 2600, 40000, 50, kelvin(0), 'Heat of most stars, which colors them', { default: 5600, gate: PHOTOGRAPHED }), 'Star Heat'), 2),
     // Ends: 0, all alike; 3, where the picture stops: the few at either end stand at the coolest and the hottest
     starHeatSpread: spoken(spec('Heat Spread', 0, 3, 0.01, times(2), 'How far stars\' heat varies from Heat', { default: 1, gate: PHOTOGRAPHED }), 'Star Heat Spread'),
@@ -2205,8 +2230,8 @@ export const SIMULATION_SETTING_SPECS = {
     starHeatRise: spoken(spec('Main Sequence', 0, 0.4, 0.01, plain(2), 'The brighter the hotter; 0 = no tie', { default: 0.05, gate: PHOTOGRAPHED }), 'Star Main Sequence'),
     // Ends: 0, all white; 6, where the picture stops: a star shows one primary alone
     starTint: spoken(spec('Color Depth', 0, 6, 0.05, times(2), 'How deep the photograph colors them', { default: 1.2, real: 1, gate: PHOTOGRAPHED }), 'Star Color Depth'),
-    // Ends: 2 500, a photograph balanced on red giants; 20 000, on hot blue stars
-    starWhite: curved(spoken(spec('White Star', 2500, 20000, 50, kelvin(0), 'Heat of the star shown white', { default: 5800, gate: PHOTOGRAPHED }), 'Star White Point'), 2),
+    // Ends: 500 and 60 000, where the picture stops: every star blue, and every star amber
+    starWhite: decades(spoken(spec('White Star', 500, 60000, 50, kelvin(0), 'Heat of the star shown white', { default: 5800, gate: PHOTOGRAPHED }), 'Star White Point')),
     // Ends: 0.5 and 1.5, where the picture stops: its white stars are magenta and green
     starGreen: spoken(spec('Green', 0.5, 1.5, 0.01, times(2), 'Green against red and blue', { default: 1, gate: PHOTOGRAPHED }), 'Star Green Balance'),
     starMap: spoken(choice('Color Map', ['own colors', 'heat map'], 'Their colors, or one filter\'s brightness', { default: 0, gate: PHOTOGRAPHED }), 'Star Color Map'),
@@ -2223,10 +2248,11 @@ export const SIMULATION_SETTING_SPECS = {
     starBright: curved(spoken(spec('Bright Ones', 0, 10, 0.05, times(2), 'A few far brighter stars; 0 = none', { default: 0, gate: ['starsBrightness', '!starTelescope', 'skyLight'] }), 'Bright Stars'), 2),
     // Ends: 0, none; 10, where the picture stops: the brightest stand each in a white disc to its cell's edge
     starHalo: curved(spoken(spec('Halo', 0, 10, 0.05, times(2), 'Light scattered round a bright star', { default: 1, gate: ['starsBrightness|cluster|dustCore', 'starTelescope|starBright|cluster|dustCore', 'skyLight|cluster|dustCore'] }), 'Star Halo'), 2),
-    // Ends: 0, a smooth glow; 1.3, where a needle's dark side takes a third of the glow
-    starNeedles: spoken(spec('Needles', 0, 1.3, 0.05, times(2), 'Fine needles in a bright star\'s glow', { default: 0.5, gate: ['starsBrightness|cluster|dustCore', 'starTelescope', 'skyLight|cluster|dustCore'] }), 'Star Needles'),
-    // Ends: 0, a telescope with no vanes; 4, a cross past the cell a star is drawn in
-    starSpikes: spoken(spec('Spikes', 0, 4, 0.05, times(2), 'Rays a telescope draws round bright stars', { default: 1, gate: ['starsBrightness|cluster|dustCore', 'starTelescope', 'skyLight|cluster|dustCore'] }), 'Star Spikes'),
+    // Ends: 0, a smooth glow; 20, the law: past it the needles' dark sides turn the glow to colored rings (100)
+    starNeedles: curved(spoken(spec('Needles', 0, 20, 0.05, times(2), 'Fine needles in a bright star\'s glow', { default: 0.5, gate: ['starsBrightness|cluster|dustCore', 'starTelescope', 'skyLight|cluster|dustCore'] }), 'Star Needles'), 3),
+    // Ends: 0, a telescope with no vanes; 2 000, where the picture stops: the crosses burnt to white across their
+    // cells
+    starSpikes: curved(spoken(spec('Spikes', 0, 2000, 0.05, times(2), 'Rays a telescope draws round bright stars', { default: 1, gate: ['starsBrightness|cluster|dustCore', 'starTelescope', 'skyLight|cluster|dustCore'] }), 'Star Spikes'), 6),
     starSpikeTurn: spoken(spec('Spikes Turn', -45, 45, 1, deg(0), 'How the rays are turned', { default: 0, gate: ['starsBrightness|cluster|dustCore', 'starTelescope', 'skyLight|cluster|dustCore'] }), 'Star Spikes Turn'),
     // Nature's: a filter's glass gives back some 1% of the light the detector throws at it. Ends: 0, none; 0.2, where the
     // picture stops: a white star's disc is white too
@@ -2268,12 +2294,11 @@ export const SIMULATION_SETTING_SPECS = {
     // four; 60, where the picture stops: a frame of 90 degrees stands inside one cloud, and wider ones are its haze
     nebulaSize: curved(spoken(spec('Cloud Size', 4, 60, 0.5, deg(1), 'Width of a near cloud on the sky', { default: 20, gate: ['nebula', 'skyLight'] }), 'Nebula Cloud Size'), 2),
     nebulaSparseness: spoken(spec('Sparseness', 0, 1, 0.01, share(0), 'Higher: fewer, thinner clouds', { default: 0.5, gate: ['nebula', 'skyLight'] }), 'Nebula Sparseness'),
-    // Ends: nature's range: 1, warm gas a star has lit, stirred as fast as its sound; 20, the coldest giant clouds
-    nebulaMach: spoken(spec('Turbulence', 1, 20, 0.1, plain(1), 'Its Mach number; higher: denser knots', { default: 6, gate: ['nebula', 'skyLight'] }), 'Nebula Turbulence'),
+    // Ends: 0, smooth gas; 100 000, where the picture stops: all of it gathered in a few sparks
+    nebulaMach: curved(spoken(spec('Turbulence', 0, 100000, 0.1, plain(1), 'Its Mach number; higher: denser knots', { default: 6, gate: ['nebula', 'skyLight'] }), 'Nebula Turbulence'), 6),
     nebulaFilaments: spoken(spec('Filaments', 0, 1, 0.01, share(0), 'Share of the gas in thin sheets', { default: 0.45, gate: ['nebula', 'skyLight'] }), 'Nebula Filaments'),
-    // Ends: nature's range with room: 1, as much at every size (a spectrum of k^-3), 0.5, k^-5, smoother than any cloud
-    // measured (some k^-3 to k^-4)
-    nebulaRoughness: spoken(spec('Roughness', 0.5, 1, 0.01, share(0), 'Higher: finer detail; 79% = real', { default: 0.79, real: 0.79, gate: ['nebula', 'skyLight'] }), 'Nebula Roughness'),
+    // Ends: 0, the largest clouds alone; 3, where the picture stops: the finest grain alone, a haze
+    nebulaRoughness: spoken(spec('Roughness', 0, 3, 0.01, share(0), 'Higher: finer detail; 79% = real', { default: 0.79, real: 0.79, gate: ['nebula', 'skyLight'] }), 'Nebula Roughness'),
     nebulaLit: spoken(spec('Lit Share', 0, 1, 0.01, share(0), 'Clouds with a star inside; 0 = dark', { default: 0.6, gate: ['nebula', 'skyLight'] }), 'Nebula Lit Share'),
     // Ends: 0, none: stars too cool to make gas glow; 1.6, where the picture stops: a star's light goes past its
     // neighbours' (2.6 clouds apart), and all the gas glows
@@ -2316,21 +2341,19 @@ export const SIMULATION_SETTING_SPECS = {
     galaxyClock: curved(spoken(spec('Clock', 0, 13600, 0.01, myr(2), 'Its time; a film moves it', { default: 0, gate: ['galaxy'] }), 'Galaxy Clock'), 3),
     // Ends: 0, still; 1 000, the frame rate: near the core a cloud goes round once in two frames
     galaxyPace: curved(spoken(spec('Pace', 0, 1000, 0.01, myrPerSecond(2), 'How fast it turns by itself; 0 = still', { default: 1, gate: ['galaxy'] }), 'Galaxy Pace'), 4),
-    // Ends: 1 and 8, nature's range: one-armed galaxies are the rare ones, past some six the arms run together
-    galaxyArms: spoken(spec('Arms', 1, 8, 1, count, 'The Milky Way has 4: 2 strong, 2 weak', { default: 4, gate: ['galaxy', 'galaxyWave'] }), 'Galaxy Arms'),
-    // Ends: 3 and 45, nature's range: the tightest arms of an early spiral, the loosest of a late one
-    galaxyPitch: spoken(spec('Arm Pitch', 3, 45, 0.5, deg(1), 'Higher: looser arms; Milky Way 13°', { default: 13, gate: ['galaxy', 'galaxyWave'] }), 'Galaxy Arm Pitch'),
-    // Ends: 0, a disc with no wave; 3, nature's: a lane then holds some thirteen times the gas between the arms, as the
-    // strongest grand spirals' do
-    galaxyWave: curved(spoken(spec('Arm Strength', 0, 3, 0.01, times(2), 'How far the arms stand out; 0 = none', { default: 1, gate: ['galaxy'] }), 'Galaxy Arm Strength'), 2),
+    // Ends: 1, its own range; 64, where the picture stops: the arms too fine to tell apart
+    galaxyArms: curved(spoken(spec('Arms', 1, 64, 1, count, 'The Milky Way has 4: 2 strong, 2 weak', { default: 4, gate: ['galaxy', 'galaxyWave'] }), 'Galaxy Arms'), 2),
+    // Ends: 0.1, where the picture stops: the arms wound too tight to tell apart; 90, its own range: spokes
+    galaxyPitch: curved(spoken(spec('Arm Pitch', 0.1, 90, 0.1, deg(1), 'Higher: looser arms; Milky Way 13°', { default: 13, gate: ['galaxy', 'galaxyWave'] }), 'Galaxy Arm Pitch'), 2),
+    // Ends: 0, a disc with no wave; 1 000, where the picture stops: the arms burnt to white
+    galaxyWave: curved(spoken(spec('Arm Strength', 0, 1000, 0.01, times(2), 'How far the arms stand out; 0 = none', { default: 1, gate: ['galaxy'] }), 'Galaxy Arm Strength'), 6),
     // Ends: 0, arms drawn clean; 3, its own range: an arm swings half the way to the next, and past it the same broken disc
     // is only broken elsewhere
     galaxyRagged: spoken(spec('Raggedness', 0, 3, 0.01, times(2), 'How far the arms bend, break and fade', { default: 1, gate: ['galaxy', 'galaxyWave'] }), 'Galaxy Raggedness'),
     // Ends: 0, none; 4, nature's: the strongest bars hold a third of their galaxy's light
     galaxyBar: curved(spoken(spec('Bar', 0, 4, 0.01, times(2), 'Its bar of old stars; 0 = none', { default: 1, gate: ['galaxy'] }), 'Galaxy Bar'), 2),
-    // Ends: 0.1, a bar lost in the bulge; 2, nature's: a bar ends before the radius its pattern turns with the stars at
-    // (Contopoulos 1980), 8.5 kiloparsecs
-    galaxyBarLength: spoken(spec('Bar Length', 0.1, 2, 0.01, times(2), 'Against the Milky Way\'s', { default: 1, gate: ['galaxy'] }), 'Galaxy Bar Length'),
+    // Ends: 0.03, where the picture stops: a bar lost in the bulge; 20, where it stops: the bar runs out of the frame
+    galaxyBarLength: curved(spoken(spec('Bar Length', 0.03, 20, 0.01, times(2), 'Against the Milky Way\'s', { default: 1, gate: ['galaxy'] }), 'Galaxy Bar Length'), 3),
     // Ends: 0, none; 20, nature's: a galaxy that is nearly all bulge, as the Sombrero
     galaxyBulge: curved(spoken(spec('Bulge', 0, 20, 0.01, times(2), 'The round heap of old stars in it', { default: 1, gate: ['galaxy'] }), 'Galaxy Bulge'), 2),
     // Ends: 0, none; 100 000, nature's: a quasar outshines its galaxy a hundredfold
@@ -2343,14 +2366,14 @@ export const SIMULATION_SETTING_SPECS = {
     galaxyDust: curved(spoken(spec('Dust', 0, 20, 0.01, times(2), 'Dims and reddens what is behind it', { default: 1, gate: ['galaxy'] }), 'Galaxy Dust'), 2),
     // Ends: 0, none; 10, the nebula's (nebulaScatter)
     galaxyScatter: curved(spoken(spec('Dust Light', 0, 10, 0.05, times(2), 'Starlight its dust scatters', { default: 0.5, gate: ['galaxy', 'galaxyDust'] }), 'Galaxy Dust Light'), 2),
-    // Ends: 0, nature's: the bands the eye tells; 2, twice as far as Hubble's: dust then dims red a quarter as much as
-    // green, and by 2.8 not at all
-    galaxyRedden: spoken(spec('Dust Reddening', 0, 2, 0.01, share(0), '0 = as the eye sees; 100% = a telescope', { default: 0.7, real: 0, gate: ['galaxy', 'galaxyDust'] }), 'Galaxy Dust Reddening'),
-    // Ends: the nebula's, nature's range (nebulaMach)
-    galaxyMach: spoken(spec('Turbulence', 1, 20, 0.1, plain(1), 'Its Mach number; higher: denser knots', { default: 6, gate: ['galaxy'] }), 'Galaxy Turbulence'),
+    // Ends: 0, nature's: the bands the eye tells; 100, where the picture stops: the dust dims no red at all from 2.8
+    // on, and blue to black
+    galaxyRedden: curved(spoken(spec('Dust Reddening', 0, 100, 0.01, share(0), '0 = as the eye sees; 100% = a telescope', { default: 0.7, real: 0, gate: ['galaxy', 'galaxyDust'] }), 'Galaxy Dust Reddening'), 5),
+    // Ends: 0, smooth gas; 1 000, where the picture stops: 100 000 moves it by 0.3 levels of 255
+    galaxyMach: curved(spoken(spec('Turbulence', 0, 1000, 0.1, plain(1), 'Its Mach number; higher: denser knots', { default: 6, gate: ['galaxy'] }), 'Galaxy Turbulence'), 4),
     galaxyFilaments: spoken(spec('Filaments', 0, 1, 0.01, share(0), 'Share of the gas in thin sheets', { default: 0.45, gate: ['galaxy'] }), 'Galaxy Filaments'),
-    // Ends: the nebula's (nebulaRoughness)
-    galaxyRoughness: spoken(spec('Roughness', 0.5, 1, 0.01, share(0), 'Higher: finer detail; 79% = real', { default: 0.79, real: 0.79, gate: ['galaxy'] }), 'Galaxy Roughness'),
+    // Ends: 0, the largest clouds alone; 3, where the picture stops: the finest grain alone
+    galaxyRoughness: spoken(spec('Roughness', 0, 3, 0.01, share(0), 'Higher: finer detail; 79% = real', { default: 0.79, real: 0.79, gate: ['galaxy'] }), 'Galaxy Roughness'),
     // Ends: 0.1, precision: a disc a map's texel thick; 5, nature's: a small irregular galaxy's, a third as high as it is wide
     galaxyThick: curved(spoken(spec('Thickness', 0.1, 5, 0.01, times(2), 'Its disc\'s height; 1 = real', { default: 1, real: 1, gate: ['galaxy'] }), 'Galaxy Thickness'), 2),
     // Ends: 0, none, the crowd's neither; 400 000, frame time
@@ -2359,7 +2382,8 @@ export const SIMULATION_SETTING_SPECS = {
     galaxyStarLight: curved(spoken(spec('Star Light', 0, 100, 0.01, times(2), 'Light of each star; 1 = real, more = fewer', { default: 1, real: 1, gate: ['galaxy', 'galaxyStars'] }), 'Galaxy Star Light'), 3),
     // Ends: 1, the light as it is; 100 000, where the picture stops: the halo as bright as the disc
     galaxyContrast: curved(spoken(spec('Range', 1, 100000, 1, plain(0), 'Higher: faint parts lifted to the middle', { default: 180, gate: ['galaxy'] }), 'Galaxy Range'), 4),
-    galaxySeed: spoken(spec('Seed', 0, 999, 1, count, 'Another galaxy of the same kind', { default: 1, gate: ['galaxy'] }), 'Galaxy Seed'),
+    // Ends: 0, the first; 16 777 215, precision: the last whole number a card's float tells from the next
+    galaxySeed: curved(spoken(spec('Seed', 0, 16777215, 1, count, 'Another galaxy of the same kind', { default: 1, gate: ['galaxy'] }), 'Galaxy Seed'), 5),
     // Ends: 0, none; 300, where the picture stops: at the longest Front Depth a tenth of its light is left at the disc's edge
     galaxyFront: curved(spoken(spec('Light Front', 0, 300, 0.1, lightYears(1), 'How far a flash has gone; 0 = none', { default: 0, gate: ['galaxy', 'galaxyDust', 'galaxyFrontLight'] }), 'Galaxy Light Front'), 2),
     // Ends: 0.1, a pixel: a hundred light years of a galaxy a frame wide; 100, where the picture stops
@@ -2380,21 +2404,23 @@ export const SIMULATION_SETTING_SPECS = {
     meetClock: spoken(spec('Clock', 0, 10000, 1, myr(0), 'From today; they pass at 3 860', { default: 3300, gate: ['meet'] }), 'Galaxies Meet Clock'),
     // Ends: 0, still; 1 000, frame time: eight steps of the stars a frame
     meetPace: curved(spoken(spec('Pace', 0, 1000, 1, myrPerSecond(0), 'How fast it goes by itself; 0 = still', { default: 100, gate: ['meet'] }), 'Galaxies Meet Pace'), 2),
-    // Ends: 50, a galaxy's disc; 10 000, a galaxy ten pixels across
-    meetSpan: curved(spoken(spec('Frame', 50, 10000, 10, lightYears(0), 'The short side; 100 000 a disc', { default: 750, gate: ['meet'] }), 'Galaxies Meet Frame'), 3),
-    // Ends: 0, straight into each other; 150, nature's: past the fastest that is measured, 82 +- 38 km/s (Salomon and others 2021)
-    meetAside: spoken(spec('Sideways', 0, 150, 1, plain(0), 'km/s Andromeda goes aside at; 17 = real', { default: 17, real: 17, gate: ['meet'] }), 'Galaxies Meet Sideways Speed'),
-    // Ends: 0.3 and 3, nature's: a tenfold about what is measured of both
-    meetMass: curved(spoken(spec('Mass', 0.3, 3, 0.01, times(2), 'Of both, dark halos too; 1 = real', { default: 1, real: 1, gate: ['meet'] }), 'Galaxies Meet Mass'), 2),
+    // Ends: 0.5, one star's own disc across the frame; 100 000, where the picture stops: both a point
+    meetSpan: decades(spoken(spec('Frame', 0.5, 100000, 0.5, lightYears(1), 'The short side; 100 000 a disc', { default: 750, gate: ['meet'] }), 'Galaxies Meet Frame')),
+    // Ends: 0, straight into each other; 2 000, where the picture stops: they never meet and leave the frame
+    meetAside: curved(spoken(spec('Sideways', 0, 2000, 1, plain(0), 'km/s Andromeda goes aside at; 17 = real', { default: 17, real: 17, gate: ['meet'] }), 'Galaxies Meet Sideways Speed'), 3),
+    // Ends: 0.01 and 100, where the picture stops: they part with no pull to turn them, and fall through each other
+    // at once
+    meetMass: decades(spoken(spec('Mass', 0.01, 100, 0.01, times(2), 'Of both, dark halos too; 1 = real', { default: 1, real: 1, gate: ['meet'] }), 'Galaxies Meet Mass')),
     // Ends: 0, none; 3, where the picture stops
     meetArms: spoken(spec('Arms', 0, 3, 0.01, times(2), 'How far the spiral arms stand out', { default: 1, gate: ['meet'] }), 'Galaxies Meet Arms'),
     // Ends: 1 000, a scatter of dots; 1 000 000, frame time and memory: 128 MB
     meetStars: curved(spoken(spec('Stars', 1000, 1000000, 1000, count, 'How many are followed one by one', { default: 400000, gate: ['meet'] }), 'Galaxies Meet Stars'), 2),
-    // Ends: 0.3, a pixel; 4, a mist
-    meetPoint: curved(spoken(spec('Star Size', 0.3, 4, 0.01, times(2), 'Larger: a smoother mist', { default: 1, gate: ['meet'] }), 'Galaxies Meet Star Size'), 2),
+    // Ends: 0.1, a pixel; 60, where the picture stops: a mist
+    meetPoint: curved(spoken(spec('Star Size', 0.1, 60, 0.01, times(2), 'Larger: a smoother mist', { default: 1, gate: ['meet'] }), 'Galaxies Meet Star Size'), 3),
     // Ends: 1, light as it is; 100 000, where the picture stops
     meetRange: curved(spoken(spec('Range', 1, 100000, 1, plain(0), 'Higher: faint tails lifted', { default: 400, gate: ['meet'] }), 'Galaxies Meet Range'), 4),
-    meetSeed: spoken(spec('Seed', 0, 999, 1, count, 'Other stars of the same two', { default: 1, gate: ['meet'] }), 'Galaxies Meet Seed')
+    // Ends: 0, the first; 16 777 215, precision: the last whole number a card's float tells from the next
+    meetSeed: curved(spoken(spec('Seed', 0, 16777215, 1, count, 'Other stars of the same two', { default: 1, gate: ['meet'] }), 'Galaxies Meet Seed'), 5)
   }),
   ...within('star-cluster', {
     // Ends: 0, off; 50, where the picture stops: its faintest star white
@@ -2403,18 +2429,21 @@ export const SIMULATION_SETTING_SPECS = {
     clusterSize: curved(spoken(spec('Size', 1, 100000, 0.5, percent(1), 'Circle of half its stars, % of short side', { default: 24, gate: ['cluster'] }), 'Star Cluster Size'), 5),
     // Ends: 1, a star; 600 000, frame time
     clusterStars: curved(spoken(spec('Stars', 1, 600000, 1, count, 'How many reach down to Depth', { default: 120000, gate: ['cluster'] }), 'Star Cluster Stars'), 4),
-    // Ends: 1, a cluster whose first stars have just lit; 13 500, nature's: the oldest clusters of the Milky Way
-    clusterAge: curved(spoken(spec('Age', 1, 13500, 1, myr(0), 'Old: red giants; young: blue stars', { default: 12500, gate: ['cluster'] }), 'Star Cluster Age'), 4),
-    // Ends: nature's range: the poorest globular cluster, the richest open one
-    clusterMetals: spoken(spec('Metals', -2.4, 0.5, 0.01, plain(2), 'Power of ten of the Sun\'s share; 0 = Sun', { default: -1.7, gate: ['cluster'] }), 'Star Cluster Metals'),
-    // Ends: 0.5, the giants alone; 12, nature's: the least star that burns hydrogen, in an old cluster
-    clusterDepth: spoken(spec('Depth', 0.5, 12, 0.1, plain(1), 'Magnitudes seen under the brightest dwarfs', { default: 3, gate: ['cluster'] }), 'Star Cluster Depth'),
-    // Ends: nature's range (Harris 1996): the loosest of the globular clusters, one whose core has collapsed
-    clusterConcentration: spoken(spec('Concentration', 0.3, 2.5, 0.01, plain(2), 'Higher: a small dense core in a wide halo', { default: 1.7, gate: ['cluster'] }), 'Star Cluster Concentration'),
+    // Ends: 0.001, where the picture stops: every star new; 10 000 000, where it stops: a white core of giants
+    clusterAge: decades(spoken(spec('Age', 0.001, 10000000, 0.001, myr(3), 'Old: red giants; young: blue stars', { default: 12500, gate: ['cluster'] }), 'Star Cluster Age')),
+    // Ends: -8, the law: soon past it a star's life by the fit has no answer and the frame is white; 20, where the
+    // picture stops: every star a red ember
+    clusterMetals: curved(spoken(spec('Metals', -8, 20, 0.01, plain(2), 'Power of ten of the Sun\'s share; 0 = Sun', { default: -1.7, gate: ['cluster'] }), 'Star Cluster Metals'), 2),
+    // Ends: -6, the law: soon past it no star is left to count and the frame is white; 12, where the picture stops:
+    // the least star that burns hydrogen is in
+    clusterDepth: spoken(spec('Depth', -6, 12, 0.1, plain(1), 'Magnitudes seen under the brightest dwarfs', { default: 3, gate: ['cluster'] }), 'Star Cluster Depth'),
+    // Ends: 0.01, where the picture stops: a ball with an edge; 8, precision: by 15 the stars fall on rings
+    clusterConcentration: curved(spoken(spec('Concentration', 0.01, 8, 0.01, plain(2), 'Higher: a small dense core in a wide halo', { default: 1.7, gate: ['cluster'] }), 'Star Cluster Concentration'), 2),
     // Ends: 0, none; 1, all of them
     clusterClumps: spoken(spec('Clumps', 0, 1, 0.01, share(0), 'Share of its stars in clumps; young ones', { default: 0, gate: ['cluster'] }), 'Star Cluster Clumps'),
-    // Ends: 0, the light and the heavy mixed; 1, nature's end: every mass with the same energy
-    clusterSegregation: spoken(spec('Heavy Stars Sink', 0, 1, 0.01, share(0), 'How far the heavy have sunk to its middle', { default: 0.5, gate: ['cluster'] }), 'Star Cluster Heavy Stars Sink'),
+    // Ends: -10, the light at the middle; 0, all mixed; 1, nature's: every mass with the same energy; 40, where the
+    // picture stops: the heavy in one point
+    clusterSegregation: curved(spoken(spec('Heavy Stars Sink', -10, 40, 0.01, share(0), 'How far the heavy have sunk to its middle', { default: 0.5, gate: ['cluster'] }), 'Star Cluster Heavy Stars Sink'), 3),
     // Ends: 0, none; 20, where the picture stops: of every five stars drawn one is a giant
     clusterGiants: curved(spoken(spec('Giants', 0, 20, 0.05, times(2), 'Stars past their prime; 1 = real', { default: 1, real: 1, gate: ['cluster'] }), 'Star Cluster Giants'), 3),
     // Ends: 0, none; 5, nature's: the densest cores hold as many as five to a star of the horizontal branch
@@ -2423,21 +2452,23 @@ export const SIMULATION_SETTING_SPECS = {
     clusterFollows: spoken(spec('Exposure Follows', 0, 1, 0.01, share(0), 'Exposed for the light where you stand', { default: 1, gate: ['cluster'] }), 'Star Cluster Exposure Follows'),
     // Ends: 0, all white; 4, where the picture stops: each star red, white or blue
     clusterColor: spoken(spec('Color Depth', 0, 4, 0.05, times(2), '1 = Hubble\'s filters; the eye sees 0.6', { default: 1, real: 1, gate: ['cluster'] }), 'Star Cluster Color Depth'),
-    // Ends: nature's range: the coolest star's heat, a hot blue one's
-    clusterWhite: curved(spoken(spec('White Heat', 2500, 30000, 50, kelvin(0), 'The heat of a star shown white', { default: 6000, gate: ['cluster', 'clusterColor'] }), 'Star Cluster White Heat'), 2),
+    // Ends: 500, the law: by 100 no star is so cool and the frame is white; 1 000 000, where the picture stops: every
+    // star amber
+    clusterWhite: decades(spoken(spec('White Heat', 500, 1000000, 50, kelvin(0), 'The heat of a star shown white', { default: 6000, gate: ['cluster', 'clusterColor'] }), 'Star Cluster White Heat')),
     // Ends: 0.1, the light as it is; 100 000, where the picture stops: every star's glow as white as its point
     clusterRange: curved(spoken(spec('Range', 0.1, 100000, 0.1, plain(1), 'Higher: faint stars lifted to the bright', { default: 30, gate: ['cluster'] }), 'Star Cluster Range'), 4),
     // Ends: 0.3, the picture's own pixels; 6, frame time
     clusterPoint: curved(spoken(spec('Star Size', 0.3, 6, 0.01, times(2), 'A star\'s point in the telescope', { default: 1, gate: ['cluster'] }), 'Star Cluster Star Size'), 2),
-    clusterSeed: spoken(spec('Seed', 0, 999, 1, count, 'Another cluster of the same kind', { default: 1, gate: ['cluster'] }), 'Star Cluster Seed'),
+    // Ends: 0, the first; 9 999, precision: the noise is read at up to 2.17 times it, where a card's float tells places a 500th of the noise's tile apart
+    clusterSeed: curved(spoken(spec('Seed', 0, 9999, 1, count, 'Another cluster of the same kind', { default: 1, gate: ['cluster'] }), 'Star Cluster Seed'), 2),
     // Ends: 0, none; 20, where the picture stops: nothing behind its middle is seen
     clusterDust: curved(spoken(spec('Dust', 0, 20, 0.01, times(2), 'Dust round it; at 1 a third gets through', { default: 0, gate: ['cluster'] }), 'Star Cluster Dust'), 3),
     // Ends: 0, none; 50, where the picture stops: the dust white round every bright star
     clusterDustLight: curved(spoken(spec('Dust Light', 0, 50, 0.01, times(2), 'Its stars\' light on the dust; 1 = real', { default: 1, real: 1, gate: ['cluster', 'clusterDust'] }), 'Star Cluster Dust Light'), 3),
     // Ends: 0, soft clouds; 1, all of it in threads
     clusterStreaks: spoken(spec('Streaks', 0, 1, 0.01, share(0), 'Dust combed into fine threads', { default: 0.6, gate: ['cluster', 'clusterDust'] }), 'Star Cluster Streaks'),
-    // Ends: 0.2, a cloud inside the core; 6, past the edge of a loose cluster (4 at Concentration 0.7)
-    clusterDustSize: spoken(spec('Dust Size', 0.2, 6, 0.05, times(2), 'The cloud, against its stars', { default: 1.6, gate: ['cluster', 'clusterDust'] }), 'Star Cluster Dust Size'),
+    // Ends: 0.01, where the picture stops: a cloud under a pixel; 100, where it stops: too thin to see
+    clusterDustSize: curved(spoken(spec('Dust Size', 0.01, 100, 0.01, times(2), 'The cloud, against its stars', { default: 1.6, gate: ['cluster', 'clusterDust'] }), 'Star Cluster Dust Size'), 4),
     // Ends: 0 and 10 000, precision: past it the threads' place in the turbulence is a texel off
     clusterClock: curved(spoken(spec('Clock', 0, 10000, 0.1, kyr(1), 'The dust\'s time as it passes the stars', { default: 0, gate: ['cluster', 'clusterDust'] }), 'Star Cluster Clock'), 3),
     // Ends: 0, still; 300, where the picture stops: the cloud goes by in a second
@@ -2515,7 +2546,7 @@ export const SIMULATION_SETTING_SPECS = {
     // Levels of light, 1 the light of white before the film's knee (F35). Ends: 0, nature's: a lens scatters all
     // the light, a convolution of it; 4, past the light Highlight Knee's default shows within half an 8-bit step
     // of white (3.3): a threshold above it takes only light the frame shows as flat white
-    bloomThreshold: curved(spoken(spec('Threshold', 0, 4, 0.01, plain(2), 'Light the glow starts at; 1 = white', { default: 0.07, gate: ['bloom'] }), 'Bloom Threshold'), 2),
+    bloomThreshold: curved(spoken(spec('Threshold', 0, 40, 0.01, plain(2), 'Light the glow starts at; 1 = white', { default: 0.07, gate: ['bloom'] }), 'Bloom Threshold'), 4),
     // Ends: 0, its own range: a hard cut; 4, Threshold's range: an edge as wide as every threshold
     bloomKnee: curved(spoken(spec('Knee', 0, 4, 0.01, plain(2), 'Softness of the threshold\'s edge, in light', { default: 0.07, gate: ['bloom'] }), 'Bloom Knee'), 2),
     // Ends: 0, where the picture stops: the halo is one halving at the least, which every reach under 4 device
@@ -2559,8 +2590,8 @@ export const SIMULATION_SETTING_SPECS = {
     // The noise of a count is its root, so this is one over the root of the electrons white frees: 1%, ten thousand of
     // them. Ends: 0, none; 1, its own range: a single electron is white
     photoNoise: curved(spoken(spec('Detector Noise', 0, 1, 0.001, share(1), 'Noise of a white pixel, % of its light', { default: 0 }), 'Photo Detector Noise'), 3),
-    // Ends: 0, a detector that counts single electrons; 100, nature's with room: the first telescopes' chips' some 30
-    photoReadNoise: curved(spoken(spec('Read Noise', 0, 100, 0.1, plain(1), 'Noise of the dark, in electrons', { default: 4, gate: ['photoNoise'] }), 'Photo Read Noise'), 2),
+    // Ends: 0, a detector that counts single electrons; 100 000, where the picture stops: noise alone
+    photoReadNoise: curved(spoken(spec('Read Noise', 0, 100000, 0.1, plain(1), 'Noise of the dark, in electrons', { default: 4, gate: ['photoNoise'] }), 'Photo Read Noise'), 5),
     // Ends: 0, none; 2 400, the frame's reach: past the corner of a 4K screen (2 203 px from its middle)
     photoFringe: curved(spoken(spec('Filter Offset', 0, 2400, 0.05, px(2), 'Red and blue moved aside, all over', { default: 0 }), 'Photo Filter Offset'), 5),
     // Ends: 0, none; 0.5, its own range: bars of half the screen each meet in the middle

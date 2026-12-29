@@ -9,6 +9,10 @@
 // for a look: the field's particles are a fixed number, and one carried past the birth disc's side (which the camera's
 // view fills) or crowded into the point a shrinking space closes on is lost to the picture until made anew
 export const EXPANSE_SIDE = 1
+// and never nearer the line space grows from than this share of Field Depth, which the view holds over nearly all of the
+// depth: a disc narrower than it (Spawn Radius down to 0) is a jet, whose matter is still seen when it has left the
+// disc's own width; at the default width and depth the disc is the wider
+export const EXPANSE_LEAST = 0.1
 export const EXPANSE_MIDDLE = 0.02
 
 // A stroke is drawn at least this far past the picture's sides, CSS pixels: wide enough to hide its ends
@@ -44,6 +48,7 @@ export function speedTail (u: number, tail: number) {
 }
 
 export const BOUNDS_GLSL = `  const float EXPANSE_SIDE = ${EXPANSE_SIDE.toFixed(1)};
+  const float EXPANSE_LEAST = ${EXPANSE_LEAST.toFixed(1)};
   const float EXPANSE_MIDDLE = ${EXPANSE_MIDDLE};
   const float ORBIT_FORCE_UNIT = ${ORBIT_FORCE_UNIT};
   const float VISCOUS_KEEP = ${VISCOUS_KEEP.toFixed(1)};

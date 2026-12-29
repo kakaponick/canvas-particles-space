@@ -300,6 +300,7 @@ function HandSettings () {
           min={HAND_PACE.min}
           max={HAND_PACE.max}
           step={HAND_PACE.step}
+          curve="log"
           formatValue={pace}
           resetValue={HAND[key]}
           description={hint}
