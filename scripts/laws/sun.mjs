@@ -65,6 +65,39 @@ export default function sun ({ law }, m) {
     t.below('the widest gap between the field twice as far out and a quarter of it', thinned, 1e-12)
   })
 
+  // Read off sunField at that height: a slip of a sign in how the upright field climbs (heldField) leads the spines off the line,
+  // and they end some places from their middles
+  law('A star\'s prominences lie along the lines where its field turns from out to in', t => {
+    const { laySpines, SUN_PROMINENCES, SPINE_PLACES, PROMINENCE_HEIGHT } = m.sun
+    let [found, places, widest, sharpest] = [0, 0, 0, 1]
+    for (const field of stars) {
+      laySpines(field, { state: 0 }, 34)
+      for (let group = 0; group < SUN_PROMINENCES; group++) {
+        const spine = Array.from({ length: SPINE_PLACES }, (_, i) => [...field.spines.subarray(4 * (SPINE_PLACES * group + i), 4 * (SPINE_PLACES * group + i) + 4)])
+        if (spine[SPINE_PLACES >> 1][3] > 0) found++
+        const held = spine.filter(p => p[3] > 0).map(p => p.slice(0, 3))
+        held.forEach((p, i) => {
+          places++
+          const upright = q => {
+            const long = size(q)
+            const b = at(field, q.map(v => v / long * (1 + PROMINENCE_HEIGHT)))
+            return (b[0] * q[0] + b[1] * q[1] + b[2] * q[2]) / long
+          }
+          const h = 1e-4
+          const climbs = [0, 1, 2].map(k => (upright(p.map((v, j) => v + (j === k ? h : 0))) - upright(p.map((v, j) => v - (j === k ? h : 0)))) / (2 * h))
+          widest = Math.max(widest, Math.abs(upright(p)) / size(climbs))
+          if (i < 2) return
+          const [one, two] = [held[i - 1].map((v, k) => v - held[i - 2][k]), p.map((v, k) => v - held[i - 1][k])]
+          sharpest = Math.min(sharpest, (one[0] * two[0] + one[1] * two[1] + one[2] * two[2]) / (size(one) * size(two)))
+        })
+      }
+    }
+    t.above('the prominences of three stars, nine to each', found, 24)
+    t.above('the places their spines are kept by', places, 400)
+    t.below('the farthest of them from the line, radii', widest, 2e-4)
+    t.above('the cosine of the sharpest turn from one to the next', sharpest, 0.6)
+  })
+
   // Two plane waves, one up and its share back from one height: what a string tied to a heavier one does. Any slip of a sign or
   // of the way back moves the dark place
   law('A spot\'s wave that turns back leaves its line dark a quarter of a wave under the height it turns at, and goes on whole over it', t => {

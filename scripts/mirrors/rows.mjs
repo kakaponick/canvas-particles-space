@@ -69,6 +69,7 @@ export const shaderTexts = m => ({
   'supernova knots': m.supernova_knots.supernovaKnotVertex,
   'neighbour star': m.donor_glsl.donorFragment,
   'sun lines': m.sun_corona.sunLineFragment,
+  'sun skin': m.sun_corona.sunSkinFragment,
   'system body': m.system_shaders.systemBodyFragmentShaderSource,
   // The light time's table, which the step will join after BEHIND_GLSL (F43), whose angleOf it takes
   'light time': '#version 300 es\n' + m.webgl_shaders.BEHIND_GLSL + m.light_time.LIGHT_TIME_GLSL
@@ -3696,6 +3697,30 @@ export function mirrorRows (m) {
           .map(([px, py, pz]) => ({ x: px, y: py, z: pz, seed, activity, source }))
       })),
       // A hundred and four charges summed in a card's floats, the nearest a hundredth of a radius under the surface
+      tolerance: 0.0005
+    },
+    {
+      name: 'heldField',
+      law: 'the upright field of a star seen near at the height its prominences are held at, gauss, and how it climbs along the surface: the lines where it is nought are where they and the dark channels lie',
+      sides: [
+        glsl('sun skin', 'heldField', {
+          run: 'vec4 h = heldField(normalize(vec3(x, y, z)));', gives: ['h.x', 'h.y', 'h.z', 'h.w'],
+          uniforms: ({ seed, activity }) => {
+            const field = starField(seed, activity, 2.5)
+            return { u_sunCharges: field.charges, u_sunMore: [0, seed, field.dipole, field.source] }
+          }
+        }),
+        ts('sun.ts', 'heldField', ({ x, y, z, seed, activity }) => {
+          const long = Math.hypot(x, y, z)
+          return [...m.sun.heldField(starField(seed, activity, 2.5), x / long, y / long, z / long, new Float64Array(4))]
+        })
+      ],
+      // Over a spot, beside it, over the quiet star and a pole; a busy star and a quiet one
+      inputs: later(() => [[34, 0.6], [5, 0]].flatMap(([seed, activity]) => {
+        const [x, y, z] = starField(seed, activity, 2.5).charges
+        return [[x, y, z], [x + 0.03, y, z], [0.6, 0.1, 0.8], [0, 1, 0.001], [-0.7, 0.75, 0.3]].map(([px, py, pz]) => ({ x: px, y: py, z: pz, seed, activity }))
+      })),
+      // The same charges summed in a card's floats, four hundredths of a radius over the surface
       tolerance: 0.0005
     },
     {

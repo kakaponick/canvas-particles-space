@@ -4,7 +4,9 @@
 // - The reach (sunReachFragment): the field at each place of the surface and whether its line comes back down or runs
 //   out past the source surface, a cube laid when the field changes. Coronal holes stand where it runs out.
 // - The skin (sunSkinFragment): the surface in one wavelength, a cube laid when the field or wavelength changes: the
-//   network, mottling drawn out along the field's way over the surface, the regions' patches, bright points.
+//   network, mottling drawn out along the field's way over the surface, the regions' patches, bright points. What stands for
+//   hours, two patterns of what is gone in minutes and the bright points lie apart in it, and each frame puts them together
+//   by the time (skinNow), so the threads flow, swing and come and go with nothing laid anew.
 // - The lines (sunLineFragment): field lines followed from their feet, a step a draw, each reading the last one's
 //   places: two arrays of textures take turns, so none is read while drawn. Laid when the field changes.
 // - The strands (sunStrandVertex): each line a hair-wide ribbon whose light adds, the corona being thin: loops, the
@@ -22,8 +24,6 @@
 // - The gas is laid on the field, not worked out: a line's brightness and where it is lit are chance's, its fall with
 //   height a set one, and the skin is noise drawn out along the field. Holds for how such a star looks, at no setting
 //   for what one place of it does; nature's law is the gas's heat and flow along every line, a simulation of days.
-// - Prominences stand where chance puts them, not over the line where the field turns over: wrong where a region's own
-//   line is looked at closely. Nature's law would search that line on the reach's cube, a pass more per field.
 // - Beside a hole the strands are seen from the side the camera would see with no hole there (the same word, 28.12.2026): each keeps
 //   its place on the bent picture and is not turned with it. Leaves out the turn of the ray, 2 r_s / b radians at b from the hole.
 //   Stops holding where the star stands behind the hole within some ten of its shadow radii of the line through it, where the turn
@@ -32,7 +32,9 @@
 //   out r_s / R of their place. Stops holding where the star is under some fifty of its Schwarzschild radii wide, which no star
 //   with such a corona is. Nature's law is the same solve as above, round the star.
 
-import { LINE_SWING, REGION_CHARGES, SPOT_WAVES, SUN_REGIONS } from './sun'
+import {
+  LINE_SWING, LOOP_MOTION, PROMINENCE_HEIGHT, REGION_CHARGES, SKIN_MOTION, SPINE_PLACES, SPINE_REACH, SPOT_WAVES, SUN_CHARGES, SUN_PROMINENCES, SUN_REGIONS
+} from './sun'
 import { SUN_CELLS_GLSL, SUN_FIELD_GLSL, SUN_VIEW_GLSL } from './sun_glsl'
 import { SUPERNOVA_NOISE_GLSL } from './supernova_glsl'
 import { BODY_FACE_GLSL, BODY_GROUND_GLSL, SYSTEM_BODY_ROWS, bodyAsideMain } from './system_shaders'
@@ -44,9 +46,10 @@ export const SUN_SKIN = 1024
 /** Lines a side of their textures, and the places of each */
 export const SUN_LINES_SIDE = 128
 export const SUN_LINE_POINTS = 96
-/** Prominences, and threads of each, drawn after the lines */
-export const SUN_PROMINENCES = 9
-export const PROMINENCE_THREADS = 150
+/** Threads of each prominence, drawn after the lines */
+export const PROMINENCE_THREADS = 320
+/** The places of each of them, fewer than a line's: they are short */
+export const THREAD_POINTS = 32
 
 export const SUN_FAR_ROWS = {
   // Which light: 1 to 3 the lines at 171, 193 and 304 angstrom, 4 the white corona, 5 the field's lines by themselves; how much of the skin's contrast, how dark
@@ -58,7 +61,9 @@ export const SUN_FAR_ROWS = {
   sunShow: ['range', 'shown', 'rays', 'pixel'],
   // The field's lines shown by themselves: how strong they are drawn, the waves on them, the share of a wave that turns back,
   // how far the lines swing, times nature's
-  sunFieldShow: ['lines', 'waves', 'turned', 'sway']
+  sunFieldShow: ['lines', 'waves', 'turned', 'sway'],
+  // What moves in the ultraviolet, times nature's: the skin's threads, its flashes' light, the light of the waves on the loops
+  sunLive: ['stir', 'sparks', 'waves', '']
 } as const satisfies UniformRows
 
 const FACE_GLSL = `
@@ -86,6 +91,37 @@ const STEP_GLSL = `
       way = normalize(sunField(at + 0.5 * step_ * from)) * side;
     }
     return at + step_ * way;
+  }
+`
+
+// The way the skin's threads lie at a place: along the field over the surface where a region's is strong, else along the network's
+// small fields, turning from cell to cell. The skin is laid by it and what runs along its threads goes by it
+const LIE_GLSL = `
+  vec4 grainAt (vec3 p, float level) { return textureLod(u_sunNoise, p + 0.13 * u_sunMore_seed, level); }
+  vec3 lie (vec3 at) {
+    vec3 b = textureLod(u_sunReach, at, 0.0).xyz;
+    vec3 way = 1.6 * b / (length(b) + 14.0) + 3.4 * (grainAt(at * 1.9, 2.0).xyw - 0.5);
+    way -= at * dot(at, way);
+    return way / max(length(way), 1e-3);
+  }
+`
+
+// heldField of sun.ts: the upright field at the height prominences are held at, last, and how it climbs along the surface
+const HELD_FIELD_GLSL = `
+  vec4 heldPull (vec3 away, vec3 at, float charge) {
+    float square = dot(away, away), up = dot(away, at);
+    return charge * inversesqrt(square) / square * vec4((${(1 / (1 + PROMINENCE_HEIGHT)).toFixed(7)} - 3.0 * up / square) * (away - up * at), up);
+  }
+  vec4 heldField (vec3 at) {
+    const float HIGH = ${(1 + PROMINENCE_HEIGHT).toFixed(4)};
+    float source = u_sunMore_source, held = 1.0 / (source * source * source);
+    vec4 sum = u_sunMore_dipole * (2.0 / (HIGH * HIGH * HIGH) + held) / (2.0 + held) * vec4((vec3(0.0, 1.0, 0.0) - at.y * at) / HIGH, at.y);
+    for (int i = 0; i < ${SUN_CHARGES}; i++) {
+      vec4 one = u_sunCharges[i];
+      float image = source * source / dot(one.xyz, one.xyz);
+      sum += heldPull(HIGH * at - one.xyz, at, one.w) + heldPull(HIGH * at - image * one.xyz, at, -one.w * sqrt(image));
+    }
+    return sum;
   }
 `
 
@@ -128,17 +164,9 @@ ${declareRows(SUN_FAR_ROWS)}
 ${FACE_GLSL}
 ${SUPERNOVA_NOISE_GLSL}
 ${SUN_CELLS_GLSL}
-  vec4 grainAt (vec3 p, float level) { return textureLod(u_sunNoise, p + 0.13 * u_sunMore_seed, level); }
-
-  // The way threads lie: along the field over the surface where a region's is strong, else along the network's small
-  // fields, turning from cell to cell
-  vec3 lie (vec3 at) {
-    vec3 b = textureLod(u_sunReach, at, 0.0).xyz;
-    vec3 way = 1.6 * b / (length(b) + 14.0) + 3.4 * (grainAt(at * 1.9, 2.0).xyw - 0.5);
-    way -= at * dot(at, way);
-    return way / max(length(way), 1e-3);
-  }
-
+${SUN_FIELD_GLSL}
+${HELD_FIELD_GLSL}
+${LIE_GLSL}
   // The quiet star's small regions, a few hundred: two knots of light with an arc or two between, strength by chance,
   // most hardly seen, one in ten bright
   float smallRegions (vec3 at) {
@@ -168,12 +196,53 @@ ${SUN_CELLS_GLSL}
     return min(sum, 0.8) * (0.45 + 1.1 * grainAt(at * 7.3, 0.0).w);
   }
 
+  // What of the skin stands for hours: how far each of these is here
+  float cloud, patchy, near, hazy, plage, open, busy, border, coarse, calm, channel, hair;
+  // What is gone in minutes: noise at three sizes drawn out along the threads' way, and blots at two
+  struct Threads { float fine, middle, broad, small, blots; };
+  const Threads NONE = Threads(0.0, 0.0, 0.0, 0.0, 0.0);
+
+  // The light of the skin in the wavelength shown
+  float skinLight (Threads one, float points) {
+    float light;
+    if (u_sunLine_seen < 1.5) {
+      // Nearly a million degrees: a mottled carpet of short threads, dark ones laid across it
+      light = 0.335 + 0.11 * one.small + 0.12 * one.fine + 0.17 * one.blots + 0.12 * one.middle * (0.6 + near) + 0.13 * one.broad + 0.19 * cloud + 0.17 * patchy + 0.10 * hazy + 0.09 * plage;
+      light -= 0.15 * channel * (0.90 + 0.5 * smoothstep(-0.4, 0.4, -one.fine));
+      light += points - 0.09 * hair * u_sunLine_cool;
+      return mix(light, 0.60 * light, open * u_sunLine_holes);
+    }
+    if (u_sunLine_seen < 2.5) {
+      // A million and a half: the hot corona's haze in long soft streaks, black where the field runs out
+      light = 0.295 + 0.12 * one.fine + 0.16 * one.middle + 0.33 * one.broad + 0.42 * cloud + 0.26 * patchy + 0.15 * hazy + 0.05 * plage;
+      light = mix(light, 0.030 + 0.07 * one.middle + 0.05 * one.fine, open * min(u_sunLine_holes, 1.0));
+      return light + points;
+    }
+    // Helium at fifty thousand: here a fine dark sand, there broad threads
+    float sand = 0.30 * one.small + 0.46 * one.blots, flecks = one.small;
+    light = 0.375 + mix(1.0, 0.5, coarse) * sand + mix(0.14, 0.07, coarse) * one.fine + mix(0.07, 0.18, coarse) * one.middle + mix(0.05, 0.15, coarse) * one.broad + 0.19 * cloud + 0.13 * patchy + 0.09 * hazy + 0.20 * busy * (1.0 + 1.1 * one.middle + 0.9 * one.fine);
+    light -= 0.15 * busy * smoothstep(0.05, 0.55, -(one.middle + 0.8 * one.fine + 0.5 * one.broad));
+    light += 0.07 * (border - 0.35) + border * (0.01 + 0.10 * smoothstep(0.36, 0.72, 0.5 + flecks + 0.25 * one.middle)) * (1.0 - 0.7 * busy) * (0.5 + 1.2 * hazy);
+    light = mix(light, 0.325 + 0.60 * (light - 0.375), calm);
+    light += points - 0.18 * hair * u_sunLine_cool;
+    light = mix(light, 0.80 * light, open * u_sunLine_holes);
+    light = min(light, 0.56) + 0.16 * (1.0 - exp(-max(light - 0.56, 0.0) / 0.16));
+    return max(light, 0.14 + 0.38 * light);
+  }
+
   void main () {
     vec3 at = normalize(faceWay(2.0 * gl_FragCoord.xy / ${SUN_SKIN}.0 - 1.0, int(u_slice)));
     vec4 reach = textureLod(u_sunReach, normalize(at + 0.34 * (grainAt(at * 0.8, 1.0).xyw - 0.5) + 0.10 * (grainAt(at * 3.1, 1.0).xyw - 0.5)), 3.4);
     float gauss = length(textureLod(u_sunReach, normalize(at + 0.018 * (grainAt(at * 6.1, 1.0).xyw - 0.5)), 0.5).xyz);
-    // Noise at three sizes, each drawn out along the threads' way: its mean along a stretch of a line through the place
-    float fine = 0.0, middle = 0.0, broad = 0.0, phase = 0.0, all = 0.0;
+    // How far off the line is where the field turns from out to in, over which cool gas is held; beside it the threads lie along it
+    vec4 held = heldField(at);
+    float steep = length(held.xyz), off = held.w / max(steep, 1e-6);
+    vec3 along = cross(at, held.xyz) / max(steep, 1e-6);
+    float lined = exp(-pow(off / 0.022, 2.0));
+    // Two patterns of threads, cut from two parts of the noise: what is seen at a time is a turn between them (sunFarFragment), so no
+    // two are alike. Each is noise drawn out along the threads' way: its mean along a stretch of a line through the place
+    Threads one = NONE, two = NONE;
+    float all = 0.0;
     // Long streaks for the hot corona, short threads for the carpet and network, longer in places; none under three
     // grains of the noise, or its lattice shows as beads
     float longer = (u_sunLine_seen > 1.5 && u_sunLine_seen < 2.5 ? 0.0016 : 0.00062) * mix(1.0, 2.8, smoothstep(0.35, 0.68, grainAt(at * 1.6 + 0.9, 1.0).x));
@@ -181,74 +250,59 @@ ${SUN_CELLS_GLSL}
       vec3 p = at;
       for (int i = 0; i < 16; i++) {
         float w = 1.0 - float(i) / 17.0;
-        fine += w * grainAt(p * 9.1, 0.0).w;
-        middle += w * grainAt(p * 4.1 + 0.4, 0.0).w;
-        broad += w * grainAt(p * 2.7 + 0.7, 0.0).x;
-        phase += w * grainAt(p * 2.3 + 0.2, 1.0).y;
+        one.fine += w * grainAt(p * 9.1, 0.0).w;
+        two.fine += w * grainAt(p * 9.1 + 0.53, 0.0).w;
+        one.middle += w * grainAt(p * 4.1 + 0.4, 0.0).w;
+        two.middle += w * grainAt(p * 4.1 + 0.87, 0.0).w;
+        vec2 broad = grainAt(p * 2.7 + 0.7, 0.0).xy;
+        one.broad += w * broad.x;
+        two.broad += w * broad.y;
         all += w;
-        p = normalize(p + lie(p) * (float(side) * longer));
+        vec3 way = lie(p);
+        way = mix(way, along * (dot(way, along) < 0.0 ? -1.0 : 1.0), 0.85 * lined);
+        p = normalize(p + way * (float(side) * longer));
       }
     }
-    fine = 3.0 * (fine / all - 0.5);
-    middle = 2.6 * (middle / all - 0.5);
-    broad = 2.0 * (broad / all - 0.5);
-    float cloud = grainAt(at * 0.75 + 0.3, 0.0).x - 0.5;
-    float patchy = grainAt(at * 2.2 + 0.6, 0.0).x - 0.5;
+    // Read a little bent, or the edges of blots and clouds run straight along the noise's texels
+    vec3 bent = at + 0.022 * (grainAt(at * 3.9 + 0.2, 0.0).xyw - 0.5) + 0.010 * (grainAt(at * 9.3 + 0.7, 0.0).xyw - 0.5);
+    vec4 blots = u_sunLine_seen < 2.5 ? vec4(8.3, 0.6, 3.7, 0.6) : vec4(8.3, 0.3, 4.7, 0.3);
+    one = Threads(3.0 * (one.fine / all - 0.5), 2.6 * (one.middle / all - 0.5), 2.0 * (one.broad / all - 0.5), grainAt(bent * blots.x + 0.35, blots.y).w - 0.5, grainAt(bent * blots.z + 0.55, blots.w).w - 0.5);
+    two = Threads(3.0 * (two.fine / all - 0.5), 2.6 * (two.middle / all - 0.5), 2.0 * (two.broad / all - 0.5), grainAt(bent * blots.x + 0.81, blots.y).w - 0.5, grainAt(bent * blots.z + 0.12, blots.w).w - 0.5);
+    cloud = grainAt(bent * 0.75 + 0.3, 0.0).x - 0.5;
+    patchy = grainAt(at * 2.2 + 0.6, 0.0).x - 0.5;
     // A region's patch: where its field is strong, its edge broken
     float flecks = grainAt(at * 8.1, 0.0).w - 0.5;
-    float plage = smoothstep(16.0, 170.0, gauss * max(1.0 + 3.0 * patchy + 2.2 * middle + 1.4 * broad + 2.6 * flecks, 0.0));
-    float hazy = smoothstep(3.0, 70.0, gauss * (1.0 + 1.5 * cloud));
+    plage = smoothstep(16.0, 170.0, gauss * max(1.0 + 3.0 * patchy + 2.2 * one.middle + 1.4 * one.broad + 2.6 * flecks, 0.0));
+    hazy = smoothstep(3.0, 70.0, gauss * (1.0 + 1.5 * cloud));
+    near = smoothstep(9.0, 70.0, gauss * (1.0 + 1.5 * patchy));
     // A hole is the core of an open place, lobed and soft at its edge
-    float ragged = 1.0 * (grainAt(at * 1.7 + 0.6, 1.0).x - 0.5) + 2.1 * (grainAt(at * 0.75 + 0.3, 1.0).x - 0.5) + 0.16 * middle + 0.10 * fine;
-    float open = smoothstep(1.06, 1.42, reach.w + ragged);
-    // The bright points: small arcs of the network's own poles, more light at the middle of each
-    vec4 dots = grainAt(at * 2.9 + 0.15, 0.0), knot = grainAt(at * 9.7 + 0.15, 0.0);
-    float point_ = smoothstep(0.70, 0.86, dots.w) * (0.45 + 1.1 * smoothstep(0.40, 0.70, knot.x + 0.25 * middle));
-    // The long threads of cool gas that lie along the borders between fields of the two signs
-    float hair = smoothstep(0.0060, 0.0015, abs(grainAt(at * 0.21 + 0.022 * (grainAt(at * 1.7, 1.5).xyw - 0.5) + 0.21, 4.0).x - 0.5 + 0.0016 * middle)) *
-      smoothstep(0.47, 0.55, grainAt(at * 0.9 + 0.4, 2.0).y);
-    float light;
-    if (u_sunLine_seen < 1.5) {
-      // Nearly a million degrees: a mottled carpet of short threads, dark ones laid across it
-      float near = smoothstep(9.0, 70.0, gauss * (1.0 + 1.5 * patchy));
-      float small = grainAt(at * 8.3 + 0.35, 0.6).w - 0.5, blots = grainAt(at * 3.7 + 0.55, 0.6).w - 0.5;
-      light = 0.335 + 0.11 * small + 0.12 * fine + 0.17 * blots + 0.12 * middle * (0.6 + near) + 0.13 * broad + 0.19 * cloud + 0.17 * patchy + 0.10 * hazy + 0.09 * plage;
-      // A few long dark channels, their edges frayed by threads
-      vec3 bent = at * 0.62 + 0.05 * (grainAt(at * 2.1, 1.0).xyw - 0.5);
-      float channel = abs(grainAt(bent, 2.0).y - 0.5 + 0.03 * middle);
-      light -= 0.15 * smoothstep(0.050, 0.0, channel) * smoothstep(0.44, 0.58, grainAt(at * 0.9 + 0.8, 1.0).x) * (0.90 + 0.5 * smoothstep(-0.4, 0.4, -fine));
-      light += 0.10 * point_ + 0.55 * smallRegions(at);
-      light -= 0.09 * hair * u_sunLine_cool;
-      light = mix(light, 0.60 * light, open * u_sunLine_holes);
-    } else if (u_sunLine_seen < 2.5) {
-      // A million and a half: the hot corona's haze in long soft streaks, black where the field runs out
-      light = 0.295 + 0.12 * fine + 0.16 * middle + 0.33 * broad + 0.42 * cloud + 0.26 * patchy + 0.15 * hazy + 0.05 * plage;
-      light = mix(light, 0.030 + 0.07 * middle + 0.05 * fine, open * min(u_sunLine_holes, 1.0));
-      light += 0.20 * point_ * smoothstep(0.42, 0.66, grainAt(at * 1.3 + 0.7, 0.0).x) + 0.48 * smallRegions(at);
-    } else {
-      // Helium at fifty thousand: the chromosphere's network, bright grains along the edges of cells thirty thousand
-      // kilometres wide, a day old each, whose flows from the middles sweep the field to the borders
+    float ragged = 1.0 * (grainAt(at * 1.7 + 0.6, 1.0).x - 0.5) + 2.1 * (grainAt(at * 0.75 + 0.3, 1.0).x - 0.5) + 0.16 * one.middle + 0.10 * one.fine;
+    open = smoothstep(1.06, 1.42, reach.w + ragged);
+    // The long dark channel over that line and the threads of cool gas in it, frayed, in places alone
+    float frayed = off + 0.011 * one.middle + 0.006 * one.fine;
+    channel = exp(-pow(frayed / 0.017, 2.0)) * smoothstep(0.44, 0.58, grainAt(at * 0.9 + 0.8, 1.0).x) * (1.0 - 0.8 * near);
+    hair = exp(-pow(frayed / 0.007, 2.0)) * smoothstep(0.47, 0.55, grainAt(at * 0.9 + 0.4, 2.0).y);
+    busy = border = coarse = calm = 0.0;
+    if (u_sunLine_seen > 2.5) {
+      // The chromosphere's network, bright grains along the edges of cells thirty thousand kilometres wide, a day old each, whose
+      // flows from the middles sweep the field to the borders
       vec3 swept = at / 0.043 + 1.5 * (grainAt(at * 3.3, 1.0).xyw - 0.5) + 0.7 * (grainAt(at * 9.0, 0.5).xyw - 0.5);
       Cells cell = cellsAt(swept, 0.5, uint(u_sunMore_seed) + 59u, 4.0, 2.0);
-      float border = smoothstep(0.86, 0.46, cell.leads) * smoothstep(0.34, 0.62, grainAt(at * 2.6 + 0.15, 0.5).x + 0.35 * (cell.lit - 0.5) + 0.18 * smoothstep(2.0, 40.0, gauss));
-      float busy = smoothstep(5.0, 75.0, gauss * max(1.0 + 1.8 * patchy + 1.3 * middle + 1.0 * broad + 1.4 * flecks, 0.0));
-      // Here a fine dark sand, there broad threads
-      float coarse = smoothstep(0.42, 0.60, grainAt(at * 1.1 + 0.3, 1.0).x);
-      float sand = 0.30 * (grainAt(at * 8.3 + 0.35, 0.3).w - 0.5) + 0.46 * (grainAt(at * 4.7 + 0.55, 0.3).w - 0.5);
-      flecks = mix(flecks, 1.2 * (grainAt(at * 4.1 + 0.6, 0.3).w - 0.5), coarse);
-      light = 0.375 + mix(1.0, 0.5, coarse) * sand + mix(0.14, 0.07, coarse) * fine + mix(0.07, 0.18, coarse) * middle + mix(0.05, 0.15, coarse) * broad + 0.19 * cloud + 0.13 * patchy + 0.09 * hazy + 0.20 * busy * (1.0 + 1.1 * middle + 0.9 * fine);
-      light -= 0.15 * busy * smoothstep(0.05, 0.55, -(middle + 0.8 * fine + 0.5 * broad));
-      light += 0.07 * (border - 0.35) + border * (0.01 + 0.10 * smoothstep(0.36, 0.72, 0.5 + flecks + 0.25 * middle)) * (1.0 - 0.7 * busy) * (0.5 + 1.2 * hazy);
+      border = smoothstep(0.86, 0.46, cell.leads) * smoothstep(0.34, 0.62, grainAt(at * 2.6 + 0.15, 0.5).x + 0.35 * (cell.lit - 0.5) + 0.18 * smoothstep(2.0, 40.0, gauss));
+      busy = smoothstep(5.0, 75.0, gauss * max(1.0 + 1.8 * patchy + 1.3 * one.middle + 1.0 * one.broad + 1.4 * flecks, 0.0));
+      coarse = smoothstep(0.42, 0.60, grainAt(at * 1.1 + 0.3, 1.0).x);
       // Wide calm places between the regions, dark, their network faint
-      float calm = smoothstep(0.49, 0.61, grainAt(at * 0.36 + 0.55, 2.0).x) * (1.0 - busy) * (1.0 - 0.6 * hazy);
-      light = mix(light, 0.325 + 0.60 * (light - 0.375), calm);
-      light -= 0.18 * hair * u_sunLine_cool;
-      light += 0.16 * min(smallRegions(at), 1.0);
-      light = mix(light, 0.80 * light, open * u_sunLine_holes);
-      light = min(light, 0.56) + 0.16 * (1.0 - exp(-max(light - 0.56, 0.0) / 0.16));
-      light = max(light, 0.14 + 0.38 * light);
+      calm = smoothstep(0.49, 0.61, grainAt(at * 0.36 + 0.55, 2.0).x) * (1.0 - busy) * (1.0 - 0.6 * hazy);
     }
-    laid = vec4(clamp(0.33 + (light - 0.33) * u_sunLine_network, 0.0, 1.25) * 0.8, phase / all, plage, hazy);
+    // The bright points: small arcs of the network's own poles, more light at the middle of each
+    vec4 dots = grainAt(at * 2.9 + 0.15, 0.0), knot = grainAt(at * 9.7 + 0.15, 0.0);
+    float point_ = smoothstep(0.70, 0.86, dots.w) * (0.45 + 1.1 * smoothstep(0.40, 0.70, knot.x + 0.25 * one.middle));
+    float small = smallRegions(at);
+    float points = u_sunLine_seen < 1.5 ? 0.10 * point_ + 0.55 * small : (u_sunLine_seen < 2.5 ?
+      0.20 * point_ * smoothstep(0.42, 0.66, grainAt(at * 1.3 + 0.7, 0.0).x) + 0.48 * small : 0.16 * small);
+    // What stands, what each pattern of threads adds to it, and the bright points' light
+    float stands = skinLight(NONE, 0.0);
+    laid = vec4(stands, skinLight(one, 0.0) - stands, skinLight(two, 0.0) - stands, skinLight(NONE, points) - stands);
   }
 `
 
@@ -377,6 +431,7 @@ export const sunStrandVertex = `#version 300 es
   uniform sampler2DArray u_sunOdd;
   uniform sampler3D u_sunNoise;
   uniform vec2 u_resolution;
+  uniform vec4 u_sunSpines[${SUN_PROMINENCES * SPINE_PLACES}];
 ${declareRows({ bodyAt: SYSTEM_BODY_ROWS.bodyAt, bodyEye: SYSTEM_BODY_ROWS.bodyEye })}
 ${SUN_VIEW_GLSL}
 ${declareRows(SUN_FAR_ROWS)}
@@ -434,42 +489,66 @@ ${WAVES_MET_GLSL}
   // How far off the star's middle the camera's ray to a place passes it
   float missOf (vec3 from, vec3 place) { return length(cross(from, place)) / max(length(place), 0.000001); }
 
-  // A thread of a prominence: gas held along a line of the surface, most of it lying along the line, some running down
-  // to the surface in barbs
+  // A place of a prominence's spine, "u" halves of its body's length from the middle: a curve through the places kept, the way it
+  // goes there, and last how far it is a place the spine reaches
+  vec4 spineAt (int group, float u, out vec3 way) {
+    float along = clamp((u / ${SPINE_REACH.toFixed(1)} * 0.5 + 0.5) * ${(SPINE_PLACES - 1).toFixed(1)}, 0.0, ${(SPINE_PLACES - 1).toFixed(1)} - 0.001);
+    int place = int(along), first = group * ${SPINE_PLACES};
+    float t = along - float(place);
+    vec4 a = u_sunSpines[first + max(place - 1, 0)], b = u_sunSpines[first + place];
+    vec4 c = u_sunSpines[first + place + 1], d = u_sunSpines[first + min(place + 2, ${SPINE_PLACES - 1})];
+    vec3 from = 0.5 * (c.xyz - a.xyz), to = 0.5 * (d.xyz - b.xyz), chord = c.xyz - b.xyz;
+    float left = 1.0 - t;
+    way = 6.0 * t * left * chord + left * (1.0 - 3.0 * t) * from + t * (3.0 * t - 2.0) * to;
+    return vec4(b.xyz + t * t * (3.0 - 2.0 * t) * chord + t * left * (left * from - t * to), mix(b.w, c.w, t));
+  }
+
+  // A thread of a prominence: cool gas held over the line where the field turns from out to in. Its threads are the field's own
+  // lines there, short, and lie across the spine by a third of a right turn or so, all of one prominence the same way: to the right north of the
+  // equator, to the left south of it (Martin 1998)
   vec3 heldGas (int which, float along, out float light) {
     int group = which / ${PROMINENCE_THREADS};
     uint salt = uint(u_sunMore_seed) + 920u;
     vec4 a = chance(uvec4(group, 1, 5, salt)), b = chance(uvec4(group, 2, 6, salt));
-    vec4 c = chance(uvec4(which, 3, 7, salt)), d = chance(uvec4(which, 4, 8, salt));
-    float latitude = (group % 2 == 0 ? 1.0 : -1.0) * (0.25 + 0.75 * a.x), longitude = FULL * (float(group) + 0.6 * a.y) / ${SUN_PROMINENCES}.0;
-    vec3 up = vec3(cos(latitude) * sin(longitude), sin(latitude), cos(latitude) * cos(longitude));
-    vec3 east = normalize(cross(vec3(0.0, 1.0, 0.0), up)), north = cross(up, east);
-    float lean = (a.z - 0.5) * 2.2;
-    vec3 spine = east * cos(lean) + north * sin(lean), over = cross(up, spine);
-    float span = 0.07 + 0.17 * a.w, tall = 0.050 + 0.090 * b.x * b.x;
-    // A torn curtain. Six threads in ten are arcs, each with feet and a height of its own, seen over a part of its length;
-    // the rest hang from the crests and run down to the surface
+    vec4 c = chance(uvec4(which, 3, 7, salt)), d = chance(uvec4(which, 4, 8, salt)), e = chance(uvec4(which, 9, 10, salt));
+    int first = group * ${SPINE_PLACES};
+    vec3 middle = u_sunSpines[first + ${SPINE_PLACES >> 1}].xyz;
+    // The body's half length, by the places kept: they are a step of it apart
+    float span = distance(middle, u_sunSpines[first + ${(SPINE_PLACES >> 1) + 1}].xyz) * ${((SPINE_PLACES - 1) / (2 * SPINE_REACH)).toFixed(5)};
+    span = max(span, distance(middle, u_sunSpines[first + ${(SPINE_PLACES >> 1) - 1}].xyz) * ${((SPINE_PLACES - 1) / (2 * SPINE_REACH)).toFixed(5)});
+    light = 0.0;
+    if (span < 0.01) return vec3(0.0, 1.001, 0.0);
+    float tall = 0.050 + 0.090 * b.x * b.x;
+    // A torn curtain. Six threads in ten are low arcs over the spine, each with feet and a height of its own, seen over a part of its length;
+    // the rest hang from the crests and run down to the surface at its sides, its barbs
     float place = 0.85 * (2.0 * c.x - 1.0), crest = (0.30 + 0.70 * c.y) * (1.0 - 0.6 * place * place) * (0.75 + 0.25 * sin(5.0 * place + FULL * b.y));
-    float u, high;
+    float lean = (middle.y < 0.0 ? 1.0 : -1.0) * (0.40 + 0.35 * e.x), went, high, aside = 0.010 * (e.y + e.z - 1.0);
     if (c.z < 0.6) {
-      float open = 0.30 + 0.90 * d.x * d.x, t = mix(0.35 * d.z, 1.0 - 0.35 * d.w, along) * 2.0 - 1.0;
-      u = place + 0.5 * open * t;
+      float open = min((0.15 + 0.45 * d.x * d.x) * span, 0.040), t = mix(0.35 * d.z, 1.0 - 0.35 * d.w, along) * 2.0 - 1.0;
+      went = open * t;
       high = tall * crest * (1.0 - t * t);
     } else {
       float t = mix(0.25 * d.z, 1.0, along);
-      u = place + (d.x - 0.5) * 0.7 * t * t;
+      went = (d.x < 0.5 ? -1.0 : 1.0) * (0.012 + 0.030 * abs(2.0 * d.x - 1.0)) * t * t;
       high = tall * crest * (1.0 - t * t);
     }
+    float u = place + went * cos(lean) / span;
+    aside += went * sin(lean);
     // Flows that bend neighbours alike, the more the higher they stand
     vec3 curl = textureLod(u_sunNoise, vec3(0.30 * u + 0.37 * float(group), 1.6 * high, 0.05 * d.y), 2.0).xyw - 0.5;
     u += 1.6 * curl.x * high / span;
     high *= 1.0 + 0.9 * curl.y;
-    float aside = 0.012 * (d.y - 0.5) + 0.12 * span * sin(2.3 * u + FULL * b.z) + 0.35 * curl.z * high;
-    // Its threads stream to and fro
+    aside += 0.35 * curl.z * high;
     high += 0.05 * high * sin(FULL * (1.7 * u + d.w) + 0.9 * u_sunStar_lives);
     float torn = smoothstep(0.36, 0.60, textureLod(u_sunNoise, vec3(0.45 * u + 0.37 * float(group), 3.0 * high, 0.5), 1.5).x + 0.12 * exp(-high / 0.02));
-    light = smoothstep(0.0, 0.25, along) * smoothstep(1.0, 0.75, along) * torn * (0.20 + 1.3 * pow(c.w, 3.0)) * (0.45 + 0.75 * exp(-2.2 * high / tall)) * step(0.12, b.w);
-    return normalize(up + spine * (u * span) + over * aside) * (1.0 + max(high, 0.0) + 0.001);
+    // Its gas streams along the threads, neighbours either way
+    float flows = (d.y < 0.5 ? -1.0 : 1.0) * ${SKIN_MOTION.flow.toFixed(6)} * u_sunLive_stir * u_sunStar_lives;
+    torn *= 0.45 + 1.1 * smoothstep(0.40, 0.60, textureLod(u_sunNoise, vec3(3.0 * fract((went - flows) / 3.0), e.w, 0.5 * d.y), 0.0).x);
+    vec3 spine;
+    vec4 held = spineAt(group, u, spine);
+    vec3 up = normalize(held.xyz), over = cross(up, spine / max(length(spine), 1e-6));
+    light = smoothstep(0.0, 0.25, along) * smoothstep(1.0, 0.75, along) * torn * (0.20 + 1.3 * pow(c.w, 3.0)) * (0.45 + 0.75 * exp(-2.2 * high / tall)) * smoothstep(0.3, 1.0, held.w);
+    return normalize(up + over * aside) * (1.0 + max(high, 0.0) + 0.001);
   }
 
   void main () {
@@ -485,15 +564,17 @@ ${WAVES_MET_GLSL}
     float wide;
     if (which >= 0) {
       float light, unused;
-      float along = float(point) / ${SUN_LINE_POINTS - 1}.0;
+      float along = float(point) / ${THREAD_POINTS - 1}.0;
       here = heldGas(which, along, light);
       ahead = heldGas(which, along + 0.02, unused);
       behind = here;
       v_light = light;
       // More than half are soft and broad, the gas between the fine ones
       float soft = step(0.45, fract(float(which) * 0.618034));
-      wide = mix(0.0013, 0.0042, soft);
-      v_light *= mix(0.80, 0.30, soft);
+      wide = mix(0.0022, 0.0062, soft);
+      v_light *= mix(0.30, 0.12, soft);
+      // Before the face the fine ones are lost among the rest
+      v_out = mix(0.4, 1.0, soft);
     } else {
       // The lines are strewn over their texture, so any count of them takes a share of every kind
       id = gl_InstanceID;
@@ -521,8 +602,10 @@ ${WAVES_MET_GLSL}
       float whole_ = abs(end.w);
       // Threads come in bundles: neighbours at the foot shine alike
       float bundle = textureLod(u_sunNoise, foot.xyz * 5.0 + 0.4, 0.0).w;
-      // Each fills with hot gas, cools through this line's heat and drains, in a time of its own
-      float beat = 0.55 + 0.45 * sin(FULL * (own.x + u_sunStar_lives * (0.05 + 0.07 * own.y)));
+      // Each bundle is heated, fills with hot gas, cools through this line's heat and drains, in a time of its own, its threads one
+      // soon after another; how far through that it is, and how bright at its height
+      float cycle = fract(shared_.y * 7.0 + 0.16 * own.x + u_sunStar_lives / mix(${LOOP_MOTION.cycle[0].toFixed(3)}, ${LOOP_MOTION.cycle[1].toFixed(3)}, shared_.w));
+      float beat = 0.10 + 0.75 * smoothstep(0.0, 0.20, cycle) * smoothstep(1.0, 0.45, cycle);
       float light;
       v_out = now.w > 0.0 ? 1.0 : 0.0;
       if (u_sunLine_seen > 4.5) {
@@ -595,6 +678,18 @@ ${WAVES_MET_GLSL}
         float middle = shared_.z < 0.5 ? 0.8 * shared_.z : 1.0 - 0.8 * (1.0 - shared_.z);
         middle += 0.16 * (own.w - 0.5);
         light *= mix(1.0, 0.06 + 0.94 * smoothstep(0.30 + 0.50 * own.y, 0.05, abs(along - middle)), down);
+        // How far up it a place is from the nearer foot: the gas comes up from there, and as it cools the top is dark first
+        float up_ = mix(abs(now.w), min(abs(now.w), whole_ - abs(now.w)), down);
+        if (region) {
+          float share_ = up_ / max(0.5 * whole_, 1e-4);
+          light *= mix(1.0, smoothstep(-0.25, 0.10, 7.0 * cycle - share_), down);
+          light *= mix(1.0, 1.35 * exp(-2.2 * share_), down * smoothstep(0.50, 0.95, cycle));
+        }
+        // Waves of sound run up from its feet
+        if (u_sunLive_waves > 0.0) {
+          float every = mix(${LOOP_MOTION.waveEvery[0].toFixed(4)}, ${LOOP_MOTION.waveEvery[1].toFixed(4)}, shared_.x);
+          light *= max(1.0 + u_sunLive_waves * ${LOOP_MOTION.waveLight.toFixed(3)} * exp(-up_ / ${LOOP_MOTION.fades.toFixed(5)}) * sin(FULL * ((u_sunStar_lives - up_ / ${LOOP_MOTION.speed.toFixed(5)}) / every + shared_.z)), 0.0);
+        }
         light *= 0.55 + 0.9 * textureLod(u_sunNoise, vec3(own.xy, 0.0) + vec3(0.0, 0.0, 0.8 * abs(now.w)), 0.0).x;
         // A lone long thread is no loop of a region's
         light *= mix(1.0, smoothstep(0.03, 0.08, whole_), down);
@@ -679,7 +774,7 @@ ${WAVE_UP_GLSL}
     // What stands behind the star comes out from its edge over two pixels, not by whole ones
     if (along > 0.0) light *= smoothstep(1.0, 1.0 + 4.0 * u_sunShow_pixel, out_);
     if (u_sunLine_seen > 4.5) { light *= fieldLight(); lit = vec4(light * v_out, light * (1.0 - v_out), 0.0, 0.0); return; }
-    lit = vec4(light * (1.0 - v_cool), light * v_cool * step(out_, 1.0), light * v_cool * step(1.0, out_), 0.0);
+    lit = vec4(light * (1.0 - v_cool), light * v_cool * v_out * step(out_, 1.0), light * v_cool * step(1.0, out_), 0.0);
   }
 `
 
@@ -700,6 +795,68 @@ ${declareRows(SUN_FAR_ROWS)}
     vec3 both = from + to;
     return at + to * (2.0 * dot(from, at)) - both * (dot(both, at) / max(1.0 + dot(from, to), 0.000001));
   }
+${SUPERNOVA_NOISE_GLSL}
+${LIE_GLSL}
+  // What is seen of the skin's threads: two generations of them, half a life apart, each borne along the threads from its birth to
+  // its end, so no pattern is torn. Where each is read, how far it stands off the mean, their squares a sum of 1, and its cut: how much
+  // of each of the two patterns laid it takes, a turn between them that is new at every birth
+  struct Skin { vec3 first, second; vec2 cutFirst, cutSecond; float knots; vec3 way; };
+  Skin skinNow (vec3 star) {
+    Skin skin;
+    // Smooth, or a step of the noise parts two neighbours by half a life along a straight edge
+    vec4 slow = grainAt(star * 1.3 + 0.2, 3.5), wide = grainAt(star * 1.7 + 0.6, 3.0);
+    // Neighbours come and go at times of their own
+    vec2 clock = u_sunStar_lives / ${SKIN_MOTION.lives.toFixed(4)} + 5.0 * slow.x + vec2(0.0, 0.5), born = floor(clock), age = clock - born - 0.5;
+    vec2 seen = 1.0 - 2.0 * abs(age);
+    seen /= length(seen);
+    // A little over a right turn from each birth to the next, so the two on their way at once never undo each other
+    vec2 birth = 2.0 * born - vec2(0.0, 1.0), turn = 6.2831853 * fract(birth * 0.2731);
+    skin.cutFirst = seen.x * vec2(cos(turn.x), sin(turn.x));
+    skin.cutSecond = seen.y * vec2(cos(turn.y), sin(turn.y));
+    skin.way = lie(star);
+    // Gas runs one way here and the other there, and the threads swing across
+    vec3 runs = skin.way * (u_sunLive_stir * ${(SKIN_MOTION.flow * SKIN_MOTION.lives).toFixed(6)} * clamp(12.0 * (wide.y - 0.5), -1.0, 1.0));
+    vec3 swings = cross(star, skin.way) * (u_sunLive_stir * ${SKIN_MOTION.sway.toFixed(6)} * sin(6.2831853 * (u_sunStar_lives / ${SKIN_MOTION.swayEvery.toFixed(4)} + 4.0 * wide.x)));
+    // Each is cut a little aside of the one before, so none is seen again, as one piece, or it would tear where the threads turn; but
+    // not over a region, whose threads all run from its poles
+    float free = 0.020 * (1.0 - smoothstep(12.0, 60.0, length(textureLod(u_sunReach, star, 2.0).xyz)));
+    skin.first = swings - runs * age.x + free * (fract(birth.x * vec3(0.7548777, 0.5698403, 0.6180340)) - 0.5);
+    skin.second = swings - runs * age.y + free * (fract(birth.y * vec3(0.7548777, 0.5698403, 0.6180340)) - 0.5);
+    // The bright points flicker
+    vec2 part = seen * seen;
+    vec3 at = star * 2.1;
+    skin.knots = 0.45 + 1.1 * smoothstep(0.32, 0.68, part.x * grainAt(at + fract(born.x * vec3(0.7548777, 0.5698403, 0.6180340)), 1.0).x + part.y * grainAt(at + fract(born.y * vec3(0.7548777, 0.5698403, 0.6180340) + 0.31), 1.0).x);
+    return skin;
+  }
+  float skinAt (Skin skin, vec3 star, float level) {
+    vec4 stands = textureLod(u_sunSkin, star, level);
+    // Two laid together are smoother than one by itself, and are given back its contrast
+    return stands.r + 1.25 * (dot(textureLod(u_sunSkin, star + skin.first, level).gb, skin.cutFirst) + dot(textureLod(u_sunSkin, star + skin.second, level).gb, skin.cutSecond)) + stands.a * skin.knots;
+  }
+  // The quiet star's flashes: a small arc of light along the threads in a cube of space the surface cuts, lit at a time of its own,
+  // up at once and slowly down. Most are faint. "foot": a pixel there
+  float sparksAt (vec3 star, vec3 way, float foot) {
+    float seen = smoothstep(${(1.4 * SKIN_MOTION.flashLong[1]).toFixed(5)}, ${(0.5 * SKIN_MOTION.flashLong[1]).toFixed(5)}, foot);
+    if (seen <= 0.0) return 0.0;
+    vec3 p = star / ${SKIN_MOTION.apart.toFixed(4)};
+    ivec3 cell = ivec3(floor(p));
+    float clock = u_sunStar_lives / ${SKIN_MOTION.every.toFixed(4)} + chance(uvec4(cell + 512, uint(u_sunMore_seed) + 601u)).x, born = floor(clock);
+    vec4 one = chance(uvec4(cell + 512, uint(int(born) + 4096) * 7u + uint(u_sunMore_seed))), two = chance(uvec4(cell + 512, uint(int(born) + 4096) * 7u + uint(u_sunMore_seed) + 3u));
+    float gone = (clock - born) * ${SKIN_MOTION.every.toFixed(4)}, lasts = mix(${SKIN_MOTION.flashLives[0].toFixed(5)}, ${SKIN_MOTION.flashLives[1].toFixed(5)}, two.x);
+    if (gone > lasts) return 0.0;
+    float half_ = max(mix(${SKIN_MOTION.flashLong[0].toFixed(6)}, ${SKIN_MOTION.flashLong[1].toFixed(6)}, two.y * two.y), foot), thick = max(0.4 * half_, 0.7 * foot);
+    // It stands far enough in its cube to end inside it
+    vec3 off = star - (vec3(cell) + 0.5 + 0.4 * (one.xyz - 0.5)) * ${SKIN_MOTION.apart.toFixed(4)}, wall = min(p - vec3(cell), vec3(cell) + 1.0 - p);
+    seen *= smoothstep(0.0, 0.18, min(wall.x, min(wall.y, wall.z)));
+    // One a little over the surface or under it is seen on it
+    if (abs(dot(off, star) - dot(star, star) + 1.0) > ${SKIN_MOTION.deep.toFixed(6)}) return 0.0;
+    off -= star * dot(off, star);
+    float run = dot(off, way);
+    float across = max(dot(off, off) - run * run, 0.0);
+    float t = gone / lasts;
+    return seen * (0.10 + 1.1 * pow(one.w, 5.0)) * exp(-run * run / (half_ * half_) - across / (thick * thick)) * smoothstep(0.0, 0.18, t) * smoothstep(1.0, 0.25, t);
+  }
+
   // Where on the strands' layer the ray is seen that passes the star "aside" of its middle: where it is drawn, or beside a hole where
   // it would be with none: the straight ray that passes the star as far off its middle, on the side the bent one does once it is turned
   // to come along the line to it
@@ -854,18 +1011,18 @@ ${bodyAsideMain('u_sunStar_swell')}
       // A pixel near the limb spans a long way of the surface in from the limb and a short one along it: it is the mean of
       // places over that way, each read as fine as the short one, so the skin's pattern goes on to the very edge
       float level = log2(max(${(SUN_SKIN / 2).toFixed(1)} * bodyPixel(most, miss, u_sunStar_swell), 1.0));
-      vec4 skin = textureLod(u_sunSkin, star, level);
+      Skin skin = skinNow(star);
+      float v = skinAt(skin, star, level);
       if (mu < 0.75) {
         for (int i = -3; i <= 3; i++) {
           if (i == 0) continue;
           float slant;
-          skin += textureLod(u_sunSkin, onStar(bodyGround(side, min(miss + pixel * 0.22 * float(i), 0.99995), way, slant)), level);
+          v += skinAt(skin, onStar(bodyGround(side, min(miss + pixel * 0.22 * float(i), 0.99995), way, slant)), level);
         }
-        skin /= 7.0;
+        v /= 7.0;
       }
-      float v = skin.r / 0.8;
-      // Light runs along the threads
-      v *= 1.0 + 0.16 * sin(6.2831853 * (3.0 * skin.g + 0.13 * u_sunStar_lives));
+      if (u_sunLive_sparks > 0.0) v += u_sunLive_sparks * 0.42 * smoothstep(0.15, 0.5, mu) * sparksAt(star, skin.way, bodyPixel(most, miss, u_sunStar_swell));
+      v = clamp(0.33 + (v - 0.33) * u_sunLine_network, 0.0, 1.25);
       lit = pow(max(v, 0.0), BEND);
       // Thin gas over the face adds up toward the limb, evenly to its very edge, where the glow past it takes over
       lit *= 1.0 + (u_sunLine_seen > 2.5 ? 0.10 : 0.22) * pow(1.0 - mu, 3.0);

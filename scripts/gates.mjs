@@ -185,7 +185,9 @@ const SCENES = {
   // where a body covers the face
   ...Object.fromEntries(['sunGranules', 'sunLife', 'sunAge', 'sunPenumbra', 'sunFlow', 'sunWaves', 'sunShed', 'sunFieldLines', 'sunFieldCount', 'sunFieldWaves', 'sunFieldReflection', 'sunFieldSway', 'sunFieldUnder', 'sunPolarity'].map(key => [key, { ...NEAR_SUN, cameraZoom: 56, starSystem: '[{"name":"Sun","face":"sun","mass":0.0001,"radius":25.5}]', sunLongitude: 7.75, sunTilt: 20.9 }])),
   sunBands: { sunCells: 45 },
-  ...Object.fromEntries(['sunSource', 'sunLoops', 'sunStrands', 'sunNetwork', 'sunHoles', 'sunFilaments', 'sunCorona', 'sunCoronaHeight', 'sunRange'].map(key => [key, { sunSeen: 2, sunLongitude: 73 }])),
+  // A flash is a few thousand kilometres long
+  sunSparks: { ...NEAR_SUN, cameraZoom: 56, sunSeen: 1, sunLongitude: 73 },
+  ...Object.fromEntries(['sunSource', 'sunLoops', 'sunLoopWaves', 'sunStrands', 'sunNetwork', 'sunStir', 'sunHoles', 'sunFilaments', 'sunCorona', 'sunCoronaHeight', 'sunRange'].map(key => [key, { sunSeen: 2, sunLongitude: 73 }])),
   sunRays: { ...NEAR_SUN, cameraZoom: 11, systemSpeed: 0, starSystem: '[{"name":"Sun","face":"sun","mass":0.0001,"radius":2},{"name":"Moon","mass":0,"radius":1.05,"closest":44.4,"tilt":90,"phase":90}]' },
   // The Earth's flight starts over within a still's two seconds only where it flies fast; a photograph's light shows near its place; what
   // its night side keeps, by night

@@ -282,12 +282,12 @@ node scripts/bench.mjs passes dist --readback 8 --readback-passes "composite,sun
 | A spot from near: the preset `Sunspot`, on an RTX 3070, Direct3D | 3 669 | | | |
 | Its field's lines over it: the preset `Sunspot Field`, the same card; without them 2 310; the lines with no waves and no sway 294, with waves alone 472 | 2 368 | | 575 | 67 |
 | A giant: `sunCells` 33, `sunBands` 1.1; the blur at `sunSoft` 7 | 734 | 468 | | |
-| 171 Å, `sunSeen` 1, `sunLongitude` 73 | | | 764 | 356 |
+| 171 Å, `sunSeen` 1, `sunLongitude` 73, on an RTX 3070, Direct3D | | | 2 319 | 365 |
 | 304 Å, `sunSeen` 3, the same | | | 398 | 359 |
 | An eclipse: the preset `Eclipse` with `sunRange` 1.15 | none | | 1 671 | 251 |
 
 **What sets it.**
-- **The strands**: `sunStrands` thousand ribbons of 160 corners. The ultraviolet's are thin and mostly near the star; an
+- **The strands**: `sunStrands` thousand ribbons of 192 corners, and the prominences' 2 880 of 64 (some 200 µs). The ultraviolet's are thin and mostly near the star; an
   eclipse's are wide, fill the frame and are laid over one another, and each corner is eased over its neighbours.
 - **The lattice**: with no hole its rays are straight, and the coarsest holds them whole. The finest, cut into 16 000 triangles whose
   edges the card shades twice, took 540 µs more of a spot from near.
@@ -297,8 +297,8 @@ node scripts/bench.mjs passes dist --readback 8 --readback-passes "composite,sun
   included. Round a spot the granules are strewn twice more, on ground that moves (some 1 200 µs in `Sunspot`, where that ground
   is most of the frame).
 - **What is laid on a change** is not in the table: the reach, the 80 places of the lines and the skin by `sunSeed`,
-  `sunActivity`, `sunSpots`, `sunSource`; the skin alone by `sunSeen`, `sunNetwork`, `sunHoles`, `sunFilaments`. A track on
-  one of them pays it every frame.
+  `sunActivity`, `sunSpots`, `sunSource`; the skin alone by `sunSeen`, `sunHoles`, `sunFilaments`. A track on
+  one of them pays it every frame: 67 ms for the skin on an RTX 3070, a film of it against the same film without.
 
 ## The Earth
 

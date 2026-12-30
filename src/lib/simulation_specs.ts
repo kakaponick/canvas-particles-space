@@ -1022,6 +1022,12 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, none; 1, nature's: a hole black in 193
     sunHoles: spoken(spec('Coronal Holes', 0, 1, 0.01, share(0), 'Dark where its field runs out', { default: 1, gate: ['starSystem=sun', 'sunSeen'] }), 'Sun Coronal Holes'),
     // Ends: 0, none; 4, where the picture stops: arches as bright as the face
+    // Past 4 a thread is borne farther than its neighbours keep its way, and the pattern folds over itself
+    sunStir: curved(spoken(spec('Thread Motion', 0, 4, 0.01, times(2), 'How far its threads flow; 1 = real', { default: 1, real: 1, gate: ['starSystem=sun', 'sunSeen'] }), 'Sun Thread Motion'), 2),
+    // By 32 the faintest is burnt white
+    sunSparks: curved(spoken(spec('Flashes', 0, 32, 0.01, times(2), 'Small bursts of light all over its skin', { default: 1, gate: ['starSystem=sun', 'sunSeen'] }), 'Sun Flashes'), 3),
+    // From 12.5 it is dark between two crests, and by 64 every crest is burnt white
+    sunLoopWaves: curved(spoken(spec('Loop Waves', 0, 64, 0.01, times(2), 'Light that runs up its loops; 1 = real', { default: 1, real: 1, gate: ['starSystem=sun', 'sunSeen', 'sunLoops'] }), 'Sun Loop Waves'), 4),
     sunFilaments: curved(spoken(spec('Prominences', 0, 4, 0.01, times(2), 'Cool gas held up: arches, dark threads', { default: 1, gate: ['starSystem=sun', 'sunSeen|sunCorona'] }), 'Sun Prominences'), 2),
     // Ends: 0, none; 320, where the picture stops: four times it moves the frame by 0.5 levels of 255
     sunCorona: curved(spoken(spec('Corona', 0, 320, 0.01, times(2), 'Its hot gas; in white, at an eclipse', { default: 1, gate: ['starSystem=sun'] }), 'Sun Corona'), 5),

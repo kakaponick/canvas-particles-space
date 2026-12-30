@@ -95,9 +95,22 @@ Checked: by eye, stills with the lines and with next to none compared for that c
 `src/lib/sun_corona.ts`. The field is laid into textures on a change (`laidFrom`, `sun_pass.ts`): whether each place's
 line runs out (the reach), 16 384 lines followed from their feet, a place a draw (the lines), and the surface in the
 wavelength shown (the skin), all by `sunSeed`, `sunActivity`, `sunSpots` and `sunSource`; the skin alone by `sunSeen`,
-`sunNetwork`, `sunHoles` and `sunFilaments`.
+`sunHoles` and `sunFilaments`.
 Each frame draws the lines as ribbons whose light adds (`drawStrands`), then the picture (`sunFarFragment`).
 
+- **The skin is laid once and moves all the same** (`skinNow`, `skinAt`): the cube keeps apart what stands for hours, two patterns of
+  threads and the bright points. A pixel reads two generations of threads, half a life apart, each borne along the field from its birth
+  to its end, and each a new turn between the two patterns, a little over a right angle from the last: opposite ones would undo each
+  other and the skin would go blank for a moment. A generation is shifted as one piece: a shift that follows the threads' way tears where they turn.
+- **What sets a place's clock or its flow is read off the noise's coarse levels**: a step of a fine one parts two neighbours by half a
+  life along a straight edge.
+- **Flashes** (`sparksAt`, Flashes) stand a chance to a cube of space the surface cuts, so a pixel asks one cube alone; `deep` of
+  `SKIN_MOTION` holds them to a hundred a second on the whole Sun.
+- **A bundle of loops fills, shines, drains and is heated again** (`LOOP_MOTION`): lit from its feet up, dark first at its top. Waves of
+  sound run up it from both feet (Loop Waves).
+- **Prominences lie where the field turns from out to in** at the height they are held at (`laySpines`, `heldField`), and so do the
+  skin's dark channels. Chance picks which such line and how long. A body is short threads, each across the spine by a third of a right angle,
+  to the right in the north and to the left in the south; long ones along it read as scratches.
 - **A ribbon needs a way across the picture.** Where a line runs at the camera its light goes out and its neighbours cover
   the place; a thread shorter than some ten of its widths folds over itself into a comb of pixels.
 - **A line is closed unless it has got out**: a long loop may run out of places before it comes down.
@@ -114,7 +127,9 @@ Each frame draws the lines as ribbons whose light adds (`drawStrands`), then the
 
 Changes with it: a key the skin's text reads joins `laidFrom` (`layFar`), or a frame shows what was laid before.
 
-Checked: by eye and `scripts/photo_match.mjs`, stills beside the observatories' photographs.
+Checked: `scripts/laws/sun.mjs`, "A star's prominences lie along the lines where its field turns from out to in"; the mirror row
+`heldField`. The rest by eye and `scripts/photo_match.mjs`, stills beside the observatories' photographs, and what moves by a row of
+frames of one place.
 
 Gated: the reach, the skin and the lines are made and laid by the first frame that shows ultraviolet or the white corona.
 

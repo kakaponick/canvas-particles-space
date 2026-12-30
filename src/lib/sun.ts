@@ -38,6 +38,15 @@
 //   a spot's sources, which chance sets here. Holds for the periods, the speeds and where waves meet
 //   and stand; not for one named spot's pattern, nor past a wave's own strength near 1. Nature's law is a plasma's equations over the
 //   spot, which no frame can run.
+// - What moves in the far ultraviolet is put together from measured speeds, periods and lives (SKIN_MOTION, LOOP_MOTION), no gas solved
+//   (the same word, 30.12.2026): the skin's threads are noise borne along the field, a loop's filling and draining is a set course of
+//   its light, its waves are plane ones. Leaves out what heats a loop, so when it lights up is chance's; rain that falls down it in
+//   clots; flashes bound to the network's own poles. Holds for how fast and how often each goes, at any Time Speed; past a day or
+//   so, some 180 lives, a region would have changed its field, which stands here. Nature's law is a plasma's equations with their heat
+//   and light over the whole corona, days of a supercomputer for hours of one region.
+// - A prominence's spine is the nearest line where the upright field is nought at its height (laySpines), and which of those lines
+//   hold gas is chance's (the same word, 30.12.2026). Leaves out the twist that holds the gas, and its eruption. Stops holding where one
+//   line is watched for days. Nature's law follows the field's shear over weeks before.
 // - The field has no currents: loops are not twisted, nothing erupts. Holds for a quiet region at every setting, never
 //   for a flare or an eruption; nature's law steps a plasma's equations over the whole corona, which no frame can run.
 
@@ -114,6 +123,44 @@ export const TURNED_BACK = (SPOT_WAVES.above - SPOT_WAVES.speed) / (SPOT_WAVES.a
  */
 export const LINE_SWING = { wide: 170 / 1300, least: 40000 / 1300, slow: 1.08 * 1.3 / GRANULE_LIFE_S, packet: inLives(40), open: inLives(5) } as const
 
+const inRadii = (km: number) => km / SUN_KM
+const FLASHES_APART = 0.014
+const FLASHES_A_SECOND = 100
+const FLASH_LONGEST_S = 200
+
+/**
+ * What moves on the star's skin in the far ultraviolet, lengths in the star's radii and times in granules' lives:
+ * - its threads: gas runs along them, neighbours either way, at some 15 km/s, and each pattern of them is seen for some five
+ *   minutes, as the fibrils of the quiet Sun are, in twice that from its first light to its last
+ * - they swing across by waves of 20 km/s, once in five minutes (McIntosh and others 2011)
+ * - its flashes, the "campfires": 400 to 4 000 km long, for 10 to 200 s, a hundred new ones each second on the whole Sun (Berghmans
+ *   and others 2021). `apart`: the cube one of them stands in, `every`: how often one is lit there; `deep`: how far
+ *   from the surface its place may lie for it to be seen, by which so many are; `flashLong`: half their length
+ */
+export const SKIN_MOTION = {
+  lives: inLives(10), flow: inRadii(15 * GRANULE_LIFE_S), sway: inRadii(20 * 300 / (2 * Math.PI)), swayEvery: inLives(5),
+  apart: FLASHES_APART, every: FLASH_LONGEST_S / GRANULE_LIFE_S, deep: FLASHES_A_SECOND * FLASH_LONGEST_S * FLASHES_APART ** 3 / (8 * Math.PI),
+  flashLives: [10 / GRANULE_LIFE_S, FLASH_LONGEST_S / GRANULE_LIFE_S], flashLong: [inRadii(200), inRadii(2000)]
+} as const
+
+/**
+ * What goes on in the loops over a region:
+ * - each bundle is heated, fills from its feet, shines as it cools through the wavelength shown, then drains, its top dark first, and
+ *   is heated again: once in half an hour to an hour and a half (`cycle`)
+ * - waves run up them from both feet at 100 km/s, sound's speed there as it is seen, every three to five minutes, their light some 8 % of the loop's
+ *   (De Moortel 2009), and die within some 20 000 km (`fades`)
+ */
+export const LOOP_MOTION = {
+  cycle: [inLives(30), inLives(90)], speed: inRadii(100 * GRANULE_LIFE_S), waveEvery: [inLives(3), inLives(5)], waveLight: 0.08, fades: inRadii(20000)
+} as const
+
+/** Prominences: how many, and how high over the surface the field they lie by is read, radii: the height such gas is held at, 28 000 km */
+export const SUN_PROMINENCES = 9
+export const PROMINENCE_HEIGHT = 0.04
+/** The places a prominence's spine is kept by, and how far they reach to a side, in halves of its body's length */
+export const SPINE_PLACES = 17
+export const SPINE_REACH = 1.5
+
 /** The source surface, in the star's radii (Altschuler and Newkirk 1969) */
 export const SOURCE_SURFACE = 2.5
 
@@ -132,13 +179,15 @@ export interface SunField {
   charges: Float32Array
   /** How far each region stands, 0 to 1: the share of its grown flux, and of its lines (sunLineFragment) */
   stands: Float32Array
+  /** The spines of its prominences (laySpines), SPINE_PLACES to each: the place on the star, and 1, or 0 past an end */
+  spines: Float32Array
   count: number
   dipole: number
   source: number
 }
 
 export const createSunField = (): SunField => ({
-  charges: new Float32Array(4 * SUN_CHARGES), stands: new Float32Array(SUN_REGIONS), count: 0, dipole: 0, source: 2.5
+  charges: new Float32Array(4 * SUN_CHARGES), stands: new Float32Array(SUN_REGIONS), spines: new Float32Array(4 * SUN_PROMINENCES * SPINE_PLACES), count: 0, dipole: 0, source: 2.5
 })
 
 const smooth = (from: number, to: number, x: number) => {
@@ -286,10 +335,145 @@ export function sunPotential ({ charges, count, dipole, source }: SunField, x: n
   return sum
 }
 
+/**
+ * The upright part of sunField at the height prominences are held at, over the place `x, y, z` of the surface: into `out` how it
+ * climbs along the surface, gauss a radius, and last itself, gauss
+ */
+export function heldField ({ charges, count, dipole, source }: SunField, x: number, y: number, z: number, out: Float64Array) {
+  const high = 1 + PROMINENCE_HEIGHT
+  const poles = dipole * (2 / high ** 3 + 1 / source ** 3) / (2 + 1 / source ** 3)
+  let whole = poles * y
+  let gx = -poles / high * y * x
+  let gy = poles / high * (1 - y * y)
+  let gz = -poles / high * y * z
+  for (let i = 0; i < count; i++) {
+    const cx = charges[4 * i]
+    const cy = charges[4 * i + 1]
+    const cz = charges[4 * i + 2]
+    const image = source * source / (cx * cx + cy * cy + cz * cz)
+    // The charge, then its image
+    for (let k = 1, q = charges[4 * i + 3]; ; k = image, q *= -Math.sqrt(image)) {
+      const dx = high * x - k * cx
+      const dy = high * y - k * cy
+      const dz = high * z - k * cz
+      const square = dx * dx + dy * dy + dz * dz
+      const up = dx * x + dy * y + dz * z
+      const pull = q / (square * Math.sqrt(square))
+      whole += pull * up
+      const climbs = pull * (1 / high - 3 * up / square)
+      gx += climbs * (dx - up * x)
+      gy += climbs * (dy - up * y)
+      gz += climbs * (dz - up * z)
+      if (k !== 1) break
+    }
+  }
+  out[0] = gx
+  out[1] = gy
+  out[2] = gz
+  out[3] = whole
+  return out
+}
+
+// A place on the star and the field held over it, and the way the spine went last
+const spot = new Float64Array(3)
+const held = new Float64Array(4)
+const went = new Float64Array(3)
+// The longest step to the line at once, how near it counts as on it, and how far from where chance put it a prominence may go, radii
+const LONGEST = 0.08
+const ON_LINE = 1e-4
+const LED = 0.45
+// How far apart two of them stand at least, and the sharpest the line may turn from one place to the next, its cosine
+const APART = 0.3
+const SHARPEST = 0.75
+const PROMINENCE_TRIES = 12
+
+function onto () {
+  const long = Math.sqrt(spot[0] * spot[0] + spot[1] * spot[1] + spot[2] * spot[2])
+  spot[0] /= long
+  spot[1] /= long
+  spot[2] /= long
+}
+
+/** Moves `spot` over the surface to where the upright field held over it is nought; whether it came there */
+function toNeutral (field: SunField, steps: number) {
+  for (let i = 0; i < steps; i++) {
+    heldField(field, spot[0], spot[1], spot[2], held)
+    const climbs = Math.sqrt(held[0] * held[0] + held[1] * held[1] + held[2] * held[2]) + 1e-9
+    const away = held[3] / climbs
+    if (Math.abs(away) < ON_LINE) return true
+    const step = Math.min(Math.max(away, -LONGEST), LONGEST) / climbs
+    for (let k = 0; k < 3; k++) spot[k] -= step * held[k]
+    onto()
+  }
+  return false
+}
+
+/**
+ * Lays the spines of the star's prominences along the lines where its field turns from out to in, as the Sun's all lie (Babcock and
+ * Babcock 1955): chance gives a place in the latitudes they stand in and a length, and the spine is the nearest such line, followed both ways.
+ * One that finds none is left out. Allocates nothing.
+ */
+export function laySpines (field: SunField, random: Random, seed: number) {
+  random.state = streamSeed(seed, 'sun prominences')
+  const { spines } = field
+  spines.fill(0)
+  const middle = SPINE_PLACES >> 1
+  for (let group = 0; group < SUN_PROMINENCES; group++) {
+    const first = 4 * SPINE_PLACES * group
+    const step = 2 * SPINE_REACH * spanOf(random) / (SPINE_PLACES - 1)
+    let found = false
+    for (let tries = 0; tries < PROMINENCE_TRIES && !found; tries++) {
+      const latitude = (group % 2 === 0 ? 1 : -1) * (0.25 + 0.75 * nextRandom(random))
+      const longitude = 2 * Math.PI * (group + nextRandom(random)) / SUN_PROMINENCES
+      const x = spot[0] = Math.cos(latitude) * Math.sin(longitude)
+      const y = spot[1] = Math.sin(latitude)
+      const z = spot[2] = Math.cos(latitude) * Math.cos(longitude)
+      found = toNeutral(field, 24) && (spot[0] - x) ** 2 + (spot[1] - y) ** 2 + (spot[2] - z) ** 2 < LED * LED
+      for (let other = 0; other < group && found; other++) {
+        const at = 4 * (SPINE_PLACES * other + middle)
+        found = spines[at + 3] === 0 || (spot[0] - spines[at]) ** 2 + (spot[1] - spines[at + 1]) ** 2 + (spot[2] - spines[at + 2]) ** 2 > APART * APART
+      }
+    }
+    if (!found) continue
+    const begin = first + 4 * middle
+    for (let k = 0; k < 3; k++) spines[begin + k] = spot[k]
+    spines[begin + 3] = 1
+    for (let side = -1; side <= 1; side += 2) {
+      for (let k = 0; k < 3; k++) spot[k] = spines[begin + k]
+      let goes = true
+      for (let i = 1; i <= middle; i++) {
+        const at = begin + 4 * side * i
+        if (goes) {
+          heldField(field, spot[0], spot[1], spot[2], held)
+          // Along the line, the way it went
+          const wx = side * (spot[1] * held[2] - spot[2] * held[1])
+          const wy = side * (spot[2] * held[0] - spot[0] * held[2])
+          const wz = side * (spot[0] * held[1] - spot[1] * held[0])
+          const long = Math.sqrt(wx * wx + wy * wy + wz * wz) + 1e-9
+          goes = i === 1 || (wx * went[0] + wy * went[1] + wz * went[2]) / long > SHARPEST
+          went[0] = wx / long
+          went[1] = wy / long
+          went[2] = wz / long
+        }
+        if (goes) {
+          for (let k = 0; k < 3; k++) spot[k] += step * went[k]
+          onto()
+          goes = toNeutral(field, 6)
+        }
+        const from = at - 4 * side
+        for (let k = 0; k < 3; k++) spines[at + k] = goes ? spot[k] : spines[from + k]
+        spines[at + 3] = goes ? 1 : 0
+      }
+    }
+  }
+}
+// Half the length of a prominence's body, radii: 50 000 to 170 000 km
+const spanOf = (random: Random) => 0.07 + 0.17 * nextRandom(random)
+
 /** The settings the passes take as they are, by the store's keys */
 export const SUN_LOOK = [
   'sunSeen', 'sunSeed', 'sunLimb', 'sunGranules', 'sunCells', 'sunPenumbra', 'sunFaculae', 'sunTint', 'sunUneven', 'sunAir',
-  'sunSoft', 'sunBands', 'sunFlow', 'sunWaves', 'sunShed', 'sunFieldLines', 'sunFieldCount', 'sunFieldWaves', 'sunFieldReflection', 'sunFieldSway', 'sunFieldUnder', 'sunPolarity', 'sunLoops', 'sunStrands', 'sunNetwork', 'sunHoles', 'sunFilaments', 'sunCorona', 'sunCoronaHeight', 'sunRange', 'sunRays'
+  'sunSoft', 'sunBands', 'sunFlow', 'sunWaves', 'sunShed', 'sunFieldLines', 'sunFieldCount', 'sunFieldWaves', 'sunFieldReflection', 'sunFieldSway', 'sunFieldUnder', 'sunPolarity', 'sunLoops', 'sunStrands', 'sunNetwork', 'sunHoles', 'sunFilaments', 'sunCorona', 'sunCoronaHeight', 'sunRange', 'sunRays', 'sunStir', 'sunSparks', 'sunLoopWaves'
 ] as const
 export type SunLook = Record<typeof SUN_LOOK[number], number>
 
@@ -412,6 +596,7 @@ export function laySun (frame: SunFrame, state: SimulationSettings, dt: number) 
     from[2] = state.sunSpots
     from[3] = state.sunSource
     laySunField(frame.field, frame.random, state.sunSeed, state.sunActivity, state.sunSpots, state.sunSource)
+    laySpines(frame.field, frame.random, state.sunSeed)
   }
   frame.lives = state.sunAge + frame.pacedLives
   const turned = (state.sunClock + frame.pacedDays) / SUN_TURN_DAYS * 360

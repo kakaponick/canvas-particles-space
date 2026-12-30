@@ -505,11 +505,16 @@ function SettingsBody () {
               <SettingSlider field="sunFieldSway" />
               <SettingSlider field="sunFieldUnder" />
             </SettingsGroup>
+            <SettingsGroup label="Ultraviolet">
+              <SettingSlider field="sunNetwork" />
+              <SettingSlider field="sunHoles" />
+              <SettingSlider field="sunStir" />
+              <SettingSlider field="sunSparks" />
+              <SettingSlider field="sunLoopWaves" />
+            </SettingsGroup>
             <SettingsGroup label="Corona">
               <SettingSlider field="sunSource" />
               <SettingSlider field="sunStrands" />
-              <SettingSlider field="sunNetwork" />
-              <SettingSlider field="sunHoles" />
               <SettingSlider field="sunCoronaHeight" />
               <SettingSlider field="sunRange" />
               <SettingSlider field="sunRays" />

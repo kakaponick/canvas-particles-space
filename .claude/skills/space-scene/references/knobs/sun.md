@@ -5,8 +5,8 @@ A body of `starSystem` whose `face` is `sun` (star-system.md). Its place, size, 
 faces the camera `sunLongitude`, `sunTilt`, `sunRoll`; its time `sunPace`, `sunClock`, `sunLife`, `sunAge`; its surface `sunLimb`,
 `sunGranules`, `sunCells`, `sunSeed`; its field `sunActivity`, `sunSpots`, `sunPenumbra`, `sunFlow`, `sunWaves`, `sunShed`, `sunFaculae`,
 `sunFieldLines`, `sunFieldCount`, `sunFieldWaves`, `sunFieldReflection`, `sunFieldSway`, `sunFieldUnder`, `sunPolarity`,
-`sunSource`; the gas on the field `sunLoops`, `sunStrands`, `sunNetwork`, `sunHoles`, `sunFilaments`, `sunCorona`,
-`sunCoronaHeight`; the picture `sunRange`, `sunRays`, `sunSoft`; a giant `sunUneven`, `sunAir`, `sunBands`.
+`sunSource`; the gas on the field `sunLoops`, `sunLoopWaves`, `sunStrands`, `sunNetwork`, `sunStir`, `sunSparks`, `sunHoles`,
+`sunFilaments`, `sunCorona`, `sunCoronaHeight`; the picture `sunRange`, `sunRays`, `sunSoft`; a giant `sunUneven`, `sunAir`, `sunBands`.
 A said look: a warm-up of 0, since `sunPace` turns the star through one and off its aim. Start from the preset nearest the shot: `Sun`, `Sunspot`, `Sunspot Field`, `Sun in Ultraviolet`, `Eclipse`, `Red Giant`.
 
 | The shot | Set over its preset |
@@ -51,6 +51,9 @@ A said look: a warm-up of 0, since `sunPace` turns the star through one and off 
   of light run out along the fibres, dots come and go in the umbra, round it the granules and bright points of its field
   are borne away, and its outline stands. A life is eight minutes, so the
   motion is seen at 0.2 lives a second or more (`Sunspot` has `sunLife` 0.5); `sunFlow` is its speed over the Sun's, `sunWaves` the light of the clouds, `sunShed` that of the bright points.
+- **In the ultraviolet all but the turning goes by the same clock**: threads flow and swing (`sunStir`) and are new every ten minutes of
+  the Sun, flashes last up to three (`sunSparks`), waves run up the loops every three to five (`sunLoopWaves`), a bundle of loops
+  lights up and drains in half an hour to an hour and a half. `Sun in Ultraviolet` has `sunLife` 0.4, three minutes a second; loops are seen to come and go at 1 or more.
 - **A film moves `sunClock` and `sunAge`** and holds `sunPace` and `sunLife` at 0, so a cut comes back to the same star.
   Some thirteen days of `sunClock` carry a region from limb to limb.
 - **A giant's `sunSeed` is its picture**, a handful of cells: choose it by eye from a preview with --vary over its values.

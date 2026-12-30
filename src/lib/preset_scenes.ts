@@ -983,7 +983,8 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     name: 'Sun in Ultraviolet',
     group: 'Bodies',
     description: 'Iron at a million degrees in gold: loops over active regions, plumes past the limb',
-    sets: { ...NEAR_STAR, cameraZoom: 20.5, blackHoleMass: 45335, starSystem: starSystemText([nearSun({ mass: 0 })]), sunSeen: 1, sunLongitude: 73, sunTilt: 5, sunActivity: 0.65 }
+    sets: { ...NEAR_STAR, cameraZoom: 20.5, blackHoleMass: 45335, starSystem: starSystemText([nearSun({ mass: 0 })]), sunSeen: 1, sunLongitude: 73, sunTilt: 5, sunActivity: 0.65, sunPace: 0, sunLife: 0.4 },
+    bench: ['sunStir', 'sunSparks', 'sunLoops', 'sunLoopWaves', 'sunFilaments', 'sunNetwork', 'sunCorona']
   },
   {
     id: 'eclipse',

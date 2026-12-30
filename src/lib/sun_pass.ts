@@ -18,9 +18,9 @@ import { dropProgram, finishProgram, programDone, startProgram, ATTRIBUTE_LOCATI
 import { getUniform, put2, put4, rowUniforms, setUniform1f, setUniform2f } from './gl_uniforms'
 import { QUAD_VERTEX_COUNT } from './stroke_shaders'
 import { SUPERNOVA_VERTEX, SUPERNOVA_VOLUME, supernovaVolumeFragment } from './supernova_glsl'
-import { SUN_REACH_MOST, coronaShown, type SunFrame } from './sun'
+import { SUN_PROMINENCES, SUN_REACH_MOST, coronaShown, type SunFrame } from './sun'
 import {
-  PROMINENCE_THREADS, SUN_FAR_ROWS, SUN_LINE_POINTS, SUN_LINES_SIDE, SUN_PROMINENCES, SUN_REACH, SUN_SKIN, sunFarFragment, sunLineFragment, sunReachFragment, sunSkinFragment,
+  PROMINENCE_THREADS, SUN_FAR_ROWS, SUN_LINE_POINTS, SUN_LINES_SIDE, SUN_REACH, SUN_SKIN, THREAD_POINTS, sunFarFragment, sunLineFragment, sunReachFragment, sunSkinFragment,
   sunStrandFragment, sunStrandVertex
 } from './sun_corona'
 import { SUN_ROWS, sunBeamFragment, sunFaceFragment, sunMarkFragment } from './sun_glsl'
@@ -136,6 +136,7 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
     turn: gl.getUniformLocation(program, 'u_bodyTurn'),
     charges: gl.getUniformLocation(program, 'u_sunCharges'),
     stands: gl.getUniformLocation(program, 'u_sunStands'),
+    spines: gl.getUniformLocation(program, 'u_sunSpines'),
     // The settings the field it holds was laid from
     held: new Float64Array(4).fill(NaN)
   })
@@ -213,7 +214,7 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
   function makeFar () {
     if (farMade) return
     farMade = true
-    for (const [unit, cube, size, format] of [[CUBE_UNITS.sunReach, reach, SUN_REACH, gl.RGBA16F], [CUBE_UNITS.sunSkin, skin, SUN_SKIN, gl.RGBA8]] as const) {
+    for (const [unit, cube, size, format] of [[CUBE_UNITS.sunReach, reach, SUN_REACH, gl.RGBA16F], [CUBE_UNITS.sunSkin, skin, SUN_SKIN, gl.RGBA16F]] as const) {
       gl.activeTexture(gl.TEXTURE0 + unit)
       gl.bindTexture(gl.TEXTURE_CUBE_MAP, cube)
       gl.texStorage2D(gl.TEXTURE_CUBE_MAP, 1 + Math.floor(Math.log2(size)), format, size, size)
@@ -248,7 +249,7 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
 
   // What the cubes were laid from: the field's own settings, then those of the skin; and the lines: the field's, and whether their
   // feet are those of the field shown by itself
-  const laidFrom = new Float64Array(8).fill(NaN)
+  const laidFrom = new Float64Array(7).fill(NaN)
   const linesFrom = new Float64Array(5).fill(NaN)
 
   function layLines (frame: SunFrame, light: number) {
@@ -277,16 +278,14 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
     if (light === FIELD_LINES) return
     const { from, look } = frame
     const moved = laidFrom[0] !== from[0] || laidFrom[1] !== from[1] || laidFrom[2] !== from[2] || laidFrom[3] !== from[3]
-    const reskinned = light < WHITE_CORONA && (moved || laidFrom[4] !== light || laidFrom[5] !== look.sunNetwork || laidFrom[6] !== look.sunHoles ||
-      laidFrom[7] !== look.sunFilaments)
+    const reskinned = light < WHITE_CORONA && (moved || laidFrom[4] !== light || laidFrom[5] !== look.sunHoles || laidFrom[6] !== look.sunFilaments)
     if (!moved && !reskinned) return
     laidFrom.set(from)
     if (moved) laidFrom[4] = NaN
     if (reskinned) {
       laidFrom[4] = light
-      laidFrom[5] = look.sunNetwork
-      laidFrom[6] = look.sunHoles
-      laidFrom[7] = look.sunFilaments
+      laidFrom[5] = look.sunHoles
+      laidFrom[6] = look.sunFilaments
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
     gl.drawBuffers([gl.COLOR_ATTACHMENT0])
@@ -318,7 +317,13 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE)
     gl.bindVertexArray(bare)
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * SUN_LINE_POINTS, linesOf(frame, light) + (light !== FIELD_LINES && frame.look.sunFilaments > 0 ? SUN_PROMINENCES * PROMINENCE_THREADS : 0))
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * SUN_LINE_POINTS, linesOf(frame, light))
+    // The prominences' threads, a draw of their own by fewer places: the instances past the lines, of which it has none
+    if (light !== FIELD_LINES && frame.look.sunFilaments > 0) {
+      const { look } = frame
+      put4(gl, strandUniforms.sunGlow, 'loops', look.sunLoops, 'count', 0, 'corona', look.sunCorona, 'height', look.sunCoronaHeight / 100)
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * THREAD_POINTS, SUN_PROMINENCES * PROMINENCE_THREADS)
+    }
     gl.bindVertexArray(null)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     if (light === WHITE_CORONA) {
@@ -359,6 +364,7 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
     put4(gl, u.sunShow, 'range', look.sunRange, 'shown', shown, 'rays', look.sunRays, 'pixel', 1 / seen.radius)
     put2(gl, u.sunUnder, 'down', look.sunFieldLines * look.sunFieldUnder, '', 0)
     put4(gl, u.sunFieldShow, 'lines', look.sunFieldLines, 'waves', look.sunFieldWaves, 'turned', look.sunFieldReflection, 'sway', look.sunFieldSway)
+    put4(gl, u.sunLive, 'stir', look.sunStir, 'sparks', look.sunSparks, 'waves', look.sunLoopWaves, '', 0)
     if (u.turn) gl.uniform3fv(u.turn, seen.turned)
     const { held } = u
     const { from } = frame
@@ -366,6 +372,7 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
       held.set(from)
       gl.uniform4fv(u.charges, field.charges)
       if (u.stands) gl.uniform1fv(u.stands, field.stands)
+      if (u.spines) gl.uniform4fv(u.spines, field.spines)
     }
   }
 
