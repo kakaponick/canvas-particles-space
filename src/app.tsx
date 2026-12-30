@@ -1,5 +1,4 @@
 import { Fragment, StrictMode, useEffect } from 'react'
-import { Analytics } from '@vercel/analytics/react'
 import ParticleCanvas from './components/particle_canvas'
 import SceneStandIn from './components/scene_stand_in'
 import Workspace from './components/workspace'
@@ -44,7 +43,6 @@ function App () {
   useEffect(() => NO_SCENE ? undefined : prefetchModes(), [])
   return (
     <div className="min-h-screen">
-      <Analytics />
       <a
         href="#settings"
         onClick={(event) => {
