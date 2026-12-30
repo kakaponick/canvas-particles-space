@@ -85,10 +85,8 @@ the scene as an agent" keeps the rules.
   to `describe()`: it changes when a command it names changes, and the canvas's label (`SCENE_LABEL` in
   `particle_canvas.tsx`, which names `?agent` and `help()`) with it. It reaches an agent four ways: as markup
   inside `#root` of the page's HTML (`describePage` in `vite.config.ts` says why not a `<noscript>`); for
-  `Accept: text/markdown` through a route in `vercel.json` (a rewrite would give way to the `index.html` at
-  that address); as the `service-doc` of the page's `Link` header; and in one sentence of `index.html`'s `<meta
-  name="description">`. Preview deployments sit behind Vercel's sign-in: check a change to the routes with the
-  project's bypass secret in an `x-vercel-protection-bypass` header.
+  `Accept: text/markdown` through `worker/site.mjs`; as the `service-doc` of the page's `Link` header
+  (`public/_headers`); and in one sentence of `index.html`'s `<meta name="description">`.
 - **A number that shapes the picture is a knob** (CLAUDE.md), since agents make films from the knobs alone:
   what a film cannot set, it cannot show.
 - **An end is found by doubling past it** (CLAUDE.md, "Every control opens as far as it goes") in the scene that

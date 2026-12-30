@@ -1,0 +1,17 @@
+/*
+  Access-Control-Allow-Origin: *
+  Strict-Transport-Security: max-age=63072000
+
+/
+  Link: </index.md>; rel="service-doc"; type="text/markdown"
+  Vary: Accept
+
+/index.md
+  Content-Type: text/markdown; charset=utf-8
+  Vary: Accept
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/fonts/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
