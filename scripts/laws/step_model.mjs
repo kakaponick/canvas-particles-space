@@ -917,6 +917,12 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     // The speed the last piece was moved at, and whether it was moved so (a whirled one is not)
     const drove = [0, 0, 0]
     let driven = false
+    // In the space of a pair that moves or spins: whether it was moved by `drifts`, its speed there in the far camera's time
+    let drifted = false
+    const drifts = [0, 0, 0]
+    const driftShut = [0, 0, 0]
+    let driftBound = Infinity
+    let driftPace = 1
     // comovingMove of a move from (x, y, z)
     const stretched = (move, x, y, z) => {
       const from = [x, y, z].map((v, c) => v + 0.5 * move[c] - holes[0].at[c])
@@ -1227,7 +1233,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         fy = fy * sPace + cy
         fz = fz * sPace + cz
       }
-      if (closeSpan < 0) shut.fill(0).fill(1, 0, 1)
+      if (closeSpan < 0 || !inertial) shut.fill(0).fill(1, 0, 1)
       else kickBy(orbiting, closeSpan, rate, shut)
       if (whirled || whirl || entering) {
         // Whirled (a hole of the pair spins or moves), or entering a floor: the pair's field where the round stands and
@@ -1323,9 +1329,27 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       if (!whirled) turnedBy.fill(0)
       if (!inertial) {
         // At Inertia 0 the piece is closed by the change along it of the speed the place gives (Heun's)
-        if (closeSpan >= 0 && driven) {
+        kickBy(orbiting, closeSpan, rate, driftShut)
+        const speeds = [(fx + ax) * driftShut[2], (fy + ay) * driftShut[2], flowZ * driftShut[1] + (fz + az) * driftShut[2]]
+        if (whirled) {
+          // In the space of a pair that moves or spins: w the place's, the push less the turn of space, and less space's own
+          // velocity a speed of the coordinates (SPACE_DRIFT_GLSL)
+          const turned = pairOwnTime(fieldAt, light, [0, 0, flowZ], 0) * driftShut[2]
+          speeds[0] -= turned * fieldAt[PAIR_FIELD_TURN + 1] * flowZ
+          speeds[1] += turned * fieldAt[PAIR_FIELD_TURN] * flowZ
+          const time = pairOwnTime(fieldAt, light, speeds, 0)
+          driftPace = 1 + (1 / time - 1) * step.gravityFarClock
+          const carries = [0, 1, 2].map(c => fieldAt[PAIR_FIELD_CARRY + c])
+          driftBound = pieceSpan(speeds[0] * roomX + speeds[1] * roomY + speeds[2] * roomZ, Math.hypot(...speeds), 0, room, wide, nearest, Math.hypot(...carries) * time, driftPace) / fine
+          for (let c = 0; c < 3; c++) drifts[c] = (speeds[c] - carries[c] * time) * driftPace
+          if (closeSpan >= 0 && drifted) {
+            x += (drifts[0] - drove[0]) * closeSpan
+            y += (drifts[1] - drove[1]) * closeSpan
+            z += (drifts[2] - drove[2]) * closeSpan
+          }
+        } else if (closeSpan >= 0 && driven) {
           const share = 0.5 * spanS
-          const moves = [(fx + ax) * shut[2] - drove[0], (fy + ay) * shut[2] - drove[1], flowZ * shut[1] + (fz + az) * shut[2] - drove[2]].map(v => v * share)
+          const moves = speeds.map((v, c) => (v - drove[c]) * share)
           if (comoved && step.gravityFarClock > 0) stretched(moves, x, y, z)
           x += moves[0]
           y += moves[1]
@@ -1405,6 +1429,24 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         kerrO.kerrTurn(ox / rs, oy / rs, oz / rs, axis[0], axis[1], axis[2], size, held, oTurn)
         spinRate = (drag * oTurn[0] + step.gravityRelativity * oTurn[1]) * (light / rs)
         turnSpeed += Math.abs(spinRate) * Math.hypot(axis[1] * oz - axis[2] * oy, axis[2] * ox - axis[0] * oz, axis[0] * oy - axis[1] * ox)
+      }
+      drifted = whirled && !inertial
+      if (drifted) {
+        let span = left
+        if (i < pieces - 1) span = Math.min(left, driftBound)
+        else if (left > driftBound) rushed = true
+        fromX = x
+        fromY = y
+        fromZ = z
+        for (let c = 0; c < 3; c++) drove[c] = drifts[c]
+        x += drifts[0] * span
+        y += drifts[1] * span
+        z += drifts[2] * span
+        closeSpan = 0.5 * span
+        livedAll += span * driftPace
+        driven = false
+        left -= span
+        continue
       }
       // A whirled piece opens with the closing kick's pull, which was less the closed piece's turn, made less its own
       // ride's turn instead: space's turn where it starts, at which the ride (-b, space's own velocity there) turns

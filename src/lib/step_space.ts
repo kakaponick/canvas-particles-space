@@ -10,7 +10,7 @@
 import { pushesOf } from './field_laws'
 import { SPACE_BLAST_GLSL } from './step_blast'
 import { SPACE_CLOCK_GLSL } from './step_space_clock'
-import { SPACE_WHIRL_GLSL } from './step_space_whirl'
+import { SPACE_DRIFT_GLSL, SPACE_WHIRL_GLSL } from './step_space_whirl'
 import { SPACE_PAST_GLSL } from './step_space_past'
 import { SPACE_CARRY_GLSL, SPACE_CARRIED_GLSL } from './step_space_carry'
 import { SPACE_SYSTEM_GLSL, SPACE_SYSTEM_END_GLSL } from './step_system'
@@ -147,6 +147,10 @@ ${SPACE_PAIR_GLSL}    float lived = 0.0;
     // The speed the piece was moved at, and whether it was moved so (a whirled piece rides space's own velocity)
     vec3 drove = vec3(0.0);
     bool driven = false;
+#if STEP_PAIR
+    // and in the space of a pair that moves or spins, whether by drifts, its speed there in the far camera's time
+    bool drifted = false;
+#endif
 #endif
     // Where both holes of a spinning pair pull it the speed it keeps is counted beside space's own, w = u + b T
     // (pairWhirled; "beside" says that kept is w), and a piece rides space's velocity where it opens, a rigid
@@ -232,7 +236,12 @@ ${SPACE_OWN_FLOOR_GLSL}
       }
 ${pushesOf('space', 'beside')}      swirlRate *= sPace;
       swirlAim *= sPace;
+#if STEP_DRIFT
+      // (what keeps no speed is pulled at the flight's, where a piece opens as where it closes)
+      vec3 shut = closeSpan < 0.0 || !inertial ? vec3(1.0, 0.0, 0.0) : kickOver(closeSpan, orbiting, swirlRate);
+#else
       vec3 shut = closeSpan < 0.0 ? vec3(1.0, 0.0, 0.0) : kickOver(closeSpan, orbiting, swirlRate);
+#endif
       // Where a hole of the pair spins or moves, the pair's field where the round stands and the rate of w in it: the speed
       // kept is made w as it comes into both holes' reach (at its first round by its momentum where the pair stood, made or last stepped there), and u again as it leaves
       bool whirled = paired && pairWhirls(pair);
@@ -278,12 +287,12 @@ ${pushesOf('space', 'after')}      nearMain = nearMain || byMain;
       // that speed's change along it: the move at the mean of the speeds at its two ends (Heun's), of the second order as
       // the kicks are. Moved a whole frame by the speed where it began, matter ran off its circle by half the square of
       // the angle it went, so a stream round the hole stood wider the longer the frame, twice as wide at 30 as at 180
-      else if (closeSpan >= 0.0 && driven) {
+      else if (closeSpan >= 0.0 && driven && !whirled) {
         vec3 drives = streamKick(kept, flow, force * sPace + closeForce + swirlAim, closeSpan, orbiting, swirlRate, turnOpen);
         at += comovingMove((drives - drove) * closeSpan, at - centres[0], pushed < 0.0);
       }
 #endif
-${past ? SPACE_PAST_GLSL : '      if (left <= 0.0) break;\n'}      // The stream's turn of the piece this round opens, per its time s (step_stream.ts)
+${SPACE_DRIFT_GLSL}${past ? SPACE_PAST_GLSL : '      if (left <= 0.0) break;\n'}      // The stream's turn of the piece this round opens, per its time s (step_stream.ts)
 #if STEP_STREAM
       turnOpen = inertial && swirlRate > 0.0 ? streamTurn(at, centres, circlings, holes, orbitScale, swirl, kept, swirlRate) * (sPace * sPace) : vec3(0.0);
 #endif

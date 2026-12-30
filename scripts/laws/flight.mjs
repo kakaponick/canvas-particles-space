@@ -463,6 +463,35 @@ export default function flight ({ law }, m) {
     }
   })
 
+  // The same round a pair, whose holes go on meanwhile: each frame is the scene's own, with the pair where that frame has it
+  law('The flight\'s matter that keeps no speed goes the same way whatever the frame\'s length round two holes: at Inertia 0 round a pair on its orbit, with no spin and with one of 0.9, at Gravity 1, where the pair\'s metric moves matter, under Orbital Force 0 and 330, and at Gravity 50, where each hole\'s own pull does, eight bodies between and about the holes end 24 frames of a sixtieth where frames of a hundred and eightieth take them, by one frame, two and four at a time, within a two hundredth of the way they went on the metric and a hundredth off it', t => {
+    const from = [[6, 0, 1], [0, 5, -1], [-6, 1, 0.5], [1, -5, 0], [3, 3, 2], [-3, -2, -2], [0.5, 1, 3], [-1, 6, 0]]
+    for (const [blackHoleSpin, gravityStrength, orbitalStrength] of [[0, 1, 0], [0.9, 1, 0], [0, 1, 330], [0.9, 1, 330], [0.9, 50, 330]]) {
+      const after = scale => {
+        const { scene, input } = sceneOf(m, { gravityInertia: 0, gravityStrength, orbitalStrength, gravityReach: 20, companionSize: 1, blackHoleSize: 5, baseSpeed: 0.047, blackHoleSpin, fieldOrbit: 0, cameraFloat: 0, blackHoleFollowing: false, horizonScale: 0, gravityRedshift: 0 })
+        for (let k = 0; k < 2; k++) scene.advance(1 / 60, input)
+        const { step, spawnRadius, speedVariance } = scene.frame
+        const unit = step.holeRadius * step.holeDepth / step.focal
+        const middle = [step.holeWorldX + step.companionWorldX, step.holeWorldY + step.companionWorldY, step.holeWorldZ + step.companionWorldZ].map(v => v / 2)
+        const records = new Float64Array(from.length * RECORD)
+        from.forEach((at, i) => records.set([...at.map((v, c) => middle[c] + v * unit), 1, 0, 0, 0, 1], i * RECORD))
+        const went = from.map(() => 0)
+        for (let k = 0; k < Math.round(24 / scale); k++) {
+          scene.advance(scale / 60, input)
+          const was = records.slice()
+          stepModel(m, scene.frame.step, { spawnRadius, speedVariance }, {}).run(records, from.length, 1, scale, k, {})
+          from.forEach((_, i) => { went[i] += Math.hypot(...[0, 1, 2].map(c => records[i * RECORD + c] - was[i * RECORD + c])) })
+        }
+        return from.map((_, i) => ({ at: [0, 1, 2].map(c => records[i * RECORD + c]), went: went[i] }))
+      }
+      const fine = after(1 / 3)
+      for (const scale of [1, 2, 4]) {
+        const apart = after(scale).map(({ at }, i) => Math.hypot(...at.map((v, c) => v - fine[i].at[c])) / fine[i].went)
+        t.below(`Gravity ${gravityStrength}, Orbital Force ${orbitalStrength}, Spin ${blackHoleSpin}, by ${scale} at a time: the farthest of the eight, of the way it went (${apart.map(v => v.toPrecision(2)).join(' ')})`, Math.max(...apart), gravityStrength > 1 ? 0.01 : 0.005)
+      }
+    }
+  })
+
   // Growing space stretches the light of the flight's matter by as much as space grew while it came, 1 + z = e^(H t)
   // (stretched of step_light.ts, cut from the step's text, run as a card rounds it, on the numbers advance hands the
   // step). In flat space, for a particle d from the camera, its light d / c on the way:

@@ -24,6 +24,27 @@
 // - twice the room: 0.045, 0.025 and 0.058; 0.031, 0.025 and 0.040; 14 to 16
 // - the geometric mean of room and distance: 0.045, 0.018 and 0.051; 0.022, 0.027 and 0.098; 13 to 15
 // - the distance: 0.046, 0.068 and 0.43, past the law's quarter
+// What keeps no speed (Inertia 0) rides nothing: its w is the place's alone, the flight's with the push and the medium there,
+// the push less the turn of space, which turns the place as a lone hole's does (turnAbout of stepSpace). Less space's own
+// velocity by its own clock it is a speed of the coordinates, which a piece moves it at, closed by the speed's change along
+// the piece (Heun's), the holes where the round has them.
+export const SPACE_DRIFT_GLSL = `#if STEP_DRIFT
+#if STEP_PAIR
+      vec3 drifts = vec3(0.0);
+      float driftsBound = 1.0e18;
+      float driftsPace = 1.0;
+      if (whirled && !inertial) {
+        vec3 w = streamKick(kept, flow, force - pairOwnTime(kept, hx, hy, hz, lapse, light) * cross(turnHere, kept) + swirlAim, 0.0, orbiting, swirlRate, turnOpen);
+        float time = pairOwnTime(w, hx, hy, hz, lapse, light);
+        driftsPace = mix(1.0, 1.0 / time, s_gravityFarClock);
+        drifts = (w - carry * time) * driftsPace;
+        driftsBound = pieceSpan(w, 0.0, toward, room, wide, nearest, length(carry) * time, driftsPace);
+        if (closeSpan >= 0.0 && drifted) at += (drifts - drove) * closeSpan;
+      }
+#endif
+#endif
+`
+
 export const SPACE_WHIRL_GLSL = `      // A whirled piece: where both holes of a spinning pair pull, the body rides space's own velocity where
       // the piece opens, turning at the turn of space there, half before its move and half after it, and moves between
       // at its own velocity, w less what space's velocity there differs from the ride's by. The pull the closing kick
@@ -33,6 +54,22 @@ export const SPACE_WHIRL_GLSL = `      // A whirled piece: where both holes of a
       // the ride's far time is counted by, and its own velocity. The last round moves it by the field the round before
       // read
 #if STEP_PAIR
+#if STEP_DRIFT
+      drifted = whirled && !inertial;
+      if (drifted) {
+        float piece = left;
+        if (i < pieces - 1) piece = min(left, driftsBound);
+        else rushed = max(left - driftsBound, 0.0);
+        moveFrom = at;
+        drove = drifts;
+        at += drifts * piece;
+        closeSpan = 0.5 * piece;
+        lived += piece * driftsPace;
+        driven = false;
+        left -= piece;
+        continue;
+      }
+#endif
       if (whirled) {
         float time = pairOwnTime(kept, hx, hy, hz, lapse, light);
         vec3 opens = force + time * cross(turnedBy - turnHere, kept) + swirlAim;
