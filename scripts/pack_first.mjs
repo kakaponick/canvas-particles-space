@@ -5,8 +5,8 @@
 // - Whole: its brotli at the highest level, a fifth smaller than what Cloudflare packs on its way out (<name>.br)
 // - As a difference from a script the visitor's browser holds already (<name>.<that script's hash>.dcb, RFC 9842), some
 //   40-100 KB instead of 700. The site is published twenty times a day, so nobody holds the last script: a browser
-//   is given a **base**, the script of some earlier deploy, to hold beside its own. It fetches the base in an idle
-//   moment (`rel="compression-dictionary"` in the page) as a difference from the script it has just read, and every
+//   is given a **base**, the script of some earlier deploy, to hold beside its own. The page asks for the base
+//   (`rel="compression-dictionary"`) AFTER_MS after its own script has come, as a difference from that script, and every
 //   script to come is packed against it. A base that has fallen REBASE_BYTES behind gives way to this deploy's script; the
 //   last BASES of them stay on the site for who comes back later. bases.json lists them, newest first, and the next
 //   deploy takes them from the site itself: a build starts with an empty folder
@@ -16,12 +16,17 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
+import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { brotliCompress, brotliDecompressSync, constants } from 'node:zlib'
 
 const REBASE_BYTES = 100_000
 // Some week of them at the pace the script changes; each costs a deploy one packing, 2-4 s of a core
 const BASES = 7
+// A link that stands in the page is fetched when the browser thinks itself idle, on a slow line before the script it is to
+// be unpacked from has come: that visitor would leave with no base
+const AFTER_MS = 3000
+const TRIES = 6
 const DCB_MAGIC = Buffer.from([0xff, 0x44, 0x43, 0x42])
 
 const dist = process.argv[2] ?? 'dist'
@@ -47,14 +52,15 @@ async function packFrom (name, text, from, whole) {
   return packed.length
 }
 
-// A file of the site as it stands; null where it has none
+// A file of the site as it stands; null where it has none. Asked for again on a 404 too: for a minute and a half after a
+// deploy some of Cloudflare's servers still answer with the deploy before it
 async function live (name) {
-  for (let left = 3; left > 0; left--) {
+  for (let tried = 0; tried < TRIES; tried++) {
+    if (tried > 0) await delay(1500)
     try {
       const answer = await fetch(`${site}/${name}`)
       if (answer.ok) return Buffer.from(await answer.arrayBuffer())
       console.log(`${site}/${name}: ${answer.status}`)
-      if (answer.status === 404) return null
     } catch (error) {
       console.log(`${site}/${name}: ${error.message}`)
     }
@@ -95,6 +101,7 @@ fs.writeFileSync(path.join(dist, 'bases.json'), JSON.stringify(bases.map(({ shor
 const [base] = bases
 await packFrom(`first-${base.short}.base`, base.text, text, base.packed.length)
 const page = path.join(dist, 'index.html')
-const html = fs.readFileSync(page, 'utf8').replace(/\s*<link rel="compression-dictionary"[^>]*>/, '')
-fs.writeFileSync(page, html.replace('</head>', `  <link rel="compression-dictionary" crossorigin href="/assets/first-${base.short}.base">\n</head>`))
+const html = fs.readFileSync(page, 'utf8').replace(/\s*<script data-base>.*?<\/script>/, '')
+const ask = `document.querySelector('script[src^="/assets/first-"]').addEventListener('load',()=>setTimeout(()=>{const l=document.createElement('link');l.rel='compression-dictionary';l.crossOrigin='';l.href='/assets/first-${base.short}.base';document.head.append(l)},${AFTER_MS}))`
+fs.writeFileSync(page, html.replace('</head>', () => `  <script data-base>${ask}</script>\n</head>`))
 console.log(`base ${base.short}${base === own ? ', new' : ''}, of ${bases.length}`)

@@ -283,8 +283,8 @@ function bareShaders (): Plugin {
 //   scene waits for, while that script is still on its way
 // - its stylesheet stands after the loading ring, which is drawn without waiting for it; the script, run once the
 //   stylesheet is in, never draws the page bare
-// - it opens itself again when that script does not come: for some seconds of a deploy a server may hand out the new page
-//   and not have its script yet, or the old page whose script is gone
+// - it opens itself again when that script does not come: for a minute and a half of a deploy a server may hand out the
+//   new page and another not have its script yet, or the old page whose script is gone
 function earlyPage (): Plugin {
   return {
     name: 'early-page',

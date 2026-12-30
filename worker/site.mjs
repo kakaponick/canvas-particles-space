@@ -43,7 +43,7 @@ export default {
     // page (docs/settings.md, "public/index.md is the door for agents")
     if (url.pathname === '/' && /text\/markdown/.test(request.headers.get('accept') ?? '')) url.pathname = '/index.md'
     const answer = await env.ASSETS.fetch(new Request(url, request))
-    // An address with no file comes here too. For some seconds of a deploy a server may not have a new file yet: kept as
+    // An address with no file comes here too. For a minute and a half of a deploy a server may not have a new file yet: kept as
     // long as the file itself would be, its absence would break the page for that visitor for a year
     if (answer.status !== 404) return answer
     const headers = new Headers(answer.headers)
