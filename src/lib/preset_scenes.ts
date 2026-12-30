@@ -957,7 +957,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     name: 'Sunspot',
     group: 'Bodies',
     description: 'A spot from near: black umbra, bright fibers, granules that boil round it',
-    sets: { ...NEAR_STAR, cameraZoom: 56, blackHoleMass: 3555.7, starSystem: starSystemText([nearSun({ mass: 0, radius: 25.5 })]), sunTint: 1, sunLongitude: 7.75, sunTilt: 20.9, sunPace: 0 }
+    sets: { ...NEAR_STAR, cameraZoom: 56, blackHoleMass: 3555.7, starSystem: starSystemText([nearSun({ mass: 0, radius: 25.5 })]), sunTint: 1, sunLongitude: 7.75, sunTilt: 20.9, sunPace: 0, sunLife: 0.25 }
   },
   {
     id: 'red-giant',

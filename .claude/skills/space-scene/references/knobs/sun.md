@@ -3,7 +3,7 @@
 A body of `starSystem` whose `face` is `sun` (star-system.md). Its place, size, heat and light are its row's: `radius`, `heat` (0: the Sun's
 5772 K), `light`. The look, one for every such body, is these keys: what it is seen in `sunSeen`; whose colours `sunTint`; which side
 faces the camera `sunLongitude`, `sunTilt`, `sunRoll`; its time `sunPace`, `sunClock`, `sunLife`, `sunAge`; its surface `sunLimb`,
-`sunGranules`, `sunCells`, `sunSeed`; its field `sunActivity`, `sunSpots`, `sunPenumbra`, `sunFaculae`,
+`sunGranules`, `sunCells`, `sunSeed`; its field `sunActivity`, `sunSpots`, `sunPenumbra`, `sunFlow`, `sunFaculae`,
 `sunSource`; the gas on the field `sunLoops`, `sunStrands`, `sunNetwork`, `sunHoles`, `sunFilaments`, `sunCorona`,
 `sunCoronaHeight`; the picture `sunRange`, `sunRays`, `sunSoft`; a giant `sunUneven`, `sunAir`, `sunBands`.
 A said look: a warm-up of 0, since `sunPace` turns the star through one and off its aim. Start from the preset nearest the shot: `Sun`, `Sunspot`, `Sun in Ultraviolet`, `Eclipse`, `Red Giant`.
@@ -45,6 +45,9 @@ A said look: a warm-up of 0, since `sunPace` turns the star through one and off 
   move none: a spot widens, shrinks or goes where it stands.
 - **A close view needs `sunPace` 0**: in `Sunspot`, `sunPace` 0.2, the default, moves a spot by the frame's short side
   every second.
+- **A spot moves by the granules' clock**, `sunLife` or `sunAge`: near the umbra its grains creep in, farther out they go out, clouds
+  of light run out along the fibres, dots come and go in the umbra, and its outline stands. A life is eight minutes, so the
+  motion is seen at 0.2 lives a second or more (`Sunspot` has `sunLife` 0.25); `sunFlow` is its speed over the Sun's.
 - **A film moves `sunClock` and `sunAge`** and holds `sunPace` and `sunLife` at 0, so a cut comes back to the same star.
   Some thirteen days of `sunClock` carry a region from limb to limb.
 - **A giant's `sunSeed` is its picture**, a handful of cells: choose it by eye from a preview with --vary over its values.

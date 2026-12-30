@@ -10,6 +10,7 @@
 //   as an earthed ball does, so the field meets it square: those authors' boundary, with no sum of harmonics.
 // - A spot is where the field is strong: umbra where the upright part passes UMBRA_GAUSS, penumbra out to where the
 //   whole field falls under PENUMBRA_GAUSS.
+// - What goes on in a spot keeps the granules' clock (SPOT_MOTION): its outline stands, as a spot's does for days.
 // - Limb darkening by Eddington's grey atmosphere: a ray that meets the surface at cosine mu shows the heat at depth
 //   mu, T^4 = 3/4 Teff^4 (mu + 2/3); each colour of it is a black body's (calm, sun_glsl.ts).
 // - The white corona is there in white light always, a millionth of the face's light, and shows once a body of the list covers
@@ -25,6 +26,11 @@
 // - The star turns as one body. The Sun's equator turns in 25 days and its poles in some 34 (Snodgrass and Ulrich
 //   1990), so a region keeps its place only over a turn or two; nature's law would lay the field and its maps anew
 //   every frame, some 20 ms of the card.
+// - A spot's motion is noise carried at the speeds and for the lives observers measured (SPOT_MOTION), no flow solved (the same
+//   word, 30.12.2026). It leaves out the spot's own growth and decay, fibres that split or join, and any tie between a grain
+//   and the cloud that passes it. Stops holding past a day or so of the granules' clock, some 180 lives, when a spot has
+//   changed its outline, and over a Spot Flow of 4. Nature's law, the gas's convection in the field with its light, takes a
+//   supercomputer hours for minutes of one spot.
 // - The field has no currents: loops are not twisted, nothing erupts. Holds for a quiet region at every setting, never
 //   for a flare or an eruption; nature's law steps a plasma's equations over the whole corona, which no frame can run.
 
@@ -44,6 +50,29 @@ export const UMBRA_GAUSS = 1867
 export const PENUMBRA_GAUSS = 900
 // Gauss at a grown spot's middle; with its flux it sets the charge's depth
 const SPOT_GAUSS = 3000
+
+// A granule's life, seconds, the unit of the star's clock (sunLife, sunAge)
+const GRANULE_LIFE_S = 480
+/** A speed in km/s as granules' widths in one of their lives */
+const inGranules = (speed: number) => speed * GRANULE_LIFE_S / 1300
+const inLives = (minutes: number) => minutes * 60 / GRANULE_LIFE_S
+
+/**
+ * What moves in a spot, lengths in granules' widths and times in their lives, so it keeps to a granule of any size:
+ * - its bright grains: in toward the umbra over the inner three fifths of the fringe, out over the rest, for half an hour
+ *   or so (Sobotka and Sutterlin 2001; Sobotka and Puschmann 2022). `parting`: the field between which the way turns, gauss;
+ *   `grainLives`: from a grain's first light to its last, twice as long as it is seen by half
+ * - the clouds of the flow out along the fibres (Evershed's): their speed (Shine and others 1994), how often one follows
+ *   another, 8 to 25 minutes, and how far their light swells
+ * - the umbra's dots, ten minutes or so
+ * - the moat, the flow that bears the granules away round it
+ */
+export const SPOT_MOTION = {
+  grainsIn: inGranules(0.5), grainsOut: inGranules(0.75), parting: [1700, 1150], grainLives: inLives(60),
+  clouds: inGranules(4), cloudEvery: inLives(15), cloudLight: 0.3,
+  dotLives: inLives(20),
+  moat: inGranules(0.5)
+} as const
 
 /** The source surface, in the star's radii (Altschuler and Newkirk 1969) */
 export const SOURCE_SURFACE = 2.5
@@ -218,7 +247,7 @@ export function sunPotential ({ charges, count, dipole, source }: SunField, x: n
 /** The settings the passes take as they are, by the store's keys */
 export const SUN_LOOK = [
   'sunSeen', 'sunSeed', 'sunLimb', 'sunGranules', 'sunCells', 'sunPenumbra', 'sunFaculae', 'sunTint', 'sunUneven', 'sunAir',
-  'sunSoft', 'sunBands', 'sunLoops', 'sunStrands', 'sunNetwork', 'sunHoles', 'sunFilaments', 'sunCorona', 'sunCoronaHeight', 'sunRange', 'sunRays'
+  'sunSoft', 'sunBands', 'sunFlow', 'sunLoops', 'sunStrands', 'sunNetwork', 'sunHoles', 'sunFilaments', 'sunCorona', 'sunCoronaHeight', 'sunRange', 'sunRays'
 ] as const
 export type SunLook = Record<typeof SUN_LOOK[number], number>
 

@@ -279,7 +279,7 @@ node scripts/bench.mjs passes dist --readback 8 --readback-passes "composite,sun
 | **Now**, µs a frame | The face | The blur | The strands | The far picture |
 |---|---|---|---|---|
 | White light, the disc fills the frame (the line above) | 1 526 | | | |
-| A spot from near: the preset `Sunspot` | 2 385 | | | |
+| A spot from near: the preset `Sunspot`, on an RTX 3070, Direct3D | 2 488 | | | |
 | A giant: `sunCells` 33, `sunBands` 1.1; the blur at `sunSoft` 7 | 734 | 468 | | |
 | 171 Å, `sunSeen` 1, `sunLongitude` 73 | | | 764 | 356 |
 | 304 Å, `sunSeen` 3, the same | | | 398 | 359 |
@@ -290,7 +290,8 @@ node scripts/bench.mjs passes dist --readback 8 --readback-passes "composite,sun
   eclipse's are wide, fill the frame and are laid over one another, and each corner is eased over its neighbours.
 - **The lattice**: with no hole its rays are straight, and the coarsest holds them whole. The finest, cut into 16 000 triangles whose
   edges the card shades twice, took 540 µs more of a spot from near.
-- **The face** is dropped outside the disc unless `sunAir` is above 0, and whole once a nearer body covers it. A spot's fibres are two smears of 36 lookups, each
+- **The face** is dropped outside the disc unless `sunAir` is above 0, and whole once a nearer body covers it. A spot's fibres are two smears of 36 places, two lookups
+  each, since two generations of its grains are on their way at once (450 µs over one that stands still), each smear
   reading the field over 104 charges twice more than the pixel does, from 0.45 of the penumbra's field in, the umbra
   included.
 - **What is laid on a change** is not in the table: the reach, the 80 places of the lines and the skin by `sunSeed`,

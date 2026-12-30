@@ -491,6 +491,7 @@ function SettingsBody () {
               <SettingSlider field="sunLife" />
               <SettingSlider field="sunAge" />
               <SettingSlider field="sunPenumbra" />
+              <SettingSlider field="sunFlow" />
               <SettingSlider field="sunFaculae" />
             </SettingsGroup>
             <SettingsGroup label="Corona">

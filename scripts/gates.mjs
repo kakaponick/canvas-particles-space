@@ -183,7 +183,7 @@ const SCENES = {
   dustForward: { lightCrossTime: 18, echoPowerDecay: 30, echoDecay: 0.4 },
   // A granule, a spot's fibres and what moves them show from near; a giant's colours part where its cells are huge; the white corona
   // where a body covers the face
-  ...Object.fromEntries(['sunGranules', 'sunLife', 'sunAge', 'sunPenumbra'].map(key => [key, { ...NEAR_SUN, cameraZoom: 56, starSystem: '[{"name":"Sun","face":"sun","mass":0.0001,"radius":25.5}]', sunLongitude: 7.75, sunTilt: 20.9 }])),
+  ...Object.fromEntries(['sunGranules', 'sunLife', 'sunAge', 'sunPenumbra', 'sunFlow'].map(key => [key, { ...NEAR_SUN, cameraZoom: 56, starSystem: '[{"name":"Sun","face":"sun","mass":0.0001,"radius":25.5}]', sunLongitude: 7.75, sunTilt: 20.9 }])),
   sunBands: { sunCells: 45 },
   ...Object.fromEntries(['sunSource', 'sunLoops', 'sunStrands', 'sunNetwork', 'sunHoles', 'sunFilaments', 'sunCorona', 'sunCoronaHeight', 'sunRange'].map(key => [key, { sunSeen: 2, sunLongitude: 73 }])),
   sunRays: { ...NEAR_SUN, cameraZoom: 11, systemSpeed: 0, starSystem: '[{"name":"Sun","face":"sun","mass":0.0001,"radius":2},{"name":"Moon","mass":0,"radius":1.05,"closest":44.4,"tilt":90,"phase":90}]' },

@@ -43,12 +43,18 @@ map: what is finer than a pixel is left at its mean (`shown`). So one take goes 
   A point's share falls smoothly and ends a unit out, so cells meet in valleys and no search ends short of one.
 - **Fibres** are grains smeared one way outward along the field, in strides finer than a grain: longer ones leave ripples
   across them.
+- **A spot moves by the granules' clock** (`SPOT_MOTION` of `sun.ts`, times Spot Flow): grains in toward the umbra over the inner
+  part of the fringe and out over the rest, clouds of light out along the fibres, dots that come and go, granules borne
+  away round it. What is carried is noise in two generations, each unseen as it is born and as it goes (`kinAt`): one pattern
+  carried on would be sheared to nothing. The clouds are a swell in the smear, a clock to a grain, and chop the fibres where the swell is strong or its clock
+  changes along one. The field, and so the outline, stands.
 - **An edge is softened by at most two fifths of itself**, however many granules a pixel spans; without that end every
   place near the limb counts as part penumbra and the rim goes dark.
 - **Above a Granule Size of 5 it is a giant**: a handful of cells, no spots, each colour a picture taken a little deeper
   or higher (Band Spread). The telescope's blur (`sunBeamFragment`, Softness) goes over the finished picture.
 
-Checked: `scripts/laws/sun.mjs`, the limb against the Sun's at 550 nm. The rest by eye, beside photographs
+Checked: `scripts/laws/sun.mjs`, the limb against the Sun's at 550 nm. A spot's motion by the shift along the radius between two
+frames a second apart, which turns from in to out across the fringe. The rest by eye, beside photographs
 (`scripts/photo_match.mjs`).
 
 ## The far ultraviolet and the white corona draw the gas on the field's lines
@@ -120,7 +126,7 @@ laid.
 
 ## Its turn counts from its last aiming
 
-- **It turns by Days** (`sunClock`) and Turning (`sunPace`), and its granules live by the Granule Clock and Boiling; a film
+- **It turns by Days** (`sunClock`) and Turning (`sunPace`), and its granules and spots live by the Granule Clock and Boiling; a film
   moves the two clocks and holds the paces at 0. The turn Turning adds counts while the star is drawn, and from its last
   aiming (`aimed`: Longitude, Days, Seed), so a preset shows the spot it names whatever the page showed before.
 - **It is aimed in the scene's axes** (`laySunAxes`), so the place named faces the camera at rest and a camera that circles sees the

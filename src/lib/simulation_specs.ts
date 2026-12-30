@@ -963,9 +963,9 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, its own range; 365, its own range: fourteen turns
     sunClock: spoken(spec('Days', 0, 365, 0.01, plain(2), 'Days it has turned; a film moves it', { default: 0, gate: ['starSystem=sun'] }), 'Sun Days'),
     // Ends: 0, still; 10, the frame rate: a granule's whole life in six frames
-    sunLife: curved(spoken(spec('Boiling', 0, 10, 0.001, perSecond(3), 'Lives of its granules a second', { default: 0.08, gate: ['starSystem=sun', 'sunSeen|sunGranules'] }), 'Sun Boiling'), 3),
+    sunLife: curved(spoken(spec('Boiling', 0, 10, 0.001, perSecond(3), 'Lives of its granules a second', { default: 0.08, gate: ['starSystem=sun', 'sunSeen|sunGranules|sunActivity'] }), 'Sun Boiling'), 3),
     // Ends: 0 and 1 000, its own range: lives past it are other granules of the same kind
-    sunAge: curved(spoken(spec('Granule Clock', 0, 1000, 0.01, plain(2), 'In a granule\'s lives; a film moves it', { default: 0, gate: ['starSystem=sun', 'sunSeen|sunGranules'] }), 'Sun Granule Clock'), 2),
+    sunAge: curved(spoken(spec('Granule Clock', 0, 1000, 0.01, plain(2), 'In a granule\'s lives; a film moves it', { default: 0, gate: ['starSystem=sun', 'sunSeen|sunGranules|sunActivity'] }), 'Sun Granule Clock'), 2),
     // Ends: 0, a flat disc, as telescopes' pictures are often levelled; 128, where the picture stops: four times it
     // moves the frame by 0.3 levels of 255
     sunLimb: curved(spoken(spec('Limb Darkening', 0, 128, 0.01, times(2), 'Its rim against its middle; 1 = real', { default: 1, real: 1, gate: ['starSystem=sun', '!sunSeen'] }), 'Sun Limb Darkening'), 4),
@@ -978,6 +978,8 @@ export const SIMULATION_SETTING_SPECS = {
     sunSpots: curved(spoken(spec('Spot Size', 0, 4, 0.01, times(2), 'Against a common spot; 0 = none', { default: 1, gate: ['starSystem=sun', 'sunActivity'] }), 'Sun Spot Size'), 2),
     // Ends: 0, none; 128, where the picture stops: four times it moves the frame by 0.3 levels of 255
     sunPenumbra: curved(spoken(spec('Spot Fibers', 0, 128, 0.01, times(2), 'Threads round a spot, seen from near', { default: 1, gate: ['starSystem=sun', '!sunSeen', 'sunActivity', 'sunSpots'] }), 'Sun Spot Fibers'), 4),
+    // Past 4 a grain is carried so far in its life that its fibre is crumpled: from 6 on it shows
+    sunFlow: curved(spoken(spec('Spot Flow', 0, 4, 0.01, times(2), 'How fast a spot\'s grains and flows go', { default: 1, real: 1, gate: ['starSystem=sun', '!sunSeen', 'sunActivity', 'sunSpots'] }), 'Sun Spot Flow'), 2),
     // Ends: 0, none; 6, where the picture stops: patches white at the limb
     sunFaculae: curved(spoken(spec('Faculae', 0, 6, 0.01, times(2), 'Bright patches near the limb', { default: 1, gate: ['starSystem=sun', '!sunSeen', 'sunActivity', 'sunSpots'] }), 'Sun Faculae'), 2),
     // Ends: 0, round; 4, a supergiant's limb out by a tenth; 2 000, where the picture stops: its rays cover the frame

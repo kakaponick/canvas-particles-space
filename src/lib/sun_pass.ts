@@ -15,7 +15,7 @@
 
 import { createViewSets } from './body_layer'
 import { dropProgram, finishProgram, programDone, startProgram, ATTRIBUTE_LOCATIONS, type ProgramBuild } from './gl_program'
-import { getUniform, put4, rowUniforms, setUniform1f, setUniform2f } from './gl_uniforms'
+import { getUniform, put2, put4, rowUniforms, setUniform1f, setUniform2f } from './gl_uniforms'
 import { QUAD_VERTEX_COUNT } from './stroke_shaders'
 import { SUPERNOVA_VERTEX, SUPERNOVA_VOLUME, supernovaVolumeFragment } from './supernova_glsl'
 import { SUN_REACH_MOST, coronaShown, type SunFrame } from './sun'
@@ -336,6 +336,7 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
     put4(gl, u.sunCell, 'size', look.sunCells / 100, 'granules', look.sunGranules, 'fibres', look.sunPenumbra, 'faculae', look.sunFaculae)
     put4(gl, u.sunSeen, 'tint', look.sunTint, 'uneven', look.sunUneven, 'air', look.sunAir, 'soft', look.sunSoft / 100)
     put4(gl, u.sunMore, 'bands', look.sunBands, 'seed', look.sunSeed, 'dipole', field.dipole, 'source', field.source)
+    put2(gl, u.sunSpot, 'flow', look.sunFlow, '', 0)
     put4(gl, u.sunLine, 'seen', light, 'network', look.sunNetwork, 'holes', look.sunHoles, 'cool', look.sunFilaments)
     put4(gl, u.sunGlow, 'loops', look.sunLoops, 'count', linesOf(frame), 'corona', look.sunCorona, 'height', look.sunCoronaHeight / 100)
     put4(gl, u.sunShow, 'range', look.sunRange, 'shown', shown, 'rays', look.sunRays, 'pixel', 1 / seen.radius)

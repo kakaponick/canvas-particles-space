@@ -6,10 +6,14 @@
 // - The face is a closed form of the place on the star, read afresh at each pixel, so it holds from the whole disc down
 //   to a single spot. Granules: cells of points strewn in space and cut by the surface, each born, grown and gone in
 //   its own time. A spot is where the field says; its fibres are noise drawn out along the field's way.
+// - A spot moves as the Sun's do (SPOT_MOTION of sun.ts), by the granules' clock. What travels is noise carried along the
+//   fibres, two generations of it at once (Kin): each is born unseen, crosses its way in one life and goes, the other
+//   at its height meanwhile, so nothing is carried farther than a life takes it and no pattern is torn. The clouds that
+//   run out along the fibres are a swell in the smear itself: a grain lights the way below it, farther as time goes.
 // - What is finer than a pixel is left at its mean, so a far disc shows no sand.
 
 import { PER_WHITE } from './black_body'
-import { PENUMBRA_GAUSS, REGION_CHARGES, REGION_PORES, SUN_CHARGES, UMBRA_GAUSS } from './sun'
+import { PENUMBRA_GAUSS, REGION_CHARGES, REGION_PORES, SPOT_MOTION, SUN_CHARGES, UMBRA_GAUSS } from './sun'
 import { SUPERNOVA_NOISE_GLSL } from './supernova_glsl'
 import { BODY_EDGE_MAIN, BODY_FACE_GLSL, BODY_GROUND_GLSL, BODY_SENT_MAIN, bodyAsideMain } from './system_shaders'
 import { declareRows, type UniformRows } from './uniform_rows'
@@ -23,7 +27,9 @@ export const SUN_ROWS = {
   // How far the picture is a telescope's gold, how uneven the limb is, the thin air past it, and the picture's blur
   sunSeen: ['tint', 'uneven', 'air', 'soft'],
   // How far apart the colours' own pictures lie, the seed, the dipole and the source surface
-  sunMore: ['bands', 'seed', 'dipole', 'source']
+  sunMore: ['bands', 'seed', 'dipole', 'source'],
+  // How fast a spot's grains, dots and clouds go, over the Sun's
+  sunSpot: ['flow', '']
 } as const satisfies UniformRows
 
 export const SUN_VIEW_GLSL = `${declareRows(SUN_ROWS)}
@@ -107,8 +113,9 @@ export const SUN_CELLS_GLSL = `
   };
   // Points strewn one to a unit cube, each with a life of its own: it comes, its granule grows over its neighbours',
   // and goes, and the next stands elsewhere. A point's share falls smoothly with distance and ends a unit out, so a
-  // cell is round at its corners and no search ends short of one. uneven sets the sizes apart
-  Cells cellsAt (vec3 p, float lives, uint salt, float sharp, float uneven) {
+  // cell is round at its corners and no search ends short of one. uneven sets the sizes apart; carried: how far a cell
+  // is borne along in a life, of its own width
+  Cells cellsAt (vec3 p, float lives, uint salt, float sharp, float uneven, vec3 carried) {
     ivec3 base = ivec3(floor(p));
     vec3 f = p - vec3(base);
     float sum = 1e-9, square = 0.0;
@@ -121,7 +128,7 @@ export const SUN_CELLS_GLSL = `
       float at = lives + float(pcg(name).w >> 8) * 5.9604645e-8;
       float life = floor(at), age = at - life;
       vec4 drawn = chance(uvec4(name.xyz, salt + 7u + uint(int(life) + 4096) * 31u));
-      vec3 to = vec3(cell) + 0.08 + 0.84 * drawn.xyz - f;
+      vec3 to = vec3(cell) + 0.08 + 0.84 * drawn.xyz + carried * (age - 0.5) - f;
       float near = 1.0 - dot(to, to) / 1.17;
       if (near <= 0.0) continue;
       float w = exp(sharp * log(near) + uneven * (drawn.w - 0.5)) * smoothstep(0.0, 0.28, age) * smoothstep(1.0, 0.80, age);
@@ -132,6 +139,7 @@ export const SUN_CELLS_GLSL = `
     found.lit /= sum;
     return found;
   }
+  Cells cellsAt (vec3 p, float lives, uint salt, float sharp, float uneven) { return cellsAt(p, lives, salt, sharp, uneven, vec3(0.0)); }
 `
 
 export const sunFaceFragment = BODY_FACE_GLSL + BODY_GROUND_GLSL + `
@@ -151,7 +159,7 @@ ${SUN_CELLS_GLSL}
 
   // The granules' light, about 1: bright cells of rising gas, their middles a little dimmer than their shoulders, dark
   // narrow lanes where it sinks
-  float granules (vec3 star, float foot, float field) {
+  float granules (vec3 star, float foot, float field, vec3 carried) {
     float size = u_sunCell_size;
     float seen = shown(size * 0.55, foot);
     if (seen <= 0.0) return 1.0;
@@ -160,7 +168,7 @@ ${SUN_CELLS_GLSL}
     vec4 bend = textureLod(u_sunNoise, p * 0.043 + 0.3, 1.5);
     vec4 fine = textureLod(u_sunNoise, p * 0.13 + 0.7, 2.0);
     p += 1.4 * (bend.xyw - 0.5) + 1.25 * (fine.xyw - 0.5) + 0.42 * (textureLod(u_sunNoise, p * 0.27 + 0.2, 1.5).xyw - 0.5);
-    Cells cell = cellsAt(p, u_sunStar_lives, uint(u_sunMore_seed) + 11u, 4.4, 3.0);
+    Cells cell = cellsAt(p, u_sunStar_lives, uint(u_sunMore_seed) + 11u, 4.4, 3.0, carried);
     vec4 grain = textureLod(u_sunNoise, p * 0.21 + 0.4 + 0.2 * cell.lit, 1.0);
     // Down from the middle into a wide soft lane, deepest where three meet; here a deep one, there hardly a crease
     float lane = smoothstep(0.88, 0.26, cell.leads);
@@ -187,22 +195,47 @@ ${SUN_CELLS_GLSL}
     way = way * cos(swept) + cross(up, way) * sin(swept);
     return way / max(length(way), 1e-3);
   }
+  // Two generations of what a spot carries, a half of a life apart
+  struct Kin {
+    // How far each stands off the mean, their squares a sum of 1: together they are as uneven as one by itself
+    vec2 seen;
+    // How far through its life each is, about its middle: -0.5 to 0.5
+    vec2 age;
+    // Where in the noise each is cut from: another place at every birth
+    vec3 first, second;
+  };
+  Kin kinAt (float clock) {
+    vec2 at = vec2(clock, clock + 0.5), born = floor(at);
+    Kin kin;
+    kin.age = at - born - 0.5;
+    kin.seen = 1.0 - 2.0 * abs(kin.age);
+    kin.seen /= length(kin.seen);
+    kin.first = fract(born.x * vec3(0.7548777, 0.5698403, 0.6180340));
+    kin.second = fract(born.y * vec3(0.7548777, 0.5698403, 0.6180340) + 0.31);
+    return kin;
+  }
+  const float GRAINS_MEAN = 0.24;
   // Fibres: grains of light strewn over the spot, drawn out along the way from it, brightest at the inner end and dying
-  // outward over reach. Returns their light and the grains' own part
-  vec2 fibresAt (vec3 star, vec3 b, float size, float reach, float shift) {
+  // outward over reach. Each grain is carried "borne" along that way in its life, and its light swells by "swelling" and sinks
+  // down the fibre in clouds, "cloud" apart, one past a place for each turn of "blown". Returns their light and the grains' own part
+  vec2 fibresAt (vec3 star, vec3 b, float size, float reach, float shift, Kin kin, float borne, float swelling, float cloud, float blown) {
     float sum = 0.0, head = 0.0, all = 0.0;
     vec3 at = star, way = fibreWay(star, b);
-    float step_ = reach / 36.0;
+    float step_ = reach / 36.0, grain = 1.0 / (size * 23.0);
+    vec3 first = kin.first + shift - way * (borne * kin.age.x * grain), second = kin.second + shift - way * (borne * kin.age.y * grain);
     for (int i = 0; i < 36; i++) {
       float w = exp(-2.0 * float(i) / 36.0);
-      float one = smoothstep(0.42, 0.76, textureLod(u_sunNoise, at / (size * 23.0) + shift, 1.0).w);
-      sum += w * one;
+      vec4 one = textureLod(u_sunNoise, at * grain + first, 1.0), two = textureLod(u_sunNoise, at * grain + second, 1.0);
+      // Each grain sends its clouds by a clock of its own
+      vec2 swell = 1.0 + swelling * cos(6.2831853 * (float(i) * step_ / cloud - blown + 1.5 * vec2(one.x, two.x)));
+      float lit = GRAINS_MEAN + dot(kin.seen, smoothstep(0.42, 0.76, vec2(one.w, two.w)) * swell - GRAINS_MEAN);
+      sum += w * lit;
       all += w;
       if (i == 1) head = sum / all;
       at -= way * step_;
       if (i == 11 || i == 23) way = fibreWay(at, sunFieldNear(at));
     }
-    return vec2(sum / all, head);
+    return max(vec2(sum / all, head), 0.0);
   }
 
   const float MIDDLE = 1.0573713;   // the heat of a grey atmosphere's middle over its own
@@ -286,13 +319,26 @@ ${bodyAsideMain('u_sunStar_swell')}
         vec4 rip = textureLod(u_sunNoise, star / (u_sunCell_size * 9.0) + 0.8, 1.6);
         place_ += along * u_sunCell_size * torn * (1.5 * (rip.w - 0.5) + 1.1 * (rip.x - 0.5));
       }
-      float cells = granules(place_, foot, min(strong, 1.0));
+      // Out over the moat round a spot the granules are borne away from it, no farther than cellsAt looks for them
+      vec3 out_ = (b - star * up) * sign(up);
+      out_ *= min(${SPOT_MOTION.moat.toFixed(4)} * u_sunSpot_flow, 0.3) * smoothstep(0.05, 0.25, strong) / max(length(out_), 1e-3);
+      float cells = granules(place_, foot, min(strong, 1.0), out_);
       float fine = u_sunCell_size * 0.16;
       float seen = shown(fine * 1.4, foot);
       vec2 fibre = vec2(0.24, 0.0), broad = fibre;
       if (strong > 0.45 && seen > 0.0) {
-        fibre = fibresAt(star, b, fine, u_sunCell_size * 2.3, 0.17);
-        broad = fibresAt(star, b, fine * 1.9, u_sunCell_size * 3.4, 0.61);
+        // Neighbours are born at their own times, those of one fibre together
+        float own = 4.0 * textureLod(u_sunNoise, star / (u_sunCell_size * 90.0) + 0.55, 1.0).y;
+        // The grains creep in toward the umbra over the inner fringe and out over the rest
+        float creep = mix(-${SPOT_MOTION.grainsIn.toFixed(4)}, ${SPOT_MOTION.grainsOut.toFixed(4)}, smoothstep(${SPOT_MOTION.parting[0].toFixed(1)}, ${SPOT_MOTION.parting[1].toFixed(1)}, whole_));
+        float borne = creep * ${SPOT_MOTION.grainLives.toFixed(2)} * u_sunSpot_flow * u_sunCell_size;
+        // A faster cloud is farther ahead when the next one sets out; with next to no flow there is none
+        float swelling = ${SPOT_MOTION.cloudLight.toFixed(2)} * smoothstep(0.0, 0.3, u_sunSpot_flow);
+        float cloud = ${(SPOT_MOTION.clouds * SPOT_MOTION.cloudEvery).toFixed(3)} * max(u_sunSpot_flow, 0.1) * u_sunCell_size;
+        float blown = u_sunStar_lives / ${SPOT_MOTION.cloudEvery.toFixed(3)};
+        float clock = u_sunStar_lives / ${SPOT_MOTION.grainLives.toFixed(2)} + own;
+        fibre = fibresAt(star, b, fine, u_sunCell_size * 2.3, 0.17, kinAt(clock), borne, swelling, cloud, blown);
+        broad = fibresAt(star, b, fine * 1.9, u_sunCell_size * 3.4, 0.61, kinAt(clock + 0.25), borne, swelling, cloud, blown + 0.4);
       }
       float threads = smoothstep(0.10, 0.56, fibre.x) * 0.62 + smoothstep(0.10, 0.58, broad.x) * 0.50;
       float edgeNoise = 0.55 * (threads - 0.55);
@@ -306,9 +352,12 @@ ${bodyAsideMain('u_sunStar_swell')}
       thread += u_sunCell_fibres * seen * grains * (0.03 + 0.80 * smoothstep(0.55, 0.98, umbral));
       float dark = 0.004 + u_sunCell_fibres * seen * grains * 0.95 * smoothstep(1.17, 1.0, umbral);
       if (umbral > 0.9 && foot < u_sunCell_size * 0.3) {
-        // Umbral dots, small and few
-        vec4 dots = textureLod(u_sunNoise, star / (u_sunCell_size * 5.5), 0.0);
-        dark += 0.16 * smoothstep(0.72, 0.90, dots.w) * smoothstep(0.50, 0.62, dots.y) * u_sunCell_fibres;
+        // Umbral dots, small and few, each come and gone where it stands: those that creep in from the edge are the grains
+        Kin kin = kinAt(u_sunStar_lives / ${SPOT_MOTION.dotLives.toFixed(2)} + 6.0 * textureLod(u_sunNoise, star / (u_sunCell_size * 26.0) + 0.2, 1.0).x);
+        vec3 there = star / (u_sunCell_size * 5.5);
+        vec4 one = textureLod(u_sunNoise, there + kin.first, 0.0), two = textureLod(u_sunNoise, there + kin.second, 0.0);
+        vec2 dots = smoothstep(0.72, 0.90, vec2(one.w, two.w)) * smoothstep(0.50, 0.62, vec2(one.y, two.y));
+        dark += 0.16 * dot(kin.seen, dots) * u_sunCell_fibres;
       }
       // A pore holds back the gas's heat and lays no fibres: its granules go brown, its middle near black
       float held = smoothstep(0.16, 0.95, pore / ${UMBRA_GAUSS.toFixed(1)} + 0.35 * (cells - 1.0));
