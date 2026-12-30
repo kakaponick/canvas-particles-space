@@ -7,8 +7,8 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    // The page's address and its first script run the worker first, two of the free plan's 100 000 runs a day for a first
-    // visit; a file is served without it, free and with no limit of requests
+    // The page's address, its first script and that script's base run the worker first, three of the free plan's 100 000
+    // runs a day for a first visit; a file is served without it, free and with no limit of requests
     "run_worker_first": ["/", "/assets/first-*"]
   },
   "build": { "command": "node scripts/pack_first.mjs" }

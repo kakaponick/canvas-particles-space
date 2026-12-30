@@ -283,6 +283,8 @@ function bareShaders (): Plugin {
 //   scene waits for, while that script is still on its way
 // - its stylesheet stands after the loading ring, which is drawn without waiting for it; the script, run once the
 //   stylesheet is in, never draws the page bare
+// - it opens itself again when that script does not come: for some seconds of a deploy a server may hand out the new page
+//   and not have its script yet, or the old page whose script is gone
 function earlyPage (): Plugin {
   return {
     name: 'early-page',
@@ -296,7 +298,10 @@ function earlyPage (): Plugin {
         const start = `window.lightTables=Promise.all([0,1,2,3].map(n=>new Promise((ok,no)=>{const w=new Worker('/${worker}',{type:'module',name:n+'/4'});w.onmessage=e=>{e.data?ok(e.data):w.terminate()};w.onerror=no})));lightTables.catch(()=>{})`
         const sheet = /\s*<link rel="stylesheet"[^>]*>/.exec(html)
         if (!sheet) throw new Error('the page has no stylesheet')
-        return html.replace(sheet[0], '').replace('</head>', `  <script>${start}</script>\n</head>`).replace(/(\s*)<\/body>/, (end, space: string) => `${space}  ${sheet[0].trim()}${end}`)
+        const first = '<script type="module"'
+        const again = 'let n=+(sessionStorage.firstTries||0);if(n<5){sessionStorage.firstTries=n+1;setTimeout(()=>location.reload(),1500)}'
+        if (!html.includes(first)) throw new Error('the page has no first script')
+        return html.replace(first, `${first} onload="sessionStorage.removeItem('firstTries')" onerror="${again}"`).replace(sheet[0], '').replace('</head>', `  <script>${start}</script>\n</head>`).replace(/(\s*)<\/body>/, (end, space: string) => `${space}  ${sheet[0].trim()}${end}`)
       }
     }
   }

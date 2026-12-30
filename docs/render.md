@@ -95,8 +95,9 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   `Playhead` and `LaneValue` for the film's time, reported a few times a second); large components
   (`ControlPanel`) never subscribe to one.
 - **The first script carries the scene and Settings only.** A build takes the shaders' comments and indents out
-  (`bareShaders` of `vite.config.ts`: no code may look for either in a shader's text), and a deploy packs it (`scripts/pack_first.mjs`,
-  `worker/site.mjs`). A film's stage and the films' card are chunks
+  (`bareShaders` of `vite.config.ts`: no code may look for either in a shader's text), and a deploy packs it, whole and as a
+  difference from the scripts a returning browser holds (`scripts/pack_first.mjs`, `worker/site.mjs`; the zone's
+  `shared_dictionary_mode` is `passthrough` for it). A film's stage and the films' card are chunks
   (`mode_chunks.ts`), mounted on first open by `mode_shell.tsx` and `deck/card.tsx`; the page holds of them from
   the start the Films button, the drop and the paste; the film's timeline is a chunk again (`loadFilmTimeline`), and so
   is the library the palette looks in (`loadFilmLibrary`). A new mode
