@@ -1,0 +1,41 @@
+# Artifacts
+
+An **artifact** is what a picture of the scene shows and no law puts there, whoever leaves it: the simulation, a shader, the
+browser's canvas, the encoder. This gallery holds the pictures of every one met, so that it is known by sight the next time.
+
+- **A picture looks wrong**: look through the pictures below first. `Told by` says whether it is the same artifact, `Cure` what
+  to do; one that is cured and shows again has lost its cure, so look there.
+- **An artifact is met**: it gets an entry, newest first. Another look of one that stands here is another picture in its entry.
+
+Done when the entry has its four lines and its picture shows the artifact to one who has not read them.
+
+```
+### <what the eye sees> (YYYY-MM-DD)
+![<what to look at, and where in the picture>](<what_the_eye_sees>.webp)
+- Shows: the film or scene, its second and size, the card and the browser; what brings it out and what hides it.
+- Told by: the number or the shape that tells it from its like.
+- Cause: what leaves it; or `not found`, and what was ruled out.
+- Cure: what takes it off and the file that holds it; or `none yet`.
+```
+
+## The picture
+
+- It is cut from exact stills (`space.mjs still <film> <out.png> <second>`), since a JPEG and an mp4 have artifacts of their own.
+  One of the encoder, or one seen only in motion, is cut from the film's frames, those that show it side by side.
+- The artifact stands on the left, the same place without it on the right; one with nothing to hold it to stands alone.
+- The cut is small and enlarged by a whole number, each pixel a square, over a smooth bright place of the frame:
+
+  `ffmpeg -i with.png -i without.png -filter_complex "[0]crop=60:45:111:718,scale=iw*12:ih*12:flags=neighbor,pad=iw+12:ih:0:0:white[a];[1]crop=60:45:111:718,scale=iw*12:ih*12:flags=neighbor[b];[a][b]hstack" -frames:v 1 -lossless 1 <out>.webp`
+- It is in git, under 300 KB; the whole frames stay in `films/out/<task>/`.
+
+## The gallery
+
+### A dark line a pixel wide beside a shape (2026-12-30)
+![Left, a dark column in the middle, across the pale streaks; right, the same streaks whole](dark_line_beside_a_shape.webp)
+- Shows: a shape stroked or filled over the frame, one with a glow farthest from it, on an RTX A4000 in a pod's Electron (Chromium 156, its
+  canvas by GL over Vulkan). It lies along the ends of the box round all that was drawn since the scene's picture, up to hundreds
+  of pixels from the shape. Round a lone glowing circle the right half of that box also stood a pixel aside.
+- Told by: a column or a row a quarter darker than both its neighbours, straight to the pixel; where the frame is black it is not seen.
+- Cause: the browser smooths a 2D canvas by four samples a pixel (Skia's dynamic MSAA), and one of the four is missing there.
+- Cure: `--msaa_is_slow`, `SMOOTHED_BY_SHARE` in `mcp/studio.mjs`. A viewer's own browser has no such switch: `fillRounded` in
+  `src/lib/film_captions.ts` lays a plate in a way that leaves none.

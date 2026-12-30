@@ -85,8 +85,7 @@ A reel is several films in one video (`src/lib/reel.ts`, `src/lib/reel_render.ts
 - **The card's encoder is driven by a quantizer per quality** (`QUALITY_QUANTIZER`), since told a bitrate it
   holds one picture whatever the budget; the software encoder keeps the bitrate, counted for 60 fps at most
   (`BITRATE_FPS`). A stream above the level the browser's encoder names gets the true one in the decoder's
-  description (`raiseAvcLevel`). The speeds measured, and what was tried and found of no use, are above
-  `encodeVideo`.
+  description (`raiseAvcLevel`).
 - **The film server encodes outside the browser where the machine lets it**: Chrome cannot hand frames to
   another program, so the server's browser is then Electron (`mcp/local_host.cjs`), whose page gets
   `window.spaceEncoder` (`mcp/local_encoder.cjs`: ffmpeg on `h264_nvenc`, on Linux on `libx264` where the card gives
@@ -137,10 +136,9 @@ console of any page opened with `?agent`.
   before its first frame (`film.progress()`: `past`, `pastSteps`, `pastWords`; docs/scene/birth.md, "The
   field is born as the stream"), on stderr every `PAST_TOLD_EVERY_MS`.
 - **The shaders a browser compiled are kept for the next one** (`layShaders`, `keepShaders`): its profile's
-  `GPUCache` is kept in the temporary folder (`space-film-shaders`; Electron and Chrome, each by Vulkan, which draws
-  the previews, and by Direct3D 11, which draws the renders, `WAYS`, have a folder apiece) and
-  laid into each new profile, and nothing else of a profile reaches the next browser. A browser is asked to
-  leave before it is killed, so it writes down what it compiled. Kept programs draw byte for byte what new ones draw.
+  `GPUCache`, and nothing else of a profile, is laid into the next one from the temporary folder (`space-film-shaders`, a
+  folder for each browser and way of drawing). A browser is asked to leave before it is killed, to write them
+  down. Kept programs draw the same bytes.
 
 ## Narration
 

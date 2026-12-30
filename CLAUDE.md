@@ -26,6 +26,9 @@ them.
   picture of the scene shown to others, a film's in `films/<film>/out/`, any other in
   `films/out/<task>/` (from a worktree: `films/README.md`, "Renders"). Done when all your report links,
   bar those in git, lie there.
+- **The Artifacts gallery**, `docs/artifacts/README.md`, holds each **artifact**: what a picture shows and no
+  law puts there (a line, a seam, flicker). Look there first when a picture looks wrong; one it lacks enters, with
+  its picture, in the task's commit, cured or not.
 - **The friction log**: before a film or a change to the scene, read the file of its kind that
   `.claude/skills/space-scene/references/friction.md` names. A detour the scene, a tool, the machine or these
   rules cost you, or a defect the operator sends back that you could have caught, leaves its habit beside the
@@ -96,8 +99,8 @@ Cutting, briefing, proving and landing pieces is `pod-swarm`'s.
 
 ## Checking a change
 
-Every check the table owes runs once on the finished change, `land.mjs`'s at the landing alone (lint before a
-commit too, as said above), every output in the commit message; `docs/checks.md` says how each works and is read.
+Every check the table owes runs once on the finished change, `land.mjs`'s at the landing alone but lint, every output in
+the commit message; `docs/checks.md` says how each works.
 Code marked `not run` owes its checks when next changed.
 
 **`docs/physics_plan.md` is closed to new packages**: a finding goes into its commit message, one line.
