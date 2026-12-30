@@ -39,11 +39,11 @@ Start from the preset nearest the shot: `Nile Delta`, `Pacific Dawn`, `Orbital S
 - **Its picture is a finished print**, so the presets set `filmKnee` 0.99; at `filmKnee` 0.8, the default, the clouds go gray.
 - **A place's fine maps end** some 20 degrees from its middle: `earthPlace` 1 holds the Nile, Sinai, the Levant and the
   Mediterranean's east, 2 the sea south of Alaska. Elsewhere, and from farther than some 5000 kilometers, `earthPlace` 0.
-- **The photographs' light holds within some 60 kilometers of its place** and for its sun, and is gone by 200. The Red Sea's shot,
-  `Pacific Dawn` and `Orbital Sunrise` start short of it and end inside the photograph's frame: a wider `earthLens`, another
-  `earthHeading` or a longer `earthStretch` brings the frame's edge in as a seam. `earthPhoto` 0 leaves the globe's own light,
-  which has none.
-- **The Red Sea's shot has `earthClouds` 0**: its clouds are the photograph's, and a second set would burn over them. With `earthPhoto` 0,
+- **The photographs' light holds for their sun**: over the Earth's edge from any place, on the ground while it is seen from about the same side.
+  The Red Sea's shot and `Pacific Dawn` start short of the photograph's place and end inside its frame: with a wider `earthLens`, another
+  `earthHeading` or a longer `earthStretch` the frame sees past it, where its broad tone alone goes on. `earthPhoto` 0 leaves the
+  globe's own light.
+- **The Red Sea's shot has `earthClouds` 0**: its clouds are the photograph's, which is not laid while the globe draws clouds of its own. With `earthPhoto` 0,
   or its place or sun moved out of the photograph's hold, the ground is left with no cloud: set `earthClouds` 2 there.
 - **The sun and the heading are told where the flight starts.** An hour of life turns the ground by 15 degrees under the sun, and
   at a station's height the sun rises or sets every 46 minutes; `earthTime` is how many times faster than in life both go.

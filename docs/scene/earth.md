@@ -114,10 +114,16 @@ takes them whole.
   next place, and lets it go once the Earth has been off for `KEPT_MS`. A film makes one for each place it shows.
 - **A worker reads them** (`earth_reader.ts`) and the page sends the card a strip a frame: sent from a bitmap, each strip cost a
   frame a tenth of a second.
-- **A photograph's light holds near its place and sun** (`PHOTO_NEAR`, `PHOTO_SUN` in `earth_painter.ts`). One of colour alone comes in after
-  it, since a globe wears one at a time: a gap between the two keeps the change from jumping.
-- **A photograph drawn over clouds in the round lights them twice** if it was read off a globe without them: `nile_light.jpg`
-  was, so a preset under it sets Clouds to none.
+- **A photograph's light goes by the ray, not by the camera's kilometers** (`globe_photo.ts`): by those a turn of the wheel took it off within a
+  tenth of a notch, a render shift (`docs/render.md`).
+- **Over the Earth's edge** a ray has one light all along it, so it is looked up by the height it passes at, from any place, and holds
+  while the sun stands to it as it did (`photoEdge`, `photoEdgeHolds`). A photograph of the edge alone (`round`) tells nothing of the ground.
+- **On the ground** it holds while a place is seen from about the same side (`photoGroundHolds`) and gives way by how many times the way to it
+  has doubled (`photoLaid`). Toward its sides its fine shades end and its broad tone goes on past them (`photoGround`), so no
+  border of it lies on the ground.
+- **One of colour alone comes in after it**, since a globe wears one at a time.
+- **A photograph read off a globe without clouds holds its own** (`bare` of `earth_places.ts`), so it is not laid while the globe draws
+  any: a preset under it sets Clouds to none.
 
-Changes with it: a new place is a line of `EARTH_PLACES`, its entry in `PLACES`, its presets and their stills. A frame wider
-than a photograph shows the photograph's edge: `wanted` in `films/pictures/photos/<name>.json` is the columns it tells.
+Changes with it: a new place is a line of `EARTH_PLACES`, its entry in `PLACES`, its presets and their stills. Where a photograph
+tells less than its whole width (`wanted` and `hides` in `films/pictures/photos/<name>.json`), its `tells` says so.

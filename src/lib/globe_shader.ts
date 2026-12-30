@@ -229,7 +229,7 @@ void main () {
   }
   stands /= float(rays);
   vec3 spot = meets(ray, min(ray.near, HIGH + GROUND), stands);
-  vec3 told = photoTells(u_turn * spot, ray.wide * max(ray.back - dot(spot, ray.toward), 0.0) / ray.back);
+  vec3 told = photoTells(u_turn * spot, u_turn * ray.side, u_turn * ray.toward, ray.near, u_turn * u_light, ray.wide * max(ray.back - dot(spot, ray.toward), 0.0) / ray.back);
   vec3 color = max(developed(held(light / float(rays)), open, told), pow(min(glows / float(rays), 1.0), vec3(1.0 / 2.2)));
   // The air's light goes to nothing over many pixels, in steps an eye sees on a dark sky: each is broken by half of itself
   float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;

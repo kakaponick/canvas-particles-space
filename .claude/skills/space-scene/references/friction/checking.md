@@ -8,6 +8,11 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   hand before blaming the camera, and read `measure()`'s `field.distances` twice, some 30 s apart, for a stream that drains.
 - Where: `stepSpace` (`src/lib/step_space.ts`), `scripts/laws/flight.mjs` ("keeps no speed goes the same way"), `docs/checks.md`.
 
+### Seven stills of a camera's small steps, all the same bytes (2026-12-30)
+- Missing: `shots.mjs` printing the film's `Adjusted` lines, and drawing a view as the page copied it (`view_clip.ts`: its settings unrounded
+  and its `moment`), so two copied views are drawn from one line.
+- Where: `.claude/skills/space-scene/scripts/shots.mjs` (the habit, in its header).
+
 ### A place of the Earth soft whatever its shader does (2026-12-30)
 - Missing: `earth_pieces.py <place> seen`: each satellite's own picture of the day side by side over a box told in degrees, with
   the lines between their passes and how far aside each looked. The Nile's front was told by the smeared edge of a pass and

@@ -170,6 +170,68 @@ export default function earth ({ law }, m) {
     }
   })
 
+  // A ray over the edge meets air alone, so its light is the same from anywhere on it: a camera that backs off or flies on under one sun
+  // sees at each height over the edge what it saw. The photograph is ISS061-E-123466 of earth_places.ts. Goes red where its light is given by the
+  // camera's kilometres from its place, or looked up by the place the ray passes
+  law('What a photograph tells of the Earth\'s edge holds wherever the camera goes under its sun: backed off by the wheel or a lap flown, each height over the edge is read from the same height of the photograph', t => {
+    const { PHOTO_GLSL, photoView, photoStands, photoLaid } = m.globe_photo
+    const photo = { latitude: 47.61, longitude: -166.44, height: 419, angle: 5.70893, down: 19.0734, heading: 90, turn: 0.3696, sun: [90, -21.2] }
+    const { turn: turned, eye: stood } = photoView(photo, 5568, 1856)
+    const stands = photoStands(photo)
+    const along = v => [0, 1, 2].map(row => turned[3 * row] * v[0] + turned[3 * row + 1] * v[1] + turned[3 * row + 2] * v[2])
+    const placed = { u_photoEye: [...stood], u_photoHolds: [1, 1, 0.04, 4.1 * RADIAN] }
+    const numbers = { ...placed, u_photoSun: along(stands.sun) }
+    const lens = photoView(photo, 5568, 1856).lens
+    const edge = readGlsl(cutFunction(PHOTO_GLSL, 'photoEdge').text, CARD)
+    const holds = readGlsl(cutFunction(PHOTO_GLSL, 'photoEdgeHolds').text, CARD)
+    const said = v => `vec3(${v.map(one => one.toFixed(8)).join(', ')})`
+    const { sets } = m.preset_scenes.SCENE_PRESETS.find(({ id }) => id === 'orbital-sunrise')
+    const far = (EARTH + 419) / EARTH
+    let least = 1
+    let off = 0
+    let inside = 1
+    let before = null
+    let jump = 0
+    for (const [seconds, reach] of [[0, 1], [5, 1], [11, 1], [21, 1], [24, 1], [5, 0.98], [5, 0.95], [5, 0.8], [5, 0.64], [5, 0.51], [5, 0.41], [5, 0.33], [5, 0.26], [5, 0.21]]) {
+      const shares = []
+      const { earth } = flownScene({ ...sets, fieldEnabled: false, earthTime: 60 * seconds, cameraMoveIn: far - far / reach }, 2).frame
+      const { turn, eye, sun } = earth.views[0]
+      const onWorld = v => [0, 1, 2].map(k => turn[3 * k] * v[0] + turn[3 * k + 1] * v[1] + turn[3 * k + 2] * v[2])
+      const laid = photoLaid([{ away: Math.hypot(...onWorld(eye).map((v, k) => v - stands.at[k])), shows: stands.shows, parted: Math.hypot(...onWorld(sun).map((v, k) => v - stands.sun[k])) }])
+      const passes = (x, y) => {
+        const toward = [-x, -y, 1].map(v => v / Math.hypot(x, y, 1))
+        const back = toward.reduce((sum, v, k) => sum + v * eye[k], 0)
+        const lowest = toward.map((v, k) => eye[k] - v * back)
+        return { toward, near: Math.hypot(...lowest), lowest }
+      }
+      for (const x of [-0.06, 0, 0.06]) {
+        for (const height of [5, 20, 40, 60]) {
+          // The higher on the frame the farther over the edge
+          let [low, high] = [-0.2, 0.2]
+          for (let k = 0; k < 60; k++) { const y = (low + high) / 2; if (passes(x, y).near < EARTH + height) low = y; else high = y }
+          const { toward, near, lowest } = passes(x, high)
+          const side = along(onWorld(lowest.map(v => v / near)))
+          const its = edge({}, `vec3 its = photoEdge(${said(side)}, ${near.toFixed(6)});`, ['its.x', 'its.y', 'its.z'], placed)
+          const [share] = holds({}, '', [`photoEdgeHolds(${said(side)}, ${said(along(onWorld(toward)))}, ${said(along([...onWorld(sun)]))}, ${said(its)})`], numbers)
+          shares.push(share * laid.share)
+          if (x === 0) least = Math.min(least, share * laid.share)
+          // The photograph's own ray to there, and how high it passes
+          const way = its.map((v, k) => v - stood[k])
+          const length = Math.hypot(...way)
+          inside = Math.min(inside, 1 - Math.abs(way[0] / way[2]) / lens[0], 1 - Math.abs(way[1] / way[2]) / lens[1])
+          const back = way.reduce((sum, v, k) => sum + v / length * stood[k], 0)
+          off = Math.max(off, Math.abs(Math.hypot(...way.map((v, k) => stood[k] - v / length * back)) - EARTH - height))
+        }
+      }
+      shares.forEach((share, k) => { if (before) jump = Math.max(jump, Math.abs(share - before[k])) })
+      before = shares
+    }
+    t.above('the least share of it laid down the middle, from 5 to 60 km over the edge', least, 0.98)
+    t.below('and the most it changes at the frame\'s sides from one notch of the wheel to the next', jump, 0.05)
+    t.below('how far off its own height a ray is read from the photograph, km', off, 0.05)
+    t.above('the nearest it is read to the photograph\'s sides, of half its picture', inside, 0.04)
+  })
+
   // As the page's hand turns the wheel (zoomCamera of particle_canvas.tsx): the point held is read once, then each frame's zoom is laid with
   // the pan that keeps it
   law('A wheel turned over the Earth keeps the place under the pointer there, whatever part of the frame it is over and however near it comes', t => {

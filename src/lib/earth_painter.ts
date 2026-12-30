@@ -12,8 +12,7 @@ import { addressOf, PLACES, type EarthPlace, type PlacePhoto, type PlacePicture 
 import { askCompiled } from './gl_program'
 import { dressGlobe, finishGlobe, globeBuilt, type GlobeGl, type GlobeMaps, type GlobePrint, startGlobe } from './globe_draw'
 import { dropClouds } from './globe_clouds_lay'
-import { photoView } from './globe_photo'
-import { placeAxes } from './globe_view'
+import { photoLaid, photoStands } from './globe_photo'
 import type { MapTold, ReaderAsked } from './earth_reader'
 
 /** What earth_pass.ts asks of whoever paints the Earth */
@@ -44,29 +43,6 @@ const FINE = [0, 0.5, 1, 2] as const
 const WIND_TOLD = 25
 // The clouds' shadows are laid anew once the sun has gone so far, a fraction of its own disc, which blurs them by as much: radians
 const SHADE_TURN = 0.2 * Math.PI / 180
-// A photograph's light holds near its place and for its sun, and gives way to the globe's own from the first of these to the second:
-// kilometres from where it was taken, and the sine of the angle between the two suns. One of colour alone comes in after it, from
-// the second to the third, for a globe wears one at a time. Read off the Nile and the Pacific as the camera flies on
-// (docs/scene/earth.md)
-const PHOTO_NEAR = [60, 200, 330] as const
-const PHOTO_SUN = [0.02, 0.1, 0.15] as const
-
-const smooth = (from: number, to: number, x: number) => {
-  const t = Math.min(Math.max((x - from) / (to - from), 0), 1)
-  return t * t * (3 - 2 * t)
-}
-
-// Where a photograph was taken, kilometres from the Earth's middle, and its sun, on the world
-function photoStands (photo: PlacePhoto) {
-  const { turn, eye } = photoView(photo, 1, 1)
-  const [east, north, up] = placeAxes(photo.latitude, photo.longitude)
-  const [azimuth, height] = photo.sun.map(angle => angle * Math.PI / 180)
-  return {
-    at: [0, 1, 2].map(k => turn[k] * eye[0] + turn[3 + k] * eye[1] + turn[6 + k] * eye[2]),
-    sun: [0, 1, 2].map(k => Math.cos(height) * (Math.cos(azimuth) * north[k] + Math.sin(azimuth) * east[k]) + Math.sin(height) * up[k])
-  }
-}
-
 interface Worn {
   index: number
   place: EarthPlace
@@ -206,26 +182,24 @@ export function createEarthPainter (full: boolean): EarthPainter & { wear: (plac
     return true
   }
 
-  // The photograph whose place and sun lie nearest the camera's, and how much of its light holds here
-  function photoFor (view: EarthView, share: number): GlobeMaps['photo'] {
+  // The photograph that tells of the light here, and how far what it tells holds
+  function photoFor (view: EarthView, share: number, cloudy: boolean): GlobeMaps['photo'] {
     if (!worn || share <= 0) return null
     const { turn, eye, sun } = view
     const onWorld = (v: Float64Array, k: number) => turn[3 * k] * v[0] + turn[3 * k + 1] * v[1] + turn[3 * k + 2] * v[2]
-    const asides = worn.photos.map(({ stands }) => ({
+    const photos = worn.photos.filter(({ photo }) => !(photo.bare && cloudy))
+    const laid = photoLaid(photos.map(({ photo, stands }) => ({
       away: Math.hypot(...[0, 1, 2].map(k => onWorld(eye, k) - stands.at[k])),
-      parted: Math.hypot(...[0, 1, 2].map(k => onWorld(sun, k) - stands.sun[k]))
-    }))
-    const near = (at: number, from: 0 | 1) => (1 - smooth(PHOTO_NEAR[from], PHOTO_NEAR[from + 1], asides[at].away)) * (1 - smooth(PHOTO_SUN[from], PHOTO_SUN[from + 1], asides[at].parted))
-    const { photos, pictures } = worn
-    const others = photos.reduce((most, { photo }, at) => photo.colour ? most : Math.max(most, near(at, 1)), 0)
-    let best: GlobeMaps['photo'] = null
-    for (let at = 0; at < photos.length; at++) {
-      const { photo } = photos[at]
-      const holds = photo.colour ? photo.colour * (1 - others) : near(at, 0)
-      const picture = pictures.get(photo.picture.name)
-      if (picture && holds > 0 && holds * share > (best?.share ?? 0)) best = { ...photo, picture, share: holds * share }
-    }
-    return best
+      parted: Math.hypot(...[0, 1, 2].map(k => onWorld(sun, k) - stands.sun[k])),
+      shows: stands.shows,
+      colour: photo.colour
+    })))
+    if (laid.at < 0 || laid.share <= 0) return null
+    const { photo } = photos[laid.at]
+    const picture = worn.pictures.get(photo.picture.name)
+    if (!picture) return null
+    // One of colour alone holds from any side and under any sun; one of the Earth's edge alone tells nothing of the ground
+    return { ...photo, picture, share: laid.share * share, holds: photo.colour ? undefined : { sun: photo.sun, ground: photo.round ? 0 : laid.ground, tells: photo.tells ?? [-1, 1], round: photo.round ?? 0 } }
   }
 
   function mapsFor (frame: EarthFrame, view: EarthView): GlobeMaps {
@@ -233,13 +207,14 @@ export function createEarthPainter (full: boolean): EarthPainter & { wear: (plac
     const { look } = frame
     const of = (picture: PlacePicture) => pictures.get(picture.name) as ImageBitmap
     const fine = FINE[Math.min(Math.max(Math.round(look.earthClouds), 0), EARTH_CLOUDS.length - 1)]
+    const cloudy = place.clouds !== undefined && fine > 0
     return {
       picture: of(place.map),
       lights: place.lights ? of(place.lights) : null,
       near: [{ picture: of(place.ground.picture), water: null, box: place.ground.box }],
       clouds: place.clouds && fine > 0 ? { picture: of(place.clouds.picture), heights: of(place.clouds.heights), box: place.clouds.box, detail: 1, fine } : null,
       sea: place.water && look.earthWind > 0 ? { picture: of(place.water.picture), box: place.water.box, wind: WIND_TOLD * look.earthWind } : null,
-      photo: photoFor(view, look.earthPhoto)
+      photo: photoFor(view, look.earthPhoto, cloudy && look.earthAir > 0)
     }
   }
 

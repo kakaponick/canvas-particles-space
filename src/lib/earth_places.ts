@@ -24,6 +24,12 @@ export interface PlacePhoto extends GlobePhotoPlace {
   sun: readonly [number, number]
   /** For one that tells colour alone, which holds from any side and under any sun: how much of it is laid where no other photograph is */
   colour?: number
+  /** For one of the Earth's edge alone, mirrored along it: the degrees off its middle it is mirrored at, as `edge` of its file in films/pictures/photos/ */
+  round?: number
+  /** Between which places across its picture it tells anything, halves of its width from its middle, where that is not all of it */
+  tells?: readonly [number, number]
+  /** Read off a globe that wore no clouds, so what it tells holds the photograph's: over clouds of the globe's own it would light them twice, and is not laid */
+  bare?: true
 }
 export interface EarthPlace {
   map: PlacePicture
@@ -58,7 +64,7 @@ export const PLACES: readonly EarthPlace[] = [
     photos: [{
       // ISS064-E-53173
       picture: { name: 'pictures/nile_light.jpg', live: 4908 }, latitude: 25.764039, longitude: 28.510426, height: 422.1871, angle: 50.59787, down: 39.27671, heading: 30.36972, turn: -11.89363,
-      sun: [169.321, 69.392]
+      sun: [169.321, 69.392], bare: true
     }, {
       // Half of it: whole, it lays the sands' yellow over the clouds that stand above them that day
       picture: { name: 'pictures/earth_colour.jpg', live: 2048 }, ...SANDS, colour: 0.5
@@ -72,11 +78,11 @@ export const PLACES: readonly EarthPlace[] = [
     photos: [
       {
         // ISS064-E-2941
-        picture: { name: 'pictures/pacific_light.jpg', live: 5568 }, latitude: 47.6946, longitude: -167.1826, height: 419.04, angle: 68.757, down: 22.051, heading: 65.5, turn: 1.369, sun: [114.9, 2.39]
+        picture: { name: 'pictures/pacific_light.jpg', live: 5568 }, latitude: 47.6946, longitude: -167.1826, height: 419.04, angle: 68.757, down: 22.051, heading: 65.5, turn: 1.369, sun: [114.9, 2.39], tells: [-0.36, 1]
       },
       {
         // ISS061-E-123466
-        picture: { name: 'pictures/sunset_light.jpg', live: 5568 }, latitude: 47.61, longitude: -166.44, height: 419, angle: 5.70893, down: 19.0734, heading: 90, turn: 0.3696, sun: [90, -21.2]
+        picture: { name: 'pictures/sunset_light.jpg', live: 5568 }, latitude: 47.61, longitude: -166.44, height: 419, angle: 5.70893, down: 19.0734, heading: 90, turn: 0.3696, sun: [90, -21.2], round: 4.1
       }
     ]
   }

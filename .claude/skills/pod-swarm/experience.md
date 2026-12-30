@@ -60,6 +60,8 @@ command is called stands in `node scripts/pod.mjs --help`.
 - **A comparison with "before" shows changes that are not yours**: `$SPACE_BASE` and `--base-page` are the commit where the branch left
   master, older than the commit a delegate was told to start from. Take that text by `git archive <commit>`, its
   `public/` and `films/` left out (150 MB).
+- **Stills of a flight over clouds that take minutes each**: a still at second 6 paints the globe of every frame before it. Give the place by
+  `earthTime` and take the still at second 0.05: five series that ran 8 to 12 minutes came in under one.
 - **A still that comes back in a second, the same as before**: the pod handed over the kept one. `SPACE_FRESH=1` before a command here
   does not reach the pod; send it inside, `pod.mjs run -- env SPACE_FRESH=1 node ...`.
 

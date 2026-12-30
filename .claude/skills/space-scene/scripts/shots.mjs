@@ -20,6 +20,8 @@
 // - A line a pair says "the same bytes", or the widest difference in levels of 255, the mean, and the share of pixels
 //   that differ: each still against its own of the page before, and each variant against the first.
 // - --pods shares the scenes among pods, a scene's stills on one, since two cards draw other bytes: sheet-1.png, ...
+// - A scene's "settings" are rounded to their sliders' steps (Move In's is 0.1 of a radius), and stills over finer ones come out the same
+//   bytes: give the exact value in a film's file as a track of one key, { "tracks": { "cameraMoveIn": [[0, -0.0205]] } }.
 // - A guess dies cheapest small: try it at "width": 480 and on two scenes, and draw the whole set for the one that is left.
 import crypto from 'node:crypto'
 import fs from 'node:fs'

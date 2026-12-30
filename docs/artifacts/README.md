@@ -30,6 +30,15 @@ Done when the entry has its four lines and its picture shows the artifact to one
 
 ## The gallery
 
+### Straight edges and a white arc through clouds (2026-12-30)
+![On the right a white band with a straight side stands on the clouds, and a smooth grey field lies before it](straight_edges_through_clouds.webp)
+- Shows: the preset Pacific Dawn once the wheel backs the camera off by a thirtieth, at 960 by 540 on an RTX 3070 laptop, with Photographed
+  Light 0 as with 1. The preset's own view ends short of it.
+- Told by: a side as straight as a photograph's, which goes with the ground as the camera moves.
+- Cause: the map itself, `films/pictures/pacific_clouds.jpg`: its clouds are measured from the crew's photographs inside their frames and
+  told by GOES-17 round them (`state` of `pacific_clouds.py`), and the two meet unmixed along the frames' sides.
+- Cure: none yet. The two are to be mixed over a width in `state`, and the map made anew, which wants a card of 24 GB.
+
 ### A dark line a pixel wide beside a shape (2026-12-30)
 ![Left, a dark column in the middle, across the pale streaks; right, the same streaks whole](dark_line_beside_a_shape.webp)
 - Shows: a shape stroked or filled over the frame, one with a glow farthest from it, on an RTX A4000 in a pod's Electron (Chromium 156, its
