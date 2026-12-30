@@ -18,7 +18,7 @@ import { backUnderLink, copySetupLink, exportSetup, pickSetupFile, useUnderLink 
 import { playOpening } from '../../store/opening_store'
 import { playTitle } from '../../store/title_run_store'
 import { REDO_KEYS, UNDO_KEYS, bringsBack, takesBack } from '../../store/undo_words'
-import { BENCH_CARD, CHANGED_CARD, FILMS_CARD, INTRO_CARD, MOTION_CARD, toggleBenchAlone, toggleControls, useWorkspace } from '../../store/workspace_store'
+import { BENCH_CARD, CHANGED_CARD, FILMS_CARD, INTRO_CARD, MOTION_CARD, benchOff, toggleBenchAlone, toggleControls, useWorkspace } from '../../store/workspace_store'
 import { CONTROLS_TITLE, INTRO_TITLE, MOTION_TITLE } from './cards'
 
 // What the deck does that is no setting: each thing once, by its name, for the palette to find and the deck's
@@ -136,12 +136,12 @@ export function renamePresetSaid ({ id, name }: { id: string, name: string }, to
   sayOfPreset(`Renamed to ${normalizePresetName(to)}`, takesBack())
 }
 
-/** Deletes a preset, one step, said as a save is; the Bench on show stays where it stands, whichever preset it was saved with */
+/** Deletes a preset, one step, said as a save is; a Bench its user made stays on show, whichever preset it was saved with */
 export function deletePresetSaid ({ id, name }: { id: string, name: string }) {
   recordPreset(`the deletion of ${name}`, () => {
-    const { benchOf, pinned } = useWorkspace.getState()
+    const { benches, benchOf, pinned } = useWorkspace.getState()
     usePresetStore.getState().deletePreset(id)
-    if (benchOf === id && pinned.length > 0) useWorkspace.getState().layBench(pinned)
+    if (benchOf === id && id in benches && pinned.length > 0) useWorkspace.getState().layBench(pinned)
     return id
   })
   sayOfPreset(`Deleted ${name}`, bringsBack())
@@ -240,6 +240,7 @@ export const COMMANDS: readonly Command[] = [
   { label: 'Put the cards back', also: 'layout restore', idle: () => useWorkspace.getState().cardsBefore === null, run: () => useWorkspace.getState().restoreCards() },
   { label: 'Empty the Bench', idle: () => useWorkspace.getState().pinned.length === 0, run: () => recordBench('the emptying of the Bench', () => useWorkspace.getState().emptyBench()) },
   { label: 'Put the Bench back', idle: () => useWorkspace.getState().benchBefore.length === 0, run: () => recordBench('the Bench put back', () => useWorkspace.getState().restoreBench()) },
+  { label: 'Reset the Bench', also: 'preset own settings restore', idle: () => !benchOff(), run: () => recordBench('the reset of the Bench', () => useWorkspace.getState().resetBench()) },
   { label: 'Films', also: 'library player movie save video render export mp4', run: () => useWorkspace.getState().show(FILMS_CARD) },
   { label: 'Back to the scene', keys: 'Q', also: 'close film films leave exit stop', idle: () => !overFilm(), run: () => useFilmStore.getState().setOpen(false) },
   { label: 'Film the scene', also: 'make record video timeline keyframes', run: () => { void filmSteps().then(({ openFromScene }) => openFromScene()) } },

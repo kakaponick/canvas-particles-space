@@ -177,6 +177,10 @@ export function changesIn (settings: SimulationSettings): Changes {
   return known
 }
 
+/** The rows a preset itself sets apart from the defaults, where the camera stands left out, by their keys */
+export const changedIn = (settings: SimulationSettings): readonly string[] =>
+  ROWS.filter(row => !VIEW_KEYS.has(row.key) && !isOfDevice(row.key) && shiftOfRow(row, baseOf(settings) as unknown as ParticleState, DEFAULTS) !== null).map(row => row.key)
+
 // ---- While the deck stands for a film, what was changed is what the viewer took over from it (film_session.ts), and
 // the film's own values are none of the viewer's changes, however far they stand off the defaults. The camera's rows are
 // among the changes there: the hand turns a film's camera by a look of its own, which writes no setting

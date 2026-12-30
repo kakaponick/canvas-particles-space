@@ -6,12 +6,12 @@ export type Away = 'bench' | 'changed'
 
 /**
  * What a setting's row is called where it stands. In its category, its label, the group's name over it. Away from it the
- * group is gone, and two settings of one label could not be told apart: the name in full, its spoken one, on the Bench; in
- * Changed, which has the category's name over its rows, without that name said again before it
+ * group is gone, and two settings of one label could not be told apart: its spoken name, without the category's said again
+ * before it, since both lists have that over their rows
  */
 export function rowName (key: string, { label, spokenName = label }: { label: string, spokenName?: string }, away?: Away) {
-  if (!away) return label
-  const category = away === 'changed' ? categoryOf(key) : null
-  const over = category === null ? '' : `${settingsCategory(category).title} `
-  return over !== '' && spokenName.startsWith(over) ? spokenName.slice(over.length) : spokenName
+  const category = away ? categoryOf(key) : null
+  if (!away || category === null) return away ? spokenName : label
+  const over = `${settingsCategory(category).title} `
+  return spokenName.startsWith(over) ? spokenName.slice(over.length) : spokenName
 }

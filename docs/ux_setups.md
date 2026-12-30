@@ -48,16 +48,20 @@ What the lists of the deck keep, read before a change to one of them or to a ste
   of its own; the bar's count and the card's other resets leave it out, while its own category's count and
   Reset, and the palette's reset of every setting, take it in. A film's changes are counted in rows
   (`useTakenRows`).
-- **The Bench is the user's own card** (`deck/bench.tsx`): the settings kept at hand, each its category's row
-  under its full name, in the user's order. A row comes by a drag of its grip, which takes its mark's place
+- **The Bench is the preset's settings at hand** (`deck/bench.tsx`), each its category's row under that category's
+  name, which opens its card. A row comes by a drag of its grip, which takes its mark's place
   while the pointer is on the row or the focus in it, onto the Bench or its button in the bar
-  (`SETTING_DRAG_TYPE`), and moves by a drag inside it. Every drag has its twin in the row's menu: Add to the
-  Bench, Move up, Move down, Show in its category, Take off the Bench.
+  (`SETTING_DRAG_TYPE`), and moves by a drag inside it. A category stands once, its rows together, and is carried with a
+  row taken past them (`deck_merge.ts`). Every drag has its twin in the row's menu: Add to the
+  Bench, Move up, Move down, Show in its category, Take off the Bench. A row off the preset's value goes back to that.
   The deck's menu, which holds only what can be done as the deck stands, empties the Bench or closes
   every card, and puts back what either took or Load file laid over.
-- **Every preset has a Bench of its own** (`startBenches`), its name after the card's title: a preset saved
-  takes the one that stands, an empty one offers the last touched. Save file and Copy carry it, a link does
-  not. The Bench on show stays, as Default's, when the preset in use is deleted. Two tabs of a browser share
+- **Every preset has a Bench of its own** (`startBenches`), its name after the card's title. It comes with the settings
+  the preset's look is made of, read off the preset itself (`preset_bench.ts`), so a new preset needs no list, and is
+  kept from the user's first change of it on; Reset the Bench, under the rows while it differs, brings the preset's
+  back. A preset saved takes the Bench that stands where that was changed, else its own; an empty one with nothing of its own
+  (Default's) offers the last touched. Save file and Copy carry a changed one, a link does
+  not. A changed Bench on show stays, as Default's, when the preset in use is deleted. Two tabs of a browser share
   the Benches (`deck_merge.ts`).
 - **Every step on the settings is taken back and put again** (`setting_history.ts`): Ctrl+Z, and Ctrl+Shift+Z
   or Ctrl+Y; the mouse's side buttons, back and forward, wherever the pointer is; the bar's two buttons (under 48rem the

@@ -369,7 +369,7 @@ function HintMenu () {
   }
   const key = menu.settingKey
   const at = key === undefined ? -1 : pinned.indexOf(key)
-  const { pin, unpin } = useWorkspace.getState()
+  const { pin, stepPin, unpin } = useWorkspace.getState()
   // `idle` says why an item that keeps its place has nothing to do now
   interface Item { label: string, icon: ReactNode, keys?: string, idle?: string, run: () => void }
   const value = menu.value
@@ -423,12 +423,12 @@ function HintMenu () {
   }
   if (key !== undefined) {
     // Each a step of its own, so one taken back later lays the Bench as it stood just before it
-    const move = (to: number) => recordBench(`the move of ${settingName(key)} on the Bench`, () => pin(key, to))
+    const move = (by: -1 | 1) => recordBench(`the move of ${settingName(key)} on the Bench`, () => stepPin(key, by))
     if (at < 0) items.push({ label: 'Add to the Bench', icon: <BookmarkPlus />, run: done(() => recordBench(`${settingName(key)} on the Bench`, () => pin(key))) })
     if (menu.onBench) {
       // The menu stays, so a row goes any way up by presses on one spot; both stand on every row, or one would lie where the other did
-      items.push({ label: 'Move up', icon: <ArrowUp />, idle: at <= 0 ? 'It is the first on the Bench' : undefined, run: () => move(at - 1) })
-      items.push({ label: 'Move down', icon: <ArrowDown />, idle: at >= pinned.length - 1 ? 'It is the last on the Bench' : undefined, run: () => move(at + 2) })
+      items.push({ label: 'Move up', icon: <ArrowUp />, idle: at <= 0 ? 'It is the first on the Bench' : undefined, run: () => move(-1) })
+      items.push({ label: 'Move down', icon: <ArrowDown />, idle: at >= pinned.length - 1 ? 'It is the last on the Bench' : undefined, run: () => move(1) })
     }
     const category = categoryOf(key)
     // Where the row stands away from its category: on the Bench, or in a list out of every category

@@ -54,7 +54,7 @@ A narrow screen is one under 48rem, 768 px at the usual text size: large text ma
   head carries a hollow mark, its category's line Reset with the count. The bar counts from the preset in use
   (`docs/ux_deck.md`). Reset is one press and one step (`ResetAll`).
 - **A row has one way back** (`useRowBack`): its reset, Delete, a double click and its menu's Reset go to the
-  default; in Changed from a preset, to the preset's value; over a film, to the film's own, there once the row
+  default; in Changed from a preset and on the Bench, to the preset's value; over a film, to the film's own, there once the row
   is taken over. A setting no track moves says the film's value before its own; one the film moves says
   nothing there.
 - **Where the camera stands is no change of the setup** (`VIEW_KEYS`: the settings Home puts back, and Auto

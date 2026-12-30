@@ -1,6 +1,6 @@
 // A setup kept and passed on: the names presets take (src/lib/preset_names.ts), the file and the link a setup is read
-// from and what a link was laid over (src/lib/setup_file.ts), its address (src/lib/setup_address.ts), and one deck written
-// by two tabs (src/lib/deck_merge.ts).
+// from and what a link was laid over (src/lib/setup_file.ts), its address (src/lib/setup_address.ts), one deck written
+// by two tabs and the order of a Bench (src/lib/deck_merge.ts).
 // What the browser stores and what a press does is the page's own and is not held here.
 
 export default function setup ({ law }, m) {
@@ -182,5 +182,24 @@ export default function setup ({ law }, m) {
     t.is('the controls put elsewhere in both: here', text(mergedDeck(base, { ...own, nav: { side: 'left', at: 0 } }, other).nav), text({ side: 'left', at: 0 }))
     t.is('the cards of the tab that moved them', text([merged.open, merged.places]), text([other.open, other.places]))
     t.is('one Bench changed in both is the one written last, touched last', text(mergedDeck(base, { ...base, benches: { ...base.benches, kerr: ['f'] } }, other).benches), text({ old: ['b'], mine: ['d'], kerr: ['f'] }))
+  })
+
+  law('A Bench stands by categories, each once and in the order they came: a setting joins its own, one carried past them takes its category along, and a step moves it among its rows and then the category among the others', t => {
+    const { grouped, placed, stepped } = m.deck_merge
+    const of = key => key[0]
+    const bench = ['a1', 'a2', 'b1', 'b2', 'c1']
+    t.is('mixed, by categories', grouped(['b1', 'a1', 'b2', 'c1', 'a2'], of).join(), 'b1,b2,a1,a2,c1')
+    t.is('added', placed(bench, 'a3', undefined, of).join(), 'a1,a2,a3,b1,b2,c1')
+    t.is('added of a new category', placed(bench, 'd1', undefined, of).join(), 'a1,a2,b1,b2,c1,d1')
+    t.is('added again', placed(bench, 'a1', undefined, of).join(), bench.join())
+    t.is('carried down among its own', placed(bench, 'a1', 2, of).join(), 'a2,a1,b1,b2,c1')
+    t.is('carried up among its own', placed(bench, 'b2', 2, of).join(), 'a1,a2,b2,b1,c1')
+    t.is('carried over the first category', placed(bench, 'b2', 0, of).join(), 'b2,b1,a1,a2,c1')
+    t.is('put between two others', placed(bench, 'd1', 2, of).join(), 'a1,a2,d1,b1,b2,c1')
+    t.is('put amid another\'s rows', placed(bench, 'd1', 3, of).join(), 'a1,a2,b1,b2,d1,c1')
+    t.is('a step among its own', stepped(bench, 'a1', 1, of).join(), 'a2,a1,b1,b2,c1')
+    t.is('a step past the next category', stepped(bench, 'a2', 1, of).join(), 'b1,b2,a1,a2,c1')
+    t.is('a step before the last category', stepped(bench, 'b1', -1, of).join(), 'b1,b2,a1,a2,c1')
+    t.is('no step past an end', [stepped(bench, 'a1', -1, of).join(), stepped(bench, 'c1', 1, of).join()].join(' '), `${bench.join()} ${bench.join()}`)
   })
 }

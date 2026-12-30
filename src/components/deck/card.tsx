@@ -102,7 +102,7 @@ function CardCount ({ id, rolled }: { id: CardId, rolled: boolean }) {
 
 // Whose Bench it is, after its card's name
 function BenchOwner () {
-  return <span className="ml-1.5 font-normal text-muted-foreground">{useBenchName()}</span>
+  return <span className="font-normal text-muted-foreground">{useBenchName()}</span>
 }
 
 // A finger's target under 48rem and under a finger, its width in pixels: in rem, text set large pushed the
@@ -539,7 +539,7 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
             <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
           </button>
           <div ref={titleRef} className="flex min-w-0 flex-1 items-center gap-1 self-stretch">
-            <h2 className={cn('min-w-[3rem] flex-1 font-heading text-label font-medium', mode === 'sheet' ? 'line-clamp-2 leading-[1.2]' : 'truncate leading-5')}>{title}{id === BENCH_CARD && <BenchOwner />}</h2>
+            <h2 className={cn('min-w-[3rem] flex-1 font-heading text-label font-medium', mode === 'sheet' ? 'line-clamp-2 leading-[1.2]' : 'truncate leading-5')}>{title}{id === BENCH_CARD && <>{' '}<BenchOwner /></>}</h2>
             <CardCount id={id} rolled={rolled} />
           </div>
           {mode === 'sheet' && (
