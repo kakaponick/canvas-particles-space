@@ -44,7 +44,7 @@ not name.
   `docs/checks.md`, "The shared pods". Git, the install, `films.mjs made`, `pod.mjs` and `land.mjs` run here.
 - The tree goes over as it stands when its place comes: leave it unedited while the line says `waiting for a place`.
 - Exit 3: no verdict on the change, since no pod took the command or its pod ended in the middle. With no shared pod up,
-  raise one by `withsecret RUN_POD -- node scripts/pod.mjs up shared --again` and send the command again. `up already` from
+  raise one by `withsecret VAST -- node scripts/pod.mjs up shared --again` and send the command again. `up already` from
   it: another agent raises the pod, so send yours, which waits for it. `nothing is left of a yes`,
   or `up` itself ending with 3 (no card came free): the step is OPEN, and a new yes is the operator's to give.
 - Exit 75: the connection was lost and the job may still run: `node scripts/pod.mjs wait` takes it up.

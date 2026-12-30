@@ -34,7 +34,7 @@ them.
   rules cost you, or a defect the operator sends back that you could have caught, leaves its habit beside the
   tool, knob or doc it is about, and what is still missing as an entry there, in the task's commit; a change
   that builds an entry's missing piece deletes it.
-- **The operator's yes, in the current conversation**, before a rented machine (a Runpod pod, `--again` aside; what
+- **The operator's yes, in the current conversation**, before a rented machine (a pod, `--again` aside; what
   for, hours and dollars named, as `pod-swarm` and `film-voice` say) and before a download
   over a gigabyte (a model, a dataset, a library's snapshots: the internet goes through a phone; its size
   named). A plan leaves such a fetch out and lists it, with its size, among what is left.
@@ -79,7 +79,7 @@ Cutting, briefing, proving and landing pieces is `pod-swarm`'s.
   here). The dispatcher
   1. before its thread's first job, a delegate's too, runs `node scripts/queue.mjs up` and gives `preview_open`
      the address, `reuseExistingTab: false`;
-  2. raises a shared pod a job needs (`withsecret RUN_POD -- node scripts/pod.mjs up shared --again`; a delegate
+  2. raises a shared pod a job needs (`withsecret VAST -- node scripts/pod.mjs up shared --again`; a delegate
      for its own job); no yes left, asks for one, and for the next (`shared-2`) when `pod.mjs status` shows
      a job that outlasts the pod, two waiting, or two at every shared card (`pod-swarm`, step 2). Any ask
      offers this machine first: picked, the task's commands, `land.mjs` too, run here

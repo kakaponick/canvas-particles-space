@@ -140,6 +140,9 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
 - **What stands ready on a pod** outlives the command that made it, in the pod's `POD_KEPT`: a browser for `space.mjs
   still` and `preview` (`mcp/warm_browser.mjs`), the stills it drew, a chain's steps (`scripts/kept.mjs`). A change to one
   owes its cases on a pod: `scripts/warm_cases.mjs` (with the page), `scripts/kept_cases.mjs` (`--bare`).
+- **How a pod is raised and ended** (`scripts/pod*.mjs`, `pod_*.sh`) owes `node scripts/pod_cases.mjs`, here and by hand:
+  pod.mjs against a made-up Vast.ai, no card, no key, half a minute. Who rents a pod out is a module behind the
+  interface of `scripts/pod_providers.mjs`.
 - **The laws' kept runs outlive their pod**: a landing brings master's home (`pod.mjs kept`), and `up` hands them to a new
   pod. A landing prints a law that waits from its last run, by its day, until its own subject's code is edited.
 - **Agents at once are counted by the bottleneck**, the pods: 2 to 3 running laws on each; a
@@ -170,7 +173,7 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
     end, so laws and other runs of minutes go no more at once than "Agents at once" says. Stills go several to a
     `space.mjs` line (its header), a line for each shared pod that is up.
   - With no shared pod up a script that draws ends with 3: whoever needs it, a delegate too, raises it (`withsecret
-    RUN_POD -- node scripts/pod.mjs up shared --again`), and with no yes left the dispatcher asks for one (CLAUDE.md,
+    VAST -- node scripts/pod.mjs up shared --again`), and with no yes left the dispatcher asks for one (CLAUDE.md,
     "Delegating, and the queue's dispatcher"); the work waits for it. `down shared` and `down --all`
     end every thread's work there, so they wait for the operator's word.
 - **A check runs where what it reads moved** (`scripts/land_owes.mjs`): a landing compares the programs the

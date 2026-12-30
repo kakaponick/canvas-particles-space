@@ -1,6 +1,6 @@
 ---
 name: pod-swarm
-description: Rented Runpod pods for this repository's work - a task cut into pieces, each a delegate that writes here and computes, builds and draws on a pod, or one computation cut over pods. Use when a task is delegated in pieces, with pods or without, or the operator wants work on one pod or several («рой», «раздели на 3 пода», «запусти на подах»). Narration on Runpod is `film-voice`.
+description: Rented pods (Vast.ai, or Runpod) for this repository's work - a task cut into pieces, each a delegate that writes here and computes, builds and draws on a pod, or one computation cut over pods. Use when a task is delegated in pieces, with pods or without, or the operator wants work on one pod or several («рой», «раздели на 3 пода», «запусти на подах»). Narration on Runpod is `film-voice`.
 argument-hint: "<number of pods> <task>"
 ---
 
@@ -8,7 +8,7 @@ argument-hint: "<number of pods> <task>"
 
 A **piece** and a **delegate** are CLAUDE.md's ("Delegating, and the queue's dispatcher"). A **pod** is a
 rented Linux machine with one NVIDIA card, raised, used and ended by `scripts/pod.mjs`, whose `--help` is the home of
-its commands.
+its commands. It rents on Vast.ai; `up --runpod`, under `withsecret RUN_POD`, on Runpod.
 
 The agents, the code and every sign-in stay on this machine; a pod gets the working tree and runs a command. A pod that
 ends takes with it only what was not brought back: its running jobs, and a `--detach` job nobody followed.
@@ -60,11 +60,11 @@ Done when every part of the task stands in exactly one piece, and each piece cou
 One `up` raises one kind of machine with one `--idle`, so a mixed plan is an `up` for each kind, and `landing` has an
 `up` of its own beside the pieces', their budgets adding up to the yes:
 `--disk 100` for raw data by the ten gigabytes (satellite scenes), `--encoder` for a film, with `--card <model>` where several pods share a stretch without cuts, `--cpus 14` for laws and builds or for several pieces, `--card 3070` for a bench.
-`withsecret RUN_POD -- node scripts/pod.mjs up <pod> <pod> ... --hours <h> --rate <$/h, 1 at most> --budget <$ for all>
+`withsecret VAST -- node scripts/pod.mjs up <pod> <pod> ... --hours <h> --rate <$/h, 1 at most> --budget <$ for all>
 --dry` prints the balance and the cards in stock and rents nothing. Every `withsecret` command goes through the Bash
 tool: PowerShell finds no `withsecret`. Show the operator one table (piece, pod, what it computes there) and below it the hours, the dearest $/h, the dollars all pods together may cost at most, and what they
 will likely cost at the cheapest cards in stock, their idle minutes (`--idle`) among them. A pod is sure of its hours only when the dollars are pods × hours × the
-dearest $/h; with less, say how long one lasts at that rate. Ask with `AskUserQuestion`: this machine (CLAUDE.md, "Nothing else is computed on this
+dearest $/h, and on Vast.ai the traffic `--dry` tells; with less, say how long one lasts at that rate. Ask with `AskUserQuestion`: this machine (CLAUDE.md, "Nothing else is computed on this
 machine"), that plan, a smaller one, none.
 
 The yes covers those numbers; more pods, hours or dollars are asked for anew. Done when the operator has picked;
@@ -111,7 +111,7 @@ Your pod is <pod>, up until <hh:mm> МСК. SPACE_POD=<pod> before each command,
 Without it they go to a shared pod. A pod ends after <twenty> minutes without a command. If `run` says yours has ended, says
 no pod is up or names other pods, raise it once your next command is ready, in the background, since it may look for a
 card for fifteen minutes, and send the command at once, which waits for the pod:
-  withsecret RUN_POD -- node scripts/pod.mjs up <pod> --again
+  withsecret VAST -- node scripts/pod.mjs up <pod> --again
 `up already` means another delegate has raised it or is raising it: your command waits all the same. It spends what is
 left of the operator's yes and no more; I raise and end pods in every other way. If nothing is left of the yes, no card
 comes, or `run` cannot reach yours twice, commit, end your turn and make that your first line: the work moves neither
@@ -175,18 +175,18 @@ new word and mended tool.
 
 ## 6. Bring it home
 
-1. `withsecret RUN_POD -- node scripts/pod.mjs down <every pod you raised but a shared one and landing>` ends with `pods
-   left: 0 of those`. Anything else is the first line of your answer: the pod's id, and that it is to be deleted in
-   Runpod's console now. A shared one left up is named in the report with its last moment.
+1. `withsecret VAST -- node scripts/pod.mjs down <every pod you raised but a shared one and landing>` ends with `pods
+   left: 0 of those`. Anything else is the first line of your answer: the pod's id, and that it is to be deleted now
+   on the page `down` names. A shared one left up is named in the report with its last moment.
 2. Land the common part first, then the pieces one after another (`node scripts/land.mjs --drop`, from each piece's
    worktree, in the background, since its wait and its checks may outlast a call), each piece rid of the common commit by `git rebase --onto master <common commit>`, whose hash `git log
    master..HEAD` shows there, before its commits are folded: in a shared list that conflicts, master's text stays and
    the piece's lines are added to it. The lessons of this work's pods, those in the delegates' reports too, go into
    `experience.md` by the rule at its head and land with the last piece. Then `down
    landing`, unless `land.mjs who` names another's.
-3. Report: the pieces, each with its result; the pods, each with card, cloud, $/h, minutes and dollars (one that got no
+3. Report: the pieces, each with its result; the pods, each with card, provider, $/h, minutes and dollars (one that got no
    card with what `up` says its dropped tries cost, one that ended by itself with an estimate, called that; one raised
-   again with the sum `down` prints); the balance, which Runpod counts minutes late; what stayed unchecked.
+   again with the sum `down` prints); the balance, counted minutes late; what stayed unchecked.
 
 Done when every piece is landed or named as not landed with its reason, each lesson due stands in
 `experience.md` or the report says none was, none of your pods is left but a shared one, and

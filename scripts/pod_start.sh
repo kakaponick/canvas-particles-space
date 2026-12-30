@@ -1,25 +1,44 @@
 #!/bin/bash
-# The start of a rented pod that draws for this repository: scripts/pod.mjs rents it and hands it this file and
-# pod_run.sh.
+# The start of a rented pod that draws for this repository: scripts/pod.mjs rents it and hands it this file.
 # - This process is the pod: as it ends, Runpod deletes the pod (restarts.terminateOnExit), with no key and no network
-#   of the pod's own.
-# - It ends at POD_UNTIL (epoch seconds), after POD_IDLE seconds without a command (idle_limit), or a minute after its
-#   start failed.
+#   of the pod's own. Another provider's machine ends itself by what END_B64 holds: `prove_end` before anything is laid
+#   in, `over_budget` as it runs, `end_machine` for its end (pod_vast_end.sh).
+# - It ends at POD_UNTIL (epoch seconds), after POD_IDLE seconds without a command (idle_limit), once its dollars are
+#   spent, or a minute after its start failed.
 # - Port 8080 serves the stages and the start's log.
 W=/w
 mkdir -p $W/pub $W/at $W/dist /root/.ssh /run/sshd
 cd $W || exit 1
 touch used
 stage () { echo "$(date +%s) $*" >> $W/pub/stages.txt; }
+# A host may start the process again in the same machine. Before the pod was ready it begins anew; after that the commands
+# it had are lost, and nobody waits for it
+OVER= ANEW=
+if grep -q ' ready$' pub/stages.txt 2> /dev/null; then
+  OVER=1
+  stage 'started again by its host once ready: its commands are lost'
+elif [ "$(grep -c ' started again' pub/stages.txt 2> /dev/null)" = 3 ]; then
+  OVER=1
+  stage 'started again by its host for the fourth time'
+elif [ -s pub/stages.txt ]; then
+  ANEW=1
+  rm -rf repo.git failed
+  stage 'started again by its host, from the beginning'
+fi
+prove_end () { :; }
+over_budget () { false; }
+end_machine () { :; }
+[ -n "$END_B64" ] && eval "$(echo "$END_B64" | base64 -d | gunzip)"
 fail () { stage "failed: $*"; touch $W/failed; exit 1; }
 (cd pub && exec python3 -m http.server 8080) > /dev/null 2>&1 &
 
 get_ready () {
   export DEBIAN_FRONTEND=noninteractive
+  WHY=$(prove_end) || fail "$WHY"
   stage packages
-  echo "$PUBLIC_KEY" > /root/.ssh/authorized_keys
+  [ "$ANEW" ] && dpkg --configure -a
+  echo "$POD_KEY" > /root/.ssh/authorized_keys
   chmod 700 /root/.ssh && chmod 600 /root/.ssh/authorized_keys
-  echo "$RUN_B64" | base64 -d > run.sh
   # These come while apt-get reads its lists, each from another server; git is the image's. The clone is whole, some
   # seconds more than its last commit alone: a push to a shallow clone takes every older commit for one the pod holds,
   # sends nothing of it, and is refused ("unresolved deltas", "missing necessary objects")
@@ -55,6 +74,16 @@ get_ready () {
     cp nv/nvidia_icd.json /etc/vulkan/icd.d/
     cp nv/10_nvidia.json /usr/share/glvnd/egl_vendor.d/
   fi
+  # On some hosts of many cards the modeset node never opens, and all that asks for Vulkan stands at it: with the node gone
+  # the driver does without
+  timeout 5 bash -c 'exec 3<> /dev/nvidia-modeset' 2> /dev/null
+  [ $? = 124 ] && mv /dev/nvidia-modeset /dev/away && stage "its modeset node does not open: hidden"
+  # And on some the driver's GLX library, which its Vulkan file names, tells of no card where no display is: its EGL one does
+  if ! timeout 20 vulkaninfo --summary 2> /dev/null | grep -q 'deviceName.*NVIDIA'; then
+    mkdir -p /usr/share/vulkan/icd.d
+    echo '{"file_format_version": "1.0.1", "ICD": {"library_path": "libEGL_nvidia.so.0", "api_version": "1.3.0"}}' > /usr/share/vulkan/icd.d/nvidia_egl_icd.json
+    stage "Vulkan by the driver's EGL library"
+  fi
   # Chrome where every script of the repository looks for it (CHROME_PATH, pod_run.sh); by Vulkan, since OpenGL builds
   # the scene for a minute
   cat > /usr/local/bin/chrome-card <<'E'
@@ -70,8 +99,8 @@ const info = gl && gl.getExtension('WEBGL_debug_renderer_info')
 document.write('drawn by ' + (gl ? gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : 'nothing') + ' .')
 </script>
 E
-  CARD=$(timeout 60 chrome-card --headless=new --ignore-gpu-blocklist --enable-gpu --dump-dom "file://$W/card.html" 2> /dev/null | grep -o 'drawn by [^<]*' | tail -1)
-  case "$CARD" in *NVIDIA*) stage "$CARD" ;; *) fail "Chrome does not see the card: ${CARD:-no answer}" ;; esac
+  CARD=$(timeout 60 chrome-card --headless=new --ignore-gpu-blocklist --enable-gpu --dump-dom "file://$W/card.html" 2> chrome.err | grep -o 'drawn by [^<]*' | tail -1)
+  case "$CARD" in *NVIDIA*) stage "$CARD" ;; *) tell_card; fail "Chrome does not see the card: ${CARD:-no answer}" ;; esac
 
   stage repository
   wait $REPO_COMES || fail repository
@@ -82,6 +111,17 @@ E
   encoder
   # What a reference is counted with
   python3 -m pip install -q --root-user-action=ignore numpy scipy numba sympy mpmath pillow && stage "Python's libraries" || stage "no Python's libraries"
+}
+
+# What a card that does not draw is judged by, at the log's end, which pod.mjs prints
+tell_card () {
+  echo 'the card:'
+  nvidia-smi --query-gpu=name,driver_version,pci.bus_id --format=csv,noheader
+  echo "its host's cards: $(ls /proc/driver/nvidia/gpus | wc -l); nodes: $(ls /dev | grep -E 'nvidia|^dri$' | tr '\n' ' ')"
+  echo "libraries: $(ldconfig -p | grep -oE 'lib(GLX_nvidia|EGL_nvidia|nvidia-(glcore|eglcore|glvkspirv|gpucomp))\.so\S*' | sort -u | tr '\n' ' ')"
+  echo "Vulkan's files: $(ls /etc/vulkan/icd.d/*nvidia* /usr/share/vulkan/icd.d/*nvidia* 2> /dev/null | tr '\n' ' ')"
+  timeout 20 vulkaninfo --summary 2>&1 | grep -E 'deviceName|driverInfo|ERROR' || echo 'vulkaninfo tells of no card'
+  grep -iE 'vulkan|gpu|angle' chrome.err | cut -c1-200 | tail -4
 }
 
 encoder () {
@@ -126,11 +166,13 @@ idle_limit () {
   if [ "$ANY" ]; then echo "$POD_IDLE"; else echo $((2 * POD_IDLE)); fi
 }
 
-get_ready > pub/start.log 2>&1 &
-while [ "$(date +%s)" -lt "$POD_UNTIL" ]; do
+[ -z "$OVER" ] && get_ready > pub/start.log 2>&1 &
+while [ -z "$OVER" ] && [ "$(date +%s)" -lt "$POD_UNTIL" ]; do
   if [ -f failed ]; then sleep 60; break; fi
+  if over_budget; then stage "its dollars are spent"; break; fi
   IDLE=$(($(date +%s) - $(stat -c %Y used)))
   if [ "$IDLE" -gt "$POD_IDLE" ] && [ "$IDLE" -gt "$(idle_limit)" ]; then stage "idle for $((IDLE / 60)) min"; break; fi
   sleep 5
 done
 stage end
+end_machine

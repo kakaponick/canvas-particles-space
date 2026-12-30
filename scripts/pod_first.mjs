@@ -18,6 +18,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { slashes } from './pod_queue.mjs'
+import { secretOf } from './pod_yes.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..')
@@ -59,6 +60,6 @@ export function podFirst (script, { page = true, base = false, back = [], reads 
     '--', 'node', slashes(path.relative(ROOT, fileURLToPath(script))), ...words
   ], { stdio: 'inherit' })
   if (error) throw error
-  if (status === NOTHING) refuse(process.env.SPACE_POD ? `${process.env.SPACE_POD} did not take it (the line above says why)` : 'no shared pod took it. Raise one while its yes lasts: `withsecret RUN_POD -- node scripts/pod.mjs up shared --again`; with no yes left the agent the operator talks to asks for one (the pod-swarm skill, steps 2 and 3); then run this again')
+  if (status === NOTHING) refuse(process.env.SPACE_POD ? `${process.env.SPACE_POD} did not take it (the line above says why)` : `no shared pod took it. Raise one while its yes lasts: \`withsecret ${secretOf('shared')} -- node scripts/pod.mjs up shared --again\`; with no yes left the agent the operator talks to asks for one (the pod-swarm skill, steps 2 and 3); then run this again`)
   process.exit(status ?? 1)
 }

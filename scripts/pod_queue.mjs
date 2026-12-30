@@ -22,6 +22,7 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
+import { providerOf } from './pod_providers.mjs'
 import { LOGS, alive, beatFor, leftBehind, logLine, readLog, takeAway } from './turn.mjs'
 
 // A folder a pod: its state, its key, its jobs. Another folder (SPACE_POD_DIR) is a rehearsal's, whose pod.json names an
@@ -63,6 +64,9 @@ export function folder (name) {
   return path.join(DIR, name)
 }
 export const keyFile = name => path.join(folder(name), 'key')
+// What is told of one machine by a file: `guard`, the process that watches it (pod_guard.mjs); `gone`, that its provider
+// knows it no more; `unwanted`, that it is to be destroyed; `traffic`, the dollars of its network
+export const marks = (name, id) => Object.fromEntries(['guard', 'gone', 'unwanted', 'traffic'].map(word => [word, path.join(folder(name), `${word}-${id}`)]))
 // The pods whose last moment has not come; one that ended before it (idle, deleted) stands here too, and does not answer
 export function standing () {
   try {
@@ -79,12 +83,15 @@ export const login = pod => `${pod.user ?? 'root'}@${pod.host}`
 export const rootOf = pod => pod.root ?? '/w'
 // The processors and the memory a pod was given, as CPUS and GB: its cgroup's quota, by the second version's files or the
 // first's, where nproc and free tell of its whole host. A pod given 12 read as one of 128 and ran 126 processes of laws at
-// once: the quota then stops every process of the pod for most of each tenth of a second, its neighbours' drawing too
+// once: the quota then stops every process of the pod for most of each tenth of a second, its neighbours' drawing too. A
+// host of Vast.ai lets a pod burst over its share, whatever its quota says: the share stands in /w/room (pod_vast_end.sh)
 export const ROOM = `G=/sys/fs/cgroup
-CPUS=$(awk '$1 != "max" { print int($1 / $2 + 0.5) }' $G/cpu.max 2> /dev/null)
+CPUS=$(cut -d' ' -f1 /w/room 2> /dev/null)
+CPUS=\${CPUS:-$(awk '$1 != "max" { print int($1 / $2 + 0.5) }' $G/cpu.max 2> /dev/null)}
 CPUS=\${CPUS:-$(paste $G/cpu/cpu.cfs_quota_us $G/cpu/cpu.cfs_period_us 2> /dev/null | awk '$1 > 0 { print int($1 / $2 + 0.5) }')}
 CPUS=\${CPUS:-$(nproc)}
-GB=$(cat $G/memory.max $G/memory/memory.limit_in_bytes 2> /dev/null | awk '$1 != "max" && $1 < 1e15 { print int($1 / 1e9); exit }')
+GB=$(cut -d' ' -f2 /w/room 2> /dev/null)
+GB=\${GB:-$(cat $G/memory.max $G/memory/memory.limit_in_bytes 2> /dev/null | awk '$1 != "max" && $1 < 1e15 { print int($1 / 1e9); exit }')}
 GB=\${GB:-$(free -g | awk 'NR == 2 { print $2 }')}`
 // What tells a job's programs of it: this repository's scripts (threads.mjs), Go's (esbuild) and Python's
 export const TOLD_ROOM = `${ROOM}
@@ -95,6 +102,7 @@ const LOOK = `${ROOM}
 echo "room $CPUS $GB"
 echo "card $(nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader 2> /dev/null || echo unknown)"
 echo "idle $(($(date +%s) - $(stat -c %Y used)))"
+echo "traffic $(cat pub/traffic.txt 2> /dev/null)"
 echo "disk $(df --output=avail -BG . | tail -1 | tr -dc 0-9)"
 group () { ps -o pgid= -p "\${1:-0}" 2> /dev/null | tr -d ' '; }
 DRAWS=$(group "$(head -1 /tmp/space-chrome-turn 2> /dev/null | cut -d' ' -f1)")
@@ -123,6 +131,7 @@ export const look = (pod, { keep } = {}) => new Promise(resolve => {
       card: of('card'),
       idle: Number(of('idle')),
       disk: Number(of('disk')), // gigabytes free
+      traffic: Number(of('traffic')) || 0, // dollars
       running: lines.filter(([word]) => ['draws', 'waits', 'works'].includes(word)).map(([doing, id]) => ({ id, doing, job: jobAt(pod, id) })),
       ended: lines.filter(([word]) => word === 'ended').map(([, id]) => id)
     })
@@ -184,8 +193,8 @@ async function lately (pod) {
 export const isShared = name => /^shared(-|$)/.test(name ?? '')
 const silentFile = pod => path.join(folder(pod.name), 'silent')
 const silent = pod => { try { return Date.now() - fs.statSync(silentFile(pod)).mtimeMs < SILENT_MS } catch { return false } }
-// Whether a pod that does not answer has ended: Runpod then knows no such address (404), where a network that is down says nothing
-export const isGone = pod => fetch(`https://${pod.id}-8080.proxy.runpod.net/stages.txt`, { signal: AbortSignal.timeout(ANSWER_MS) }).then(answer => answer.status === 404, () => false)
+// Whether a pod that does not answer has ended, where a network that is down here says nothing of it
+export const isGone = async pod => fs.existsSync(marks(pod.name, pod.id).gone) || await providerOf(pod).isGone(pod)
 // The shared pods a command may go to now
 export const shared = () => standing().filter(pod => isShared(pod.name) && pod.until - Date.now() > LAST_MS && !silent(pod))
 

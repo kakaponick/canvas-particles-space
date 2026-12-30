@@ -56,7 +56,7 @@ import process from 'node:process'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { look, runningFrom, shared, standing as podsUp } from './pod_queue.mjs'
-import { leftOf } from './pod_yes.mjs'
+import { leftOf, secretOf } from './pod_yes.mjs'
 import { LOGS, inQueue, logLine, readLog } from './turn.mjs'
 import { codeMoved, esbuildOf, labScripts, programsMoved, scriptsFrom, treeOf } from './land_owes.mjs'
 import { revertsSaid, silentReverts } from './land_reverts.mjs'
@@ -468,7 +468,7 @@ let landing = null
 const raised = async name => {
   if (!leftOf(name)) return false
   console.log(`the pod ${name} is raised again`)
-  const up = spawn('bash', ['-c', `withsecret RUN_POD -- node scripts/pod.mjs up ${name} --again`], { cwd: root, stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true })
+  const up = spawn('bash', ['-c', `withsecret ${secretOf(name)} -- node scripts/pod.mjs up ${name} --again`], { cwd: root, stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true })
   return await new Promise(resolve => { up.once('close', resolve); up.once('error', resolve) }) === 0
 }
 const answers = async (pod, keep) => await look(pod, { keep }) !== null

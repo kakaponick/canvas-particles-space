@@ -7,15 +7,16 @@ import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
-import { api, deletePod, get } from './drama3_pod.mjs'
+import { gzipSync } from 'node:zlib'
+import { get } from './drama3_pod.mjs'
 import { findFfmpeg } from './ffmpeg.mjs'
-import { billByName, podLog, settleYes } from './pod_facts.mjs'
+import { billByName, settleYes } from './pod_facts.mjs'
+import { PROVIDERS, USUAL, nameOf, webOf } from './pod_providers.mjs'
 import { LOGS, alive } from './turn.mjs'
-import { DIR, ROOM, TOLD_ROOM, expected, folder, inTurn, isGone, isShared, jobAt, jobEver, jobsAt, keyFile, limitOf, logJob, login, look, quoted, readJson, rootOf, slashes, sshOptions, standing, takePlace, tickets, waits } from './pod_queue.mjs'
-import { DISK_GB, addPod, allOf, endPod, giveYes, hourly, leftOf } from './pod_yes.mjs'
+import { DIR, ROOM, TOLD_ROOM, expected, folder, inTurn, isGone, isShared, jobAt, jobEver, jobsAt, keyFile, limitOf, logJob, login, look, marks, quoted, readJson, rootOf, slashes, sshOptions, standing, takePlace, tickets, waits } from './pod_queue.mjs'
+import { DISK_GB, GRACE_MS, addPod, allOf, dollarsOf, endPod, giveYes, leftOf, secretOf, yesOf } from './pod_yes.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const PREFIX = 'cps-lab-'
 // A pod draws half a minute after its packages, which take most of a minute; one not ready by then will not be
 const BOOT_LIMIT_MS = 8 * 60e3
 // How long it may say nothing: a host that has the image, or brings it well, is heard in a quarter of a minute to two
@@ -23,13 +24,15 @@ const SILENT_LIMIT_MS = 4 * 60e3
 // When what its host does meanwhile is told, by the host's own log, and how often that is asked after
 const SILENT_TOLD_MS = 60e3
 const HOST_ASKED_MS = 20e3
-// What a host says of a container it cannot start: it tries again for ever, and the pod is billed as it does
+// How long a machine just ordered may be unknown to its provider
+const KNOWN_MS = 30e3
+// How long one just destroyed may still be told of
+const LEAVING_MS = 20e3
+// What a host says of a container it cannot start: it tries again for ever, and a pod may be billed as it does
 const HOST_FAILED = /error creating container|failed to create (task|shim)|failed to mount/i
 // How long a pod that is ready waits for its public address, which came in 3 to 11 s to each of 28 pods that got one: a
 // host with none to give never gives it
 const ADDRESS_LIMIT_MS = 60e3
-// What Runpod's own stop leaves the pod to end by itself first
-const STOP_AFTER_MS = 5 * 60e3
 // How long a lost connection is sought again
 const LOST_LIMIT_MS = 10 * 60e3
 // How often a push that found no connection is tried, and how long after
@@ -41,7 +44,7 @@ const FILE_LIMIT = 1e9
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const moscow = ms => `${new Date(ms + 3 * 3600e3).toISOString().slice(11, 16)} МСК`
 const say = line => console.log(`[${moscow(Date.now()).slice(0, 5)}] ${line}`)
-const spent = pod => (Date.now() - pod.created) / 3600e3 * hourly(pod.rate, pod.disk)
+const spent = pod => dollarsOf(pod.name, pod, Date.now() - pod.created)
 
 // Written at once, since a pipe of Windows loses what a process that exits still holds
 function help () {
@@ -66,89 +69,128 @@ function options (words, known) {
 
 // ---- Renting ----
 
-// Every NVIDIA card either cloud offers at the rate or less, the cheapest first. A slice of a card (MIG) draws nothing
-async function offers (rate, names = []) {
-  const found = []
-  for (const cloud of ['SECURE', 'COMMUNITY']) {
-    const key = cloud.toLowerCase()
-    for (const card of (await api('GET', `/v2/catalog/gpus?include=AVAILABILITY&product=POD&cloud=${cloud}`)).gpus) {
-      const price = Number(card.price?.[key])
-      if (card.manufacturer === 'NVIDIA' && card[key] && card.maxCount?.[key] > 0 && !/MIG/.test(card.id) && price > 0 && price <= rate &&
-        (names.length === 0 || names.some(name => card.id.toLowerCase().includes(name.toLowerCase())))) {
-        found.push({ id: card.id, cloud, price, stock: card.availability ?? '?' })
-      }
-    }
-  }
-  return found.sort((a, b) => a.price - b.price)
+// The key of a provider is asked for before anything is done by it
+function withKey (provider, act) {
+  const { title, secret, hasKey } = PROVIDERS[provider]
+  if (!hasKey()) throw new Error(`${title}'s key is not here: withsecret ${secret} -- node scripts/pod.mjs ${act}`)
+  return PROVIDERS[provider]
 }
 
+const START = ['bash', '-c', 'echo "$START_B64" | base64 -d | gunzip > /start.sh && exec bash /start.sh']
+const packed = name => gzipSync(fs.readFileSync(path.join(HERE, name), 'utf8').replace(/\r\n/g, '\n')).toString('base64')
 const script = name => Buffer.from(fs.readFileSync(path.join(HERE, name), 'utf8').replace(/\r\n/g, '\n')).toString('base64')
 
-function request (name, offer, until, idle, publicKey, cpus, disk) {
-  return {
-    name: PREFIX + name,
-    // No host keeps an image, this one neither: each pod brings all of it. So one of our own with the browser, Node and the
-    // libraries laid in is no gain: at 923 MB its container began at 99 s, where this one's 413 MB, and all that
-    // pod_start.sh adds side by side, were ready at 56 on the same card
-    image: 'python:3.12',
-    cloud: offer.cloud,
-    gpu: { id: offer.id, count: 1, minVcpuCountPerGpu: cpus },
-    disk,
-    ports: ['22/tcp', '8080/http'],
-    // The container's end is the pod's deletion, and the stop is Runpod's own clock behind it
-    restarts: { policy: 'NEVER', terminateOnExit: true },
-    stopAt: new Date(until + STOP_AFTER_MS).toISOString(),
-    env: {
-      START_B64: script('pod_start.sh'),
-      RUN_B64: script('pod_run.sh'),
-      PUBLIC_KEY: publicKey,
-      POD_UNTIL: String(Math.round(until / 1000)),
-      POD_IDLE: String(Math.round(idle * 60)),
-      REPO: spawnSync('git', ['remote', 'get-url', 'origin'], { cwd: HERE, encoding: 'utf8' }).stdout.trim(),
-      NODE: 'v24.11.0',
-      PNPM: '11.28.8',
-      ELECTRON: '45.8.2',
-      NVIDIA_DRIVER_CAPABILITIES: 'all'
-    },
-    cmd: ['bash', '-c', 'echo "$START_B64" | base64 -d > /start.sh && exec bash /start.sh']
+// What any provider's machine is started with; its own module makes the order of it
+const start = (until, idle, publicKey) => ({
+  // No host keeps an image, this one neither: each pod brings all of it. So one of our own with the browser, Node and the
+  // libraries laid in is no gain: at 923 MB its container began at 99 s, where this one's 413 MB, and all that
+  // pod_start.sh adds side by side, were ready at 56 on the same card
+  image: 'python:3.12',
+  cmd: START,
+  env: {
+    START_B64: packed('pod_start.sh'),
+    // No PUBLIC_KEY: Vast.ai lays the account's own key under that name, or an empty word where it has none
+    POD_KEY: publicKey,
+    POD_UNTIL: String(Math.round(until / 1000)),
+    POD_IDLE: String(Math.round(idle * 60)),
+    REPO: spawnSync('git', ['remote', 'get-url', 'origin'], { cwd: HERE, encoding: 'utf8' }).stdout.trim(),
+    NODE: 'v24.11.0',
+    PNPM: '11.28.8',
+    ELECTRON: '45.8.2',
+    NVIDIA_DRIVER_CAPABILITIES: 'all'
   }
-}
+})
 
-// Follows a new pod to its ready stage and its address, telling each stage; throws what stopped it, with its log's end
-async function untilReady (id, created, tell, encoder) {
-  const at = `https://${id}-8080.proxy.runpod.net`
+// Causes that are ours or the account's, whatever the host, by what they say: met on two machines alike they stop `up`,
+// where a host's own trouble sends it on to the next
+const OURS = [/^its own key is refused by its ssh/, /^it ended before it was ready/, /^it cannot end itself/]
+const oursOf = message => OURS.find(one => one.test(message))
+
+// Follows a new pod to its ready stage and its addresses, telling each stage; throws what stopped it, with its log's end
+async function untilReady (provider, pod, tell, encoder) {
+  const { id, created } = pod
+  let web = provider.webOf(id)
+  let direct = null
   let told = 0
-  let readyAt = null
+  let openAt = null
   let hostAsked = 0
+  let heard = ''
+  // An answer that did not come says nothing of the machine: the limits below judge it
+  const placeOf = () => provider.find(id).catch(error => { tell(error.message); return { runs: false, dead: false, state: heard, why: '' } })
+  const seconds = () => Math.round((Date.now() - created) / 1000)
   // What the host says of it, for a pod that cannot say it itself
   const host = lines => lines.slice(-4).map(({ line }) => `\n  its host: ${line.slice(0, 200)}`).join('') || '; its host\'s log is empty'
   for (;;) {
-    const stages = (await get(`${at}/stages.txt`))?.trim().split('\n') ?? []
-    for (const line of stages.slice(told)) tell(`${line.replace(/^\d+ /, '')} (${Math.round((Date.now() - created) / 1000)} s)`)
+    const stages = (web && await get(`${web}/stages.txt`))?.trim().split('\n') ?? []
+    for (const line of stages.slice(told)) tell(`${line.replace(/^\d+ /, '')} (${seconds()} s)`)
     told = Math.max(told, stages.length)
     const failed = stages.find(line => / failed: /.test(line))
-    if (failed) throw new Error(`${failed.replace(/^\d+ failed: /, '')}\n${((await get(`${at}/start.log`)) ?? '').trim().split('\n').slice(-6).join('\n')}`)
+    if (failed) throw new Error(`${failed.replace(/^\d+ failed: /, '')}\n${((await get(`${web}/start.log`)) ?? '').trim().split('the card:\n').at(-1).split('\n').slice(-14).join('\n')}`)
+    // It ends by itself, and goes from the account before it is asked why
+    if (stages.some(line => / end$/.test(line))) throw new Error(`it ended before it was ready: ${stages.filter(line => !/ (end|destroying itself.*|stopping itself.*)$/.test(line)).at(-1)?.replace(/^\d+ /, '') ?? 'no stage before'} was its last stage`)
     if (encoder && stages.some(line => / no encoder of/.test(line))) throw new Error('its card gives no encoder, and one is asked for')
-    if (stages.some(line => encoder ? line.endsWith(' the card\'s encoder') : / ready$/.test(line))) {
-      const direct = (await api('GET', `/v2/pods/${id}`)).ssh?.direct
-      if (direct) return direct
-      readyAt ??= Date.now()
-      if (Date.now() - readyAt > ADDRESS_LIMIT_MS) throw new Error(`ready, but no public address for its ssh came in ${ADDRESS_LIMIT_MS / 1000} s: its host has none to give`)
+    const ready = stages.some(line => encoder ? line.endsWith(' the card\'s encoder') : / ready$/.test(line))
+    if (ready && direct) return { ...direct, web }
+    // Asked only while something of it is not known, or it says nothing
+    if (!web || ready || (provider.guarded && stages.length === 0)) {
+      const at = await placeOf() ?? { runs: false, dead: Date.now() - created > KNOWN_MS, state: `not known to ${provider.title}`, why: '' }
+      if (at.dead) throw new Error(`its host cannot start it: it is ${at.state}${at.why ? `, ${at.why.slice(0, 300)}` : ''}`)
+      web ??= at.web
+      // Known to its drop too, should it not come to be ready
+      pod.web = web
+      direct = at.direct ?? null
+      if (ready && direct) return { ...direct, web }
+      const says = `${at.state}${at.why && !at.runs ? `, ${at.why.slice(0, 160)}` : ''}`
+      if (provider.guarded && says !== heard) tell(`${says} (${seconds()} s)`)
+      heard = says
+      // Its place is told once it runs: a host with none to give never gives it
+      if (ready || (at.runs && !(web && direct))) {
+        openAt ??= Date.now()
+        if (Date.now() - openAt > ADDRESS_LIMIT_MS) throw new Error(`${ready ? 'ready' : 'it runs'}, but no public address for its ssh came in ${ADDRESS_LIMIT_MS / 1000} s: its host has none to give`)
+      }
     }
     if (stages.length === 0 && Date.now() - created > SILENT_TOLD_MS && Date.now() - hostAsked > HOST_ASKED_MS) {
-      const lines = await podLog(id)
+      const lines = await provider.log(id)
       if (lines.slice(-4).some(({ line }) => HOST_FAILED.test(line))) throw new Error(`its host cannot start it${host(lines)}`)
-      if (hostAsked === 0) tell(`no stage of it yet (${Math.round((Date.now() - created) / 1000)} s)${host(lines)}`)
+      if (hostAsked === 0) tell(`no stage of it yet (${seconds()} s)${host(lines)}`)
       hostAsked = Date.now()
     }
-    if (stages.length === 0 && Date.now() - created > SILENT_LIMIT_MS) throw new Error(`no stage was heard from it in ${SILENT_LIMIT_MS / 60e3} min${host(await podLog(id))}`)
-    if (Date.now() - created > BOOT_LIMIT_MS) throw new Error(`not ready in ${BOOT_LIMIT_MS / 60e3} min, last at "${stages.at(-1)?.replace(/^\d+ /, '')}"${host(await podLog(id))}`)
+    if (stages.length === 0 && Date.now() - created > SILENT_LIMIT_MS) throw new Error(`no stage was heard from it in ${SILENT_LIMIT_MS / 60e3} min${host(await provider.log(id))}`)
+    if (Date.now() - created > BOOT_LIMIT_MS) throw new Error(`not ready in ${BOOT_LIMIT_MS / 60e3} min, last at "${stages.at(-1)?.replace(/^\d+ /, '')}"${host(await provider.log(id))}`)
     await sleep(4000)
   }
 }
 
-const onAccount = async name => (await api('GET', '/v2/pods')).pods.filter(pod => name === undefined ? pod.name.startsWith(PREFIX) : pod.name === PREFIX + name)
-const balance = async () => Number((await api('GET', '/v2/billing/balance')).balanceAmount)
+// ---- The second hold ----
+
+// Where nothing of the provider's ends a machine at its hour, a process of this computer watches it from its order on
+function watch (provider, name, id, until) {
+  if (!PROVIDERS[provider].guarded) return
+  const guard = spawn(process.execPath, [path.join(HERE, 'pod_guard.mjs'), provider, name, id, String(Math.round(until))], { cwd: os.homedir(), detached: true, stdio: 'ignore', windowsHide: true })
+  fs.writeFileSync(marks(name, id).guard, String(guard.pid))
+  guard.unref()
+}
+const isWatched = (name, id) => { const pid = Number(readJson(marks(name, id).guard)); return pid > 0 && alive(pid) }
+// Ends a machine, and leaves word for the one that watches it should that fail
+async function end (provider, name, id) {
+  if (PROVIDERS[provider].guarded) fs.writeFileSync(marks(name, id).unwanted, '')
+  await PROVIDERS[provider].drop(id)
+}
+// The machines of this project on an account, those past their last moment ended first, and those whose watch a restart of
+// this computer took away watched again
+async function onAccount (provider, name) {
+  const all = await PROVIDERS[provider].list()
+  const left = []
+  for (const pod of all) {
+    fs.mkdirSync(folder(pod.name), { recursive: true })
+    if (pod.until && Date.now() > pod.until + GRACE_MS) {
+      say(`${pod.name} (${pod.id}) stands past its last moment, ${moscow(pod.until)}: destroying it`)
+      try { await end(provider, pod.name, pod.id); endPod(pod.name, pod.id); continue } catch (error) { say(error.message); process.exitCode = 4 }
+    } else if (pod.until && !isWatched(pod.name, pod.id)) watch(provider, pod.name, pod.id, pod.until)
+    left.push(pod)
+  }
+  return name === undefined ? left : left.filter(pod => pod.name === name)
+}
 
 // The dollars and the hours are those of the operator's yes: the dollars are shared evenly among the pods named, so
 // however each of them goes, all of them together cost no more
@@ -160,6 +202,7 @@ async function up (words) {
   names.forEach(folder)
   if (words.includes('--again')) {
     if (words.length > 1) throw new Error('up <pod>... --again takes the hours, the dollars and the cards of the yes the pod was raised by, and no other word')
+    for (const name of names) if (yesOf(name)?.until > Date.now()) withKey(nameOf(yesOf(name)), `up ${name} --again`)
     // A bill that cannot be had leaves what was reckoned, which is no less
     await Promise.all(names.map(name => settleYes(name).catch(() => false)))
     return raiseAll(names, names.map(name => {
@@ -171,26 +214,36 @@ async function up (words) {
   }
   // Five idle minutes outlast nearly every pause between commands (26 of 1358 were longer): three would save at most 3 % of the
   // pods' minutes, and order a pod again twice as often, its agent waiting for it each time
-  const { hours = 3, rate = 1, budget = 2, wait = 15, idle = 5, card = '', cpus = 4, disk = DISK_GB, encoder, dry } = options(words, { cpus: Number, disk: Number, hours: Number, rate: Number, budget: Number, wait: Number, idle: Number, card: String, encoder: Boolean, dry: Boolean })
+  const { hours = 3, rate = 1, budget = 2, wait = 15, idle = 5, card = '', cpus = 4, disk = DISK_GB, encoder, dry, runpod } = options(words, { runpod: Boolean, cpus: Number, disk: Number, hours: Number, rate: Number, budget: Number, wait: Number, idle: Number, card: String, encoder: Boolean, dry: Boolean })
   if (!Number.isInteger(disk) || disk < 20) throw new Error('--disk is whole gigabytes, 20 at least')
   const cards = card.split(',').map(name => name.trim()).filter(Boolean)
   const share = budget / names.length
-  const list = await offers(rate, cards)
+  const provider = runpod ? 'runpod' : USUAL
+  const { title, hasKey, offers, request, balance, files } = PROVIDERS[provider]
+  if (!dry) withKey(provider, `up ${names.join(' ')} ...`)
+  const money = hasKey() ? await balance() : null
+  const broke = money !== null && !(money > 0)
+  if (broke && !dry) throw new Error(`${title}'s account has no money ($${money.toFixed(2)}): the operator is to put some on it, and nothing was looked for`)
+  if (provider === 'runpod') withKey(provider, `up ${names.join(' ')} --runpod ...`)
+  const list = await offers({ rate, cards, cpus, disk, hours })
   const inStock = list.filter(offer => offer.stock !== 'NONE')
-  say(`balance $${(await balance()).toFixed(2)}; ${list.length} cards at $${rate}/h or less, in stock: ${inStock.map(offer => `${offer.id.replace(/^NVIDIA (GeForce )?/, '')} $${offer.price} ${offer.cloud.toLowerCase()}`).join(', ') || 'none'}`)
+  const told = inStock.slice(0, 12).map(offer => `${offer.label.replace(/^NVIDIA (GeForce )?/, '')} $${offer.rate}${offer.traffic > 0 ? ` and $${offer.traffic.toFixed(2)} of traffic` : ''}`)
+  say(`${title}: ${money === null ? 'its key is not here, so the balance is not told' : `balance $${money.toFixed(2)}${broke ? ', NO MONEY: nothing can be raised' : ''}`}; ${list.length} offers at $${rate}/h or less, in stock: ${told.join('; ') || 'none'}${inStock.length > told.length ? `; and ${inStock.length - told.length} more` : ''}`)
   say(`${names.join(', ')}: at most ${hours} h and $${share.toFixed(2)} each, $${budget} in all; a pod ends after ${idle} min without a command`)
   if (dry) {
-    for (const name of ['pod_start.sh', 'pod_run.sh']) {
+    for (const name of ['pod_start.sh', 'pod_run.sh', ...files]) {
       const checked = spawnSync('bash', ['-n', slashes(path.join(HERE, name))], { encoding: 'utf8' })
       say(`${name}: ${checked.status === 0 ? 'reads as bash' : checked.stderr || checked.error?.message}`)
     }
     const offer = inStock[0] ?? list[0]
-    const body = request(names[0], offer, Date.now() + Math.min(hours, share / hourly(offer.price, disk)) * 3600e3, idle, '<the public key>', cpus, disk)
-    for (const name of ['START_B64', 'RUN_B64']) body.env[name] = `<${body.env[name].length} characters>`
+    if (!offer) return say('no offer to show an order of')
+    const until = Date.now() + Math.min(hours, (share - offer.traffic) / offer.hourly) * 3600e3
+    const body = request({ name: names[0], ...start(until, idle, '<the public key>'), offer, until, dollars: share, disk, cpus, token: '<a word of its own>' })
+    for (const name of Object.keys(body.env).filter(one => one.endsWith('_B64'))) body.env[name] = `<${body.env[name].length} characters>`
     console.log(JSON.stringify(body, null, 1))
     return
   }
-  await raiseAll(names, names.map(() => ({ hours, rate, cards, cpus, disk, encoder, budget: share, wait, idle })))
+  await raiseAll(names, names.map(() => ({ provider, hours, rate, cards, cpus, disk, encoder, budget: share, wait, idle })))
 }
 
 // Two agents may want one pod again at the same moment: the second is told that it is being raised
@@ -205,80 +258,113 @@ function claim (name) {
 
 async function raiseAll (names, yeses) {
   names.forEach(claim)
-  const standingThere = (await onAccount()).filter(pod => names.includes(pod.name.slice(PREFIX.length)))
-  if (standingThere.length > 0) throw new Error(`up already: ${standingThere.map(pod => pod.name.slice(PREFIX.length)).join(', ')} (pod.mjs status, pod.mjs down <pod>)`)
+  const providers = [...new Set(yeses.map(nameOf))]
+  for (const provider of providers) {
+    const money = await PROVIDERS[provider].balance()
+    if (!(money > 0)) throw new Error(`${PROVIDERS[provider].title}'s account has no money ($${money.toFixed(2)}): the operator is to put some on it, and nothing was looked for`)
+  }
+  const up = (await Promise.all(providers.map(provider => onAccount(provider)))).flat().map(pod => pod.name)
+  // One of the same name on the other provider's account is known by its record here
+  for (const pod of standing()) if (names.includes(pod.name) && !up.includes(pod.name) && !providers.includes(nameOf(pod)) && !await isGone(pod)) up.push(pod.name)
+  const standingThere = [...new Set(up)].filter(name => names.includes(name))
+  if (standingThere.length > 0) throw new Error(`up already: ${standingThere.join(', ')} (pod.mjs status, pod.mjs down <pod>)`)
   // An interrupted run leaves no pod half raised
   const drops = new Set()
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { void Promise.allSettled([...drops].map(drop => drop())).finally(() => process.exit(1)) })
   const raised = await Promise.allSettled(names.map((name, at) => raise(name, yeses[at], drops)))
-  raised.forEach((one, at) => { if (one.status === 'rejected') say(`${names[at]}: ${one.reason.message}`) })
+  raised.forEach((one, at) => { 
+    if (one.status !== 'rejected') return
+    say(`${names[at]}: ${one.reason.message}`)
+    if (/ NOT de/.test(one.reason.message)) process.exitCode = 4
+  })
   const ready = names.filter((_, at) => raised[at].value === true)
   say(`${ready.length} of ${names.length} up${ready.length > 0 ? `: ${ready.join(', ')}` : ''}`)
-  if (ready.length < names.length) process.exitCode = 3
+  if (ready.length < names.length) process.exitCode ??= 3
 }
 
 // One pod from the first card free to its ready stage; true once it takes commands, false when no card came
 async function raise (named, yes, drops) {
   const { hours, rate, cards, cpus, disk = DISK_GB, encoder, budget, wait, idle } = yes
+  const by = nameOf(yes)
+  const provider = PROVIDERS[by]
   const tell = line => say(`${named}: ${line}`)
   const key = keyFile(named)
   fs.mkdirSync(folder(named), { recursive: true })
   for (const old of [key, `${key}.pub`, ...['known_hosts', 'pod.json', 'sent.json', 'silent'].map(file => path.join(folder(named), file))]) fs.rmSync(old, { force: true })
-  const made = spawnSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', PREFIX + named, '-f', key], { encoding: 'utf8' })
+  const made = spawnSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', `cps-lab-${named}`, '-f', key], { encoding: 'utf8' })
   if (made.status !== 0) throw new Error(`ssh-keygen: ${made.error?.message ?? made.stderr}`)
+  const publicKey = fs.readFileSync(`${key}.pub`, 'utf8').trim()
   if (!yes.pods) giveYes(named, { ...yes, until: Date.now() + hours * 3600e3 + wait * 60e3 })
   // What the pods dropped on the way cost comes out of the same dollars
   let lost = 0
-  const untilOf = offer => Math.min(yes.until ?? Infinity, Date.now() + Math.min(hours, (budget - lost) / hourly(offer.price, disk)) * 3600e3)
+  const untilOf = offer => Math.min(yes.until ?? Infinity, Date.now() + Math.min(hours, (budget - lost - offer.traffic) / offer.hourly) * 3600e3)
   const refused = new Set()
   const tried = new Set()
+  const ours = new Set()
   let pod = null
   let ready = false
   const drop = async () => {
     if (!pod) return
-    await deletePod(pod.id)
-    endPod(named, pod.id)
+    // One that never was ready took what it counted, not what was set aside for a pod's whole life
+    if (provider.guarded) pod.traffic = pod.web ? Number(await get(`${pod.web}/traffic.txt`)) || pod.traffic : 0
+    await end(by, named, pod.id)
+    endPod(named, pod.id, pod.traffic)
     lost += spent(pod)
     tell(`${pod.id} deleted, about $${spent(pod).toFixed(3)}`)
     pod = null
   }
   drops.add(drop)
+  // An order whose answer was lost left a machine nobody here knows by its id: none stood under this name before it
+  let unheard = false
+  const dropUnknown = async () => {
+    for (const { id } of await onAccount(by, named)) if (id !== pod?.id) { await end(by, named, id); tell(`${id} deleted, an order whose answer was lost`) }
+  }
   try {
-    for (const end = Date.now() + wait * 60e3; Date.now() < end;) {
-      for (const offer of await offers(rate, cards)) {
-        const which = `${offer.id} ${offer.cloud}`
+    for (const last = Date.now() + wait * 60e3; Date.now() < last;) {
+      for (const offer of await provider.offers({ rate, cards, cpus, disk, hours: Math.min(hours, ((yes.until ?? Infinity) - Date.now()) / 3600e3) })) {
+        if (Date.now() >= last) break
+        const { which, label } = offer
         if (offer.stock === 'NONE' || refused.has(which)) continue
         const until = untilOf(offer)
-        if (until - Date.now() < 10 * 60e3) throw new Error(`$${(budget - lost).toFixed(2)} and ${Math.round(((yes.until ?? Infinity) - Date.now()) / 60e3)} min are left, under ten minutes of ${which}`)
+        if (until - Date.now() < 10 * 60e3) throw new Error(`$${(budget - lost).toFixed(2)} and ${Math.round(((yes.until ?? Infinity) - Date.now()) / 60e3)} min are left, under ten minutes of ${label}`)
+        const token = crypto.randomBytes(12).toString('hex')
         try {
-          const answer = await api('POST', '/v2/pods', request(named, offer, until, idle, fs.readFileSync(`${key}.pub`, 'utf8').trim(), cpus, disk))
-          pod = { name: named, id: answer.id, card: offer.id, cloud: offer.cloud, rate: Number(answer.cost) || offer.price, disk, created: Date.now(), until, idle }
+          const answer = await provider.order(offer, provider.request({ name: named, ...start(until, idle, publicKey), offer, until, dollars: budget - lost, disk, cpus, token }))
+          pod = { name: named, provider: by, id: answer.id, card: offer.card, cloud: offer.cloud, rate: answer.rate, hourly: answer.hourly, traffic: offer.traffic, disk, created: Date.now(), until, idle, token }
           addPod(named, pod)
+          watch(by, named, pod.id, until)
         } catch (error) {
-          // Gone between the catalogue and the order; anything else is the request's own fault, told once a card
-          if (!/no longer any instances/.test(error.message)) { tell(`${which}: ${error.message}`); refused.add(which) }
+          if (pod) throw error
+          if (error.unheard) { unheard = true; await dropUnknown() }
+          if (error.fatal) throw new Error(`${error.message}: any other card would be refused too`)
+          // Gone between the search and the order; anything else is the request's own fault, told once a card
+          if (!error.gone) { tell(`${label}: ${error.message}`); refused.add(which) }
           continue
         }
-        tell(`${pod.id} on ${which} at $${pod.rate}/h, until ${moscow(until)}`)
+        tell(`${pod.id} on ${label} at $${pod.rate}/h, until ${moscow(until)}`)
         try {
-          const { host, port } = await untilReady(pod.id, pod.created, tell, encoder)
-          Object.assign(pod, { host, port })
+          Object.assign(pod, await untilReady(provider, pod, tell, encoder))
           fs.rmSync(path.join(folder(named), 'known_hosts'), { force: true })
-          const heard = ask(pod, `${ROOM}; echo "$CPUS processors, $GB GB, $(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader)"`, 60e3)
+          const heard = askNew(pod, `${ROOM}; echo "$CPUS processors, $GB GB, $(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader)"`, 60e3)
           pod.head = ask(pod, `git -C ${rootOf(pod)}/repo.git rev-parse HEAD`)
           fs.writeFileSync(path.join(folder(named), 'pod.json'), JSON.stringify(pod, null, 1))
           tell(`ready in ${Math.round((Date.now() - pod.created) / 1000)} s: ${heard}`)
           ready = true
+          // It may have come to the account since
+          if (unheard) await dropUnknown().catch(error => tell(error.message))
           const warm = warmUp(pod, tell)
           await handWork(pod, tell)
           await warm
           return true
         } catch (error) {
           tell(error.message)
+          const cause = oursOf(error.message)
           // The encoder and the address are matters of the host, not of the card: the same card is tried once more on another
-          if (!/no encoder|no public address/.test(error.message) || tried.has(which)) refused.add(which)
+          if (offer.sole || !/no encoder|no public address/.test(error.message) || tried.has(which)) refused.add(which)
           tried.add(which)
           await drop()
+          if (ours.has(cause)) throw new Error(`the same on two machines, so it is no host's fault and no other card is tried: ${error.message.split('\n')[0]}`)
+          if (cause) ours.add(cause)
         }
       }
       tell('no card is free, looking again in a minute')
@@ -290,8 +376,10 @@ async function raise (named, yes, drops) {
     drops.delete(drop)
     if (!ready) {
       await drop()
-      // An order whose answer the link lost left a pod nobody here knows by its id: none stood before this run
-      for (const { id } of await onAccount(named)) { await deletePod(id); tell(`${id} deleted, an order whose answer was lost`) }
+      await dropUnknown().catch(error => {
+        tell(`${error.message}. Whether a machine of this name was left is not known: see ${provider.console}`)
+        process.exitCode = 4
+      })
     }
   }
 }
@@ -388,7 +476,7 @@ async function handWork (pod, tell) {
     const file = `kept-${crypto.randomBytes(8).toString('hex')}.tgz`
     try {
       ask(from, `cd ${KEPT_WORK} && ls | grep -E '[.](work|json)$' > /tmp/${file}.list && tar czf ${rootOf(from)}/pub/${file} -T /tmp/${file}.list`)
-      const came = ask(pod, `mkdir -p ${KEPT_WORK} && curl -sfm 60 https://${from.id}-8080.proxy.runpod.net/${file} | tar xz -C ${KEPT_WORK} && ls ${KEPT_WORK} | wc -l`, 80e3)
+      const came = ask(pod, `mkdir -p ${KEPT_WORK} && curl -sfm 60 ${webOf(from)}/${file} | tar xz -C ${KEPT_WORK} && ls ${KEPT_WORK} | wc -l`, 80e3)
       if (Number(came) === 0) continue
       tell(`${came} kept runs of the laws came from ${from.name}`)
       return
@@ -401,35 +489,55 @@ async function handWork (pod, tell) {
   await handFromHere(pod, tell)
 }
 
+// Whose account a pod is on: its yes says, or the record of the machine
+const accountOf = name => nameOf(yesOf(name) ?? readJson(path.join(folder(name), 'pod.json')))
+const withKeys = act => {
+  const those = Object.keys(PROVIDERS).filter(provider => PROVIDERS[provider].hasKey())
+  if (those.length === 0) withKey(USUAL, act)
+  for (const provider of Object.keys(PROVIDERS)) if (!those.includes(provider) && standing().some(pod => nameOf(pod) === provider)) say(`${PROVIDERS[provider].title} is not asked, though a pod may stand there: its key goes by withsecret ${PROVIDERS[provider].secret}`)
+  return those
+}
+
 async function down (words) {
   const { all } = options(words, { all: Boolean })
   const names = words
   // Several agents share the account: a pod goes by its name, and every one of them only when that is said
-  if (!all && names.length === 0) throw new Error(`name the pods to end, or --all; up now: ${(await onAccount()).map(pod => pod.name.slice(PREFIX.length)).join(', ') || 'none'}`)
-  const chosen = async () => (await onAccount()).filter(pod => all || names.includes(pod.name.slice(PREFIX.length)))
+  if (!all && names.length === 0) throw new Error(`name the pods to end, or --all; up now: ${(await Promise.all(withKeys('down').map(provider => onAccount(provider)))).flat().map(pod => pod.name).join(', ') || 'none'}`)
+  names.forEach(folder)
+  const accounts = all ? withKeys('down --all') : [...new Set(names.map(accountOf))]
+  for (const provider of accounts) withKey(provider, `down ${names.join(' ')}`)
+  const chosen = async () => (await Promise.all(accounts.map(async provider => (await onAccount(provider)).map(pod => ({ ...pod, provider }))))).flat().filter(pod => all || names.includes(pod.name))
   const there = await chosen()
   for (const name of names) {
-    if (there.some(pod => pod.name === PREFIX + name)) continue
+    if (there.some(pod => pod.name === name)) continue
     const pod = readJson(path.join(folder(name), 'pod.json'))
     if (pod) endPod(name, pod.id)
-    if (pod) say(`${PREFIX + name} (${pod.id}) had ended by itself: at most $${Math.min(spent(pod), (pod.until - pod.created) / 3600e3 * hourly(pod.rate, pod.disk)).toFixed(2)} on ${pod.card}`)
+    if (pod) say(`${name} (${pod.id}) had ended by itself: at most $${Math.min(spent(pod), dollarsOf(name, pod, pod.until - pod.created)).toFixed(2)} on ${pod.card}`)
     fs.rmSync(path.join(folder(name), 'pod.json'), { force: true })
   }
-  for (const { id, name } of there) {
-    await deletePod(id)
-    endPod(name.slice(PREFIX.length), id)
-    const state = path.join(folder(name.slice(PREFIX.length)), 'pod.json')
+  for (const { id, name, provider } of there) {
+    try { await end(provider, name, id) } catch (error) { say(error.message); continue }
+    endPod(name, id)
+    const state = path.join(folder(name), 'pod.json')
     const pod = readJson(state)
     say(`${name} (${id}) deleted${pod?.id === id ? `, ${((Date.now() - pod.created) / 60e3).toFixed(0)} min on ${pod.card}, about $${spent(pod).toFixed(2)}` : ''}`)
     fs.rmSync(state, { force: true })
   }
-  for (const name of new Set([...names, ...there.map(pod => pod.name.slice(PREFIX.length))])) {
+  for (const name of new Set([...names, ...there.map(pod => pod.name)])) {
     const sum = allOf(name)
     if (sum?.pods > 1) say(`${name}: ${sum.pods} machines by one yes, ${sum.minutes.toFixed(0)} min and at most $${sum.dollars.toFixed(2)} in all`)
   }
-  const left = await chosen()
-  say(`${there.length === 0 ? 'no pod was up; ' : ''}pods left: ${left.length}${all ? '' : ' of those'}; balance $${(await balance()).toFixed(2)}, counted minutes late`)
-  if (left.length > 0) process.exitCode = 4
+  let left = await chosen()
+  for (const from = Date.now(); left.length > 0 && Date.now() - from < LEAVING_MS;) {
+    await sleep(3000)
+    left = await chosen()
+  }
+  const money = await Promise.all(accounts.map(async provider => `${PROVIDERS[provider].title} $${(await PROVIDERS[provider].balance()).toFixed(2)}`))
+  say(`${there.length === 0 ? 'no pod was up; ' : ''}pods left: ${left.length}${all ? '' : ' of those'}; balance ${money.join(', ')}, counted minutes late`)
+  if (left.length > 0) {
+    for (const { id, name, provider } of left) say(`${name} (${id}) STILL STANDS and costs money: end it at ${PROVIDERS[provider].console}`)
+    process.exitCode = 4
+  }
 }
 
 // ---- Working on it ----
@@ -438,6 +546,14 @@ function ask (pod, command, timeout = 40e3, input = '') {
   const heard = spawnSync('ssh', [...sshOptions(pod), login(pod), command], { encoding: 'utf8', timeout, input })
   if (heard.status !== 0) throw new Error(`the pod does not answer: ${heard.error?.message ?? heard.stderr.trim()}`)
   return heard.stdout.trim()
+}
+
+// The first word with a new pod, whose ssh may refuse the key it was given
+function askNew (pod, command, timeout) {
+  try { return ask(pod, command, timeout) } catch (error) {
+    if (/Permission denied/.test(error.message)) throw new Error(`its own key is refused by its ssh: ${error.message}`)
+    throw error
+  }
 }
 
 // The pod a command goes to when it is none of the shared: the one named, or the only one up, or main
@@ -515,7 +631,7 @@ const listen = (pod, command, take, input = '') => new Promise(resolve => {
 // An error that says by its code what to do with the command
 const fault = (exit, message) => Object.assign(new Error(message), { exit })
 const lostLine = (pod, job) => fault(75, `the connection was lost, and ${job.id} may still run: pod.mjs wait ${job.id} takes it up while ${pod.name} stands`)
-const RAISE = pod => `raise it in what is left of its yes: withsecret RUN_POD -- node scripts/pod.mjs up ${pod.name} --again`
+const RAISE = pod => `raise it in what is left of its yes: withsecret ${secretOf(pod.name)} -- node scripts/pod.mjs up ${pod.name} --again`
 const ended = (pod, job) => fault(3, `${pod.name} has ended, and ${job.id} with it: run the command again (${RAISE(pod)})`)
 async function read (pod, job, command) {
   for (const from = Date.now(); ;) {
@@ -912,7 +1028,7 @@ async function run (words) {
   const { id } = job
   try {
     const at = `${rootOf(pod)}/jobs/${id}`
-    const env = [`POD_ROOT=${rootOf(pod)}`, `POD_KIN=${standing().filter(one => one.id !== pod.id).map(one => one.id).join(' ')}`, `POD_BACK=${job.back.join(' ')}`, `POD_BASE_PAGE=${based ? 1 : ''}`, `POD_LIMIT=${limit > 0 ? Math.ceil(limit * 60) : limitOf(line)}`, `SPACE_STREAM=${films.length > 0 ? 1 : 0}`, 'SPACE_HERE=1', `SPACE_BASE=${baseOf(top)}`]
+    const env = [`POD_ROOT=${rootOf(pod)}`, `POD_KIN=${standing().filter(one => one.id !== pod.id).map(webOf).join(' ')}`, `POD_BACK=${job.back.join(' ')}`, `POD_BASE_PAGE=${based ? 1 : ''}`, `POD_LIMIT=${limit > 0 ? Math.ceil(limit * 60) : limitOf(line)}`, `SPACE_STREAM=${films.length > 0 ? 1 : 0}`, 'SPACE_HERE=1', `SPACE_BASE=${baseOf(top)}`]
     const inner = ['env', ...env, 'bash', `${at}/run.sh`, job.folder, commit, bare ? 'bare' : pageless ? 'packages' : 'page', ...line].map(quoted).join(' ')
     // Written before it runs: whoever looks at the pod reads there whose job it is. What runs it goes along, so a pod raised
     // from another checkout runs it as this one says
@@ -1054,6 +1170,8 @@ async function status () {
   const looks = await Promise.all(all.map(look))
   all.forEach((pod, index) => {
     const sum = allOf(pod.name)
+    // What the pod says of its network now, for the reckoning of its dollars
+    if (looks[index]?.traffic > 0) fs.writeFileSync(marks(pod.name, pod.id).traffic, String(looks[index].traffic))
     say(`${pod.name} (${pod.id}): ${pod.card.replace(/^NVIDIA (GeForce )?/, '')}, ${pod.cloud.toLowerCase()}, $${pod.rate}/h, about $${spent(pod).toFixed(2)} so far${sum?.pods > 1 ? `, at most $${sum.dollars.toFixed(2)} with those of its yes before it` : ''}, until ${moscow(pod.until)}${pod.idle ? `, or ${pod.idle} min without a command` : ' (sooner when idle)'}`)
     const told = looks[index]
     if (!told) {
@@ -1076,22 +1194,28 @@ function told (words) {
 }
 
 
-// The account's bill, by the pods' names
+// The bill of every account whose key is here, by the pods' names
 async function bill (words) {
   const { days = 2 } = options(words, { days: Number })
-  const rows = await billByName(Date.now() - days * 864e5)
-  const line = ({ name, pods, ms, dollars }) => console.log(`${(name ?? 'not in rented.jsonl').padEnd(20)} ${String(pods).padStart(3)} machines  ${(ms / 60e3).toFixed(0).padStart(5)} min  $${dollars.toFixed(2)}`)
-  say(`billed by Runpod for the pods of the last ${days} days, whole days by UTC; an hour comes to the bill up to an hour late`)
-  rows.forEach(line)
-  if (rows.length > 1) line({ name: 'in all', pods: rows.reduce((sum, row) => sum + row.pods, 0), ms: rows.reduce((sum, row) => sum + row.ms, 0), dollars: rows.reduce((sum, row) => sum + row.dollars, 0) })
+  for (const provider of withKeys('bill')) {
+    // Whoever holds the key looks for a machine that should stand no longer
+    await onAccount(provider)
+    const rows = await billByName(provider, Date.now() - days * 864e5)
+    const line = ({ name, pods, ms, dollars }) => console.log(`${(name ?? 'not in rented.jsonl').padEnd(20)} ${String(pods).padStart(3)} machines  ${(ms / 60e3).toFixed(0).padStart(5)} min  $${dollars.toFixed(2)}`)
+    say(`billed by ${PROVIDERS[provider].title} for the pods of the last ${days} days, whole days by UTC; an hour may come to the bill up to an hour late`)
+    rows.forEach(line)
+    if (rows.length > 1) line({ name: 'in all', pods: rows.reduce((sum, row) => sum + row.pods, 0), ms: rows.reduce((sum, row) => sum + row.ms, 0), dollars: rows.reduce((sum, row) => sum + row.dollars, 0) })
+  }
 }
-// Runpod's own record of a pod that stands, for one that does not answer
+// The provider's own record of a pod that stands, for one that does not answer
 async function log ([name]) {
   if (!name) throw new Error('name the pod: pod.mjs log <pod>')
-  const pod = (await onAccount(name))[0] ?? (() => { throw fault(3, `no pod ${name} is on the account, and Runpod keeps no log of one that has ended`) })()
+  folder(name)
+  const provider = withKey(accountOf(name), `log ${name}`)
+  const pod = (await onAccount(accountOf(name), name))[0] ?? (() => { throw fault(3, `no pod ${name} is on ${provider.title}'s account, which keeps no log of one that has ended`) })()
   for (const source of ['system', 'container']) {
     say(`${name}: ${source === 'system' ? 'its host' : 'its own process'}`)
-    for (const { ts, line } of await podLog(pod.id, source)) console.log(`${moscow(Date.parse(ts))}  ${line}`)
+    for (const { ts, line } of await provider.log(pod.id, source)) console.log(`${ts ? `${moscow(Date.parse(ts))}  ` : ''}${line}`)
   }
 }
 

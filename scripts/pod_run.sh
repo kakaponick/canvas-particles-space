@@ -66,7 +66,7 @@ packages () { # of the folder it stands in, laid out at commit $1
 [ "$NEEDS" != bare ] && packages "$COMMIT"
 
 # A page is built once per state of its sources, shared by the folders that hold that state and by the standing pods
-# (POD_KIN, their ids): each serves what it built on its port 8080, without public/, which every checkout holds. PAGE is
+# (POD_KIN, their addresses): each serves what it built on its port 8080, without public/, which every checkout holds. PAGE is
 # where commit $1's stands; the folder is laid out at it.
 # - The archive is not compressed: 155 of its 158 MB are pictures, which gzip leaves as they are after five seconds.
 # - Vite names those by their bytes, the same in nearly every page, so a page holds links to the ones another has
@@ -79,7 +79,7 @@ share_pictures () { # of the page $1
   done
 }
 page () {
-  local KEY NEW ASKED KIN ONE HERE=$PWD
+  local KEY NEW ASKED KIN ONE AT_KIN=0 HERE=$PWD
   KEY=$(git ls-tree "$1" src public index.html vite.config.ts tailwind.config.js postcss.config.js tsconfig.json package.json pnpm-lock.yaml films/opening scripts/film_lengths.mjs | sha1sum | cut -c1-16)
   PAGE=$W/dist/$KEY
   exec 8> "$PAGE.lock"
@@ -90,8 +90,9 @@ page () {
     rm -rf "$NEW" "$NEW".*
     ASKED=
     for KIN in $POD_KIN; do
-      curl -sfm 20 --connect-timeout 3 -o "$NEW.$KIN" "https://$KIN-8080.proxy.runpod.net/page-$KEY.tar" &
-      ASKED="$ASKED $KIN:$!"
+      AT_KIN=$((AT_KIN + 1))
+      curl -sfm 20 --connect-timeout 3 -o "$NEW.$AT_KIN" "$KIN/page-$KEY.tar" &
+      ASKED="$ASKED $AT_KIN:$!"
     done
     for ONE in $ASKED; do
       # Only an archive that came whole

@@ -9,7 +9,7 @@ command is called stands in `node scripts/pod.mjs --help`.
 
 ## What to raise, and what it costs
 
-- **A landing** is cents: an RTX 3070 at $0.13 an hour, raised with `--hours 1 --rate 0.6 --budget 1 --cpus 14`, runs
+- **A landing** is cents: an RTX 3070 at $0.13 an hour (Runpod), raised with `--hours 1 --rate 0.6 --budget 1 --cpus 14`, runs
   the build, the mirrors and every law; `node scripts/land.mjs log` tells their seconds.
 - **The yes is asked by hours and dollars, after a dry run**: a yes asked for one card at its usual price (RTX 3070, $0.13)
   found none in 15 minutes and had to be asked again for the A4000 that stood free at $0.25. `up shared --hours 1 --rate 0.4
@@ -25,6 +25,10 @@ command is called stands in `node scripts/pod.mjs --help`.
   `pod_film.mjs` with `--at-once 1`, and go on if it is joined: it joins nothing where two cards differ by a byte at a seam,
   which a long film would tell only once all is drawn. Two runs held against each other stay on one pod (`docs/checks.md`,
   "The shared pods").
+- **Vast.ai bills the network**: from $0.001 to $0.04 a gigabyte either way, by the host, where the card is $0.05 to $0.20 an hour. `up` compares
+  offers with 3 GB down and 1 GB up reckoned in; a job that fetches or brings back tens of gigabytes names it in the plan's dollars.
+- **A pod of Vast.ai is ready in about two minutes** (108 s, 47 s more until it is warm), its image among them, at some $0.07 to $0.10 an hour; a machine
+  dropped on the way costs a cent or less.
 - **A Runpod volume does not fit these pods**: a network volume attaches to Secure pods alone, and a global one, which the
   API takes for a community pod too, silenced both community RTX 3070 it was tried on: the pod is `RUNNING` and billed, and
   the host's log, read for one of them, repeats `failed to mount volumes: not available on this machine`. On Secure it is
@@ -68,7 +72,7 @@ command is called stands in `node scripts/pod.mjs --help`.
 - **A sweep of reference cases that dies on one of them** loses the rest: give each case a time limit of its own inside the
   script, and write its line as it ends.
 
-- **`no card is free` minute after minute though `--dry` lists cards**: the list leaves `--cpus` out, and a host with that many
+- **`no card is free` minute after minute though `--dry` lists cards**: on Runpod the list leaves `--cpus` out, and a host with that many
   processors to a card may not be there. Ask for fewer (`--cpus 6` found one in a minute where 14 had found none in 20), and
   leave `--card` out unless a bench needs it.
 - **`no shared pod is up and answers` from `land.mjs` though your pod is up**: it takes a pod named `landing` or `shared` alone,

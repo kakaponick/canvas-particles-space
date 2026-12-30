@@ -8,12 +8,15 @@ it and gives back what the command wrote. The `pod-swarm` skill cuts a task amon
   node scripts/pod.mjs status               each pod up: its load, jobs, dollars and last moment; who waits for a place
   node scripts/pod.mjs waits [--hours 24]   how long commands waited for a place, and how long they ran
   node scripts/pod.mjs kept <pod> <since>   the laws' kept runs of master home from a pod; land.mjs calls it
-  withsecret RUN_POD -- node scripts/pod.mjs up [<pod>...] [--hours 3] [--rate 1] [--budget 2] [--wait 15] [--idle 5] [--card <name>,...] [--cpus 4] [--disk 40] [--encoder] [--dry]
-  withsecret RUN_POD -- node scripts/pod.mjs up <pod>... --again
-  withsecret RUN_POD -- node scripts/pod.mjs down <pod>...
-  withsecret RUN_POD -- node scripts/pod.mjs down --all     ends other agents' pods too
-  withsecret RUN_POD -- node scripts/pod.mjs log <pod>      Runpod's own log of a pod that stands and does not answer
-  withsecret RUN_POD -- node scripts/pod.mjs bill [--days 2]   what Runpod billed, by the pods' names
+  withsecret VAST -- node scripts/pod.mjs up [<pod>...] [--hours 3] [--rate 1] [--budget 2] [--wait 15] [--idle 5] [--card <name>,...] [--cpus 4] [--disk 40] [--encoder] [--runpod] [--dry]
+  withsecret VAST -- node scripts/pod.mjs up <pod>... --again
+  withsecret VAST -- node scripts/pod.mjs down <pod>...
+  withsecret VAST -- node scripts/pod.mjs down --all     ends other agents' pods too
+  withsecret VAST -- node scripts/pod.mjs log <pod>      the provider's own log of a pod that stands and does not answer
+  withsecret VAST -- node scripts/pod.mjs bill [--days 2]   what was billed, by the pods' names
+Pods are rented on Vast.ai, and on Runpod by `up --runpod`, its key by `withsecret RUN_POD`. A pod's yes keeps whose it is:
+`--again`, `down` and `log` go there by themselves and name the key they lack; `down --all` and `bill` go to each account
+whose key is given (`withsecret VAST RUN_POD --`).
 
 SENDING A COMMAND
   node scripts/pod.mjs run --pod shared --no-page -- pnpm build
@@ -71,6 +74,7 @@ RAISING A POD
 - `up` spends the operator's yes to four numbers: the pods named (`main` by default), --hours, --rate (the dearest $/h) and
   --budget (the dollars of all of them, shared evenly). --again spends what is left of the yes a pod was raised by, to the
   same last moment, and needs no new one.
+- An account with no money is told at once, before any card is looked for: the operator puts some on it.
 - Run it in the background: it looks for the cheapest free card for --wait minutes, longer than a call may last, and exits
   with 3 when a pod got none.
 - `up already`: the pod stands, or another agent is raising it: send your command. Where `status` shows no such pod and
@@ -80,19 +84,29 @@ RAISING A POD
 - A pod ends by itself at its last moment (--hours, or sooner where its dollars run out), or after --idle minutes without
   a command: twice that before its first one and while a result waits to be fetched. The next is ready in a minute or two,
   so let an idle pod end and raise it --again once a command is ready.
-- `ready, but no public address for its ssh came`: that host has none to give. `up` drops the pod after a minute and
-  goes on to the next card by itself, as it does after `its host cannot start it` and `no stage was heard`, whose lines
-  `its host:` tell the cause.
-- The dollars `up`, `status` and `down` tell are reckoned: the card's rate and the disk's by the clock, the most it can come
-  to. `bill` tells what was taken, up to an hour late, and `--again` counts by it once a pod has been over for two hours.
+- `no public address for its ssh came`: that host has none to give. `up` drops the pod after a minute and
+  goes on to the next card by itself, as it does after `its host cannot start it`, `no stage was heard`, whose lines
+  `its host:` tell the cause, and `Chrome does not see the card`.
+- On Vast.ai a machine is one host's, at its own price for the card, the disk and each gigabyte sent either way: `up` takes
+  the cheapest whole, `--rate` bounds the card with the disk, and the traffic comes out of --budget, so big files
+  back and forth end a pod sooner. Only verified hosts, reliability 0.98 or more, with ports of their own.
+- A machine of Vast.ai destroys itself at its end; behind that a process of this computer watches it from `up` on
+  (scripts/pod_guard.mjs) and destroys one that did not, its notes in guard.txt of the pod's folder
+  (~/.canvas-particles-space/pods/<pod>). After a restart of this computer `down <pod>` or `bill` starts the watch again.
+- `the same on two machines`: a cause that is no host's (a machine that cannot end itself, ends with no reason told, or
+  refuses its ssh key) stops `up` with code 3 at the second. Mend that; another card would do the same.
+- The dollars `up`, `status` and `down` tell are reckoned: the card's rate, the disk's and the traffic, the most it can come
+  to. `bill` tells what was taken, on Runpod up to an hour late, and `--again` counts by it once a pod has been over for ten
+  minutes, on Runpod for two hours.
 - `down` is done at `pods left: 0`. Code 4 means that one still stands and costs money: run it again, then tell the
-  operator. A shared pod serves every agent.
+  operator, with the page its line names. A shared pod serves every agent.
 - What it takes:
-  --dry       prints the balance, the cards in stock and the request, and rents nothing. Which of those cards come with
-              --cpus or --encoder shows only as one is ordered
-  --card      only cards whose names hold one of these: "RTX 5090,RTX PRO 6000 Blackwell"
+  --dry       prints the balance, the cards in stock and the request, and rents nothing; on Vast.ai without a key too, the
+              balance aside. Which cards come with --encoder, and on Runpod with --cpus, shows only as one is ordered
+  --runpod    rents on Runpod
+  --card      only cards whose names hold one of these: "RTX 5090,RTX PRO 6000 Blackwell"; 3070 is no 3070 Ti
   --cpus      only machines with so many processors or more
-  --disk      gigabytes of its disk: 100 for a job that lays down raw data by the ten gigabytes, $0.0083 an hour over the 40
+  --disk      gigabytes of its disk: 100 for a job that lays down raw data by the ten gigabytes, on Runpod $0.0083 an hour over the 40
   --encoder   only a host that gives the card's video encoder, for a film
 
 The queue is one for every checkout, so its rules are one: the tool runs as the main checkout holds it, however old yours is.
