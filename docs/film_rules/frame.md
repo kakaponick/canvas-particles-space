@@ -148,10 +148,10 @@ shapes, the captions. Shapes and captions share one 2D canvas, never the scene's
   that holds no picture, so it measures nothing and draws no automatic plate (`picture` false in
   `drawCaptions`).
 - **A rounded block is drawn by `fillRounded`** (`film_captions.ts`), under a caption, a word or a plot alike, its
-  `fillStyle` a plain colour: its path (`roundRect` or arcs) filled on the film's own canvas leaves, on a pod's card, a
-  dark line a pixel wide round everything drawn since the picture, not round the block. A square block (`fillRect`) and
-  a graphic's filled circle leave none; a new kind of filled path is looked at for the line in a pod's still over a
-  bright picture.
+  `fillStyle` a plain colour: its path (`roundRect` or arcs) filled on the film's own canvas leaves a dark line a pixel wide
+  round everything drawn since the picture, not round the block, in a browser that smooths a canvas by four samples over
+  Vulkan. A viewer's may; a pod's is told not to (`SMOOTHED_BY_SHARE` in `mcp/studio.mjs`), so its stills show no such
+  line whatever is drawn.
 
 ## The narration as subtitles
 

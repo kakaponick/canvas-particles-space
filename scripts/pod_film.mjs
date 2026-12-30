@@ -9,13 +9,13 @@
 // Run from the root of the checkout whose page draws the film, the pods up (`pod.mjs up <pod> --encoder`).
 // - Every pod that is up takes part unless --pods names them. A shared pod's part goes to whichever of those has a
 //   place (pod_queue.mjs), taking turns at its card with other threads' work.
-// - A pod draws --at-once parts side by side. A film without a glow or a globe gains nothing by it on an RTX A4000: one
-//   alone gives 257 frames a second at 1080p and 70 in 4K, four at once 257 and 62 in all. The
+// - A pod draws --at-once parts side by side. A film that fills the card or its encoder alone gains nothing by it: the
+//   default scene gives 257 frames a second at 1080p and 70 in 4K alone on an RTX A4000, four at once 257 and 62 in all, and a glow slows it by nothing.
+//   One whose page waits for the card at every frame (words on an automatic plate, a globe under them) gains: 240 frames of the film
+//   tenfold's globe at 1080p take 4.2 s, four such renders at once 7.2. The
 //   times below are from before one alone could (it drew 92 and 44). The film it_wakes in 4K, 6 894 frames in four parts:
 //   RTX PRO 6000 Blackwell, $2.69/h     177 s, its four parts side by side; 114 s were the render, the rest its way here
 //   RTX 3090 and RTX A4000, $0.47/h     480 s, one part at a time on each (19 to 28 frames a second, and 7 to 11)
-//   With globes in it, at --quality max and joined on the pod, 5 661 frames: RTX 3090, $0.50/h, 947 s, its four parts side by
-//   side; one of them alone 816 s
 // - A card for models alone (H100, H200, A100) has no encoder and little that draws.
 // - --scale 2 is the same picture at twice the pixels, 4K of a 1080p film. A larger width and height in the film
 //   instead draws its strokes and stars, told in pixels, that much finer.

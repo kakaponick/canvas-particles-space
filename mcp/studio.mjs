@@ -29,7 +29,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 // handed to an encoder that drops them): 0.4 s and 150 to 171. Firefox 162 by the card's own OpenGL: 0.8 s and 28. Servo 0.9 draws
 // by the processor, and the scene's shaders do not build in it. headless-gl 10 rc in Node, ANGLE with no browser: 1.1 to 1.7 s and 92, its frames copied by the
 // processor. By Vulkan Chrome gives those numbers only with --in-process-gpu, else 19 to 29, its 2D canvas then being the processor's; by
-// Direct3D 11 the flag gains nothing, and on a pod it spoils a film (scripts/pod_start.sh, `encoder`). A film's mp4 is fastest by Direct3D 11 with Chrome's own encoder: 95 to 113, and 32 in 4K
+// Direct3D 11 the flag gains nothing, nor on a pod (scripts/pod_start.sh, `encoder`). A film's mp4 is fastest by Direct3D 11 with Chrome's own encoder: 95 to 113, and 32 in 4K
 function findChrome () {
   const fromEnv = process.env.CHROME_PATH
   if (fromEnv) return fromEnv
@@ -184,6 +184,14 @@ export async function talkTo (address, lost) {
   return { send, evaluate, leave: () => { socket.removeEventListener('close', gone); socket.close() } }
 }
 
+// A pod's Electron draws a film's 2D canvas by GL over Vulkan, and smooths its shapes by four samples a pixel where it may
+// (Skia's dynamic MSAA). As those are gathered into the canvas one of the four is missing along the ends of all that was drawn since
+// the picture: lines a pixel wide and a quarter darker, seen beside a glow or a globe on a bright frame. Chrome has the same
+// defect on its list for ARM's cards (gpu_driver_bug_list.json, 440), and this switch is its cure: a shape's edge is then
+// smoothed by the share of a pixel it covers. The canvas drawn by Vulkan itself (--enable-features=Vulkan) leaves no line
+// either, and carries each frame through the processor's memory on its way from the scene and to the encoder
+const SMOOTHED_BY_SHARE = '--msaa_is_slow'
+
 // `also` answers a request of its own before the page's files (warm_browser.mjs), `closed` hears of the browser's end
 export async function openStudio (way, { also, closed: ended } = {}) {
   if (!fs.existsSync(path.join(DIST, 'index.html'))) {
@@ -279,13 +287,13 @@ export async function openStudio (way, { also, closed: ended } = {}) {
   const flags = [
     '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     // The film is drawn with the graphics card, and nothing may slow the page while no one looks at it
-    '--ignore-gpu-blocklist', '--enable-gpu', // Chrome on a pod has it already
-    ...(way === 'vulkan-canvas' ? local ? ['--enable-features=Vulkan'] : [] : way ? [`--use-angle=${way}`] : []),
+    '--ignore-gpu-blocklist', '--enable-gpu', ...(way ? [`--use-angle=${way}`] : []),
+    ...(local && process.platform === 'linux' ? [SMOOTHED_BY_SHARE] : []),
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
     '--autoplay-policy=no-user-gesture-required'
   ]
   // Chrome keeps a profile's caches a folder further in than Electron does
-  const kind = `${local ? 'electron' : 'chrome'}${way === 'vulkan' || way === 'vulkan-canvas' ? `-${way}` : ''}`
+  const kind = `${local ? 'electron' : 'chrome'}${way === 'vulkan' ? '-vulkan' : ''}`
   const shaders = path.join(profile, ...(local ? [] : ['Default']), 'GPUCache')
   const laid = layShaders(kind, shaders)
   // The pods' log tells a job whose browser had to start from one that found it warm (scripts/pod_run.sh)

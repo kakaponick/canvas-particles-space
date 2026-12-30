@@ -41,10 +41,10 @@ export function drawGlobe (ctx: CanvasRenderingContext2D, maps: GlobeMaps, pose:
   if (wide <= 0 || tall <= 0) return
   if (!made || made.gl.isContextLost()) made = makeGl()
   const { gl, canvas } = made
-  if (canvas.width !== wide || canvas.height !== tall) {
-    canvas.width = wide
-    canvas.height = tall
-  }
+  // The canvas is as large as the frame and the globe's box stands in its lower left corner: sized to the box, it was made anew at
+  // every frame of a globe that grows or shrinks, a fifth of such a film's time on a pod
+  if (canvas.width !== ctx.canvas.width) canvas.width = ctx.canvas.width
+  if (canvas.height !== ctx.canvas.height) canvas.height = ctx.canvas.height
   dressGlobe(made, maps, pose, globeView(pose), orbit?.falloff ?? 0, { wide, tall, unit, x: pose.x - left, y: pose.y - top })
   gl.clearColor(0, 0, 0, 0)
   gl.clear(gl.COLOR_BUFFER_BIT)
@@ -52,6 +52,6 @@ export function drawGlobe (ctx: CanvasRenderingContext2D, maps: GlobeMaps, pose:
   ctx.save()
   ctx.shadowBlur = 0
   ctx.shadowColor = 'transparent'
-  ctx.drawImage(canvas, left, top)
+  ctx.drawImage(canvas, 0, canvas.height - tall, wide, tall, left, top, wide, tall)
   ctx.restore()
 }

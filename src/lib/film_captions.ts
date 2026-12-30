@@ -81,7 +81,8 @@ let roundedAs = ''
 /**
  * Fills a rounded block in the canvas's fill colour (a plain one) through a small CPU-drawn canvas: a path filled on
  * the film's own canvas leaves a line a pixel wide, a fifth to a quarter darker, round everything drawn since the
- * picture (a pod's RTX A4000 under Vulkan).
+ * picture, where the browser smooths a canvas by four samples over Vulkan. A pod's is told not to (SMOOTHED_BY_SHARE in
+ * mcp/studio.mjs), a viewer's may.
  */
 export function fillRounded (ctx: CanvasRenderingContext2D, left: number, top: number, width: number, height: number, radius: number) {
   const x = Math.floor(left)

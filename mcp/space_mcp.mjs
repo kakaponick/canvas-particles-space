@@ -169,23 +169,9 @@ let studio = null
 // which compiles them. A render keeps Direct3D 11, on which a full field draws in 0.6 of Vulkan's time. The two round
 // a sine and a power each in its way, and give the same picture (SSIM 0.997 of that still). SPACE_WAY names one for both
 // A defect a viewer on Windows sees and a pod's still does not is drawn both ways here, by the operator's yes: SPACE_WAY=d3d11
-// is their browser's
+// is their browser's. A pod has one way for both (studio.mjs)
 const WAYS = { space_preview: 'vulkan', space_render: 'd3d11' }
-// A pod's Electron draws the scene by Vulkan and its 2D canvas by GL over it (scripts/pod_start.sh), and that canvas leaves lines a pixel
-// wide and a quarter darker along the ends of what it draws beside a shape's glow, seen on a bright frame. Drawn by Vulkan itself it
-// leaves none, the scene staying as it was, and takes 3.3 times as long (a clip of 429 frames of 1080x1920 in 13 s for 4, RTX 3090), so a film
-// with a glow or a globe, whose bright air and clouds show them, alone goes by it
-const LINES_SHOW = /\bglow\b\\*["']?\s*:|\bkind\b\\*["']?\s*:\s*\\*["']globe\b/
-const wayOf = (tool, args) => {
-  if (process.platform === 'win32') return process.env.SPACE_WAY ?? WAYS[tool] ?? WAYS.space_preview
-  if (process.platform !== 'linux' || !args) return ''
-  try {
-    return LINES_SHOW.test(JSON.stringify(reelOf(filmOf(args), []))) ? 'vulkan-canvas' : ''
-  } catch {
-    // What cannot be read is told by the tool itself
-    return ''
-  }
-}
+const wayOf = tool => process.platform === 'win32' ? process.env.SPACE_WAY ?? WAYS[tool] ?? WAYS.space_preview : ''
 
 const STANDS = Boolean(process.env.SPACE_WARM && process.env.POD_KEPT)
 const openStanding = async way => {
@@ -200,8 +186,8 @@ const open = async way => studio = await openStudio(way, { closed: () => { studi
 
 // The browser with the page loaded in it. It is started while others draw, though not beside a measurement
 // (getReady in scripts/turn.mjs), and a wait for one is told to `say`
-async function getStudio (tool, say, args) {
-  const way = wayOf(tool, args)
+async function getStudio (tool, say) {
+  const way = wayOf(tool)
   if (studio && studio.way !== way) await studio.close()
   return studio ?? getReady(() => STANDS && tool === 'space_preview' ? openStanding(way) : open(way), say)
 }
@@ -224,7 +210,7 @@ async function filmHash (args, said, others = []) {
   return sum.digest('hex')
 }
 async function pictureKey (args) {
-  const drawn = await filmHash(args, [keyOf(wayOf('space_preview', args)), args])
+  const drawn = await filmHash(args, [keyOf(wayOf('space_preview')), args])
   return crypto.createHash('sha256').update(drawn).update(fs.readFileSync(path.join(ROOT, 'mcp', 'space_mcp.mjs'))).digest('hex')
 }
 // The render a call asks for, as render_keep.mjs finds it again: its film, pictures, sound and quality; the page and the
@@ -549,7 +535,7 @@ async function runTool (name, args, report, copy = null) {
     return whole(text(lines.join('\n')), checked)
   }
 
-  const page = DRAWS.test(name) ? await getStudio(name, undefined, args) : null
+  const page = DRAWS.test(name) ? await getStudio(name) : null
 
   if (name === 'space_preview') {
     const film = reelOf(filmOf(args))
@@ -816,8 +802,8 @@ async function handle (message) {
         const key = keeps ? await pictureKey(params.arguments) : null
         const drawn = key && !process.env.SPACE_FRESH ? keptPicture(key) : null
         if (drawn) return reply(drawn)
-        if (draws && process.env.SPACE_TURN_HELD) studio ?? await open(wayOf(params.name, params.arguments))
-        else if (draws) await getStudio(params.name, say, params.arguments)
+        if (draws && process.env.SPACE_TURN_HELD) studio ?? await open(wayOf(params.name))
+        else if (draws) await getStudio(params.name, say)
         // A part waits for the copy it goes on from before it holds the turn, which the walk may need
         const { part, copies } = params?.arguments ?? {}
         if (part?.copy > 0) taken = await takeCopy(copies, part.copy, say)
@@ -825,7 +811,7 @@ async function handle (message) {
         // The standing browser is this call's from here. One lent to a call that is gone gives way to a browser of this one's own
         if (draws && studio?.lend && !await studio.lend()) {
           await studio?.close()
-          await open(wayOf(params.name, params.arguments))
+          await open(wayOf(params.name))
         }
         const lent = draws && studio?.lend ? studio : null
         let answer
