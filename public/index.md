@@ -1,6 +1,6 @@
-# Gravitational Lensing Particle Simulator
+# The Universe from Its Equations: Fly It, Bend Its Laws, Script It, Film It
 
-A WebGL2 scene that runs in the browser: particles fly through space, a black hole pulls them in and bends the light behind it (shadow, photon ring, Einstein ring), with orbiting stars, a second black hole and gravitational waves, grids that show curved space, and a camera that zooms. Everything is computed in the visitor's browser. This server only sends files, so there is no HTTP API to call.
+A WebGL2 scene that runs in the browser: particles fly through space, a black hole pulls them in and bends the light behind it (shadow, photon ring, Einstein ring), with orbiting stars, a second black hole and gravitational waves, supernovas, nebulas, galaxies, the Sun and the Earth, grids that show curved space, and a camera that zooms. Everything is computed in the visitor's browser. This server only sends files, so there is no HTTP API to call.
 
 ## For AI agents
 
