@@ -114,7 +114,7 @@ also has the `space` MCP server, which checks, previews and renders films ([.mcp
 
 ## Film it
 
-A film is a script that plays the scene forward. This one closes in on a black hole and slows time at the end:
+A film is a script that plays the scene forward. This one closes in on a black hole and slows time at the end.
 
 ```js
 film({ preset: 'Schwarzschild', settings: { gridSheet: 0.6, orbitCount: 12 } })
@@ -125,7 +125,7 @@ shot('arrival', () => {
   wait(3)
 })
 shot('approach', () => {
-  caption('Event horizon', { at: 'hole' })
+  caption('Event horizon', { at: 'hole', plate: 'auto' })
   to({ cameraZoom: 2.5 }, 6, 'spring')
   slow(0.15, () => { wait(3) })
 })
@@ -137,14 +137,46 @@ pnpm build
 node .claude/skills/space-scene/scripts/space.mjs render film.js film.mp4
 ```
 
-It comes out as H.264, up to 4K, 240 frames a second and an hour long. These play live in the page:
+And this is the film the script makes:
 
-- [Sixty-one orders](https://space.xn--c6t.net/?film=scale), from the Planck length to the edge of the observable universe in one pull back
-- [The Fourth Dimension](https://space.xn--c6t.net/?film=fourth_dimension), on where a fourth direction would point
-- [Тур по движку](https://space.xn--c6t.net/?film=engine_tour), twenty short scenes, one to each part of the engine
-- [Каждые три секунды вдесятеро](https://space.xn--c6t.net/?film=tenfold), from the Earth out to 65 thousand real galaxies
+<p><picture><source type="image/avif" media="(prefers-reduced-motion: no-preference)" srcset="docs/readme/film-script.avif" /><img src="docs/readme/film-script.webp" width="100%" alt="The film of the script above: the camera closes in on a black hole on a bent grid, streams of gas wind round it, and time slows down" /></picture></p>
 
-The rest are in [films/](films/README.md).
+The file is H.264, up to 4K and 240 frames a second, and a film can last an hour.
+
+### Nine films made this way
+
+Click one to play it live on the site. There is no sound: the words are captions, in the language named here.
+Whichever you open first can take a minute to start.
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="https://space.xn--c6t.net/?film=fourth_dimension"><picture><source type="image/avif" media="(prefers-reduced-motion: no-preference)" srcset="docs/readme/film-fourth_dimension.avif" /><img src="docs/readme/film-fourth_dimension.webp" width="100%" alt="A cube of coloured edges among streaming particles, with the words 3D, a cube" /></picture></a><br />
+<b><a href="https://space.xn--c6t.net/?film=fourth_dimension">The Fourth Dimension</a></b><br />7:33,&nbsp;in&nbsp;English<br />Length, width and height are taken. Where would a fourth direction point?</td>
+<td width="50%" valign="top"><a href="https://space.xn--c6t.net/?film=fourth_dimension_pop"><picture><source type="image/avif" media="(prefers-reduced-motion: no-preference)" srcset="docs/readme/film-fourth_dimension_pop.avif" /><img src="docs/readme/film-fourth_dimension_pop.webp" width="100%" alt="A funnel of thin blue lines with a white neutron star at its bottom" /></picture></a><br />
+<b><a href="https://space.xn--c6t.net/?film=fourth_dimension_pop">The Fourth Dimension, popular science</a></b><br />9:39,&nbsp;in&nbsp;English<br />The same question for a newcomer, in thirteen chapters</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="https://space.xn--c6t.net/?film=engine_tour"><picture><source type="image/avif" media="(prefers-reduced-motion: no-preference)" srcset="docs/readme/film-engine_tour.avif" /><img src="docs/readme/film-engine_tour.webp" width="100%" alt="The Sun passes behind a black hole and closes into a ring of fire" /></picture></a><br />
+<b><a href="https://space.xn--c6t.net/?film=engine_tour">A Tour of the Engine</a></b><br />3:11,&nbsp;in&nbsp;Russian<br />Twenty scenes: a star feeding a black hole, an eclipse, two holes merging, a supernova</td>
+<td width="50%" valign="top"><a href="https://space.xn--c6t.net/?film=scale"><picture><source type="image/avif" media="(prefers-reduced-motion: no-preference)" srcset="docs/readme/film-scale.avif" /><img src="docs/readme/film-scale.webp" width="100%" alt="The Milky Way shrinks away under a counter of powers of ten" /></picture></a><br />
+<b><a href="https://space.xn--c6t.net/?film=scale">Sixty-one Orders</a></b><br />4:10,&nbsp;in&nbsp;Russian<br />Sixty-one powers of ten in one pull back, from the Planck length to the edge of the observable universe</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="20%" valign="top"><a href="https://space.xn--c6t.net/?film=it_wakes"><picture><source type="image/avif" media="(prefers-reduced-motion: no-preference)" srcset="docs/readme/film-it_wakes.avif" /><img src="docs/readme/film-it_wakes.webp" width="140" alt="A disc of glowing gas turns round a black hole" /></picture></a><br />
+<b><a href="https://space.xn--c6t.net/?film=it_wakes">If It Wakes Up</a></b><br />1:34,&nbsp;in&nbsp;Russian<br />The black hole in the middle of our Galaxy, asleep for now</td>
+<td width="20%" valign="top"><a href="https://space.xn--c6t.net/?film=dead_stars"><picture><source type="image/avif" media="(prefers-reduced-motion: no-preference)" srcset="docs/readme/film-dead_stars.avif" /><img src="docs/readme/film-dead_stars.webp" width="140" alt="A blue-white neutron star turns in the loops of its magnetic field" /></picture></a><br />
+<b><a href="https://space.xn--c6t.net/?film=dead_stars">What Dead Stars Tap Out</a></b><br />1:55,&nbsp;in&nbsp;Russian<br />A pulsar, from its birth to 716 turns a second</td>
+<td width="20%" valign="top"><a href="https://space.xn--c6t.net/?film=sponge"><picture><source type="image/avif" media="(prefers-reduced-motion: no-preference)" srcset="docs/readme/film-sponge.avif" /><img src="docs/readme/film-sponge.webp" width="140" alt="A golden cube is cut into 400 cubes, then 8 000" /></picture></a><br />
+<b><a href="https://space.xn--c6t.net/?film=sponge">The Menger Sponge</a></b><br />1:05,&nbsp;in&nbsp;Russian<br />A cube cut without end: no volume left, endless surface</td>
+<td width="20%" valign="top"><a href="https://space.xn--c6t.net/?film=flat_galaxy"><picture><source type="image/avif" media="(prefers-reduced-motion: no-preference)" srcset="docs/readme/film-flat_galaxy.avif" /><img src="docs/readme/film-flat_galaxy.webp" width="140" alt="A spiral galaxy turns over to its edge" /></picture></a><br />
+<b><a href="https://space.xn--c6t.net/?film=flat_galaxy">Why the Galaxy Is Flat</a></b><br />1:43,&nbsp;in&nbsp;Russian<br />Two equal clouds of particles. Only the one where they collide goes flat</td>
+<td width="20%" valign="top"><a href="https://space.xn--c6t.net/?film=tenfold"><picture><source type="image/avif" media="(prefers-reduced-motion: no-preference)" srcset="docs/readme/film-tenfold.avif" /><img src="docs/readme/film-tenfold.webp" width="140" alt="The camera leaves the arms of the Milky Way" /></picture></a><br />
+<b><a href="https://space.xn--c6t.net/?film=tenfold">Ten Times Farther Every Three Seconds</a></b><br />1:25,&nbsp;in&nbsp;Russian<br />From the Earth past Andromeda to 65 thousand real galaxies</td>
+</tr>
+</table>
 
 ## Run it here
 
@@ -167,7 +199,7 @@ scene needs WebGL2 and has no fallback.
 | a setting | [docs/settings.md](docs/settings.md), `src/lib/simulation_specs.ts` |
 | the panels | [docs/ux.md](docs/ux.md), `src/components/` |
 | a film | [docs/films.md](docs/films.md), `films/` |
-| the first picture of this page | [docs/readme/](docs/readme/) |
+| the moving pictures of this page | [docs/readme/](docs/readme/) |
 
 React draws the panels and never the frame: the scene is WebGL2 alone, in one animation loop.
 
