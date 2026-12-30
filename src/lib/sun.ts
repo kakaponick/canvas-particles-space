@@ -27,7 +27,8 @@
 //   1990), so a region keeps its place only over a turn or two; nature's law would lay the field and its maps anew
 //   every frame, some 20 ms of the card.
 // - A spot's motion is noise carried at the speeds and for the lives observers measured (SPOT_MOTION), no flow solved (the same
-//   word, 30.12.2026). It leaves out the spot's own growth and decay, fibres that split or join, and any tie between a grain
+//   word, 30.12.2026). It leaves out the spot's own growth and decay, so the field it sheds is not
+//   taken from it (one of 10^22 maxwells would last a week or more), fibres that split or join, and any tie between a grain
 //   and the cloud that passes it. Stops holding past a day or so of the granules' clock, some 180 lives, when a spot has
 //   changed its outline, and over a Spot Flow of 4. Nature's law, the gas's convection in the field with its light, takes a
 //   supercomputer hours for minutes of one spot.
@@ -65,13 +66,18 @@ const inLives = (minutes: number) => minutes * 60 / GRANULE_LIFE_S
  * - the clouds of the flow out along the fibres (Evershed's): their speed (Shine and others 1994), how often one follows
  *   another, 8 to 25 minutes, and how far their light swells
  * - the umbra's dots, ten minutes or so
- * - the moat, the flow that bears the granules away round it
+ * - the moat, the flow out from the fringe's edge that bears the granules, 0.88 km/s beside the spot and 0.2 some 12 000 km off
+ *   (Strecker and Bello Gonzalez 2018). `moatField`: the spots' own field at its two ends, over the fringe's edge
+ * - the magnetic elements the spot sheds: its field torn off at the fringe's edge a knot at a time and borne out through the lanes,
+ *   1.8 km/s at first, for an hour or so, 4 to 24 of them an hour (Hagenaar and Shine 2005): so a
+ *   spot loses its field. Each knot is seen as bright points in the lanes
  */
 export const SPOT_MOTION = {
   grainsIn: inGranules(0.5), grainsOut: inGranules(0.75), parting: [1700, 1150], grainLives: inLives(60),
   clouds: inGranules(4), cloudEvery: inLives(15), cloudLight: 0.3,
   dotLives: inLives(20),
-  moat: inGranules(0.5)
+  moat: [inGranules(0.2), inGranules(0.88)], moatField: [0.35, 0.95], moatLives: inLives(60),
+  sheds: [inGranules(0.6), inGranules(1.8)], shedLives: inLives(60), shedLight: 0.9
 } as const
 
 /** The source surface, in the star's radii (Altschuler and Newkirk 1969) */
@@ -82,6 +88,8 @@ export const SUN_REGIONS = 9
 export const REGION_CHARGES = 10
 /** The last of them, which hold pores: too little flux to lay a penumbra round */
 export const REGION_PORES = 3
+/** The first of them, which make spots */
+export const REGION_SPOTS = 3
 export const WIDE_CHARGES = 14
 export const SUN_CHARGES = SUN_REGIONS * REGION_CHARGES + WIDE_CHARGES
 

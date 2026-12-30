@@ -46,7 +46,8 @@ A said look: a warm-up of 0, since `sunPace` turns the star through one and off 
 - **A close view needs `sunPace` 0**: in `Sunspot`, `sunPace` 0.2, the default, moves a spot by the frame's short side
   every second.
 - **A spot moves by the granules' clock**, `sunLife` or `sunAge`: near the umbra its grains creep in, farther out they go out, clouds
-  of light run out along the fibres, dots come and go in the umbra, and its outline stands. A life is eight minutes, so the
+  of light run out along the fibres, dots come and go in the umbra, round it the granules and bright points of its field
+  are borne away, and its outline stands. A life is eight minutes, so the
   motion is seen at 0.2 lives a second or more (`Sunspot` has `sunLife` 0.25); `sunFlow` is its speed over the Sun's.
 - **A film moves `sunClock` and `sunAge`** and holds `sunPace` and `sunLife` at 0, so a cut comes back to the same star.
   Some thirteen days of `sunClock` carry a region from limb to limb.

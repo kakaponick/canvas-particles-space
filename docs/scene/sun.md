@@ -44,17 +44,24 @@ map: what is finer than a pixel is left at its mean (`shown`). So one take goes 
 - **Fibres** are grains smeared one way outward along the field, in strides finer than a grain: longer ones leave ripples
   across them.
 - **A spot moves by the granules' clock** (`SPOT_MOTION` of `sun.ts`, times Spot Flow): grains in toward the umbra over the inner
-  part of the fringe and out over the rest, clouds of light out along the fibres, dots that come and go, granules borne
-  away round it. What is carried is noise in two generations, each unseen as it is born and as it goes (`kinAt`): one pattern
-  carried on would be sheared to nothing. The clouds are a swell in the smear, a clock to a grain, and chop the fibres where the swell is strong or its clock
-  changes along one. The field, and so the outline, stands.
+  part of the fringe and out over the rest, clouds of light out along the fibres, dots that come and go. The field stands, and so
+  does the outline.
+- **What is carried is noise in two generations**, each unseen as it is born and as it goes (`kinAt`): one pattern carried on would
+  be sheared to nothing.
+- **The clouds are a swell in the smear**, a clock to a grain. They chop the fibres where the swell is strong or its clock changes
+  along one.
+- **Round a spot runs the moat** (`moatAt`), by the spots' own field, since a patch without a spot has none: it bears the granules
+  out and, faster, the magnetic elements the spot sheds, bright points in the lanes.
+- **The moat's granules are two strewings on moving ground**, one going as the other comes (`strew`), their borders bent where the
+  ground came from: bent where they stand, the lanes hold the granules to their places.
 - **An edge is softened by at most two fifths of itself**, however many granules a pixel spans; without that end every
   place near the limb counts as part penumbra and the rim goes dark.
 - **Above a Granule Size of 5 it is a giant**: a handful of cells, no spots, each colour a picture taken a little deeper
   or higher (Band Spread). The telescope's blur (`sunBeamFragment`, Softness) goes over the finished picture.
 
 Checked: `scripts/laws/sun.mjs`, the limb against the Sun's at 550 nm. A spot's motion by the shift along the radius between two
-frames a second apart, which turns from in to out across the fringe. The rest by eye, beside photographs
+frames a second apart, which turns from in to out across the fringe and stays out
+over the moat. The rest by eye, beside photographs
 (`scripts/photo_match.mjs`).
 
 ## The far ultraviolet and the white corona draw the gas on the field's lines

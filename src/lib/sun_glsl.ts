@@ -13,7 +13,7 @@
 // - What is finer than a pixel is left at its mean, so a far disc shows no sand.
 
 import { PER_WHITE } from './black_body'
-import { PENUMBRA_GAUSS, REGION_CHARGES, REGION_PORES, SPOT_MOTION, SUN_CHARGES, UMBRA_GAUSS } from './sun'
+import { PENUMBRA_GAUSS, REGION_CHARGES, REGION_PORES, REGION_SPOTS, SPOT_MOTION, SUN_CHARGES, SUN_REGIONS, UMBRA_GAUSS } from './sun'
 import { SUPERNOVA_NOISE_GLSL } from './supernova_glsl'
 import { BODY_EDGE_MAIN, BODY_FACE_GLSL, BODY_GROUND_GLSL, BODY_SENT_MAIN, bodyAsideMain } from './system_shaders'
 import { declareRows, type UniformRows } from './uniform_rows'
@@ -69,20 +69,23 @@ export const SUN_FIELD_GLSL = `
     return b * thinned;
   }
   // sunField near the surface, without the images, which are thousands of times farther than a spot's charge.
-  // pore: the upright field of the pores by themselves, which are told apart; returned: all the rest.
-  vec3 sunFieldNear (vec3 at, out float pore) {
+  // pore: the upright field of the pores by themselves, which are told apart; spots: that of the regions' spots alone, with
+  // no patch round them; returned: all but the pores'.
+  vec3 sunFieldNear (vec3 at, out float pore, out vec3 spots) {
     float m = u_sunMore_dipole * 0.5;
     vec3 b = (3.0 * m * at.y) * at - vec3(0.0, m, 0.0), small = vec3(0.0);
+    spots = vec3(0.0);
     for (int i = 0; i < ${SUN_CHARGES}; i++) {
       vec3 away = at - u_sunCharges[i].xyz;
       float near = inversesqrt(dot(away, away));
       vec3 one = (u_sunCharges[i].w * near * near * near) * away;
       if (i % ${REGION_CHARGES} >= ${REGION_CHARGES - REGION_PORES}) small += one; else b += one;
+      if (i < ${SUN_REGIONS * REGION_CHARGES} && i % ${REGION_CHARGES} < ${REGION_SPOTS}) spots += one;
     }
     pore = abs(dot(small, at));
     return b;
   }
-  vec3 sunFieldNear (vec3 at) { float pore; return sunFieldNear(at, pore); }
+  vec3 sunFieldNear (vec3 at) { float pore; vec3 spots; return sunFieldNear(at, pore, spots); }
 `
 
 // The colours of the observatories' pictures, by the light alone.
@@ -110,36 +113,51 @@ export const SUN_CELLS_GLSL = `
     vec3 from;
     // The cell's own light, a chance, shared with its neighbours' as the cells are
     float lit;
+    // How far the flow has borne it, in cells
+    vec3 slid;
   };
   // Points strewn one to a unit cube, each with a life of its own: it comes, its granule grows over its neighbours',
   // and goes, and the next stands elsewhere. A point's share falls smoothly with distance and ends a unit out, so a
-  // cell is round at its corners and no search ends short of one. uneven sets the sizes apart; carried: how far a cell
-  // is borne along in a life, of its own width
-  Cells cellsAt (vec3 p, float lives, uint salt, float sharp, float uneven, vec3 carried) {
+  // cell is round at its corners and no search ends short of one. uneven sets the sizes apart. Added to found, whose sums
+  // (sum, square) cellsOf divides; kept: the share of the points that stand, so several strewings make one of about
+  // the same number, a third over it, or here and there no granule would stand; slid: how far this one has been borne, told on to what is drawn on
+  // its cells, p being the place it was borne from
+  void strew (inout Cells found, inout vec2 sums, vec3 p, float lives, uint salt, float sharp, float uneven, float kept, vec3 slid) {
     ivec3 base = ivec3(floor(p));
     vec3 f = p - vec3(base);
-    float sum = 1e-9, square = 0.0;
-    Cells found;
-    found.from = vec3(0.0);
-    found.lit = 0.0;
     for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
       ivec3 cell = ivec3(x, y, z);
+      // A cube whose nearest point would be out of reach is passed over unread
+      vec3 off = max(abs(vec3(cell) + 0.5 - f) - 0.42, 0.0);
+      if (dot(off, off) > 1.17) continue;
       uvec4 name = uvec4(base + cell + 65536, salt);
       float at = lives + float(pcg(name).w >> 8) * 5.9604645e-8;
       float life = floor(at), age = at - life;
       vec4 drawn = chance(uvec4(name.xyz, salt + 7u + uint(int(life) + 4096) * 31u));
-      vec3 to = vec3(cell) + 0.08 + 0.84 * drawn.xyz + carried * (age - 0.5) - f;
+      float stands = kept < 1.0 ? smoothstep(-0.08, 0.08, 1.35 * kept - 0.08 - fract(drawn.w * 23.17)) : 1.0;
+      if (stands <= 0.0) continue;
+      vec3 to = vec3(cell) + 0.08 + 0.84 * drawn.xyz - f;
       float near = 1.0 - dot(to, to) / 1.17;
       if (near <= 0.0) continue;
-      float w = exp(sharp * log(near) + uneven * (drawn.w - 0.5)) * smoothstep(0.0, 0.28, age) * smoothstep(1.0, 0.80, age);
-      sum += w; square += w * w; found.from -= w * to; found.lit += w * fract(drawn.w * 7.31);
+      float w = exp(sharp * log(near) + uneven * (drawn.w - 0.5)) * smoothstep(0.0, 0.28, age) * smoothstep(1.0, 0.80, age) * stands;
+      sums += vec2(w, w * w); found.from -= w * to; found.lit += w * fract(drawn.w * 7.31); found.slid += w * slid;
     }
-    found.leads = square / (sum * sum);
+  }
+  const Cells NO_CELLS = Cells(0.0, vec3(0.0), 0.0, vec3(0.0));
+  void cellsOf (inout Cells found, vec2 sums) {
+    float sum = sums.x + 1e-9;
+    found.leads = sums.y / (sum * sum);
     found.from /= sum;
     found.lit /= sum;
+    found.slid /= sum;
+  }
+  Cells cellsAt (vec3 p, float lives, uint salt, float sharp, float uneven) {
+    Cells found = NO_CELLS;
+    vec2 sums = vec2(0.0);
+    strew(found, sums, p, lives, salt, sharp, uneven, 1.0, vec3(0.0));
+    cellsOf(found, sums);
     return found;
   }
-  Cells cellsAt (vec3 p, float lives, uint salt, float sharp, float uneven) { return cellsAt(p, lives, salt, sharp, uneven, vec3(0.0)); }
 `
 
 export const sunFaceFragment = BODY_FACE_GLSL + BODY_GROUND_GLSL + `
@@ -157,19 +175,75 @@ ${SUN_CELLS_GLSL}
   // How far the finest lane, "size" of the radius wide, is still seen by a pixel "foot" across
   float shown (float size, float foot) { return smoothstep(1.6, 0.45, foot / size); }
 
+  // Two generations of what a spot carries, a half of a life apart
+  struct Kin {
+    // How far each stands off the mean, their squares a sum of 1: together they are as uneven as one by itself
+    vec2 seen;
+    // How far through its life each is, about its middle: -0.5 to 0.5
+    vec2 age;
+    // Which generation each is, and where in the noise it is cut from: another place at every birth
+    vec2 born;
+    vec3 first, second;
+  };
+  Kin kinAt (float clock) {
+    vec2 at = vec2(clock, clock + 0.5), born = floor(at);
+    Kin kin;
+    kin.born = born;
+    kin.age = at - born - 0.5;
+    kin.seen = 1.0 - 2.0 * abs(kin.age);
+    kin.seen /= length(kin.seen);
+    kin.first = fract(born.x * vec3(0.7548777, 0.5698403, 0.6180340));
+    kin.second = fract(born.y * vec3(0.7548777, 0.5698403, 0.6180340) + 0.31);
+    return kin;
+  }
+  // The flow out over the moat round a spot, by the spots' own field: its way over the surface, how fast it bears the granules
+  // and how fast the magnetic elements, granules' widths a life, and how far it is the moat here, 0 to 1
+  struct Moat { vec3 way; float bears; float sheds; float here; };
+  Moat moatAt (vec3 star, vec3 spots) {
+    float up = dot(spots, star), strong = length(spots) / ${PENUMBRA_GAUSS.toFixed(1)};
+    vec3 way = (spots - star * up) * sign(up);
+    // Both slow from the fringe's edge to the moat's
+    float near = smoothstep(${SPOT_MOTION.moatField[0].toFixed(3)}, ${SPOT_MOTION.moatField[1].toFixed(3)}, strong);
+    return Moat(way / max(length(way), 1e-3), u_sunSpot_flow * mix(${SPOT_MOTION.moat[0].toFixed(4)}, ${SPOT_MOTION.moat[1].toFixed(4)}, near),
+      u_sunSpot_flow * mix(${SPOT_MOTION.sheds[0].toFixed(4)}, ${SPOT_MOTION.sheds[1].toFixed(4)}, near), smoothstep(${(0.65 * SPOT_MOTION.moatField[0]).toFixed(3)}, ${SPOT_MOTION.moatField[0].toFixed(3)}, strong));
+  }
+
+  // A place among the granules, their borders bent by the flows round them
+  vec3 bentAt (vec3 p, out vec4 bend) {
+    bend = textureLod(u_sunNoise, p * 0.043 + 0.3, 1.5);
+    vec4 fine = textureLod(u_sunNoise, p * 0.13 + 0.7, 2.0);
+    p += 1.4 * (bend.xyw - 0.5) + 1.25 * (fine.xyw - 0.5);
+    return p + 0.42 * (textureLod(u_sunNoise, p * 0.27 + 0.2, 1.5).xyw - 0.5);
+  }
   // The granules' light, about 1: bright cells of rising gas, their middles a little dimmer than their shoulders, dark
   // narrow lanes where it sinks
-  float granules (vec3 star, float foot, float field, vec3 carried) {
+  float granules (vec3 star, float foot, float field, Moat moat) {
     float size = u_sunCell_size;
     float seen = shown(size * 0.55, foot);
     if (seen <= 0.0) return 1.0;
-    vec3 p = star / size;
-    // The cells' borders are bent by the flows round them
-    vec4 bend = textureLod(u_sunNoise, p * 0.043 + 0.3, 1.5);
-    vec4 fine = textureLod(u_sunNoise, p * 0.13 + 0.7, 2.0);
-    p += 1.4 * (bend.xyw - 0.5) + 1.25 * (fine.xyw - 0.5) + 0.42 * (textureLod(u_sunNoise, p * 0.27 + 0.2, 1.5).xyw - 0.5);
-    Cells cell = cellsAt(p, u_sunStar_lives, uint(u_sunMore_seed) + 11u, 4.4, 3.0, carried);
-    vec4 grain = textureLod(u_sunNoise, p * 0.21 + 0.4 + 0.2 * cell.lit, 1.0);
+    vec4 bend;
+    vec3 flat_ = star / size, p = bentAt(flat_, bend);
+    // In the moat a granule stands on ground that moves: two strewings are borne out over it, one going as the other comes,
+    // and what stands of the three is always one granule's worth of points
+    uint salt = uint(u_sunMore_seed) + 11u;
+    Cells cell = NO_CELLS;
+    vec2 sums = vec2(0.0);
+    if (moat.here < 1.0) strew(cell, sums, p, u_sunStar_lives, salt, 4.4, 3.0, 1.0 - moat.here, vec3(0.0));
+    float magnetic = 0.0;
+    if (moat.here > 0.0) {
+      vec4 bent;
+      Kin kin = kinAt(u_sunStar_lives / ${SPOT_MOTION.moatLives.toFixed(2)});
+      vec2 kept = moat.here * (1.0 - 2.0 * abs(kin.age)), borne = moat.bears * ${SPOT_MOTION.moatLives.toFixed(2)} * kin.age;
+      strew(cell, sums, bentAt(flat_ - moat.way * borne.x, bent), u_sunStar_lives, salt + 101u + uint(kin.born.x), 4.4, 3.0, kept.x, moat.way * borne.x);
+      strew(cell, sums, bentAt(flat_ - moat.way * borne.y, bent), u_sunStar_lives, salt + 101u + uint(kin.born.y), 4.4, 3.0, kept.y, moat.way * borne.y);
+      // The magnetic elements the spot sheds: points of field on their way out through the lanes, faster than the granules
+      Kin shed = kinAt(u_sunStar_lives / ${SPOT_MOTION.shedLives.toFixed(2)} + 5.0 * textureLod(u_sunNoise, p * 0.031 + 0.6, 1.0).x);
+      vec3 way = moat.way * (moat.sheds * ${SPOT_MOTION.shedLives.toFixed(2)});
+      vec4 one = textureLod(u_sunNoise, (p - way * shed.age.x) / 6.5 + shed.first, 0.0), two = textureLod(u_sunNoise, (p - way * shed.age.y) / 6.5 + shed.second, 0.0);
+      magnetic = moat.here * dot(shed.seen, smoothstep(0.66, 0.84, vec2(one.w, two.w)) * smoothstep(0.44, 0.58, vec2(one.y, two.y)));
+    }
+    cellsOf(cell, sums);
+    vec4 grain = textureLod(u_sunNoise, (p - cell.slid) * 0.21 + 0.4 + 0.2 * cell.lit, 1.0);
     // Down from the middle into a wide soft lane, deepest where three meet; here a deep one, there hardly a crease
     float lane = smoothstep(0.88, 0.26, cell.leads);
     lane *= 0.50 + 0.85 * smoothstep(0.30, 0.66, textureLod(u_sunNoise, p * 0.16 + 0.15, 0.5).x);
@@ -182,7 +256,7 @@ ${SUN_CELLS_GLSL}
     light -= 0.16 * smoothstep(0.34, 0.0, textureLod(u_sunNoise, p * 0.10 + 0.9, 1.8).z) * (1.0 - lane);
     // Bright points in the lanes where the field gathers
     float gathered = smoothstep(0.54, 0.72, bend.z + 0.25 * field) * smoothstep(0.80, 0.50, cell.leads) * smoothstep(0.60, 0.78, textureLod(u_sunNoise, p * 0.115 + 0.5, 0.0).w);
-    light += 0.50 * gathered;
+    light += 0.50 * gathered + ${SPOT_MOTION.shedLight.toFixed(2)} * magnetic * smoothstep(0.92, 0.55, cell.leads);
     return 1.0 + u_sunCell_granules * seen * light;
   }
 
@@ -194,25 +268,6 @@ ${SUN_CELLS_GLSL}
     float swept = 4.2 * (textureLod(u_sunNoise, at * 11.0 + 0.3, 3.0).x - 0.5);
     way = way * cos(swept) + cross(up, way) * sin(swept);
     return way / max(length(way), 1e-3);
-  }
-  // Two generations of what a spot carries, a half of a life apart
-  struct Kin {
-    // How far each stands off the mean, their squares a sum of 1: together they are as uneven as one by itself
-    vec2 seen;
-    // How far through its life each is, about its middle: -0.5 to 0.5
-    vec2 age;
-    // Where in the noise each is cut from: another place at every birth
-    vec3 first, second;
-  };
-  Kin kinAt (float clock) {
-    vec2 at = vec2(clock, clock + 0.5), born = floor(at);
-    Kin kin;
-    kin.age = at - born - 0.5;
-    kin.seen = 1.0 - 2.0 * abs(kin.age);
-    kin.seen /= length(kin.seen);
-    kin.first = fract(born.x * vec3(0.7548777, 0.5698403, 0.6180340));
-    kin.second = fract(born.y * vec3(0.7548777, 0.5698403, 0.6180340) + 0.31);
-    return kin;
   }
   const float GRAINS_MEAN = 0.24;
   // Fibres: grains of light strewn over the spot, drawn out along the way from it, brightest at the inner end and dying
@@ -302,7 +357,8 @@ ${bodyAsideMain('u_sunStar_swell')}
       vec3 askew = ASKEW * star;
       vec3 pressed = star + 0.0085 * (textureLod(u_sunNoise, askew * 17.0, 2.0).xyw - 0.5) + 0.0062 * (textureLod(u_sunNoise, askew * 43.0, 2.0).xyw - 0.5) + 0.0024 * (textureLod(u_sunNoise, askew * 110.0, 2.5).xyw - 0.5);
       float pore;
-      vec3 b = sunFieldNear(pressed, pore);
+      vec3 spots;
+      vec3 b = sunFieldNear(pressed, pore, spots);
       float up = dot(b, star), whole_ = length(b);
       // Where the field has no room to lean outward no fringe forms, and the granules come up to the umbra
       float bare = smoothstep(0.42, 0.25, textureLod(u_sunNoise, star * 9.0 + 0.45, 1.0).x);
@@ -319,10 +375,8 @@ ${bodyAsideMain('u_sunStar_swell')}
         vec4 rip = textureLod(u_sunNoise, star / (u_sunCell_size * 9.0) + 0.8, 1.6);
         place_ += along * u_sunCell_size * torn * (1.5 * (rip.w - 0.5) + 1.1 * (rip.x - 0.5));
       }
-      // Out over the moat round a spot the granules are borne away from it, no farther than cellsAt looks for them
-      vec3 out_ = (b - star * up) * sign(up);
-      out_ *= min(${SPOT_MOTION.moat.toFixed(4)} * u_sunSpot_flow, 0.3) * smoothstep(0.05, 0.25, strong) / max(length(out_), 1e-3);
-      float cells = granules(place_, foot, min(strong, 1.0), out_);
+      // Deep under the fringe and the umbra no granule is seen
+      float cells = strong > 1.9 && fringed >= 1.0 ? 1.0 : granules(place_, foot, min(strong, 1.0), moatAt(star, spots));
       float fine = u_sunCell_size * 0.16;
       float seen = shown(fine * 1.4, foot);
       vec2 fibre = vec2(0.24, 0.0), broad = fibre;
