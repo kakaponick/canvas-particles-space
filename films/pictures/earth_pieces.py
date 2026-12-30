@@ -12,6 +12,9 @@ and the Mediterranean on 3 April 2025, the day of earth_map.jpg. The parts, each
            <place>_heights.jpg   red the higher layer's even tops, green its foot, blue the lower one's even tops, a full colour
                                  16 km: `clouds`' `heights`
 
+Clouds that look smeared on the globe are looked at here first, in each satellite's own picture of the day beside the others': one that
+saw the place from the edge of its pass tells it three times as coarse, and its next pass begins there with a cut. `passes` says whose is used.
+
 The Pacific's clouds are measured from the photographs themselves, by pacific_clouds.py.
 
 `ground` reads the water and `clouds` the ground, so they go in the order `water ground clouds`. What each is made of is told
@@ -42,20 +45,22 @@ COARSE = 4 * FINE
 
 PLACES = {
     # box: west, south, east, north; size: the clouds' picture, wide and tall; day: the clouds' own; passes: what tells them, from the
-    # west to the east: a satellite and how many degrees the high clouds had gone east by then since the place's hour. ground: its
+    # west to the east: a satellite, how many degrees the high clouds had gone east by then since the place's hour, and which of its
+    # own passes over the box it is, the westmost 0. ground: its
     # picture's size, the days round the place's own it is put together from and the satellites
     'pacific': dict(box=(-172, 36.5, -138, 64.5), size=(8192, 8192), day='2020-11-01',
                     ground=(4096, 4096), days=(-24, 10), by=('VIIRS_SNPP', 'VIIRS_NOAA20')),
     'nile': dict(box=(12, 14, 46, 46), size=(8192, 8192), day='2025-04-03',
-                 passes=(('VIIRS_SNPP', 0), ('VIIRS_NOAA20', 0)),
+                 passes=(('VIIRS_SNPP', 0, 0), ('VIIRS_NOAA20', 0, 1), ('VIIRS_SNPP', 0, 1), ('VIIRS_NOAA20', 0, 2)),
                  ground=(8192, 8192), days=(-22, 23), by=('VIIRS_SNPP', 'VIIRS_NOAA20')),
 }
-# Where a satellite's own passes meet, a cut through the clouds: down the latitudes, the longitude west of what is used of it, and
-# the one east of it
+# Where a satellite's own passes meet, a cut through the clouds: down the latitudes, the longitude of the westmost one in the box. The
+# next lies a turn of the Earth under one orbit farther east
 SEAMS = {
-    ('nile', 'VIIRS_SNPP'): (None, ((46, 18.2), (42, 19.4), (36, 21.6), (34, 22.3), (30, 23.3), (28, 24), (22, 25.3), (14, 27))),
-    ('nile', 'VIIRS_NOAA20'): (((46, 12.2), (40, 13.6), (35, 15.6), (32, 16.5), (30, 17.2), (24, 18.9), (20, 19.9), (14, 21.6)), None),
+    ('nile', 'VIIRS_SNPP'): ((46, 18.2), (42, 19.4), (36, 21.6), (34, 22.3), (30, 23.3), (28, 24), (22, 25.3), (14, 27)),
+    ('nile', 'VIIRS_NOAA20'): ((46, 12.2), (40, 13.6), (35, 15.6), (32, 16.5), (30, 17.2), (24, 18.9), (20, 19.9), (14, 21.6)),
 }
+ORBIT = 25.2
 # How far east of its box a place is read, so that what is moved west into it is there
 BEYOND = 4
 
@@ -84,8 +89,9 @@ def onto(values, wide, tall):
 
 def line(one, two, gone):
     """The share of a place told by the second of two passes, on the measured clouds' grid: the first one's west of a line and the
-    second's east of it. The line runs down between the first one's seam on the east and the second one's on the west, clear of both
-    by a third of a degree, there where the two are most alike, and near the seam of the one that came nearer to the place's hour
+    second's east of it. The line runs down between the first one's seam on the east and the second one's on the west, in the middle two
+    fifths of the way, for toward the edge of what it sees a satellite's pixel grows to three times as long and smears a cloud: there
+    where the two are most alike, and near the seam of the one that came nearer to the place's hour
     (`gone`, how far each had to be carried back), so that it tells the more of the place"""
     tall, wide = one['bright'].shape
     # A step of a kilometre in the tops counts as a tenth of the sunlight, twice the thickness as much
@@ -93,8 +99,9 @@ def line(one, two, gone):
     apart = gaussian_filter(apart, 3) + 0.02
     if gone[0] != gone[1]:
         apart += 0.06 * COARSE * np.clip(two['west'] if gone[1] < gone[0] else one['east'], 0, 1e4)
-    clear = 0.33 / COARSE
-    apart = apart + 1e3 * ((one['east'] < clear) | (two['west'] < clear))
+    clear = 0.3 * (one['east'] + two['west'])
+    # The more the farther out of it, so a line whose way lies past the box runs down the box's side
+    apart = apart + 1e3 * (np.maximum(clear - one['east'], 0) + np.maximum(clear - two['west'], 0))
     # The way down that costs least, three places aside a row at most
     cost = apart.copy()
     for row in range(1, tall):
@@ -147,8 +154,8 @@ def height(t, ice):
 
 def seen(name, place, satellite, gone):
     """What one pass tells of the place's clouds: `depth`, ln(1 + t) at the picture's size, and on the measured clouds' grid the
-    brightness, the tops in km, what of the thickness is known, whether it saw the place, and how far its seams stand to the west
-    and to the east, in the grid's pixels"""
+    brightness, the tops in km, what of the thickness is known, whether it saw the place, and where on the grid each place of it was
+    seen"""
     west, south, east, north = box = place['box']
     size = place['size']
     wider = (west, south, east + BEYOND, north)
@@ -166,15 +173,7 @@ def seen(name, place, satellite, gone):
     # A thick cloud whose top was not found is of the low ones: a high one is cold, and found
     whole = np.where(~told & (np.nan_to_num(thick) > 3), under, whole)
     along = back(whole, gone)[:, :coarse[0]] / COARSE
-    latitude = north - (np.arange(coarse[1]) + 0.5) * COARSE
     here = np.arange(coarse[0])[None] + along
-    seams = []
-    for seam, side in zip(SEAMS[name, satellite], (1, -1)):
-        if seam:
-            down = np.array(sorted(seam))
-            seams.append(side * (here - (np.interp(latitude, down[:, 0], down[:, 1])[:, None] - west) / COARSE))
-        else:
-            seams.append(np.full_like(here, 1e4))
     thick, tops, told = nearest(thick, along), taken(whole, along), nearest(told, along)
     along = onto(along, *fine) * (COARSE / FINE)
     light = reflected(native(COLOUR.format(satellite), place['day'], wider, fine[0] + more[0], fine[1])[..., 1:])
@@ -206,7 +205,18 @@ def seen(name, place, satellite, gone):
     depth = np.minimum(shape * onto(np.clip(ratio, 0.3, 3), *size), np.log1p(THICKEST))
     print(satellite, 'measured: thickness', round(100 * (~np.isnan(thick)).mean()), '%, tops', round(100 * told.mean()), '% of the box; thickness over 1 km against the measured, the means\' ratio',
           round(float(np.expm1(onto(depth, *coarse))[known].mean() / np.expm1(thick)[known].mean()), 3))
-    return dict(depth=depth, bright=bright, tops=tops, thick=np.nan_to_num(thick), blind=blind, west=seams[0], east=seams[1])
+    return dict(depth=depth, bright=bright, tops=tops, thick=np.nan_to_num(thick), blind=blind, here=here)
+
+
+def swath(one, name, place, satellite, which):
+    """The satellite's pass `which` over the box, 0 the westmost: what it tells, and how far its seams stand to the west and to the east
+    of each place, in the measured clouds' pixels"""
+    west, south, east, north = place['box']
+    here = one['here']
+    down = np.array(sorted(SEAMS[name, satellite]))
+    first = np.interp(north - (np.arange(len(here)) + 0.5) * COARSE, down[:, 0], down[:, 1])[:, None]
+    sides = [(first + ORBIT * k - west) / COARSE for k in (which - 1, which)]
+    return dict(one, west=here - sides[0] if which else np.full_like(here, 1e4), east=sides[1] - here)
 
 
 def hazy(name, thrown, told):
@@ -297,9 +307,10 @@ def clouds(name, place):
     west, south, east, north = box = place['box']
     coarse = round((east - west) / COARSE), round((north - south) / COARSE)
     names = place['passes']
+    gone_by = {by: gone for by, gone, _ in names}
     with ThreadPoolExecutor(4) as pool:
-        told = dict(zip(set(names), pool.map(lambda one: seen(name, place, *one), set(names))))
-    passes = [told[one] for one in names]
+        told = dict(zip(gone_by, pool.map(lambda by: seen(name, place, by, gone_by[by]), gone_by)))
+    passes = [swath(told[by], name, place, by, which) for by, _, which in names]
     lines = [line(one, two, (a[1], b[1])) for one, two, a, b in zip(passes, passes[1:], names, names[1:])]
     # A line never runs east of the next one
     for k in range(len(lines) - 1, 0, -1):
@@ -316,19 +327,19 @@ def clouds(name, place):
     depth = sum(one['depth'] * onto(share, *place['size']) for one, share in zip(passes, soft))
     depth = np.clip(depth, 0, np.log1p(THICKEST))
     half = place['size'][0] // 2, place['size'][1] // 2
-    tops = sum(gaussian_filter(one['tops'], 6 if by.startswith('MODIS') else 1) * share for one, share, (by, _) in zip(passes, softer, place['passes']))
+    tops = sum(gaussian_filter(one['tops'], 6 if by.startswith('MODIS') else 1) * share for one, share, (by, *_) in zip(passes, softer, place['passes']))
     tops = np.clip(onto(tops, *half), 0.4, WHITE_KM)
     at = np.expm1(onto(depth, *half))
     ice = np.clip((tops - 4) / 3, 0, 1)
     # As coarse as the tops were measured
     pixel = (north - south) / half[1] * 111.2
     broad = [gaussian_filter(at, 7 / pixel), gaussian_filter(at, 1.2 / pixel)]
-    modis = onto(sum((share for share, (by, _) in zip(softer, place['passes']) if by.startswith('MODIS')), np.zeros_like(soft[0])), *half).clip(0, 1)
+    modis = onto(sum((share for share, (by, *_) in zip(softer, place['passes']) if by.startswith('MODIS')), np.zeros_like(soft[0])), *half).clip(0, 1)
     smooth = height(broad[0] * modis + broad[1] * (1 - modis), ice)
     feet = np.clip(tops - np.maximum(smooth, 0.08), 0.15, None)
     tops = np.clip(tops + np.clip(height(at, ice) - smooth, -1.5, 1.5) * (1 - 0.7 * ice), feet + 0.05, WHITE_KM)
     # SNPP's own way back to the place's hour is the high clouds'
-    gone = dict(place['passes'])['VIIRS_SNPP']
+    gone = gone_by['VIIRS_SNPP']
     veil = measured(*CIRRUS, place['day'], (west + gone, south, east + gone, north), *coarse)
     known = ~np.isnan(veil)
     # The layer's own dark: half of the box has no high cloud
@@ -336,7 +347,7 @@ def clouds(name, place):
     veil = gaussian_filter(np.where(known, veil - dark, 0).clip(0), 1).clip(0, 0.9)
     high = onto(10 * veil / (1 - veil), *half) / np.maximum(gaussian_filter(at, 1.2 / pixel), 0.3)
     high = np.where(onto(known.astype(np.float32), *half) > 0.5, np.clip(high, 1 / 255, 1), 0) * (tops > 0.4)
-    print('shares of the box:', *[f'{by} {share.mean():.2f}' for (by, _), share in zip(names, shares)])
+    print('shares of the box:', *[f'{by} {share.mean():.2f}' for (by, *_), share in zip(names, shares)])
     print('high ice: known', round(100 * known.mean()), '% of the box, its dark', round(float(dark), 3))
     layered(name, depth, tops, high.astype(np.float32), (north - south) * 111.2)
 

@@ -8,6 +8,12 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   hand before blaming the camera, and read `measure()`'s `field.distances` twice, some 30 s apart, for a stream that drains.
 - Where: `stepSpace` (`src/lib/step_space.ts`), `scripts/laws/flight.mjs` ("keeps no speed goes the same way"), `docs/checks.md`.
 
+### A place of the Earth soft whatever its shader does (2026-12-30)
+- Missing: `earth_pieces.py <place> seen`: each satellite's own picture of the day side by side over a box told in degrees, with
+  the lines between their passes and how far aside each looked. The Nile's front was told by the smeared edge of a pass and
+  cut by its seam, and three finds of the operator's went to the pass and the march before the map was held against its source.
+- Where: `films/pictures/earth_pieces.py`, whose head keeps the habit (`passes`, `SEAMS`, `line`); `src/lib/globe_clouds_*.ts`.
+
 ### The live page's Earth judged under a moving hand, and by two texts of its shader (2026-12-30)
 - Missing: `ui_page.mjs hand '<steps>'`: a wheel, a turn and a slide on the page with its scene, told frame by frame by the share
   of the picture left bare and the longest frame, for two checkouts in turn; and a shader's number tried from the line, with
