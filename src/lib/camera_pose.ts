@@ -835,6 +835,8 @@ export interface Zoomed {
   // What it holds still while the camera looks nowhere
   centreX: number
   centreY: number
+  // What Pan X and Pan Y count in, CSS pixels before the zoom
+  radius: number
 }
 
 /**
@@ -868,6 +870,7 @@ export function layZoom (
   record.zoomY = zoomY
   record.centreX = centreX
   record.centreY = centreY
+  record.radius = shadowRadius
 }
 
 // Part of SimulationSettings (simulation_presets.ts)

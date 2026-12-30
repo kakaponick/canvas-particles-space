@@ -490,20 +490,37 @@ export interface GroundUnderHand {
 }
 
 /**
+ * How far along the lens's axis the ground of a ball stands where the camera looks `across` and `up` of that axis, tangents: its middle
+ * `x` right, `y` up and `z` ahead of the camera, its radius `radius`, all of one unit. Past the edge, as far as the edge is.
+ */
+export function farToGround (x: number, y: number, z: number, radius: number, across: number, up: number) {
+  const one = 1 / Math.sqrt(1 + across * across + up * up)
+  const along = (x * across + y * up + z) * one
+  const over = radius * radius + along * along - x * x - y * y - z * z
+  return (along - Math.sqrt(Math.max(over, 0))) * one
+}
+
+/**
  * Lays into `out` how fast the ground goes where the camera sees it `across` and `up` of the lens's axis, tangents, by a picture of
  * `focal` CSS pixels to a tangent, its zoom in it: what a hand turns and slides the view by so the ground goes with it, near or far,
- * through whatever lens. Over a place the camera turns its head, over the whole Earth it goes round the middle; past the edge the
- * ground is as far as the edge is.
+ * through whatever lens. Over a place the camera turns its head, over the whole Earth it goes round the middle.
  */
 export function layUnderHand (frame: EarthFrame, across: number, up: number, focal: number, out: GroundUnderHand) {
   const { eye } = frame.views[0]
-  const one = 1 / Math.sqrt(1 + across * across + up * up)
-  const back = (eye[2] - eye[0] * across - eye[1] * up) * one
-  const over = EARTH_KM * EARTH_KM + back * back - eye[0] * eye[0] - eye[1] * eye[1] - eye[2] * eye[2]
-  // Along the lens's axis, by which a move across is seen
-  const far = Math.max((back - Math.sqrt(Math.max(over, 0))) * one, 1)
-  out.radius = focal * EARTH_KM / far
+  out.radius = focal * EARTH_KM / Math.max(farToGround(-eye[0], -eye[1], eye[2], EARTH_KM, across, up), 1)
   out.degrees = 1 / DEGREE / (frame.place > 0 ? -focal : out.radius)
+}
+
+/**
+ * The same over a globe the camera circles, `unit` a radius of the camera's moves: the rest as farToGround takes it, of one unit, and
+ * `focal` without the zoom. The zoom holds the globe's middle (layZoom), which goes aside as the camera does: a slide loses as much
+ */
+export function layGlobeUnderHand (
+  x: number, y: number, z: number, radius: number, unit: number, across: number, up: number, focal: number, zoom: number, out: GroundUnderHand
+) {
+  const far = Math.max(farToGround(x, y, z, radius, across, up), 1e-3 * radius)
+  out.radius = focal * unit * (zoom / far - (zoom - 1) / z)
+  out.degrees = far / (DEGREE * focal * zoom * radius)
 }
 
 /**

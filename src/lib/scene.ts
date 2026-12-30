@@ -76,9 +76,9 @@ import { layDustEcho } from './blast_echo'
 import { createBlastDust, layBlastDust } from './blast_dust'
 import { createSupernovaLaid, laySupernova } from './supernova'
 import { layDonors } from './donor'
-import { SYSTEM_MOST, readStarSystem } from './star_system'
+import { SYSTEM_MOST, globeAlone, readStarSystem } from './star_system'
 import { laySun } from './sun'
-import { carryCamera, createEarthFrame, layEarth, layUnderHand, rideRow, standEarth, type GroundUnderHand } from './earth'
+import { carryCamera, createEarthFrame, layEarth, layGlobeUnderHand, layUnderHand, rideRow, standEarth, type GroundUnderHand } from './earth'
 import type { EarthPainter } from './earth_painter'
 import { discHeatPeak } from './disc_heat'
 import { createShadowShape, updateShadowShape, type ShadowShape } from './kerr_shadow'
@@ -212,7 +212,7 @@ export interface Scene {
   // hold a point of it under the pointer (camera_hand.ts). Asked by the page's pointer between frames
   seeZoom: (out: ZoomSeen) => void
   // How the ground goes under a hand at (`x`, `y`) on the screen, CSS pixels, into `out` (layUnderHand of earth.ts); false where the camera
-  // flies round no Earth
+  // neither flies round the Earth nor circles a globe that stands at the centre with no hole
   seeGround: (x: number, y: number, out: GroundUnderHand) => boolean
   // The place the hole's spring heads for (pointer) to be drawn at (`x`, `y`) on the screen, CSS pixels, into
   // `out`, through the camera of the last frame (holeHeadingFor of camera_pose.ts): a hand carrying the hole
@@ -1116,7 +1116,8 @@ function createSceneParts (seed: number, input: SceneInput) {
       zoomX: 0,
       zoomY: 0,
       centreX: 0,
-      centreY: 0
+      centreY: 0,
+      radius: 0
     },
     faces: {
       frontScale: 0
@@ -1704,23 +1705,32 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     get spun () { return view.spin / DEGREE },
     seeHole: (out) => holeOnScreen(out, frame.composite),
     seeZoom: (out) => {
-      const { clocks, twoHoles, zoomed } = parts.made
+      const { clocks, zoomed } = parts.made
       // Before the first frame nothing is zoomed
       out.zoom = Math.max(zoomed.cameraZoom, 1)
       out.x = zoomed.zoomX
       out.y = zoomed.zoomY
       out.centreX = zoomed.centreX
       out.centreY = zoomed.centreY
-      out.radius = twoHoles.shadowRadius
+      out.radius = zoomed.radius
       out.width = clocks.viewportWidth
       out.height = clocks.viewportHeight
     },
     seeGround: (x, y, out) => {
-      const { earth, step, vanishX, vanishY } = frame
-      if (!earth.flies) return false
+      const { earth, system, step, vanishX, vanishY } = frame
+      const { state } = parts.made.clocks
+      const globe = state !== null && !earth.flies && system.shown > 0 && globeAlone(state)
+      if (!earth.flies && !globe) return false
       const { zoomX, zoomY, cameraZoom } = parts.made.zoomed
       const zoom = Math.max(cameraZoom, 1)
-      layUnderHand(earth, (zoomX + (x - zoomX) / zoom - vanishX) / step.focal, (vanishY - zoomY - (y - zoomY) / zoom) / step.focal, step.focal * zoom, out)
+      const across = (zoomX + (x - zoomX) / zoom - vanishX) / step.focal
+      const up = (vanishY - zoomY - (y - zoomY) / zoom) / step.focal
+      if (earth.flies) layUnderHand(earth, across, up, step.focal * zoom, out)
+      else {
+        const [right, down, ahead, radius] = system.images[0].place[0]
+        // (the list's lengths are Schwarzschild radii, the moves' the shadow's)
+        layGlobeUnderHand(right, -down, ahead, radius, SHADOW_RADII, across, up, step.focal, zoom, out)
+      }
       return true
     },
     headHoleFor: (x, y, out) => {
@@ -2477,7 +2487,9 @@ function layLook (
   const record = p.made.zoomed
   const lensed = frame.earth.flies
   layZoom(
-    record, state, blast.kick, pair.companion, settings.companionX, settings.companionY, shadowRadius,
+    record, state, blast.kick, pair.companion, settings.companionX, settings.companionY,
+    // Over a globe with no hole a pan is counted as the camera's moves are (layCamera), or a zoom could go toward its middle alone
+    shadowRadius > 0 || !globeAlone(state) ? shadowRadius : state.gridLatticeUnit * shortSide,
     lensed ? viewportWidth / 2 : centreX, lensed ? viewportHeight / 2 : centreY, holeX, holeY,
     viewportWidth, viewportHeight
   )

@@ -52,7 +52,7 @@ import { actsNow } from '../store/setting_inert'
 import type { GroundUnderHand } from '../lib/earth'
 import { createEarthLoad } from '../lib/earth_load'
 import { steadDepth, steadRim } from '../lib/hole_stead'
-import { bodyInStead, wearsMap } from '../lib/star_system'
+import { bodyInStead, globeAlone, wearsMap } from '../lib/star_system'
 import { readPlanetMap } from '../lib/planet_map'
 import { readMagnetosphereTable, showsTwistedStar } from '../lib/magnetosphere_load'
 import { readRemnantTable } from '../lib/remnant_load'
@@ -556,10 +556,11 @@ function ParticleCanvas () {
     const heading = { x: 0, y: 0 }
     // Where the last frame laid its zoom: scratch. The point of the picture a zoom holds and where on the
     // screen it holds it; the look being laid, a pair's part of it, and what the hand writes of it
-    // How the ground goes under the hand where the camera flies round the Earth (scene.seeGround)
+    // How the ground goes under the hand where the camera flies round the Earth or circles a globe (scene.seeGround)
     const ground: GroundUnderHand = { degrees: 0, radius: 1 }
     const groundAt = (x: number, y: number) => scene.seeGround(x, y, ground)
-    const overGround = () => fliesRound(useParticleStore.getState())
+    const overGlobe = () => globeAlone(useParticleStore.getState())
+    const overGround = () => fliesRound(useParticleStore.getState()) || overGlobe()
     // Degrees a pixel, no faster than a turn round the hole
     const groundDegrees = () => Math.min(Math.max(ground.degrees, -ORBIT_DEGREES_PER_PIXEL), ORBIT_DEGREES_PER_PIXEL)
     const zoomSeen: ZoomSeen = { zoom: 1, x: 0, y: 0, centreX: 0, centreY: 0, radius: 0, width: 0, height: 0 }
@@ -1072,7 +1073,7 @@ function ParticleCanvas () {
     const groundTurn = (yaw: number, pitch: number): SaidValue[] => [['Orbit Angle', `${yaw.toFixed(2)}°`], ['Elevation', `${pitch.toFixed(2)}°`]]
     const groundMove = (right: number, up: number): SaidValue[] => [['Move Right', `${Math.round(right * EARTH_KM)} km`], ['Move Up', `${Math.round(up * EARTH_KM)} km`]]
     const inWords = (values: SaidValue[]) => values.map(value => value.join(' ')).join(', ')
-    const saySlide = (right: number, up: number) => overGround() ? sayMoved(...groundMove(right, up)) : sayMoved(saidOf(SIMULATION_SETTING_SPECS.cameraMoveRight, right), saidOf(SIMULATION_SETTING_SPECS.cameraMoveUp, up))
+    const saySlide = (right: number, up: number) => fliesRound(useParticleStore.getState()) ? sayMoved(...groundMove(right, up)) : sayMoved(saidOf(SIMULATION_SETTING_SPECS.cameraMoveRight, right), saidOf(SIMULATION_SETTING_SPECS.cameraMoveUp, up))
 
     // Where the last frame drew what stands at the main hole, into `out` (scene.seeHole): a body of the list in
     // its stead is drawn wider than the shadow under it, and its rim is what the hand sees and takes
@@ -1452,7 +1453,7 @@ function ParticleCanvas () {
       turnAtX = 0
       turnAtY = 0
       scene.seeZoom(zoomSeen)
-      if (zoomSeen.radius > 0) {
+      if (zoomSeen.radius > 0 && !overGlobe()) {
         turnAtX = (hole.x - scene.frame.vanishX) / zoomSeen.radius
         turnAtY = (hole.y - scene.frame.vanishY) / zoomSeen.radius
       }
@@ -1566,7 +1567,7 @@ function ParticleCanvas () {
     // 0 where no hole gives the radius
     const farRadii = () => {
       scene.seeZoom(zoomSeen)
-      return zoomSeen.radius > 0 ? Math.max(zoomSeen.width, zoomSeen.height) / 2 / zoomSeen.radius : 0
+      return zoomSeen.radius > 0 && !overGlobe() ? Math.max(zoomSeen.width, zoomSeen.height) / 2 / zoomSeen.radius : 0
     }
     // The move in at a reach below 1: the camera as many times farther off than at the move in it had before
     const inAtReach = (reach: number) => {
@@ -2909,7 +2910,7 @@ function ParticleCanvas () {
           const { across, up } = groundStep(slide, event.shiftKey)
           moveBy(state.cameraMoveRight + across / ground.radius, state.cameraMoveUp + up / ground.radius)
           markUsed('pan')
-          if (status) status.textContent = inWords(groundMove(moved.cameraMoveRight, moved.cameraMoveUp))
+          if (status) status.textContent = overGlobe() ? describeSlide(useParticleStore.getState()) : inWords(groundMove(moved.cameraMoveRight, moved.cameraMoveUp))
           return
         }
         const change = slideChange(slide, event.shiftKey, useParticleStore.getState())

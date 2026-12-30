@@ -59,9 +59,12 @@ and lens.
   cluster's buttons 240. An arrow looks the way it points. Mouse Look slows as the Zoom grows.
 - **What is said is finer than the sliders' digits**, which stand still through a long lens: hundredths of a degree, kilometres.
 
+- **A globe with a map that stands at the centre with no hole goes the same way** (`globeAlone`, `layGlobeUnderHand`): the preset Earth. Its pan
+  is counted as the camera's moves are, so a zoom comes nearer the place under the pointer there too.
+
 Changes with it: a new way to turn or slide the view asks it too.
 
-Checked: `scripts/laws/earth.mjs`: a place of the ground after a turn and a slide, over a place and the whole Earth, up to Zoom 40.
+Checked: `scripts/laws/earth.mjs`: a place of the ground after a turn and a slide, over a place, the whole Earth and the globe, up to Zoom 40.
 
 ## The list's star lights it, and its air colours the list
 

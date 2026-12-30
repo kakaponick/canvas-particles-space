@@ -174,8 +174,9 @@ export default function earth ({ law }, m) {
   // the pan that keeps it
   law('A wheel turned over the Earth keeps the place under the pointer there, whatever part of the frame it is over and however near it comes', t => {
     const { pictureAt, lookHolding, panFor, fitZoom } = m.camera_hand
-    for (const [x, y] of [[500, 640], [420, 260], [1700, 900], [960, 540]]) {
-      const { scene, input } = sceneOf(m, { ...AT_REST, ...realEarth(m), earthTime: 0 })
+    const globe = m.preset_scenes.SCENE_PRESETS.find(({ id }) => id === 'earth').sets
+    for (const [x, y, sets] of [[500, 640], [420, 260], [1700, 900], [960, 540], [750, 400, globe]]) {
+      const { scene, input } = sceneOf(m, sets ?? { ...AT_REST, ...realEarth(m), earthTime: 0 })
       const seen = { zoom: 1, x: 0, y: 0, centreX: 0, centreY: 0, radius: 0, width: 0, height: 0 }
       const held = { x: 0, y: 0 }
       const now = { x: 0, y: 0 }
@@ -193,7 +194,7 @@ export default function earth ({ law }, m) {
         pictureAt(seen, x, y, now)
         worst = Math.max(worst, Math.hypot(now.x - held.x, now.y - held.y) * seen.zoom)
       }
-      t.below(`at ${x}, ${y}: how far it goes from the pointer, CSS pixels`, worst, 0.5)
+      t.below(`${sets ? 'over the globe of the preset Earth, ' : ''}at ${x}, ${y}: how far it goes from the pointer, CSS pixels`, worst, 0.5)
     }
   })
 
@@ -242,6 +243,43 @@ export default function earth ({ law }, m) {
       const near = (words, went, to) => t.below(`${what}: ${words}, how far off the hand's 40 px, px`, Math.hypot(went[0] - to[0], went[1] - to[1]), 8)
       near('turned right', goes({ cameraYaw: cameraYaw + 40 * ground.degrees }), [40, 0])
       near('turned down', goes({ cameraPitch: cameraPitch + 40 * ground.degrees }), [0, 40])
+      near('slid right', goes({ cameraMoveRight: -40 / ground.radius }), [40, 0])
+      near('slid down', goes({ cameraMoveUp: 40 / ground.radius }), [0, 40])
+    }
+  })
+
+  // The same of a planet that wears a map, whose places lie along the scene's axes: seen by the turn of the camera and where its middle is drawn
+  law('A hand that turns or slides a globe has its ground go with it, whole or near', t => {
+    const { sets } = m.preset_scenes.SCENE_PRESETS.find(({ id }) => id === 'earth')
+    for (const cameraZoom of [1, 4, 20]) {
+      const { scene, input } = sceneOf(m, { ...sets, cameraZoom, cameraYaw: 25, cameraPitch: 10 })
+      const seen = { zoom: 1, x: 0, y: 0, centreX: 0, centreY: 0, radius: 0, width: 0, height: 0 }
+      const ground = { degrees: 0, radius: 0 }
+      const at = [900, 600]
+      const lens = () => {
+        scene.advance(1 / 60, input)
+        scene.seeZoom(seen)
+        const { frame } = scene
+        return { ...seen, middle: [...frame.system.images[0].place[0]], turn: [...frame.composite.turn], vx: frame.vanishX, vy: frame.vanishY, focal: frame.step.focal }
+      }
+      const from = lens()
+      const [x, y, z, R] = from.middle
+      const ray = [(from.x + (at[0] - from.x) / from.zoom - from.vx) / from.focal, (from.y + (at[1] - from.y) / from.zoom - from.vy) / from.focal, 1]
+      const a = ray[0] ** 2 + ray[1] ** 2 + 1
+      const b = x * ray[0] + y * ray[1] + z
+      const far = (b - Math.sqrt(b * b - a * (x * x + y * y + z * z - R * R))) / a
+      const on = [far * ray[0] - x, far * ray[1] - y, far - z]
+      const place = [0, 1, 2].map(k => from.turn[k] * on[0] + from.turn[3 + k] * on[1] + from.turn[6 + k] * on[2])
+      t.is(`Zoom ${cameraZoom}: the scene tells how its ground goes`, scene.seeGround(...at, ground), true)
+      const goes = moved => {
+        Object.assign(input.settings, { cameraYaw: 25, cameraPitch: 10, cameraMoveRight: 0, cameraMoveUp: 0, ...moved })
+        const l = lens()
+        const p = [0, 1, 2].map(k => l.middle[k] + l.turn[3 * k] * place[0] + l.turn[3 * k + 1] * place[1] + l.turn[3 * k + 2] * place[2])
+        return [l.x + (l.vx + l.focal * p[0] / p[2] - l.x) * l.zoom - at[0], l.y + (l.vy + l.focal * p[1] / p[2] - l.y) * l.zoom - at[1]]
+      }
+      const near = (words, went, to) => t.below(`Zoom ${cameraZoom}: ${words}, how far off the hand's 40 px, px`, Math.hypot(went[0] - to[0], went[1] - to[1]), 8)
+      near('turned right', goes({ cameraYaw: 25 + 40 * ground.degrees }), [40, 0])
+      near('turned down', goes({ cameraPitch: 10 + 40 * ground.degrees }), [0, 40])
       near('slid right', goes({ cameraMoveRight: -40 / ground.radius }), [40, 0])
       near('slid down', goes({ cameraMoveUp: 40 / ground.radius }), [0, 40])
     }

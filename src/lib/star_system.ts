@@ -326,6 +326,10 @@ export function flownEarth (state: { readonly starSystem: string, readonly black
   return -1
 }
 
+/** Whether the list's first body is a globe with a map that stands at the centre with no hole: the camera circles it */
+export const globeAlone = (state: { blackHoleSize: number, starSystem: string }) =>
+  state.blackHoleSize <= 0 && state.starSystem !== '' && readStarSystem(state.starSystem)[0]?.face === 'planet'
+
 /** Whether a body of the list may wear a planet's map: a mapped planet, a second real Earth, or one beside a hole, in its stead or behind it. */
 export function wearsMap (written: string, holed: boolean) {
   if (written === '') return false
