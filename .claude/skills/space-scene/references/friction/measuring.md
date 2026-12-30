@@ -6,6 +6,11 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: `bench.mjs passes` naming the commit each `dist` was built from, and saying when it is not its checkout's.
 - Where: `scripts/bench.mjs`; the habit: build the base in a worktree at the branch's own commit of master before the bench.
 
+### A render timed before and after by scripts of the tasks' own, twice in a day (2026-12-30)
+- Missing: `bench.mjs render [<film>] <before> <after>`, on a pod: two lengths of the film by each build in turn, three rounds, its
+  pace and its start told apart, the card's and its encoder's load beside them.
+- Where: `scripts/bench.mjs`; the habit: docs/film_cost.md, "How it is timed".
+
 ### Two seconds after a film's last frame came home from a pod (2026-12-30)
 - Missing: the film's `sha1` told by the pod among the files of the job's end, in place of a connection of its own that reads the
   whole file again.

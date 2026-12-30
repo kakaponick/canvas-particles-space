@@ -28,6 +28,11 @@ change to the step's text, its laws or its record.
 Its own file, `docs/past_cost.md`: what the newborn's past costs the card and the page, the past's program and
 the main thread's placing, by scene.
 
+## A film's render and a still
+
+Their own file, `docs/film_cost.md`: how long a pod takes over a film, a still and the wait before either, and what holds
+each.
+
 ## The strokes' stamp and the trails' fade
 
 **Now.** RTX, stepped by `--rate 60` and read back (F3 against master `fd7e4313`, 10.12.2026, two runs each), the

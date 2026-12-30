@@ -13,7 +13,7 @@ laws of the scene a film draws `docs/scene.md`'s.
 | The films of the repository: `films/README.md`, `scripts/films.mjs` | below |
 | Scripts: `film_script.ts` | below |
 | Reels: `reel.ts`, `reel_render.ts` | below |
-| Encoding and output: `encodeVideo`, `encodeLocally`, `frame_pack*.ts`, `mcp/local_*.cjs` | below |
+| Encoding and output: `encodeVideo`, `encodeLocally`, `frame_pack*.ts`, `mcp/local_*.cjs` | below; their speed: [film_cost.md](film_cost.md) |
 | The `space` MCP server: `mcp/space_mcp.mjs`, `mcp/film_reader.mjs`; a film told in numbers: `film_watch.ts`, `picture_numbers.ts`; variants: `film_variants.ts` | below |
 | Narration: `scripts/voice.mjs`, `scripts/drama3_*` | below |
 
@@ -129,9 +129,8 @@ console of any page opened with `?agent`.
   `picture_numbers.ts` works them out, held by `scripts/laws/picture.mjs`): a preview's frame by frame with the
   scene's particles, a render's over every frame. The frames are read back 64 to a sheet, since a read a frame holds
   the drawing; a new number is worked out of the same cells.
-- **A tool that draws takes the machine's turn** (`DRAWS`, `takeTurn` in `scripts/turn.mjs`): preview and
-  render do. The server starts its browser and loads the page before
-  taking the turn (`getReady`).
+- **Preview and render take the machine's turn** (`DRAWS`, `takeTurn` in `scripts/turn.mjs`), the browser started and the
+  page loaded before it (`getReady`).
 - **Every wait is told** when it begins and ends, as the call's progress or on stderr (`space.mjs`); so is the newborn's past a film's field is carried through
   before its first frame (`film.progress()`: `past`, `pastSteps`, `pastWords`; docs/scene/birth.md, "The
   field is born as the stream"), on stderr every `PAST_TOLD_EVERY_MS`.
