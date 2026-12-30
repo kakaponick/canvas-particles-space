@@ -25,6 +25,11 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 // ---- The page: a static server for dist/ and one headless Chrome on it ----
 
+// Chrome and Electron draw the page fastest of what runs it (RTX 3070, Windows, 30.12.2026; a 720p still, and 1080p frames a second
+// handed to an encoder that drops them): 0.4 s and 150 to 171. Firefox 162 by the card's own OpenGL: 0.8 s and 28. Servo 0.9 draws
+// by the processor, and the scene's shaders do not build in it. headless-gl 10 rc in Node, ANGLE with no browser: 1.1 to 1.7 s and 92, its frames copied by the
+// processor. By Vulkan Chrome gives those numbers only with --in-process-gpu, else 19 to 29, its 2D canvas then being the processor's; by
+// Direct3D 11 the flag gains nothing. A film's mp4 is fastest by Direct3D 11 with Chrome's own encoder: 95 to 113, and 32 in 4K
 function findChrome () {
   const fromEnv = process.env.CHROME_PATH
   if (fromEnv) return fromEnv

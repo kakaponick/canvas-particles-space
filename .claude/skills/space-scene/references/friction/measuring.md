@@ -6,6 +6,11 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: `bench.mjs passes` naming the commit each `dist` was built from, and saying when it is not its checkout's.
 - Where: `scripts/bench.mjs`; the habit: build the base in a worktree at the branch's own commit of master before the bench.
 
+### A flag of the browser that made frames five times as fast here, unread on a pod (2026-12-30)
+- Missing: `--in-process-gpu` timed on a pod, in its Electron (`scripts/pod_start.sh`, the wrapper's flags): a film in 1080p and in 4K
+  with the flag and without, in turn, `SPACE_FRAMES_TOLD` holding their frames to the byte; where it gains, the flag goes into the wrapper.
+- Where: `scripts/pod_start.sh`; what it gave on Windows stands above `findChrome` in `mcp/studio.mjs`.
+
 ### What a page waits for, cold and after the browser's restart, read by a script of the task's own (2026-12-27)
 - Missing: `bench.mjs open [<film>] [--states fresh,again,second]`, a built page or a film of it opened in a fresh
   profile, in the browser started again on that profile and a second time in it: each program's link and end, the

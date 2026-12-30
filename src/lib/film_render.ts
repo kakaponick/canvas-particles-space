@@ -113,6 +113,9 @@ const PREPARED_KEYS = new Set<string>([...TITLE_DRAWN_KEYS, 'starSystem', 'earth
 const LOOP_POLL_MS = 50
 // and whether a film's scene's programs are, before its first frame, or those a setting the viewer moves opens
 export const PROGRAMS_POLL_MS = 100
+// How soon a film's scene is first asked for them, each next ask twice as long after the last, up to PROGRAMS_POLL_MS: a
+// browser that holds them compiled has them in milliseconds, and every still stood out a whole PROGRAMS_POLL_MS for them
+const PROGRAMS_FIRST_POLL_MS = 4
 // Fades a stretch drawn again from a copy begins earlier than the light it must outlast (fadeFrames): its first
 // step's strokes, drawn where the copy's zoom jumps to the viewer's, are as old as the stretch and go too. They
 // are one frame's light, which the trails at the copy hold too, with what came before it, so the brightest of
@@ -189,7 +192,11 @@ const CONTEXT_LOST = 'The browser took back the film\'s WebGL context: the graph
 // the film any more: what was not handed to the driver by then never is, so the next film's programs come behind fewer
 async function sceneBuilt (made: FilmScene, programs: FilmPrograms, goesOn: () => void, tell?: (done: number, total: number) => void) {
   const { scene: target } = made
-  const wait = () => new Promise(resolve => setTimeout(resolve, PROGRAMS_POLL_MS))
+  let pause = PROGRAMS_FIRST_POLL_MS
+  const wait = () => new Promise(resolve => {
+    setTimeout(resolve, pause)
+    pause = Math.min(pause * 2, PROGRAMS_POLL_MS)
+  })
   // The programs still to come; the ask starts those the scene has not yet (scene.programs)
   const left = () => {
     const { done, total } = target.programs()
