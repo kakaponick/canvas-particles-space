@@ -195,6 +195,113 @@ function openingFilm (): Plugin {
   }
 }
 
+// Text of a shader in a template literal, by a word every one of them has
+const SHADER_WORD = /\b(?:float|vec[234]|void|uniform|texture(?:2D)?|gl_\w+)\b/
+
+// One template literal's text between `from` and `to` with the comments and the indents of its lines gone, as cuts
+// [from, to). `parts` are its pieces of text; a comment an interpolation stands in is kept whole, as is what follows
+// that interpolation on its line
+function bareCuts (code: string, parts: { start: number, end: number }[]) {
+  const cuts: [number, number][] = []
+  let inComment = false
+  parts.forEach(({ start, end }, index) => {
+    let at = start
+    let lineStart = false
+    if (inComment) {
+      const next = code.indexOf('\n', start)
+      if (next < 0 || next >= end) return
+      at = next + 1
+      lineStart = true
+      inComment = false
+    }
+    while (at < end) {
+      const next = code.indexOf('\n', at)
+      const whole = next >= 0 && next < end
+      const stop = whole ? next : end
+      const line = code.slice(at, stop)
+      const slashes = line.indexOf('//')
+      // The last piece of a line goes on past an interpolation, unless the literal ends here
+      const goesOn = !whole && index < parts.length - 1
+      if (slashes >= 0 && goesOn) inComment = true
+      const text = slashes >= 0 && !goesOn ? line.slice(0, slashes) : line
+      // A line a backslash carries on is one with the next, which keeps a space from it
+      const carried = lineStart && code[at - 2] === '\\'
+      if (lineStart && whole && !carried && text.trim() === '') cuts.push([at, next + 1])
+      else {
+        const indent = lineStart && !carried ? line.length - line.trimStart().length : 0
+        if (indent > 0) cuts.push([at, at + indent])
+        const kept = whole ? text.trimEnd().length : text.length
+        if (kept < line.length && !(slashes >= 0 && goesOn)) cuts.push([at + Math.max(kept, indent), stop])
+      }
+      if (!whole) return
+      at = next + 1
+      lineStart = true
+    }
+  })
+  return cuts
+}
+
+// The shaders go to the visitor as the card's compiler reads them: their comments and indents, a third of the first
+// script on the wire, stay in the sources. No token of a shader changes
+function bareShaders (): Plugin {
+  return {
+    name: 'bare-shaders',
+    apply: 'build',
+    enforce: 'post',
+    transform (code, id) {
+      if (!/\/src\/lib\/.*\.ts(?:\?|$)/.test(id.replace(/\\/g, '/')) || !code.includes('`')) return null
+      const cuts: [number, number][] = []
+      const walk = (node: unknown) => {
+        if (Array.isArray(node)) return node.forEach(walk)
+        if (!node || typeof node !== 'object') return
+        const { type, quasis } = node as { type?: string, quasis?: { start: number, end: number, value: { raw: string } }[] }
+        if (type === 'TemplateLiteral' && quasis && quasis.some(({ value }) => value.raw.includes('\n')) && quasis.some(({ value }) => SHADER_WORD.test(value.raw))) {
+          // A piece's place in the code: some parsers count the marks round it, its raw text does not
+          cuts.push(...bareCuts(code, quasis.map(({ start, value: { raw } }) => {
+            const from = code.startsWith(raw, start) ? start : start + 1
+            return { start: from, end: from + raw.length }
+          })))
+        }
+        for (const [key, child] of Object.entries(node)) if (key !== 'parent') walk(child)
+      }
+      walk(this.parse(code))
+      if (cuts.length === 0) return null
+      cuts.sort((a, b) => a[0] - b[0])
+      let out = ''
+      let at = 0
+      for (const [from, to] of cuts) {
+        out += code.slice(at, from)
+        at = to
+      }
+      return { code: out + code.slice(at), map: null }
+    }
+  }
+}
+
+// What the page's HTML does before the first script has come:
+// - it starts the workers that make the tables of the hole's light (tables_aside.ts takes them), a second of work the
+//   scene waits for, while that script is still on its way
+// - its stylesheet stands after the loading ring, which is drawn without waiting for it; the script, run once the
+//   stylesheet is in, never draws the page bare
+function earlyPage (): Plugin {
+  return {
+    name: 'early-page',
+    apply: 'build',
+    enforce: 'post',
+    transformIndexHtml: {
+      order: 'post',
+      handler (html, { bundle }) {
+        const worker = Object.keys(bundle ?? {}).find(name => /table_worker-[\w-]+\.js$/.test(name))
+        if (!worker) throw new Error('the build has no table_worker')
+        const start = `window.lightTables=Promise.all([0,1,2,3].map(n=>new Promise((ok,no)=>{const w=new Worker('/${worker}',{type:'module',name:n+'/4'});w.onmessage=e=>{e.data?ok(e.data):w.terminate()};w.onerror=no})));lightTables.catch(()=>{})`
+        const sheet = /\s*<link rel="stylesheet"[^>]*>/.exec(html)
+        if (!sheet) throw new Error('the page has no stylesheet')
+        return html.replace(sheet[0], '').replace('</head>', `  <script>${start}</script>\n</head>`).replace(/(\s*)<\/body>/, (end, space: string) => `${space}  ${sheet[0].trim()}${end}`)
+      }
+    }
+  }
+}
+
 const ICONS = /\/lucide-react\/dist\/esm\/lucide-react\.js$/
 // The icon package is one module that names its 1 600 icons, a module each: a build would read every one, two thirds of
 // its modules, to drop all but the few dozen the page draws. Only those the sources import stay named in it
@@ -218,7 +325,11 @@ function drawnIcons (): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), drawnIcons(), describePage(), filmTimes(), filmLengths(), openingFilm()],
+  plugins: [react(), drawnIcons(), describePage(), filmTimes(), filmLengths(), openingFilm(), bareShaders(), earlyPage()],
+  // The tables' worker waits for the browser's store at its top level, which only a module may
+  worker: { format: 'es' },
+  // The first script has a name of its own: the worker hands it out packed beforehand (worker/site.mjs)
+  build: { rollupOptions: { output: { entryFileNames: 'assets/first-[hash].js' } } },
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src')

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { Children, createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -17,6 +17,7 @@ import { usePending } from '../../store/setting_pending'
 import { useWorkspace } from '../../store/workspace_store'
 import { bringsBack } from '../../store/undo_words'
 import { hostOf, waitsFor } from '../deck/hosts'
+import { TURNS_EACH, useAllStand, useTurnsOf } from '../deck/turns'
 import { resetMarks, useRowBack } from './row_back'
 import { RowGrip, RowReset, RowWas, WaitsFor, type RowPart } from './row_parts'
 
@@ -404,7 +405,8 @@ function HeadNote ({ id, category }: { id: string, category: SettingsCategory })
   const turned = useParticleStore(state => turnedOn(category, state) ?? false)
   const inert = useTurnInert(category)
   const [waits, setWaits] = useState('')
-  useLayoutEffect(() => setWaits(inert === undefined ? '' : waitsFor(inert)), [inert])
+  const allStand = useAllStand()
+  useLayoutEffect(() => setWaits(inert === undefined || !allStand ? '' : waitsFor(inert)), [inert, allStand])
   const note = offNote ?? (turned && waits !== '' ? `Draws nothing now: waits for ${waits}` : null)
   return (
     <p id={id} data-settings-note="" title={note ?? help} className={cn('settings-note min-w-0 flex-1 text-micro', note ? 'text-foreground' : 'text-muted-foreground')}>
@@ -430,7 +432,14 @@ interface SettingsSectionProps {
 // defaults for what was moved in it and its switch, which says whether it draws; a category with no switch
 // says its state in the line's words while it draws nothing (paused, neutral). So no row moves as the effect
 // turns on and off. Its name, and where it stands, are its card's (deck/card.tsx)
-function SettingsSection ({ id, action, plain = false, children }: SettingsSectionProps) {
+function SettingsSection ({ children, ...props }: SettingsSectionProps) {
+  const turns = useTurnsOf(props.id)
+  if (turns === 0) return null
+  const rows = Children.toArray(children)
+  return <Section {...props}>{rows.slice(0, Math.ceil(rows.length * turns / TURNS_EACH))}</Section>
+}
+
+function Section ({ id, action, plain = false, children }: SettingsSectionProps) {
   const category = settingsCategory(id)
   const { title } = category
   // The rows of the card off their defaults, where the camera stands apart (setting_changes.ts): what its

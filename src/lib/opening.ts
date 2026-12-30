@@ -7,6 +7,7 @@
 import plan from 'virtual:opening'
 import { easeShare, trackValue, trackText, type FilmTrack } from './film_track'
 import { colorToCss } from './scene_color'
+import { REFERENCE_FPS } from './units'
 import type { ParticleState } from '../store/particle_store'
 
 export interface OpeningPlan {
@@ -62,8 +63,9 @@ export interface Opening {
   readonly time: number
   readonly ready: boolean
   // Moves the opening on by `dt` seconds and gives the settings this frame is drawn from: the page's own,
-  // with the film's over them while it plays
-  step: (state: ParticleState, dt: number) => ParticleState
+  // with the film's over them while it plays. While the field is still coming (`fieldComing` of scene.ts) it plays with
+  // none up to the blast that bears it, and waits there on the star at its brightest
+  step: (state: ParticleState, dt: number, fieldComing?: boolean) => ParticleState
   restart: () => void
   skip: () => void
 }
@@ -71,6 +73,8 @@ export interface Opening {
 /** `choice`: what the viewer has it do, read every frame */
 export function createOpening (choice: () => OpeningChoice): Opening {
   const film = plan as OpeningPlan
+  // The last frame before the blast, the first moment the field would show
+  const burst = (film.tracks.find(track => track.key === 'blast')?.times[0] ?? 0) - 1 / REFERENCE_FPS
   // The settings the scene is handed while the opening plays: the page's, copied when they change, with the film's
   // start values over them
   const shown: Record<string, unknown> = {}
@@ -84,7 +88,7 @@ export function createOpening (choice: () => OpeningChoice): Opening {
   const colorAt: number[] = []
   const colorText: string[] = []
 
-  function step (state: ParticleState, dt: number) {
+  function step (state: ParticleState, dt: number, fieldComing = false) {
     if (over) return state
     const now = choice()
     if (now !== chosen) {
@@ -93,6 +97,7 @@ export function createOpening (choice: () => OpeningChoice): Opening {
       left = (['star', 'hole', 'rings'] as const).flatMap(part => now[part] ? [] : PARTS[part])
     }
     time += dt * now.pace
+    if (fieldComing && now.star) time = Math.min(time, burst)
     if (time >= film.duration) {
       over = true
       return state
@@ -134,6 +139,7 @@ export function createOpening (choice: () => OpeningChoice): Opening {
     shown.titleLeave = worded ? through(time, WORDS.leave, WORDS.gone) : own.titleLeave
     shown.titleText = worded ? now.text : own.titleText
     shown.titleEntrance = !worded ? own.titleEntrance : now.star ? LIT_BY_THE_BLAST : FADES_IN
+    shown.fieldEnabled = state.fieldEnabled && !fieldComing
     // The black hole waits where it rests until the scene is the viewer's
     shown.blackHoleFollowing = time >= film.ready && state.blackHoleFollowing
     return shown as unknown as ParticleState

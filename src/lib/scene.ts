@@ -310,6 +310,8 @@ export interface Scene {
   // when given), at least 1, and while they are placed on the main thread one more for each still to place. 0
   // once every particle is through its past, and with no renderer
   past: (settings?: SceneInput['settings']) => number
+  // Whether the field these settings ask for waits for its step's program, the scene drawn without it meanwhile
+  fieldComing: (settings: SceneInput['settings']) => boolean
   // How many parts the last frame left out while the driver compiled their programs (the renderer's
   // compiling): 0 once the page's frame shows every part its settings turn on. Before the renderer is made, the
   // programs it waits for that the driver still compiles, so a page that draws nothing yet never reads 0 (bench.mjs
@@ -1341,8 +1343,10 @@ function readBackground (p: SceneParts, state: SimulationSettings) {
   return background
 }
 
-// With `later` the scene hands the driver nothing until it is told to (begin)
-export function createScene (gl: WebGL2RenderingContext, seed: number, input: SceneInput, later = false): Scene {
+// With `later` the scene hands the driver nothing until it is told to (begin). With `fieldJoins` it is ready without the
+// field's step, the last of its programs a driver compiles for the first time: the field comes once that one is there
+// (fieldComing)
+export function createScene (gl: WebGL2RenderingContext, seed: number, input: SceneInput, later = false, fieldJoins = false): Scene {
   // The programs compile while the page goes on; the renderer is made from them once they are done (ready)
   // The field's step is started with the laws the scene's first settings run (step_gates.ts): another variant is
   // built when a frame's settings turn more on
@@ -1362,7 +1366,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   }
   function handOver (from: SceneInput) {
     begun = true
-    firstGates = stepGatesOf(from.settings)
+    firstGates = fieldJoins ? STEP_NONE : stepGatesOf(from.settings)
     programs = startRendererPrograms(gl, firstGates)
     ownPrograms = rendererProgramsTotal(programs)
     startVariantsAhead(gl, ahead, settingsPrograms(from.settings, from.unsettled), firstGates)
@@ -1783,6 +1787,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     },
     advance,
     past,
+    fieldComing: (from) => renderer !== null && fieldAsked(from) > 0 && renderer.fieldComing(stepGatesOf(from)),
     compiling: () => renderer ? renderer.compiling() : unbuilt(),
     waiting: () => renderer ? renderer.waiting() : unbuilt(),
     expect: (asked) => {

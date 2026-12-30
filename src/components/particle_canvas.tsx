@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useParticleStore } from '../store/particle_store'
 import { frameSeconds } from '../lib/particle_simulation'
 import { DEGREE, EARTH_KM, REFERENCE_FPS } from '../lib/units'
@@ -34,7 +35,7 @@ import { createStartSeen, offRim } from '../lib/start_sight'
 import { NOTHING_FLIES, NOTHING_PLACED, capital, fliesRound, fullNameOf, placeMoves, placedOf, steadOf, whyNoHole } from '../lib/stead_words'
 import KeysHelp from './keys_help'
 import { markUsed, sayOverScene, sayValues, sayWords, sceneHand, sceneSeen, useScenePointerStore, type SaidValue, type ViewSide } from '../store/scene_pointer_store'
-import { byHand, holdStep, lastStep, recordAs, sealStep, undo, viewAgain, viewBack } from '../store/setting_history'
+import { useHistory, byHand, holdStep, lastStep, recordAs, sealStep, undo, viewAgain, viewBack } from '../store/setting_history'
 import {
   cancelLook, dragLookBy, leaveDescent, lookBy, lookInDescent, pinchDescent, playDescent, pressLook, scrollLook, stepDescent, stepLook, stopDescent, toggleDescent,
   wheelDescent
@@ -313,6 +314,8 @@ function ParticleCanvas () {
     // moved, which the next frame of the loop does
     input.unsettled = !useParticleStore.getState().settleField
     let fieldRenewed = false
+    // Whether the scene came up before its field's step was compiled: the field is born once it is (settleField)
+    let fieldOwed = false
     // The scene is handed over once it is up (awaitPrograms): the controls over the scene come with the
     // picture they move and never before it, a skip asked while it is still being built as well
     let skipAsked = opening.ready
@@ -328,7 +331,7 @@ function ParticleCanvas () {
       return
     }
     // (a page that opens on a film starts its scene's programs after it: afterFilm)
-    const scene: Scene = createScene(canvasGl, randomSeed(), input, opensOnFilm())
+    const scene: Scene = createScene(canvasGl, randomSeed(), input, opensOnFilm(), true)
     const { hole, pointer } = scene
 
     let disposed = false
@@ -628,7 +631,7 @@ function ParticleCanvas () {
     // of its orbits (system_hold.ts), once the settings are the viewer's own
     function readInput (dt = 0) {
       const state = useParticleStore.getState()
-      const settings = opening.step(state, dt)
+      const settings = opening.step(state, dt, fieldOwed)
       input.settings = settings === state ? leadTitle(leadLoops(withSystemHeld(state) as typeof state, dt), dt) : settings
       // A film played in the page's own scene (film_in_scene.ts) moves the hole by its keys
       input.filmed = useFilmStore.getState().inScene
@@ -922,6 +925,12 @@ function ParticleCanvas () {
       // past of minutes, at every frame rate cap, and the field it ends in is the one a single call makes. The
       // scene and the opening wait; settings changed meanwhile reach the field once it moves on, and the
       // field turned off ends the wait at once. A line over the scene says how much of it is left
+      if (fieldOwed && !scene.fieldComing(state)) {
+        fieldOwed = false
+        settleField()
+        lastFrameTime = now
+        return
+      }
       if (scene.past(state) > 0) {
         input.settings = opening.step(state, 0)
         tellPast(settleSlice(lastFrameTime < 0 ? 0 : now - lastFrameTime), now)
@@ -3233,13 +3242,15 @@ function ParticleCanvas () {
         } else if (scene.failed()) setUnsupported(NEEDS_WEBGL2)
         return
       }
-      setBuilding(null)
+      // At once: the ring over a scene that is up waits for no other render of the page's
+      flushSync(() => setBuilding(null))
       sceneUp = true
       if (skipAsked) {
         skipAsked = false
         useParticleStore.getState().setOpeningOver(true)
       }
-      settleField()
+      fieldOwed = scene.fieldComing(useParticleStore.getState())
+      if (!fieldOwed) settleField()
       drawStill()
       syncLoop()
       prepareId = window.setTimeout(prepare, PREPARE_DELAY_MS)
@@ -3254,7 +3265,15 @@ function ParticleCanvas () {
     // line at the top left says it comes
     // (while the scene's own programs compile, the line of scene_loading.tsx counts them instead)
     const compilingId = window.setInterval(() => {
-      const parts = scene.starting() ? 0 : scene.compiling()
+      // A paused scene, which no frame draws, takes its field in here
+      if (fieldOwed && !frameId && scene.ready() && !scene.fieldComing(useParticleStore.getState())) {
+        fieldOwed = false
+        settleField()
+        drawStill()
+      }
+      // The opening asks for parts of its own (the blast's echo), which the viewer did not turn on: it plays with no line over it
+      const ofOpening = !opening.over && useHistory.getState().last === null
+      const parts = scene.starting() ? 0 : fieldOwed ? 1 : ofOpening ? 0 : scene.compiling()
       holdPreparing(parts)
     }, COMPILING_ASKED_MS)
 

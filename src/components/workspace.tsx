@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, startTransition, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Eye } from 'lucide-react'
 import { NO_SCENE } from '../lib/no_scene'
 import SettingsBody from './settings_body'
@@ -16,6 +16,7 @@ import { isCard } from './deck/cards'
 import { stepBack, stepOn } from './deck/commands'
 import { askPalette, drawChangeOnce } from './deck/hosts'
 import Tips from './deck/tips'
+import { buildAll, buildInTurns } from './deck/turns'
 
 // The deck over the scene: one bar along the top that everything is opened from (deck/bar.tsx), and the cards
 // it opens (deck/card.tsx), each as large as what it holds. A card kept open floats where its user put it or
@@ -224,13 +225,19 @@ function Workspace () {
     }
   }, [])
 
-  // Every category's rows, some nine hundred, are built once and after the page's first paint, in slices the page goes on
-  // between: the bar stands while they come. A card that stands or is asked for meanwhile has them at once
-  const [built, setBuilt] = useState(() => NO_SCENE || cardStands())
-  useEffect(() => {
-    startTransition(() => setBuilt(true))
-    return useWorkspace.subscribe(() => { if (cardStands()) setBuilt(true) })
+  // Every category's rows, some nine hundred, are built once, a part of a category at a time (deck/turns.ts): the bar stands while
+  // they come. A card that stands or is asked for meanwhile has them at once
+  useLayoutEffect(() => {
+    if (NO_SCENE || cardStands()) buildAll()
+    const stop = buildInTurns()
+    const leave = useWorkspace.subscribe(() => { if (cardStands()) buildAll() })
+    return () => {
+      stop()
+      leave()
+    }
   }, [])
+  // A film's timeline names its lanes by their rows
+  useEffect(() => { if (filming) buildAll() }, [filming])
 
   // What the browser builds the first time a part of the deck changes, paid as the page loads
   // (deck/hosts.ts), when it has nothing else to do
@@ -257,7 +264,7 @@ function Workspace () {
 
   return (
     <>
-      {built && <SettingsBody />}
+      <SettingsBody />
       <Tips />
       {away ? <ShowDeck /> : <Bar />}
       {/* The stage of a film is narrower than the window: what it leaves beside a stack is the film's black, not the

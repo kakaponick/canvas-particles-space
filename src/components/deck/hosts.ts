@@ -2,6 +2,7 @@ import { SIMULATION_SETTING_SPECS, readGate, type GatePart } from '../../lib/sim
 import { faceName } from '../../lib/system_words'
 import { categoryOf } from '../../store/setting_changes'
 import { useWorkspace } from '../../store/workspace_store'
+import { allStand } from './turns'
 
 // Each category's rows are built once, with the page, into an element that stands in no document until a card takes it
 // in, and is given back: opening a category builds nothing while the scene runs, and its rows keep their state wherever
@@ -137,8 +138,8 @@ export function settingIndex () {
       })
     })
   }
-  // Not kept before the categories are built: a search asked then finds them later
-  if (found.length > 0) index = found
+  // Not kept before the categories are all built (turns.ts): a search asked then finds them later
+  if (found.length > 0 && allStand()) index = found
   return found
 }
 

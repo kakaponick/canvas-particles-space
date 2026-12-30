@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import { loopSpec } from '../../lib/knob_loops'
 import { SETTING_DRAG_TYPE, useWorkspace } from '../../store/workspace_store'
 import { waitsFor } from '../deck/hosts'
+import { useAllStand } from '../deck/turns'
 import { RowBackContext, type RowBack } from './row_back'
 
 // The cells every row of a panel shares (index.css, .row): the mark and grip that lead it, and its way back
@@ -84,9 +85,10 @@ export function RowGrip ({ settingKey, name, menu = true, still = false, classNa
 // read off its row (deck/hosts.ts)
 export function WaitsFor ({ entry }: { entry: string }) {
   const ref = useRef<HTMLSpanElement>(null)
+  const allStand = useAllStand()
   useLayoutEffect(() => {
-    if (ref.current) ref.current.textContent = `. It changes nothing now: it waits for ${waitsFor(entry)}`
-  }, [entry])
+    if (ref.current && allStand) ref.current.textContent = `. It changes nothing now: it waits for ${waitsFor(entry)}`
+  }, [entry, allStand])
   return <span ref={ref} />
 }
 

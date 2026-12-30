@@ -202,6 +202,8 @@ export interface FieldView {
 export interface FieldFeedback {
   // Whether a field of these gates (step_gates.ts) can be stepped now; its program is started where it is not
   stands: (gates: number) => boolean
+  // Whether it cannot yet, and will once the driver has its program: not where that one does not build
+  coming: (gates: number) => boolean
   // Sends the newborn up and carries them through their past, whether or not the frame steps: all that is
   // left of it, or with `fieldPaced` a slice. Nothing of it is drawn. Leaves the frame buffer unbound and
   // the viewport for the caller to set
@@ -1358,6 +1360,7 @@ export function createFieldFeedback<Target> (
   // Whether a field of these gates can be stepped now: not while the first step of a scene that began with no field
   // compiles, its newborn waiting to go up until it is there
   const stands = (gates: number) => frameFor(gates) !== null
+  const coming = (gates: number) => !stands(gates) && !frameVariants.failed[gates]
 
   function settle (input: FieldInput) {
     if (stands(input.step.gates)) carryPast(input, input.fieldPaced)
@@ -1611,5 +1614,5 @@ export function createFieldFeedback<Target> (
   const laying = () => placeInput !== null && placeInput.fieldRedrawn && fallLaying
   const past = () => pastLeft > 0 ? pastLeft : placing ? Math.max(placeSettle, 1) + placeTo - placeAt + (laying() ? streamToLay() : 0) : 0
   const pastSpan = () => pastLeft > 0 ? pastSteps : placing ? Math.max(placeSettle, 1) + placeTo - placeFrom + (laying() ? SWIRL_NODES : 0) : 0
-  return { stands, settle, past, pastSpan, placeSpent: () => placeSpent, step, leftOut: () => frameLeftOut, drawWhole: () => { whole = true }, waiting, first, createView, take, see, forgetPicture, lightRing, ringKept, count: () => held, bindStrokes, bindSecondStrokes, bindStands, bindMatter, bindPicture, save, load, drop, read, dispose }
+  return { stands, coming, settle, past, pastSpan, placeSpent: () => placeSpent, step, leftOut: () => frameLeftOut, drawWhole: () => { whole = true }, waiting, first, createView, take, see, forgetPicture, lightRing, ringKept, count: () => held, bindStrokes, bindSecondStrokes, bindStands, bindMatter, bindPicture, save, load, drop, read, dispose }
 }

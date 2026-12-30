@@ -34,6 +34,7 @@ import { CONTROLS_TITLE, INTRO_TITLE } from './cards'
 import { COMMANDS, applyPresetSaid, presetChoices, stepBack, stepOn, toggleFullscreen, type Command } from './commands'
 import { bringFilms, openFound, soughtFilms, type FoundFilm } from './found_films'
 import { revealSetting, settingIndex, waitsFor, type Found } from './hosts'
+import { buildAll, useAllStand } from './turns'
 
 // The bar: the one line the deck is worked from, along the top of the scene, each of its parts one Tab stop. At
 // its left what is on show, the scene by its preset's name, which opens the presets, or a film by its own, with the way
@@ -157,7 +158,7 @@ function MenuRow ({ category, onOpen }: { category: SettingsCategory, onOpen: (i
   const turned = useParticleStore(state => turnedOn(category, state))
   // It stands on and draws nothing: what its switch waits for, by name
   const inert = useTurnInert(category)
-  const waits = !turned || inert === undefined ? '' : `\nDraws nothing now: waits for ${waitsFor(inert)}`
+  const waits = !useAllStand() || !turned || inert === undefined ? '' : `\nDraws nothing now: waits for ${waitsFor(inert)}`
   return (
     <li role="none" className={cn('flex h-7 items-stretch [@media(pointer:coarse)]:h-11', category.apart && '-mx-1 mt-1 box-content border-t border-border px-1 pt-1')}>
       <button
@@ -597,6 +598,12 @@ function takeHit (hit: Hit, field: HTMLInputElement | null) {
   else hit.command.run()
 }
 
+// What the palette finds is on its way or built once it has the focus
+function bringToFind () {
+  bringFilms()
+  buildAll()
+}
+
 function Palette () {
   const view = useViewport()
   return (
@@ -608,7 +615,7 @@ function Palette () {
       line={paletteLine}
       offers={MOVED_LAST}
       onTake={takeHit}
-      onFocus={bringFilms}
+      onFocus={bringToFind}
       nothing="Nothing matches. Try a setting's name or what it does (glow, spin, trail), a preset, a film, or a command (undo, reset, link)."
       shortcut="/"
       marks={PALETTE_MARKS}

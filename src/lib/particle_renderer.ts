@@ -879,8 +879,10 @@ export interface ParticleRenderer {
   // a frame (a paused film's tail, film_live.ts). Null until the pass's program is built, which prepare or the
   // first ask starts
   brightest: () => number | null
-  // Whether a field of these gates (step_gates.ts) can be stepped now (FieldFeedback.stands)
+  // Whether a field of these gates (step_gates.ts) can be stepped now, and whether it only waits for its program
+  // (FieldFeedback.stands, coming)
   fieldStands: (gates: number) => boolean
+  fieldComing: (gates: number) => boolean
   // The steps of the newborn's past begun and still to run (`past` in field_feedback.ts), and its steps in all;
   // 0 while none is
   fieldPast: () => number
@@ -5381,5 +5383,5 @@ export function createParticleRenderer (
     dropTarget(gl, brightestTarget)
   }
 
-  return { resize, setSmooth: screenPass.setSmooth, setSmaaTables: screenPass.setTables, setTitle, setPlanetMap, setEarth, clearScene, render, settle, prepare, compiling: () => leftOut + field.leftOut(), waiting, expect, drawWhole, save, load, layAgain, openSecond: (asked: number) => { takeSecond(asked); takeView(first) }, drop, fieldStands: field.stands, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, dispose }
+  return { resize, setSmooth: screenPass.setSmooth, setSmaaTables: screenPass.setTables, setTitle, setPlanetMap, setEarth, clearScene, render, settle, prepare, compiling: () => leftOut + field.leftOut(), waiting, expect, drawWhole, save, load, layAgain, openSecond: (asked: number) => { takeSecond(asked); takeView(first) }, drop, fieldStands: field.stands, fieldComing: field.coming, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, dispose }
 }

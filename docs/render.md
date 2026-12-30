@@ -94,7 +94,9 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   A live value is shown by a leaf subscribed through a narrow selector (`MeasuredFps`; the timeline's
   `Playhead` and `LaneValue` for the film's time, reported a few times a second); large components
   (`ControlPanel`) never subscribe to one.
-- **The first script carries the scene and Settings only.** A film's stage and the films' card are chunks
+- **The first script carries the scene and Settings only.** A build takes the shaders' comments and indents out
+  (`bareShaders` of `vite.config.ts`: no code may look for either in a shader's text), and a deploy packs it (`scripts/pack_first.mjs`,
+  `worker/site.mjs`). A film's stage and the films' card are chunks
   (`mode_chunks.ts`), mounted on first open by `mode_shell.tsx` and `deck/card.tsx`; the page holds of them from
   the start the Films button, the drop and the paste; the film's timeline is a chunk again (`loadFilmTimeline`), and so
   is the library the palette looks in (`loadFilmLibrary`). A new mode
@@ -102,9 +104,10 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   reads is a chunk too (the magnetosphere's, the remnant's, the merger's phases: `*_load.ts`; a
   planet's map, a picture, is read so), fetched when the effect is first shown and handed to the scene, which never stalls on one and
   says what the effect does before it comes; a film's render reads it before its first frame.
-- **Opening Settings builds nothing.** `SettingsBody` is built once with the page, after its first paint and in slices
-  (`startTransition` in `workspace.tsx`), so the bar stands while its nine hundred rows come; at once where a card stands;
-  each category into a detached element of its own that its card takes in (`deck/hosts.ts`; a long task while
+- **Opening Settings builds nothing.** `SettingsBody` is built once with the page, a part of a category in each idle moment
+  (`deck/turns.ts`), so the bar stands and the scene draws while its nine hundred rows come; at once where a card stands or
+  the palette has the focus. What reads another category's rows waits for them all (`useAllStand`).
+  Each category goes into a detached element of its own that its card takes in (`deck/hosts.ts`; a long task while
   the scene runs makes the next frame jump). The browser builds what it draws a kind of thing with the first
   time it draws one, and the scene's frames wait for it: a row is drawn with nothing a card's first draw
   would build (a slider's ticks are one path, never a gradient), and what the palette's list is drawn with
@@ -241,8 +244,8 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
     (`restoreContext`, then the page's `awaitPrograms` again). No program is asked about before the driver has taken
     them all (`markSent`, `programsTaken`): an earlier question waits in the driver's queue, and the page with it.
   - **What a scene needs worked out before its first frame is made off the page's thread**: the tables of the hole's
-    light by a worker started before React (`tables_aside.ts`), which `scene.ready()` waits for. `ready(true)`, and
-    Node, make them in place.
+    light by four workers the page's HTML starts before its first script has come (`earlyPage` of `vite.config.ts`), kept in the
+    browser for the next visit (`table_worker.ts`); `scene.ready()` waits for them. `ready(true)`, and Node, make them in place.
   - **What the driver has made outlives the browser**: a context asks for `KHR_parallel_shader_compile` in one place,
     `askCompiled`, once its first programs are linked, since Chrome keeps a program linked after that ask in its
     memory alone, not on the disk. A program started later is linked in a context beside first (`program_aside.ts`)
@@ -264,6 +267,8 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
     (`step_gates.ts`): a law whose gate is off is out of its text, which then writes what the whole text writes
     to the card compiler's rounding (`docs/step_cost.md`), and the cold page compiles the defaults' variant. A scene with
     no field builds no step (`STEP_NONE`); one turned on comes once its step is compiled, the scene going on meanwhile.
+    So does the page's own (`fieldJoins` of `createScene`): its step is the last program a cold driver ends, and the scene is up
+    without it, the opening waiting on its star, the last moment before the blast bears the field (`opening.ts`).
     The variants of the scene's first settings (`settingsPrograms` of `scene_programs.ts`) start beside its own programs. The
     flows' programs, which no frame of the defaults draws, are built the first time a frame draws by each
     (`flowReady`, `startFlowProgram`, `startFlowMapProgram`, `startFlowCutProgram`), as the composite's variants are.

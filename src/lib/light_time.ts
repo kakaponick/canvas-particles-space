@@ -629,8 +629,17 @@ let coming = false
 export const expectLightTime = (from: boolean) => { coming = from }
 /** Whether the table is still on its way: a scene that can wait waits, and one that cannot makes its own */
 export const lightTimeComing = () => coming && made === null
-/** Takes the table as another thread made it, where none is made here yet */
-export const layLightTime = (table: Float32Array) => { made ??= table }
+/** Takes the table as other threads made it, each its part (lightTimePart), where none is made here yet */
+export function layLightTime (parts: readonly Float32Array[]) {
+  if (made) return
+  const table = parts[0]
+  const line = LIGHT_TIME_COLUMNS * LIGHT_TIME_CHANNELS
+  for (let row = 0; row < LIGHT_TIME_HEIGHT; row++) {
+    const part = row % LIGHT_TIME_ROWS % parts.length
+    if (part > 0) table.set(parts[part].subarray(row * line, (row + 1) * line), row * line)
+  }
+  made = table
+}
 
 /**
  * The card's table: LIGHT_TIME_COLUMNS points a row, of the far camera's sweep 0 to LIGHT_TIME_SWEEP,
@@ -638,13 +647,15 @@ export const layLightTime = (table: Float32Array) => { made ??= table }
  * not spin: the far camera's time less lightTimeForm (r_s / c), leavingCosine, and tiltSums. Then as many rows for each spin of kerrTimeSpin: Kerr's far time from the point along its own ray in
  * the equator of that spin (kerrThrough) less kerrTimeForm, kerrCosine, and lambda times u; the middle block, spin 0,
  * is the still hole's with b times u. Worked out once, on first ask: 1.15 s in Node, nearly all of it Kerr's blocks, so
- * the page has a worker make it
+ * the page has workers make it, a part each
  */
-export function lightTimeTable () {
-  if (made) return made
+export const lightTimeTable = () => (made ??= lightTimePart(0, 1))
+
+/** The table with the rows of one part of `parts` alone worked out: every `parts`-th of a block's rows from `part` on */
+export function lightTimePart (part: number, parts: number) {
   const table = new Float32Array(LIGHT_TIME_HEIGHT * LIGHT_TIME_COLUMNS * LIGHT_TIME_CHANNELS)
   const still = (KERR_TIME_SPINS - 1) / 2
-  for (let row = 0; row < LIGHT_TIME_ROWS; row++) {
+  for (let row = part; row < LIGHT_TIME_ROWS; row += parts) {
     const root = row / (LIGHT_TIME_ROWS - 1)
     const u = Math.min(Math.max(root * root, TABLE_FAR), TABLE_DEEP)
     for (let column = 0; column < LIGHT_TIME_COLUMNS; column++) {
@@ -673,7 +684,6 @@ export function lightTimeTable () {
       }
     }
   }
-  made = table
   return table
 }
 
