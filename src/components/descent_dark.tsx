@@ -19,7 +19,7 @@ interface Words {
   more: string
   ways: readonly { label: string, run: () => void }[]
 }
-const LEAVE = { label: 'Leave the descent', run: leaveDescent }
+const LEAVE = { label: 'Leave descent', run: leaveDescent }
 const WORDS: Record<Exclude<DescentSight, 'sky'>, Words> = {
   hovers: {
     why: 'Nothing can hover this deep',
@@ -77,7 +77,7 @@ function DescentDark () {
           <p className="text-label font-medium text-foreground">{words.why}</p>
           <p className="text-label text-muted-foreground">{words.more}</p>
           <div className="pointer-events-auto mt-3 flex flex-wrap justify-center gap-2">
-            {words.ways.map(way => <Button key={way.label} variant="secondary" size="lg" onClick={way.run} className="px-3 max-md:h-11">{way.label}</Button>)}
+            {words.ways.map(way => <Button key={way.label} variant="secondary" size="lg" onClick={way.run} className="px-3 max-md:[@media(pointer:coarse)]:h-11">{way.label}</Button>)}
           </div>
         </div>
       )}

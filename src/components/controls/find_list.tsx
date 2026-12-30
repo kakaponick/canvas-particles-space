@@ -103,7 +103,7 @@ const Line = memo(function Line<T> ({ hit, index, active, id, query, line, onPoi
       title={title}
       onPointerMove={() => onPoint(index)}
       onClick={() => onTake(hit)}
-      className={cn('flex h-7 cursor-default items-center gap-3 px-2 text-label max-md:h-11 [@media(pointer:coarse)]:h-11', active ? LIST_ACTIVE : 'text-foreground')}
+      className={cn('flex h-7 cursor-default items-center gap-3 px-2 text-label [@media(pointer:coarse)]:h-11', active ? LIST_ACTIVE : 'text-foreground')}
     >
       <span className="min-w-0 flex-1 truncate"><Marked text={name} query={query} /></span>
       {facts()}

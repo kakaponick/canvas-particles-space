@@ -110,9 +110,9 @@ export const COLUMN_REM = 19
 // window's shorter side, a little over the default hole's radius (8% of it) with its ring
 export const CLEAR_SHARE = 0.11
 export const BAR_REM = 2.5
-// The bar's height as index.css sets --bar, CSS pixels: a finger's target on a narrow screen and under a finger
+// The bar's height as index.css sets --bar, CSS pixels: a finger's target under a finger
 export const COARSE = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
-export const barPx = (rem: number) => (COARSE || window.matchMedia(NARROW).matches ? 2.75 * rem + 1 : BAR_REM * rem)
+export const barPx = (rem: number) => (COARSE ? 2.75 * rem + 1 : BAR_REM * rem)
 export const MOST_COLUMNS = 4
 
 // The room the films' card is given in a stack, rem: its library scrolls inside it (films_card.tsx)
@@ -179,7 +179,7 @@ interface WorkspaceState {
   layBench: (keys: readonly string[]) => void
   // What was taken off the Bench at once, until something is pinned again or another preset's stands
   benchBefore: readonly string[]
-  // The kept cards Close every card put away, with their places, until a card is kept again
+  // The kept cards Close all cards put away, with their places, until a card is kept again
   cardsBefore: { open: readonly CardId[], places: Readonly<Record<CardId, CardPlace>> } | null
   restoreCards: () => void
   setCarried: (carried: Carried | null) => void
@@ -696,7 +696,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       save({ folded: folded.includes(id) ? folded.filter(entry => entry !== id) : [...folded, id] })
     },
     setCarrying: (carrying) => set({ carrying }),
-    // Close every card: the kept ones are put by with their places, to put back until a card is kept again
+    // Close all cards: the kept ones are put by with their places, to put back until a card is kept again
     resetLayout: () => {
       putAwayAt.clear()
       const { open, places } = get()

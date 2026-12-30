@@ -17,12 +17,12 @@ const COLOR_HINT = 'A particle color and its share of the mix'
 // A color as it is pasted: six hex digits, or three, each doubled, with or without the sign
 const pastedColor = (text: string) => hexToRgb(text.trim().replace(/^#?([\da-f])([\da-f])([\da-f])$/i, '$1$1$2$2$3$3'))
 
-// As tall as the row it ends, and 44 px on the narrow sheet, where a finger works it and the rows grow as much
-const ICON_BUTTON = 'flex h-[1.625rem] w-6 shrink-0 items-center justify-center text-subtle-foreground transition-colors duration-100 hover:text-foreground focus-visible:-outline-offset-2 disabled:pointer-events-none disabled:opacity-40 max-md:h-11 max-md:w-11'
+// As tall as the row it ends, and 44 px on the narrow sheet under a finger, where the rows grow as much
+const ICON_BUTTON = 'flex h-[1.625rem] w-6 shrink-0 items-center justify-center text-subtle-foreground transition-colors duration-100 hover:text-foreground focus-visible:-outline-offset-2 disabled:pointer-events-none disabled:opacity-40 max-md:[@media(pointer:coarse)]:h-11 max-md:[@media(pointer:coarse)]:w-11'
 
 // The particle colors: each one's swatch opens the picker, its axis sets how common it is, and its value
 // is its share of the mix the particles are drawn from. The palette is one setting: off its default, the
-// way back for the whole of it stands beside Add a color, in a place kept for it
+// way back for the whole of it stands beside Add color, in a place kept for it
 function ColorPalette () {
   const { colorPalette, addColor, removeColor, updateColor } = useColorPaletteStore()
   const moved = useParticleStore(state => shiftOf(PALETTE_ROW, state) !== null)
@@ -80,11 +80,11 @@ function ColorPalette () {
             <div className="flex min-w-0 items-stretch gap-1.5">
               {/* Forced colours keep the swatch's own colour: it is the value, not decoration */}
               {/* A press takes the swatch from 24 px and the row's height: past its drawing it reaches over the gap to the axis */}
-              <label className="group/swatch relative z-[1] -mr-1.5 flex w-6 shrink-0 cursor-pointer items-center max-md:w-[2.125rem]" title="Change color">
+              <label className="group/swatch relative z-[1] -mr-1.5 flex w-6 shrink-0 cursor-pointer items-center max-md:[@media(pointer:coarse)]:w-[2.125rem]" title="Change color">
                 <span
                   aria-hidden="true"
                   className="h-4 w-4 border border-foreground/40 transition-colors duration-100 group-hover/swatch:border-foreground forced-colors:[forced-color-adjust:none]
-                    group-focus-within/swatch:outline group-focus-within/swatch:outline-2 group-focus-within/swatch:outline-offset-1 group-focus-within/swatch:outline-ring max-md:h-7 max-md:w-7"
+                    group-focus-within/swatch:outline group-focus-within/swatch:outline-2 group-focus-within/swatch:outline-offset-1 group-focus-within/swatch:outline-ring max-md:[@media(pointer:coarse)]:h-7 max-md:[@media(pointer:coarse)]:w-7"
                   style={{ backgroundColor: hex }}
                 />
                 <input
@@ -131,7 +131,7 @@ function ColorPalette () {
                 onClick={() => {
                   // The rows are keyed by position, so after the removal the Remove button at this index belongs
                   // to the color that moved up and the focus stays on it, ready for the next removal; it goes to
-                  // Add a color when the last row went or the one color left cannot be removed
+                  // Add color when the last row went or the one color left cannot be removed
                   const toAdd = index >= colorPalette.length - 1 || colorPalette.length <= 2
                   removeColor(index)
                   requestAnimationFrame(() => {
@@ -161,10 +161,10 @@ function ColorPalette () {
               addColor({ ...NEW_COLOR })
               setOpenPicker(colorPalette.length)
             }}
-            className="h-7 min-w-0 flex-1 max-md:h-11"
+            className="h-7 min-w-0 flex-1 max-md:[@media(pointer:coarse)]:h-11"
           >
             <Plus aria-hidden="true" className="h-3.5 w-3.5" />
-            Add a color
+            Add color
           </Button>
           {/* Its place is kept while the palette is the default one */}
           <Button
@@ -177,7 +177,7 @@ function ColorPalette () {
             }}
             aria-label={`Reset the particle colors to ${back ? back.to : 'the default palette'}`}
             title={`Back to ${back ? back.to : 'the default palette'}`}
-            className={cn('h-7 w-[4.5rem] shrink-0 max-md:h-11', !(back ? back.shown : moved) && 'invisible')}
+            className={cn('h-7 w-[4.5rem] shrink-0 max-md:[@media(pointer:coarse)]:h-11', !(back ? back.shown : moved) && 'invisible')}
           >
             <RotateCcw aria-hidden="true" className="h-3 w-3" />
             Reset

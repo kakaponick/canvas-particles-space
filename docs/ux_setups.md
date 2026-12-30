@@ -9,7 +9,7 @@ What the lists of the deck keep, read before a change to one of them or to a ste
   where it would lose one, and the word said after either. A saved preset's words are how many settings stand
   off default and the category that holds the most. Under the card's first line, which keeps no reset, a block
   stays as the list scrolls: the still, the name and the words of the preset under the pointer or the focus,
-  else of the one in use, and under them Save as, which offers the first free name made of the preset in use,
+  else of the one in use, and under them Save as preset, which offers the first free name made of the preset in use,
   picked. The saved stand first, the newest over the rest. A look round offers the saved preset in use its
   Update too: the view and the picture.
 - **The list of presets is one Tab stop**: up, down, Home and End go along its headings and rows, right into a
@@ -53,13 +53,13 @@ What the lists of the deck keep, read before a change to one of them or to a ste
   while the pointer is on the row or the focus in it, onto the Bench or its button in the bar
   (`SETTING_DRAG_TYPE`), and moves by a drag inside it. A category stands once, its rows together, and is carried with a
   row taken past them (`deck_merge.ts`). Every drag has its twin in the row's menu: Add to the
-  Bench, Move up, Move down, Show in its category, Take off the Bench. A row off the preset's value goes back to that.
+  Bench, Move up, Move down, Show in its category, Remove from Bench. A row off the preset's value goes back to that.
   The Bench's own card menu empties it, the main menu closes every card, and the same item then puts back
   what it took or Load file laid over.
 - **Every preset has a Bench of its own** (`startBenches`), its name after the card's title. It comes with the settings
   the preset's look is made of, read off the preset itself (`preset_bench.ts`), so a new preset needs no list; what it is
   tuned by and leaves at its default it names in `bench` (`preset_scenes.ts`). The Bench is kept from the user's first
-  change of it on; Reset the Bench, under the rows while it differs, brings the preset's back.
+  change of it on; Reset Bench, under the rows while it differs, brings the preset's back.
 - **A preset saved takes the Bench that stands** where that was changed or named settings, else its own; an empty one with
   nothing of its own (Default's) offers the last touched. Save file and Copy carry a changed one, a link does not. A
   changed Bench on show stays, as Default's, when the preset in use is deleted. Two tabs of a browser share the Benches

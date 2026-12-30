@@ -62,12 +62,12 @@ const OPEN = cn('aria-expanded:bg-muted aria-expanded:text-foreground', FORCED)
 // The button of a card that stands: a line under it too, as under a tab
 const STANDS = cn('aria-expanded:bg-muted aria-expanded:text-foreground aria-expanded:shadow-[inset_0_-2px_0_0_theme(colors.foreground)]', FORCED)
 const BAR_BUTTON = 'flex h-full shrink-0 items-center gap-1.5 px-2.5 text-label text-muted-foreground transition-colors duration-100 hover:bg-hover hover:text-foreground focus-visible:-outline-offset-2'
-// Its width in pixels, a finger's under 48rem and under a finger: in rem, text set large pushed the bar's last
+// Its width in pixels, wider under a finger: in rem, text set large pushed the bar's last
 // tools past the screen's edge
-const TOOL_BUTTON = cn(BAR_BUTTON, 'w-[40px] justify-center px-0 max-md:w-[44px] [@media(pointer:coarse)]:w-[44px]')
+const TOOL_BUTTON = cn(BAR_BUTTON, 'w-[40px] justify-center px-0 [@media(pointer:coarse)]:w-[44px]')
 // A tool with its name and its count beside its sign, as long as the bar has the room; else as wide as any tool
 const nameTool = (named: boolean, more = '') => cn(named
-  ? cn(BAR_BUTTON, 'max-md:w-[44px] max-md:justify-center max-md:px-0 [@media(pointer:coarse)]:min-w-[44px] [@media(pointer:coarse)]:justify-center')
+  ? cn(BAR_BUTTON, 'max-md:w-[40px] max-md:justify-center max-md:px-0 max-md:[@media(pointer:coarse)]:w-[44px] [@media(pointer:coarse)]:min-w-[44px] [@media(pointer:coarse)]:justify-center')
   : TOOL_BUTTON, 'relative', more)
 // The tools of one purpose, a rule before them
 const TOOLS = 'flex h-full items-stretch border-l border-input'
@@ -692,7 +692,7 @@ function ChangedButton ({ named }: { named: boolean }) {
       tabIndex={-1}
       aria-expanded={shown}
       aria-label={`Changed: ${count} ${count === 1 ? 'setting' : 'settings'} ${from}`}
-      title={name === null ? 'Changed: settings that are not at their default' : `Changed: settings you changed from ${name}${sets.total > 0 ? `\n${name} sets ${sets.total}` : ''}`}
+      title={name === null ? 'Changed: settings off their defaults' : `Changed: settings you changed from ${name}${sets.total > 0 ? `\n${name} sets ${sets.total}` : ''}`}
       onClick={event => toggleCard(CHANGED_CARD, event.currentTarget)}
       className={nameTool(named, STANDS)}
     >
@@ -720,7 +720,7 @@ function BenchButton ({ named }: { named: boolean }) {
       tabIndex={-1}
       aria-expanded={shown}
       aria-label={`Bench: ${count} ${count === 1 ? 'setting' : 'settings'} kept at hand`}
-      title={carrying ? 'Drop to put it on the Bench' : 'Bench: the settings you keep at hand for this preset'}
+      title={carrying ? 'Drop to put it on the Bench' : 'Bench: settings kept at hand for this preset'}
       onClick={event => toggleCard(BENCH_CARD, event.currentTarget)}
       onDragOver={(event) => {
         if (!carriesSetting(event)) return
@@ -756,7 +756,7 @@ function FilmsButton ({ named }: { named: boolean }) {
       tabIndex={-1}
       aria-expanded={shown}
       aria-label="Films"
-      title="Films: the library, and what is done to the film on show"
+      title="Films: library and the film on show"
       onClick={event => toggleCard(FILMS_CARD, event.currentTarget)}
       className={nameTool(named, STANDS)}
     >
@@ -805,9 +805,9 @@ function PresetInUse ({ tight }: { tight: boolean }) {
       data-preset-in-use={held ? undefined : ''}
       data-comparing={held ? '' : undefined}
       aria-expanded={held ? undefined : shown}
-      aria-label={held ? `As saved: ${comparing}. Bring your settings back` : `Preset in use: ${name}${changed ? ', changed' : ''}. ${shown ? 'Close' : 'Open'} the presets`}
+      aria-label={held ? `As saved: ${comparing}. Stop comparing` : `Preset in use: ${name}${changed ? ', changed' : ''}. ${shown ? 'Close' : 'Open'} the presets`}
       title={held
-        ? withKeys(`Showing ${comparing} as saved. Bring your settings back`, '\\')
+        ? withKeys(`Showing ${comparing} as saved. Stop comparing`, '\\')
         : `${name}${changed ? ', changed since it was applied' : ''}\n${shown ? 'Close the presets' : `Presets: take another scene${changed ? ' or save this one' : ''}`}`}
       onClick={(event) => { if (held) compare(); else toggleCard('presets', event.currentTarget, 'left') }}
       className={cn(BAR_BUTTON, STANDS, 'w-52 shrink border-r border-input pl-3 max-md:hidden', tight ? 'min-w-32' : 'min-w-40', held && 'text-foreground outline outline-1 -outline-offset-1 outline-ring focus-visible:outline-2')}

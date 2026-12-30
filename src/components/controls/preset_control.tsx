@@ -87,7 +87,7 @@ function whatItChanges (settings: SimulationSettings) {
 
 const describe = (preset: Preset) => preset.description ?? (isBuiltInPreset(preset.id) ? 'The scene as it opens' : whatItChanges(preset.settings))
 
-const SHARE_BUTTON = 'min-w-0 flex-1 px-1.5 text-micro max-md:h-11'
+const SHARE_BUTTON = 'min-w-0 flex-1 px-1.5 text-micro max-md:[@media(pointer:coarse)]:h-11'
 
 // What is done with the setup as a whole: passed on as a link, written to a file, read from one. A text the browser
 // kept from its clipboard stands in their place, picked, until it is copied by hand
@@ -123,9 +123,9 @@ function ShareRow () {
           // Once the browser has taken it
           onCopy={() => window.setTimeout(close, 0)}
           aria-label={`${refused.what === 'link' ? 'The link' : 'The settings as text'}: ${keysOrTouch(`${sayWay(['Ctrl', 'C'])} copies`, 'press and hold to copy')} ${refused.what === 'link' ? 'it' : 'them'}`}
-          className={cn(FIELD, 'h-7 flex-1 px-2 text-micro max-md:h-11')}
+          className={cn(FIELD, 'h-7 flex-1 px-2 text-micro max-md:[@media(pointer:coarse)]:h-11')}
         />
-        <Button variant="outline" aria-label="Close the text to copy" title="Close (Esc)" onClick={close} className={cn(SHARE_BUTTON, 'w-7 flex-none px-0 max-md:w-11')}>
+        <Button variant="outline" aria-label="Close the text to copy" title="Close (Esc)" onClick={close} className={cn(SHARE_BUTTON, 'w-7 flex-none px-0 max-md:[@media(pointer:coarse)]:w-11')}>
           <X aria-hidden="true" className="h-3.5 w-3.5" />
         </Button>
       </div>

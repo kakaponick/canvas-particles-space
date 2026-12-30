@@ -155,7 +155,7 @@ export function SettingsRow ({
       <div
         title={idle === undefined ? undefined : `Changes nothing now: ${idle}`}
         onClick={pressControl}
-        className="row-line group/switch flex h-[1.625rem] min-w-0 items-center justify-between gap-3 border-b border-border px-0.5 transition-colors duration-100 max-md:h-11"
+        className="row-line group/switch flex h-[1.625rem] min-w-0 items-center justify-between gap-3 border-b border-border px-0.5 transition-colors duration-100 max-md:[@media(pointer:coarse)]:h-11"
       >
         <span data-row-name="" className="min-w-0 truncate text-label text-foreground">{label}</span>
         <div className="flex shrink-0 items-center gap-2 self-stretch">
@@ -244,7 +244,7 @@ export function SettingsGroup ({ label, quiet = false, children }: SettingsGroup
         [[data-settings-group]_&]:mt-2 [[data-settings-group]_&]:before:hidden"
     >
       {label && (
-        <Heading data-group-head="" className="flex h-7 items-stretch">
+        <Heading data-group-head="" className="flex h-7 items-stretch [@media(pointer:coarse)]:h-11">
           <button
             type="button"
             id={labelId}
@@ -290,7 +290,7 @@ export function SettingsFine ({ children }: SettingsFineProps) {
 
   return (
     <div role="group" aria-labelledby={headerId} data-settings-fine="" data-folded={folded ? '' : undefined} data-fold-path={path} className="mt-6 [column-span:all]">
-      <h3 data-group-head="" className="flex h-7 items-stretch">
+      <h3 data-group-head="" className="flex h-7 items-stretch [@media(pointer:coarse)]:h-11">
         <button
           type="button"
           id={headerId}

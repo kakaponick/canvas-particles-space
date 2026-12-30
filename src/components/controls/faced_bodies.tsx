@@ -25,7 +25,7 @@ export const FacedBodies = memo(function FacedBodies ({ face }: { face: SystemFa
               askBody(body.name)
               revealSetting('starSystem', undefined, event.currentTarget)
             }}
-            className="flex h-[1.625rem] min-w-0 items-center justify-between gap-3 border-b border-border px-0.5 text-left transition-colors duration-100 hover:bg-foreground/[0.05] max-md:h-11"
+            className="flex h-[1.625rem] min-w-0 items-center justify-between gap-3 border-b border-border px-0.5 text-left transition-colors duration-100 hover:bg-foreground/[0.05] max-md:[@media(pointer:coarse)]:h-11"
           >
             <span className="min-w-0 truncate text-label text-foreground">{body.name}</span>
             <span className="flex shrink-0 items-center gap-1 font-mono text-data text-muted-foreground">

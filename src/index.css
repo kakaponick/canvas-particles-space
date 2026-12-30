@@ -162,7 +162,7 @@
     --dock-foot: 0px;
     /* How far a narrow screen's one card reaches up from its foot (workspace.tsx): a film's stage ends over it */
     --sheet-foot: 0px;
-    /* The height of the deck's bar along the top (deck/bar.tsx); a finger's height on a narrow screen */
+    /* The height of the deck's bar along the top (deck/bar.tsx); a finger's height under a finger */
     --bar: 2.5rem;
     /* The four sizes of the shell's type (tailwind.config.js) and the line of a row's text */
     --type-title: 0.9375rem;
@@ -172,9 +172,8 @@
     --type-line: 1rem;
   }
 
-  @media not all and (min-width: 48rem) {
+  @media (width < 48rem) and (pointer: coarse) {
     :root {
-      --bar: calc(2.75rem + 1px);
       --type-title: 1.0625rem;
       --type-label: 0.9375rem;
       --type-data: 0.875rem;
@@ -364,7 +363,7 @@ textarea {
     min-height: 1.625rem;
   }
 
-  @media not all and (min-width: 48rem) {
+  @media (width < 48rem) and (pointer: coarse) {
     .row {
       min-height: 2.75rem;
     }
@@ -421,7 +420,7 @@ textarea {
     height: var(--row-height);
   }
 
-  @media not all and (min-width: 48rem) {
+  @media (width < 48rem) and (pointer: coarse) {
     .row-value.cursor-text {
       --row-height: 2.75rem;
     }
@@ -541,7 +540,7 @@ textarea {
     z-index: 3;
   }
 
-  @media not all and (min-width: 48rem) {
+  @media (width < 48rem) and (pointer: coarse) {
     .axis:has(.axis-loop-end) + button::after {
       bottom: 1rem;
     }
@@ -696,7 +695,7 @@ textarea {
   scroll-padding-top: calc(var(--settings-head) + 7rem + 1px);
 }
 
-@media not all and (min-width: 48rem) {
+@media (width < 48rem) and (pointer: coarse) {
   [data-card-body]:has([data-preset-top]) {
     scroll-padding-top: calc(var(--settings-head) + 8rem + 1px);
   }

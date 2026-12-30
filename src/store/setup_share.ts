@@ -327,7 +327,7 @@ function presetsRead (added: number, left: readonly string[], unread: number) {
 
 /**
  * Reads a file exportSetup wrote: its settings become the scene's, as one step, with the preset it names in use, or
- * Default where there is none of the name, and its Bench the one that stands (Put the Bench back brings yours again);
+ * Default where there is none of the name, and its Bench the one that stands (Restore Bench brings yours again);
  * its presets join the saved, each with its Bench. A file that is no setup changes nothing
  */
 export async function importSetup (file: File) {

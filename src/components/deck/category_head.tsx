@@ -9,7 +9,7 @@ import { LINK } from './list_ways'
 export function CategoryHead ({ id, Heading, reset }: { id: SettingsCategoryId, Heading: 'h3' | 'h4', reset?: ReactNode }) {
   const { title } = settingsCategory(id)
   return (
-    <div data-category-head={id} className="mb-1 mt-1 grid h-[1.625rem] grid-cols-[1.5rem_minmax(0,1fr)_auto] max-md:h-11 [@media(pointer:coarse)]:h-11">
+    <div data-category-head={id} className="mb-1 mt-1 grid h-[1.625rem] grid-cols-[1.5rem_minmax(0,1fr)_auto] [@media(pointer:coarse)]:h-11">
       <Heading className="col-start-2 flex min-w-0 px-0.5 text-micro font-medium text-muted-foreground">
         <button
           type="button"

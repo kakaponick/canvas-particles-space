@@ -52,7 +52,7 @@ function LoopsRow () {
         <PopMenu
           label={`${NAME}: ${loopsWords(text)}`}
           items={items}
-          className="h-full w-auto max-w-[11.5rem] justify-end gap-1 rounded-none px-1 text-foreground max-md:w-auto"
+          className="h-full w-auto max-w-[11.5rem] justify-end gap-1 rounded-none px-1 text-foreground max-md:[@media(pointer:coarse)]:w-auto"
         >
           <span className="row-value truncate font-mono text-data font-medium">{loopsWords(text)}</span>
           <ChevronDown aria-hidden="true" className="h-3 w-3 shrink-0 text-subtle-foreground" />

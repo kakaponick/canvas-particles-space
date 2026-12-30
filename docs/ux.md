@@ -13,7 +13,7 @@ touches:
 
 ## Patterns
 
-A narrow screen is one under 48rem, 768 px at the usual text size: large text makes a wide window narrow (`NARROW`,
+A narrow screen is one under 48rem, 768 px at the usual text size, and it folds the layout alone, while heights and type grow under a finger only: large text makes a wide window narrow (`NARROW`,
 `max-md`).
 
 - **What is done is said where it is done, with its way back**: `sayOverScene(done, way)`, which says it at
@@ -114,12 +114,12 @@ A narrow screen is one under 48rem, 768 px at the usual text size: large text ma
 - **A hint is one line, in the control's context menu.** The spec's `hint` fits one column (at most 42
   characters) and says what it changes in plain words, with the direction when it is not obvious ("Higher:
   shorter trails"); the full explanation goes under the same key in `setting_descriptions.ts`, which
-  `describe` and the menu's More about it load when asked, so the page's first script carries none of it. A
+  `describe` and the menu's Learn more load when asked, so the page's first script carries none of it. A
   card's rows carry their label and value alone: no hint lines, help icons or HELP toggle.
 - **A row's menu is what is done to it** (`hint_menu.tsx`, one for the page; a click on the row's grip, a
   right-click, Shift+F10, the Menu key or a finger's long press, which leaves it open as the finger lifts):
   the control's name, its hint, what its unit counts, what its value is in kilometers or suns at the hole's mass
-  (`docs/scene/life_size.md`), More about it at the end of the name's line, off the way to the items; then, in runs, what a dim row waits for;
+  (`docs/scene/life_size.md`), Learn more at the end of the name's line, off the way to the items; then, in runs, what a dim row waits for;
   Reset (while the row has a way back), Copy (the number the row shows), Paste (one step; text that is no value is
   refused), Loop (while none leads the row); the Bench's.
   A value stands there once. A row offers it through `data-hint`, the `data-hint-*` that file's head lists,
@@ -140,7 +140,7 @@ A narrow screen is one under 48rem, 768 px at the usual text size: large text ma
   mark, the reset and the undo step of any setting. `opening.ts` reads the choice every frame, so a switch acts on an opening that plays; a part left out
   stands as the page's settings have it. Kept with the browser (`opening-v1`), in no preset, link or film; the opening every visitor
   first gets is `films/opening` with `OPENING_FIRST`, its words off.
-- **The title is played by one press** (`title_run_store.ts`, `title_player.tsx`): Play in its card, or Play the title in the palette,
+- **The title is played by one press** (`title_run_store.ts`, `title_player.tsx`): Play in its card, or Play title in the palette,
   runs the words in, lets them stand and takes them out in the ways In and Out set, over and over with Repeat on. As a loop does, a
   run lays its values over the settings and writes none; Play alone turns a title that is off on, a step of its own. With In at Lit
   by the light front the run brings its own blast. Its three lengths are the browser's own (`title-run-v1`), in no preset, link or

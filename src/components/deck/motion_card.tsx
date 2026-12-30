@@ -76,7 +76,7 @@ function Flight () {
                   title={ready ? 'Back and forth between the two views, starting from the one on the screen' : 'The camera has not moved from the first view yet'}
                   onClick={() => { if (ready) fly() }}
                 >
-                  Fly between them
+                  Fly between views
                 </Button>
                 <Button variant="ghost" title="Forget the first view" onClick={dropFlight}>Cancel</Button>
               </>

@@ -72,9 +72,9 @@ function TextRow () {
   return (
     <div ref={rowRef} className="row min-w-0" data-changed={moved ? 'moved' : undefined} data-hint="What the words say; Shift+Enter: new line" data-hint-label={label} data-hint-reset={words}>
       <RowGrip name={label} />
-      <label className="flex min-h-[1.625rem] min-w-0 items-start gap-3 border-b border-border px-0.5 py-[0.3125rem] transition-colors duration-100 focus-within:bg-muted/50 focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring hover:bg-foreground/[0.05] max-md:min-h-11 max-md:py-3.5">
+      <label className="flex min-h-[1.625rem] min-w-0 items-start gap-3 border-b border-border px-0.5 py-[0.3125rem] transition-colors duration-100 focus-within:bg-muted/50 focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring hover:bg-foreground/[0.05] max-md:[@media(pointer:coarse)]:min-h-11 max-md:[@media(pointer:coarse)]:py-3.5">
         <span data-row-name="" className="shrink-0 text-label text-foreground">{label}</span>
-        <textarea
+        <textarea // ui-rules: its label wraps it
           name="intro-words"
           autoComplete="off"
           spellCheck={false}
@@ -93,7 +93,7 @@ function TextRow () {
               setDraft(text)
             }
           }}
-          className="min-w-0 flex-1 resize-none bg-transparent text-right font-mono text-data font-medium leading-4 text-foreground [outline:none] [@media(pointer:coarse)]:text-base"
+          className="min-w-0 flex-1 resize-none bg-transparent text-right font-mono text-data font-medium text-foreground [outline:none] [@media(pointer:coarse)]:text-base"
         />
       </label>
       <RowReset shown={moved} name={label} to={words} onReset={putBack} back={null} />

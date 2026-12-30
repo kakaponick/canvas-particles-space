@@ -335,7 +335,7 @@ function OpenActions () {
         {describedBy => (
           <Button
             variant="outline"
-            aria-label="Open a film file"
+            aria-label="Open file"
             aria-disabled={blocked !== '' || undefined}
             aria-describedby={describedBy}
             title={blocked || undefined}
@@ -343,7 +343,7 @@ function OpenActions () {
             className="w-full"
           >
             <FolderOpen aria-hidden="true" />
-            Open a file
+            Open file
           </Button>
         )}
       </Hint>
@@ -715,7 +715,7 @@ function LibraryOrderChoice () {
   const setOrder = useFilmStore(state => state.setOrder)
   const items = LIBRARY_ORDERS.map((each): MenuItem => ({ label: ORDER_WORDS[each].title, checked: each === order, onSelect: () => setOrder(each) }))
   return (
-    <PopMenu label={`Order of the library: ${ORDER_WORDS[order].title.toLowerCase()}`} items={items} className="w-auto gap-1 px-1.5 text-micro max-md:w-auto max-md:px-2 [@media(pointer:coarse)]:h-11">
+    <PopMenu label={`Order of the library: ${ORDER_WORDS[order].title.toLowerCase()}`} items={items} className="w-auto gap-1 px-1.5 text-micro max-md:[@media(pointer:coarse)]:w-auto max-md:px-2 [@media(pointer:coarse)]:h-11">
       {ORDER_WORDS[order].word}
       <ChevronDown aria-hidden="true" className="h-3 w-3" />
     </PopMenu>

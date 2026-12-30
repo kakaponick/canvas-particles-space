@@ -111,7 +111,7 @@ function ShowDeck () {
         transition-opacity duration-200 hover:text-foreground hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:opacity-80"
     >
       <Eye aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
-      Show the interface
+      Show interface
       <kbd aria-hidden="true" className="border border-input px-1 font-mono text-micro text-subtle-foreground [@media(pointer:coarse)]:hidden">H</kbd>
     </button>
   )

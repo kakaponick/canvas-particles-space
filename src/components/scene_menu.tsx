@@ -173,11 +173,11 @@ function SceneMenu () {
     if (card === 'star-system') askBody(bodyInStead(useParticleStore.getState().starSystem, 'main')?.name ?? '')
     useWorkspace.getState().show(card, menu.x)
   }, false)
-  const down: Item[] = enterable ? [{ label: 'Go down into the hole', icon: <ArrowDownToDot />, keys: 'G', run: done(enterDescent) }] : []
+  const down: Item[] = enterable ? [{ label: 'Descend into the hole', icon: <ArrowDownToDot />, keys: 'G', run: done(enterDescent) }] : []
   const frame: Item[] = stead ? [{ label: `Frame the ${name}`, icon: <Focus />, keys: 'F', run: done(frameHole) }] : []
   const target: Run = descending
     ? [
-      { label: 'Leave the descent', icon: <LogOut />, keys: 'G', run: done(leaveDescent) },
+      { label: 'Leave descent', icon: <LogOut />, keys: 'G', run: done(leaveDescent) },
       { label: falling ? 'Stop here' : 'Go by itself', icon: falling ? <Pause /> : <Play />, keys: 'Space', run: done(playDescent) },
       { label: free ? 'Hover' : 'Free fall', icon: <ArrowDownToDot />, run: done(() => setFreeFall(!free)) }
     ]
@@ -216,18 +216,18 @@ function SceneMenu () {
       ]
     }
   // With the deck put away the way back to it leads, for a mouse has no other in sight
-  const back: Item[] = hidden ? [{ label: 'Show the interface', icon: <PanelTop />, keys: 'H', run: done(() => useWorkspace.getState().setHidden(false)) }] : []
+  const back: Item[] = hidden ? [{ label: 'Show interface', icon: <PanelTop />, keys: 'H', run: done(() => useWorkspace.getState().setHidden(false)) }] : []
   const runs: Run[] = [
     back,
     target,
     [
       look,
       ...(away && !descending ? [{ label: 'Reset view', icon: <RotateCcw />, keys: 'Home', run: done(() => sceneHand.resetView?.()) }] : []),
-      ...(descending ? [] : [{ label: paused ? 'Resume the motion' : 'Pause the motion', icon: paused ? <Play /> : <Pause />, run: done(() => useParticleStore.getState().togglePause()) },
+      ...(descending ? [] : [{ label: paused ? 'Resume' : 'Pause', icon: paused ? <Play /> : <Pause />, run: done(() => useParticleStore.getState().togglePause()) },
         { label: MOTION_TITLE, icon: <Repeat />, run: open(MOTION_CARD) }])
     ],
     [
-      { label: 'Copy the view', icon: <Copy />, run: done(() => copyView()) },
+      { label: 'Copy view', icon: <Copy />, run: done(() => copyView()) },
       {
         label: 'Copy with',
         icon: <PanelTop />,

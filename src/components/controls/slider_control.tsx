@@ -609,7 +609,7 @@ function SliderControl ({
       {!bare && <RowGrip settingKey={settingKey} name={name} menu={description !== undefined} />}
       <div
         ref={containerRef}
-        className="axis h-[1.625rem] touch-pan-y transition-colors duration-100 hover:bg-foreground/[0.05] max-md:h-11
+        className="axis h-[1.625rem] touch-pan-y transition-colors duration-100 hover:bg-foreground/[0.05] max-md:[@media(pointer:coarse)]:h-11
           has-[:focus]:bg-muted/50 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ring"
         title={`${description ?? ''}${defaultText === undefined ? '' : `${description ? '\n' : ''}Default ${defaultText}`}${unitNote === undefined ? '' : `\n${unitNote}`}${idle === undefined ? '' : `\nChanges nothing now: ${idle}`}${pending === undefined ? '' : '\nThe scene is still preparing this: the picture shows it once it is ready'}` || undefined}
         onKeyDownCapture={handleKeys}
@@ -629,9 +629,9 @@ function SliderControl ({
           step={curved ? 1 : step}
           value={[curved ? shareOf(value, min, max, curve) * 1000 : value]}
           // A finger gets taller rows on a narrow screen
-          trackHeight="h-[1.625rem] rounded-none bg-transparent max-md:h-11"
+          trackHeight="h-[1.625rem] rounded-none bg-transparent max-md:[@media(pointer:coarse)]:h-11"
           // The needle shows the value; the thumb stays invisible but takes the focus and the keys
-          thumbSize="h-[1.625rem] w-px opacity-0 max-md:h-11"
+          thumbSize="h-[1.625rem] w-px opacity-0 max-md:[@media(pointer:coarse)]:h-11"
           thumbLabel={name}
           thumbDescribedBy={descriptionId}
           thumbValueText={(speakValue ?? formatValue)(value)}

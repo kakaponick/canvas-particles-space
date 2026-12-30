@@ -23,10 +23,10 @@ interface PresetSaveFormProps {
   problem?: string
 }
 
-// The button and the form grow to 44 px on the narrow sheet, where a finger works them
-const TOUCH = 'h-7 max-md:h-11'
+// The button and the form grow to 44 px on the narrow sheet under a finger
+const TOUCH = 'h-7 max-md:[@media(pointer:coarse)]:h-11'
 
-// Saving is rare, so the panel shows one Save as button; it opens the name field in its place and at its
+// Saving is rare, so the panel shows one Save as preset button; it opens the name field in its place and at its
 // height, and Escape or leaving the field as it opened closes it again. The line under it is always there, so
 // nothing below moves as the field opens or a name is refused
 function PresetSaveForm ({ subject, open, onOpenChange, suggest, reserved, taken, onSave, problem = '' }: PresetSaveFormProps) {
@@ -50,7 +50,7 @@ function PresetSaveForm ({ subject, open, onOpenChange, suggest, reserved, taken
   const reason = nameProblem(name, reserved, [])
   const refused = open && (!empty || asked) ? reason : ''
   const wrong = refused || problem
-  // After Save, Cancel or Escape the focus goes back to Save as instead of falling to the page
+  // After Save, Cancel or Escape the focus goes back to Save as preset instead of falling to the page
   const openButton = useRef<HTMLButtonElement>(null)
   const field = useRef<HTMLInputElement>(null)
   const refocus = useRef(false)
@@ -122,7 +122,7 @@ function PresetSaveForm ({ subject, open, onOpenChange, suggest, reserved, taken
               <Save aria-hidden="true" className="h-3.5 w-3.5" />
               {replaces ? 'Replace' : 'Save'}
             </Button>
-            <Button variant="outline" onClick={() => close()} aria-label="Cancel saving" title="Cancel (Esc)" className={cn('w-7 shrink-0 px-0 max-md:w-11', TOUCH)}>
+            <Button variant="outline" onClick={() => close()} aria-label="Cancel saving" title="Cancel (Esc)" className={cn('w-7 shrink-0 px-0 max-md:[@media(pointer:coarse)]:w-11', TOUCH)}>
               <X aria-hidden="true" className="h-3.5 w-3.5" />
             </Button>
           </form>
@@ -130,7 +130,7 @@ function PresetSaveForm ({ subject, open, onOpenChange, suggest, reserved, taken
         : (
           <Button variant="outline" ref={openButton} onClick={() => onOpenChange(true)} className={cn('w-full px-2', TOUCH)}>
             <Plus aria-hidden="true" className="h-3.5 w-3.5" />
-            Save as
+            Save as preset
           </Button>
         )}
       <p id={lineId} role="status" title={wrong || undefined} className="min-h-4 truncate text-micro text-destructive">{wrong}</p>

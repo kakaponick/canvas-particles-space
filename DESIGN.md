@@ -185,7 +185,7 @@ scene's and the films' title faces, and no panel is set in them.
 
 These four are the only sizes of type (`text-title`, `text-label`, `text-data`, `text-micro`,
 `tailwind.config.js`), in the film mode as in the deck. Each is a variable of `src/index.css`, and a step
-larger under 48rem, where the screen is a phone's, held at arm's length: 1.0625rem, 0.9375rem, 0.875rem and
+larger under 48rem and a finger, where the screen is a phone's, held at arm's length: 1.0625rem, 0.9375rem, 0.875rem and
 0.75rem, Label and Data on a line of 1.25rem (`--type-line`). A figure that is part of a sign is no size of
 the type: the count on the corner of a tool's sign in a narrow bar, the seconds inside the player's skip,
 the letter on an end of the gizmo.
@@ -198,7 +198,7 @@ Emphasis is a weight or a step of ink, never a larger size, capitals or tracking
 
 The scene is full bleed, and the deck is measured in rem.
 
-- **The bar** is one line along the top, 2.5rem (`--bar`; below 48rem 2.75rem over its hairline, a tool
+- **The bar** is one line along the top, 2.5rem (`--bar`; under a finger 2.75rem over its hairline, a tool
   44 px tall): the scene's name, 13rem and no narrower than 10rem, 8rem at the last fold, the palette's field, 15rem
   and no narrower than 10rem, the families' names, and at the right end the toolbar of what is not a
   category, each tool 40 px wide or as wide as its sign, name and count. It folds by what fits, the tools'
@@ -224,8 +224,8 @@ The scene is full bleed, and the deck is measured in rem.
   of a stack docked there and to the left of a card that floats over their place (`--nav-shift`), and below
   48rem under the bar at the right.
 - **Below 48rem** one card shows, as a sheet along the bottom, in one column, at one of three heights: its
-  header alone, 46dvh at most, or all but 0.5rem under the bar. Rows are 2.75rem, and so are a card's header, a line of the
-  palette and, under a finger, one of the bar's menus.
+  header alone, 46dvh at most, or all but 0.5rem under the bar. Under a finger rows are 2.75rem, and so are a card's header, a line of the
+  palette and of a menu; under a mouse all keep the wide window's heights: the pointer sizes a target, never the window's width, the view's cluster aside.
 
 **The Still Card Rule.** Nothing in a card moves when a value does: widths are fixed rem, a cell or a line is
 there whether or not it shows anything, a count keeps its width.
@@ -387,7 +387,7 @@ number in Data, a note that follows it (the way back) in Label `muted-foreground
 columns, one to a setting: its name in Label `muted-foreground` over its number in Title, 1.5rem between columns.
 A gap parts what stands side by side on these plates, never a dot or a rule.
 
-**The main menu** (`main_menu.tsx`) is the one modal of the deck: 21rem of `popover` in the middle over black at 70%, its name in Title beside the
+**The main menu** (`main_menu.tsx`) is the one modal of the deck: 16rem of `popover` in the middle over black at 70%, its name in Title beside the
 key that closes it, its items those of a row's menu, in groups named in Micro, a rule over each.
 
 **The scene's menu** is a row's menu: `popover`, a Micro line that names what it is for, items with an `subtle-foreground`

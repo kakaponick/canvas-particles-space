@@ -149,9 +149,12 @@ export function deletePresetSaid ({ id, name }: { id: string, name: string }) {
 
 // Opens the Presets card with the field for a name open and the focus in it, once the card stands
 function namePreset () {
-  usePresetStore.setState({ naming: true })
   useWorkspace.getState().show('presets', undefined, window.matchMedia(NARROW).matches ? null : document.querySelector<HTMLElement>('[data-palette]'))
-  requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-preset-name]')?.focus())
+  // After the card has taken the focus (bringForth), which the field would lose to it and close
+  requestAnimationFrame(() => {
+    usePresetStore.setState({ naming: true })
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-preset-name]')?.focus())
+  })
 }
 
 export const toggleFullscreen = async () => {
@@ -168,21 +171,21 @@ export const COMMANDS: readonly Command[] = [
   { label: 'Redo', keys: REDO_KEYS, also: 'again', run: stepOn },
   // The scene's own, which a film stands in front of
   {
-    label: 'Compare with the preset in use',
+    label: 'Compare with preset',
     keys: '\\',
     also: 'before after',
     idle: () => overFilm() || comparing(),
     run: compare
   },
-  { label: 'Bring your settings back', keys: '\\', also: 'compare preset own mine before after', idle: () => !comparing(), run: compare },
-  { label: 'Hide the interface', keys: 'H', also: 'clean picture deck', idle: overFilm, run: () => useWorkspace.getState().setHidden(true) },
-  { label: 'Show the Bench alone', keys: 'Shift+H', also: 'hide interface clean pinned only', idle: () => overFilm() || useWorkspace.getState().pinned.length === 0, run: toggleBenchAlone },
+  { label: 'Stop comparing', keys: '\\', also: 'compare preset own mine before after', idle: () => !comparing(), run: compare },
+  { label: 'Hide interface', keys: 'H', also: 'clean picture deck', idle: overFilm, run: () => useWorkspace.getState().setHidden(true) },
+  { label: 'Show Bench only', keys: 'Shift+H', also: 'hide interface clean pinned only', idle: () => overFilm() || useWorkspace.getState().pinned.length === 0, run: toggleBenchAlone },
   { label: MOTION_TITLE, also: 'loop animate animation turntable fly flight between two views rotate orbit swing share', idle: overFilm, run: () => useWorkspace.getState().show(MOTION_CARD) },
-  { label: 'Stop every loop', also: 'loops animation motion end still slider', idle: () => overFilm() || useParticleStore.getState().loops === '', run: stopLoops },
+  { label: 'Stop all loops', also: 'loops animation motion end still slider', idle: () => overFilm() || useParticleStore.getState().loops === '', run: stopLoops },
   { label: INTRO_TITLE, also: 'opening start load reload splash explosion explode blast star animation words text skip turn off', idle: overFilm, run: () => useWorkspace.getState().show(INTRO_CARD) },
-  { label: 'Play the intro', also: 'opening replay explosion blast start', idle: overFilm, run: playOpening },
+  { label: 'Play intro', also: 'opening replay explosion blast start', idle: overFilm, run: playOpening },
   {
-    label: 'Play the title',
+    label: 'Play title',
     also: 'animation animate animated text words lettering headline credits preview',
     idle: overFilm,
     run: () => {
@@ -192,7 +195,7 @@ export const COMMANDS: readonly Command[] = [
   },
   { label: CONTROLS_TITLE, keys: '?', also: 'help shortcuts mouse touch keyboard controls hand turn pace zoom pace descent look pace sensitivity invert trackpad glide single-key right click right-click context menu button wheel drag', idle: overFilm, run: () => toggleControls() },
   {
-    label: 'Mouse Look on or off',
+    label: 'Toggle Mouse Look',
     also: 'camera cursor game free look round turn view sensitivity pointer lock',
     run: () => {
       const { hand, setHand } = useWorkspace.getState()
@@ -201,27 +204,27 @@ export const COMMANDS: readonly Command[] = [
   },
   { label: 'Reset view', keys: 'Home', also: 'camera back', run: () => sceneHand.resetView?.() },
   {
-    label: 'Go down into the hole',
+    label: 'Descend into the hole',
     keys: 'G',
     also: 'fall descent inside horizon camera descend',
     idle: () => isDescending(useParticleStore.getState()) || !hasHole(useParticleStore.getState()),
     run: enterDescent
   },
-  { label: 'Leave the descent', keys: 'G', also: 'out hole camera back exit', idle: () => !isDescending(useParticleStore.getState()), run: leaveDescent },
+  { label: 'Leave descent', keys: 'G', also: 'out hole camera back exit', idle: () => !isDescending(useParticleStore.getState()), run: leaveDescent },
   {
-    label: 'Place where particles start',
+    label: 'Set particle start',
     also: 'spawn origin source emitter birth disc position coordinates move drag',
     idle: () => whyNoStart() !== undefined,
     run: togglePlacing
   },
-  { label: 'Refill the field from its start', also: 'fill spawn restart particles anew again respawn', idle: () => whyNoStart(true) !== undefined, run: () => sceneHand.fillField?.() },
-  { label: 'Copy a link to these settings', also: 'share url', run: copySetupLink },
-  { label: 'Save as a preset', also: 'keep name store', run: namePreset },
-  { label: 'Save the settings to a file', also: 'export download presets', run: exportSetup },
-  { label: 'Load settings from a file', also: 'import open presets', run: pickSetupFile },
-  { label: 'Back to your settings before the link you opened', also: 'own mine restore return shared', idle: () => useUnderLink.getState().under?.back ?? true, run: backUnderLink },
+  { label: 'Refill particle field', also: 'fill spawn restart particles anew again respawn', idle: () => whyNoStart(true) !== undefined, run: () => sceneHand.fillField?.() },
+  { label: 'Copy link', also: 'share url scene settings', run: copySetupLink },
+  { label: 'Save as preset', also: 'keep name store', run: namePreset },
+  { label: 'Save file', also: 'export download settings presets', run: exportSetup },
+  { label: 'Load file', also: 'import open settings presets', run: pickSetupFile },
+  { label: 'Restore settings from before the link', also: 'back your opened own mine restore return shared', idle: () => useUnderLink.getState().under?.back ?? true, run: backUnderLink },
   {
-    label: 'Reset every setting to its default',
+    label: 'Reset all settings',
     also: 'defaults all',
     // Said where something was put back: the scene shows no sign of which press did it
     run: () => {
@@ -235,17 +238,17 @@ export const COMMANDS: readonly Command[] = [
     }
   },
   { label: 'Changed settings', also: 'list off defaults', run: () => useWorkspace.getState().show(CHANGED_CARD) },
-  { label: 'The Bench', also: 'pinned favourites', run: () => useWorkspace.getState().show(BENCH_CARD) },
-  { label: 'Close every card', also: 'layout', idle: () => useWorkspace.getState().open.length === 0 && useWorkspace.getState().peek === null && useWorkspace.getState().list === null, run: () => useWorkspace.getState().resetLayout() },
-  { label: 'Put the cards back', also: 'layout restore', idle: () => useWorkspace.getState().cardsBefore === null, run: () => useWorkspace.getState().restoreCards() },
-  { label: 'Empty the Bench', idle: () => useWorkspace.getState().pinned.length === 0, run: () => recordBench('the emptying of the Bench', () => useWorkspace.getState().emptyBench()) },
-  { label: 'Put the Bench back', idle: () => useWorkspace.getState().benchBefore.length === 0, run: () => recordBench('the Bench put back', () => useWorkspace.getState().restoreBench()) },
-  { label: 'Reset the Bench', also: 'preset own settings restore', idle: () => !benchOff(), run: () => recordBench('the reset of the Bench', () => useWorkspace.getState().resetBench()) },
+  { label: 'Bench', also: 'pinned favourites', run: () => useWorkspace.getState().show(BENCH_CARD) },
+  { label: 'Close all cards', also: 'layout', idle: () => useWorkspace.getState().open.length === 0 && useWorkspace.getState().peek === null && useWorkspace.getState().list === null, run: () => useWorkspace.getState().resetLayout() },
+  { label: 'Reopen cards', also: 'layout put back restore', idle: () => useWorkspace.getState().cardsBefore === null, run: () => useWorkspace.getState().restoreCards() },
+  { label: 'Clear Bench', also: 'empty', idle: () => useWorkspace.getState().pinned.length === 0, run: () => recordBench('the emptying of the Bench', () => useWorkspace.getState().emptyBench()) },
+  { label: 'Restore Bench', also: 'put back', idle: () => useWorkspace.getState().benchBefore.length === 0, run: () => recordBench('the Bench put back', () => useWorkspace.getState().restoreBench()) },
+  { label: 'Reset Bench', also: 'preset own settings restore', idle: () => !benchOff(), run: () => recordBench('the reset of the Bench', () => useWorkspace.getState().resetBench()) },
   { label: 'Films', also: 'library player movie save video render export mp4', run: () => useWorkspace.getState().show(FILMS_CARD) },
   { label: 'Back to the scene', keys: 'Q', also: 'close film films leave exit stop', idle: () => !overFilm(), run: () => useFilmStore.getState().setOpen(false) },
   { label: 'Film the scene', also: 'make record video timeline keyframes', run: () => { void filmSteps().then(({ openFromScene }) => openFromScene()) } },
   { label: 'Full screen', also: 'fullscreen', run: () => { void toggleFullscreen() } },
-  { label: 'Pause or resume the motion', also: 'motion play stop', run: () => useParticleStore.getState().togglePause() }
+  { label: 'Pause or resume scene', also: 'motion play stop', run: () => useParticleStore.getState().togglePause() }
 ]
 
 /** The presets by their names, built-in and saved, for the palette */

@@ -83,7 +83,7 @@ function ColorPickerInput ({ value, onChange, label, ariaLabel, description, res
       <RowGrip settingKey={settingKey} name={name} />
       <label
         title={idle === undefined ? undefined : `Changes nothing now: ${idle}`}
-        className="relative flex h-[1.625rem] min-w-0 cursor-pointer items-center gap-2 border-b border-border px-0.5 transition-colors duration-100 hover:bg-foreground/[0.05] max-md:h-11
+        className="relative flex h-[1.625rem] min-w-0 cursor-pointer items-center gap-2 border-b border-border px-0.5 transition-colors duration-100 hover:bg-foreground/[0.05] max-md:[@media(pointer:coarse)]:h-11
           focus-within:bg-muted/50 focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring"
       >
         <span data-row-name="" className="min-w-0 flex-1 truncate text-label text-foreground">{label}</span>

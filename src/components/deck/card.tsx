@@ -106,11 +106,11 @@ function BenchOwner () {
   return <span className="font-normal text-muted-foreground">{useBenchName()}</span>
 }
 
-// A finger's target under 48rem and under a finger, its width in pixels: in rem, text set large pushed the
+// A finger's target under a finger, its width in pixels: in rem, text set large pushed the
 // header's last buttons past the screen's edge
 const HEAD_BUTTON = cn(
   'flex h-7 w-7 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-100 hover:bg-hover hover:text-foreground focus-visible:-outline-offset-2',
-  'max-md:h-11 max-md:w-[44px] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-[44px]'
+  ' [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-[44px]'
 )
 
 const SHEET_SIZES: readonly SheetSize[] = ['low', 'half', 'full']
@@ -386,8 +386,8 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
     ({ label, rule, blocked: why, onSelect: () => { if (why) sayOverScene(why); else moveInStack(by) } })
   const emptied = 'The Bench is empty'
   const benchItem: MenuItem = benchBack
-    ? { label: 'Put the Bench back', rule: true, onSelect: () => recordBench('the Bench put back', () => useWorkspace.getState().restoreBench()) }
-    : { label: 'Empty the Bench', rule: true, blocked: benchEmpty ? emptied : undefined, onSelect: () => { if (benchEmpty) sayOverScene(emptied); else recordBench('the emptying of the Bench', () => useWorkspace.getState().emptyBench()) } }
+    ? { label: 'Restore Bench', rule: true, onSelect: () => recordBench('the Bench put back', () => useWorkspace.getState().restoreBench()) }
+    : { label: 'Clear Bench', rule: true, blocked: benchEmpty ? emptied : undefined, onSelect: () => { if (benchEmpty) sayOverScene(emptied); else recordBench('the emptying of the Bench', () => useWorkspace.getState().emptyBench()) } }
   const items: MenuItem[] = [
     dockItem('left', 'Dock left'),
     dockItem('right', 'Dock right'),
@@ -525,7 +525,7 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
         <header
           onPointerDown={startMove}
           className={cn(
-            'flex h-8 shrink-0 items-center gap-1 bg-card-head pl-0.5 pr-0.5 max-md:h-11 [@media(pointer:coarse)]:h-11',
+            'flex h-8 shrink-0 items-center gap-1 bg-card-head pl-0.5 pr-0.5 [@media(pointer:coarse)]:h-11',
             !rolled && 'border-b border-border',
             // Over the lines of the card's rows, which stick under it
             mode === 'stack' && !carried && 'sticky top-0 z-[6]',
@@ -542,7 +542,7 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
             title={mode === 'sheet' ? undefined : mode === 'stack' ? 'Drag to move or undock; Up and Down move it in the stack' : 'Drag to move or dock; the arrows move it, Shift by a pixel'}
             tabIndex={mode === 'sheet' ? -1 : 0}
             onKeyDown={moveByKey}
-            className={cn(HEAD_BUTTON, 'cursor-[inherit] hover:bg-transparent max-md:w-[36px]')}
+            className={cn(HEAD_BUTTON, 'cursor-[inherit] hover:bg-transparent max-md:[@media(pointer:coarse)]:w-[36px]')}
           >
             <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
           </button>

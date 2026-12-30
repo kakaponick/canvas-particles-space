@@ -642,7 +642,7 @@ const Lane = memo(function Lane ({ lane, timeline, waits }: LaneProps) {
       label: shownKeys === 1 ? 'Pick its keyframe' : `Pick its ${shownKeys} keyframes`,
       onSelect: () => useTimelineStore.getState().pick(times.flatMap((_, index) => carriers.has(index) ? [] : [pickOf(index)]))
     },
-    { label: 'Remove the lane', rule: true, blocked: lane.editable ? undefined : MADE, onSelect: () => { if (lane.editable) removeLaneOf(lane); else refuseMade() } }
+    { label: 'Remove lane', rule: true, blocked: lane.editable ? undefined : MADE, onSelect: () => { if (lane.editable) removeLaneOf(lane); else refuseMade() } }
   ]
   // A right click on a keyframe picks it, a set that holds it stays, and on a lane's time it offers one there; the
   // lane's own items follow either
@@ -654,7 +654,7 @@ const Lane = memo(function Lane ({ lane, timeline, waits }: LaneProps) {
     const rest = laneItems.map((item, index) => index === 0 ? { ...item, rule: true } : item)
     if (!key) {
       const second = secondAt(event, cell!, duration)
-      return [{ label: 'Add a keyframe here', blocked: lane.editable ? undefined : MADE, onSelect: () => addAt(second) }, ...rest]
+      return [{ label: 'Add keyframe here', blocked: lane.editable ? undefined : MADE, onSelect: () => addAt(second) }, ...rest]
     }
     const own = together(Number(key.dataset.key))
     const what = own.length > 1 ? countOfKeys(own.length) : 'keyframe'
@@ -698,7 +698,7 @@ const Lane = memo(function Lane ({ lane, timeline, waits }: LaneProps) {
           arrowsPass
           roving={stop !== 'name'}
           items={laneItems}
-          className={cn('h-full w-auto min-w-12 flex-1 justify-start pl-2 pr-0 text-label hover:bg-hover max-md:h-full max-md:w-auto', FOCUSED, waits ? 'text-subtle-foreground' : 'text-foreground')}
+          className={cn('h-full w-auto min-w-12 flex-1 justify-start pl-2 pr-0 text-label hover:bg-hover max-md:[@media(pointer:coarse)]:h-full max-md:[@media(pointer:coarse)]:w-auto', FOCUSED, waits ? 'text-subtle-foreground' : 'text-foreground')}
         >
           <span className="truncate">{lane.name}</span>
         </PopMenu>

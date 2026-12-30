@@ -101,7 +101,8 @@ What the deck's bar, a card as a whole and the palette keep, read before a chang
   away comes back), and with nothing to close opens the menu, in the middle over the dimmed scene, which goes on under it. The
   bar's last button opens the same one. Over a film Escape is the player's. The menu holds what is done to the whole scene and to the page itself, and
   nothing the bar has a button for; an item keeps its place, dim with its reason while it has nothing to do, and the keys it shows
-  work in it. Escape, Tab or a press beside it closes it, and the focus goes back.
+  work in it. **An act has one name everywhere**, the menu, a card's button, the palette (`commands.ts`), the scene's menu and
+  the list of keys (`controls_help.ts`): a verb and its object with no article (Save file, Clear Bench, Hide interface). Escape, Tab or a press beside it closes it, and the focus goes back.
 - **H puts the deck away**, the picture judged with nothing over it: the way back shows for a moment, then
   under the pointer or the focus alone, and H or Escape brings the deck back. Over a film it does nothing.
   Shift+H leaves the Bench alone (`benchAlone`), where it stood, the focus on the scene; its own close puts it away too, and an

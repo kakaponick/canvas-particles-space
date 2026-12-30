@@ -72,7 +72,7 @@ function LatePart ({ load, loading, what }: LatePartProps) {
               setTries(tries + 1)
             }}
             wordsClass="flex-1 py-1 leading-4"
-            buttonClass="text-micro max-md:h-11"
+            buttonClass="text-micro max-md:[@media(pointer:coarse)]:h-11"
           />
         </div>
       }

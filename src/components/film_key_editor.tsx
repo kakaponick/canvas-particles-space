@@ -38,7 +38,7 @@ type OnHint = (hint: Hint | null) => void
 const TALL = 'h-6 [@media(pointer:coarse)]:h-11'
 const BOX = cn(FIELD_LOOK, 'shrink-0')
 const FIELD = cn(TALL, BOX, 'px-1.5 font-mono text-data font-medium tabular-nums placeholder:font-normal placeholder:text-subtle-foreground aria-disabled:border-border aria-disabled:text-muted-foreground')
-const CHOICE = 'h-6 w-auto max-w-[13rem] justify-between gap-1 border border-input bg-input-fill px-1.5 text-foreground max-md:h-6 max-md:w-auto [@media(pointer:coarse)]:h-11'
+const CHOICE = 'h-6 w-auto max-w-[13rem] justify-between gap-1 border border-input bg-input-fill px-1.5 text-foreground max-md:[@media(pointer:coarse)]:w-auto [@media(pointer:coarse)]:h-11'
 // The labels leave a dock too narrow for them: a value says its unit, and each control its name
 const LABEL = 'shrink-0 text-muted-foreground [@container(max-width:34rem)]:hidden'
 

@@ -620,8 +620,8 @@ function SceneNav () {
               {moves > 0 && <span aria-hidden="true" className="absolute right-[calc(50%-0.875rem)] top-1.5 size-1.5 bg-primary forced-colors:bg-[CanvasText]" />}
             </NavButton>
             <NavButton
-              label="Go down into the hole"
-              title={enterable ? 'Go down into the hole and see the sky from there (G)' : `No black hole to go down to: ${why}`}
+              label="Descend into the hole"
+              title={enterable ? 'Descend into the hole and see the sky from there (G)' : `No black hole to descend into: ${why}`}
               keys="G"
               disabled={!enterable}
               onPress={enterDescent}

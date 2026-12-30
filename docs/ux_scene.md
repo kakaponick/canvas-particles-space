@@ -347,7 +347,7 @@ The disc the flight begins in, placed over the picture by hand, has a file of it
   is, or for the keyboard at the hole. The focus goes to its first item for the keyboard and to the menu
   itself for a pointer, which is on its way to an item, and back on the scene when it closes, however it
   was opened. It keeps inside the window, above its point where there is no room below.
-- **Its first run is what is done to what it was asked on**, after Show the interface (H) while the deck is put away: on the hole follow or anchor (Enter), frame (F),
+- **Its first run is what is done to what it was asked on**, after Show interface (H) while the deck is put away: on the hole follow or anchor (Enter), frame (F),
   centre (C), the way down into it (G), the Black Hole's card; elsewhere the hole put there, framed, the way down.
 - **The runs under it are the same everywhere**, a rule between them, so a hole that follows the pointer, under
   every press that rests, hides none of them: a look from the front, the side and the top in one line (1, 3, 7),

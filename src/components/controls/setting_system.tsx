@@ -108,7 +108,7 @@ export const SettingSystem = memo(function SettingSystem ({ field, away }: Setti
     >
       <div className="row">
         <RowGrip settingKey={field} name={spokenName} />
-        <div className="flex h-[1.625rem] min-w-0 items-center justify-between gap-3 border-b border-border px-0.5 max-md:h-11">
+        <div className="flex h-[1.625rem] min-w-0 items-center justify-between gap-3 border-b border-border px-0.5 max-md:[@media(pointer:coarse)]:h-11">
           <span data-row-name="" className="shrink-0 text-label text-foreground">{name}</span>
           {/* In Changed a long name of a preset is cut, never the count beside it nor the line */}
           <span className="flex h-full min-w-0 items-center gap-1.5 [&>[data-row-default]]:!flex-nowrap [&>[data-row-default]]:min-w-0">

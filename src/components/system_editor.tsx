@@ -220,7 +220,7 @@ function Tool ({ does, why, onPress, children }: ToolProps) {
       aria-disabled={why !== undefined || undefined}
       title={why === undefined ? does : capital(why)}
       onClick={() => { if (why === undefined) onPress(); else sayOverScene(capital(why)) }}
-      className="min-w-0 flex-1 px-1.5 max-md:h-11"
+      className="min-w-0 flex-1 px-1.5 max-md:[@media(pointer:coarse)]:h-11"
     >
       {children}
     </Button>
@@ -352,7 +352,7 @@ const RoundRow = memo(function RoundRow ({ index, part }: { index: number, part:
         <PopMenu
           label={`${fieldName(body.name, part)}: ${value}`}
           items={items}
-          className="h-full w-auto max-w-[10rem] justify-end gap-1 rounded-none px-1 text-foreground max-md:h-full max-md:w-auto"
+          className="h-full w-auto max-w-[10rem] justify-end gap-1 rounded-none px-1 text-foreground max-md:[@media(pointer:coarse)]:h-full max-md:[@media(pointer:coarse)]:w-auto"
         >
           <span data-row-value="" className="row-value truncate font-mono text-data font-medium">{value}</span>
           <ChevronDown aria-hidden="true" className="h-3 w-3 shrink-0 text-subtle-foreground" />
@@ -376,7 +376,7 @@ const ChoiceRow = memo(function ChoiceRow ({ index, part }: { index: number, par
         <PopMenu
           label={`${fieldName(name, part)}: ${names[value]}`}
           items={items}
-          className="h-full w-auto max-w-[10rem] justify-end gap-1 rounded-none px-1 text-foreground max-md:h-full max-md:w-auto"
+          className="h-full w-auto max-w-[10rem] justify-end gap-1 rounded-none px-1 text-foreground max-md:[@media(pointer:coarse)]:h-full max-md:[@media(pointer:coarse)]:w-auto"
         >
           <span data-row-value="" className="row-value truncate font-mono text-data font-medium">{names[value]}</span>
           <ChevronDown aria-hidden="true" className="h-3 w-3 shrink-0 text-subtle-foreground" />
@@ -407,7 +407,7 @@ const NameRow = memo(function NameRow ({ index, part }: { index: number, part: '
     <div className="row min-w-0" data-part={part} data-hint={hint} data-hint-label={fieldName(name, part)}>
       <RowGrip name={fieldName(name, part)} />
       <label
-        className="flex h-[1.625rem] min-w-0 items-center gap-3 border-b border-border px-0.5 transition-colors duration-100 hover:bg-foreground/[0.05] max-md:h-11
+        className="flex h-[1.625rem] min-w-0 items-center gap-3 border-b border-border px-0.5 transition-colors duration-100 hover:bg-foreground/[0.05] max-md:[@media(pointer:coarse)]:h-11
           focus-within:bg-muted/50 focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring"
       >
         {taken
@@ -719,13 +719,13 @@ function SystemEditor ({ shown }: { shown: boolean }) {
       <div data-system-tools="" className="row mt-2 gap-y-1">
         <span aria-hidden="true" />
         <div className="flex min-w-0 flex-col gap-1">
-          <div role="group" aria-label="Add a body" className="flex min-w-0 gap-1">
+          <div role="group" aria-label="Add a body" className="grid grid-cols-3 gap-1">
             {addTool('star', 'Star')}
             {addTool('planet', 'Planet')}
             {addTool('moon', 'Moon')}
           </div>
-          <div className="flex min-w-0 gap-1">
-            <div role="group" aria-label={capital(own)} className="flex min-w-0 flex-[2] gap-1">
+          <div className="grid grid-cols-3 gap-1">
+            <div role="group" aria-label={capital(own)} className="col-span-2 grid grid-cols-2 gap-1">
               <Tool does={`Duplicate ${own}, on an orbit beside it`} why={full ?? none} onPress={() => added(duplicate(bodies, opened, middle))}>Duplicate</Tool>
               <Tool does={`Remove ${own}`} why={none} onPress={() => remove(opened, false)}>Remove</Tool>
             </div>

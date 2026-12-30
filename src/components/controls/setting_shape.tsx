@@ -101,9 +101,9 @@ const TextRow = memo(function TextRow ({ field, kind }: { field: SimulationShape
       <div className="row">
         <RowGrip settingKey={field} name={label} />
         <label
-          // 44 px on the narrow sheet, as every row there, by its padding, so a field of several lines keeps its
+          // 44 px on the narrow sheet under a finger, as every row there, by its padding, so a field of several lines keeps its
           // top edge
-          className="flex min-h-[1.625rem] min-w-0 items-start gap-3 border-b border-border px-0.5 py-[0.3125rem] transition-colors duration-100 hover:bg-foreground/[0.05] max-md:min-h-11 max-md:py-3.5
+          className="flex min-h-[1.625rem] min-w-0 items-start gap-3 border-b border-border px-0.5 py-[0.3125rem] transition-colors duration-100 hover:bg-foreground/[0.05] max-md:[@media(pointer:coarse)]:min-h-11 max-md:[@media(pointer:coarse)]:py-3.5
             focus-within:bg-muted/50 focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring"
         >
           <span data-row-name="" className="shrink-0 text-label text-foreground">{label}</span>
@@ -129,7 +129,7 @@ const TextRow = memo(function TextRow ({ field, kind }: { field: SimulationShape
                 else event.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus()
               }
             }}
-            className={`min-w-0 flex-1 resize-none bg-transparent text-right font-mono text-data font-medium leading-4 [outline:none]
+            className={`min-w-0 flex-1 resize-none bg-transparent text-right font-mono text-data font-medium [outline:none]
               placeholder:font-normal placeholder:text-subtle-foreground ${unreadable === null ? 'text-foreground' : 'text-destructive'}`}
           />
         </label>

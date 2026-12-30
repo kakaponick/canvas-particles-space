@@ -28,7 +28,7 @@ const OFFSET = 2
 const EDGE = 8
 const LEAST_REM = 17.5
 
-const PLAIN = 'flex h-6 shrink-0 items-center gap-1.5 px-1.5 text-label font-medium text-muted-foreground transition-colors duration-100 hover:bg-hover hover:text-foreground focus-visible:-outline-offset-2 max-md:h-11'
+const PLAIN = 'flex h-6 shrink-0 items-center gap-1.5 px-1.5 text-label font-medium text-muted-foreground transition-colors duration-100 hover:bg-hover hover:text-foreground focus-visible:-outline-offset-2 max-md:[@media(pointer:coarse)]:h-11'
 
 interface Choice<Value extends string> {
   value: Value
@@ -133,7 +133,7 @@ function FormulaRow ({ name, value, onTake, onLeave }: FormulaRowProps) {
       <div className="row">
         <span aria-hidden="true" />
         <label
-          className="flex min-h-[1.625rem] min-w-0 items-center gap-3 border-b border-border px-0.5 transition-colors duration-100 hover:bg-foreground/[0.05] max-md:min-h-11
+          className="flex min-h-[1.625rem] min-w-0 items-center gap-3 border-b border-border px-0.5 transition-colors duration-100 hover:bg-foreground/[0.05] max-md:[@media(pointer:coarse)]:min-h-11
             focus-within:bg-muted/50 focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring"
         >
           <span className="shrink-0 text-label text-foreground">Formula</span>
@@ -321,8 +321,8 @@ function Editor ({ row, loop, spec }: { row: HTMLElement, loop: KnobLoop, spec: 
     >
       <div className="flex pb-1 pl-6">
         {isCircle(spec)
-          ? <Choices name="How it goes" choices={ANGLE_WAYS} value={ends ? 'swing' : loop.way === 'formula' ? 'formula' : 'circle'} onTake={way => take(way === 'circle' ? kept.current.turn : way)} className="h-6 px-1.5 max-md:h-[2.625rem]" />
-          : <Choices name="How it goes" choices={LINE_WAYS} value={loop.way} onTake={take} className="h-6 px-1.5 max-md:h-[2.625rem]" />}
+          ? <Choices name="How it goes" choices={ANGLE_WAYS} value={ends ? 'swing' : loop.way === 'formula' ? 'formula' : 'circle'} onTake={way => take(way === 'circle' ? kept.current.turn : way)} className="h-6 px-1.5 max-md:[@media(pointer:coarse)]:h-[2.625rem]" />
+          : <Choices name="How it goes" choices={LINE_WAYS} value={loop.way} onTake={take} className="h-6 px-1.5 max-md:[@media(pointer:coarse)]:h-[2.625rem]" />}
       </div>
       <div className="row">
         <span aria-hidden="true" />
@@ -330,7 +330,7 @@ function Editor ({ row, loop, spec }: { row: HTMLElement, loop: KnobLoop, spec: 
           <SliderControl {...axis} id="loop-from" part="loopFrom" label="From" ariaLabel={`${name}, the loop goes from`} value={from} onChange={value => setLoopStart(loop, value)} />
           {ends
             ? <SliderControl {...axis} id="loop-to" part="loopTo" label="To" ariaLabel={`${name}, the loop goes to`} value={loop.to ?? from} onChange={to => setLoopEnd(loop, to)} />
-            : loop.way !== 'formula' && <Choices name="Which way the angle goes" choices={TURNS} value={kept.current.turn} onTake={take} className="h-6 min-w-12 px-1.5 max-md:h-[2.625rem]" />}
+            : loop.way !== 'formula' && <Choices name="Which way the angle goes" choices={TURNS} value={kept.current.turn} onTake={take} className="h-6 min-w-12 px-1.5 max-md:[@media(pointer:coarse)]:h-[2.625rem]" />}
         </div>
         <span aria-hidden="true" />
       </div>

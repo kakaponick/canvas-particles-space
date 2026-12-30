@@ -40,7 +40,7 @@ import { nameOfSetting, revealSetting } from '../deck/hosts'
 //   data-idle         why such a row changes nothing now, in words
 // The panels draw no hint lines: the hint sits here, a click on the row's grip, a right-click, Shift+F10 or
 // a long press away, and
-// screen readers read the same text from the control's aria-describedby. More about it stands at the end of the name's line, off the
+// screen readers read the same text from the control's aria-describedby. Learn more stands at the end of the name's line, off the
 // way to the items, and brings the setting's full explanation (setting_descriptions.ts), which is fetched when asked
 // for and never before. The items come in runs, a rule between them: for a row that changes nothing as the scene
 // stands, the way to each setting it waits for; the value put back, copied, pasted, led round by a loop; the Bench, with what the
@@ -396,7 +396,7 @@ function HintMenu () {
   }
   if (menu.pastes) {
     values.push({
-      label: 'Paste a value',
+      label: 'Paste value',
       icon: <ClipboardPaste />,
       run: done(() => {
         const { source, label } = menu
@@ -424,7 +424,7 @@ function HintMenu () {
   if (key !== undefined) {
     // Each a step of its own, so one taken back later lays the Bench as it stood just before it
     const move = (by: -1 | 1) => recordBench(`the move of ${settingName(key)} on the Bench`, () => stepPin(key, by))
-    if (at < 0) items.push({ label: 'Add to the Bench', icon: <BookmarkPlus />, run: done(() => recordBench(`${settingName(key)} on the Bench`, () => pin(key))) })
+    if (at < 0) items.push({ label: 'Add to Bench', icon: <BookmarkPlus />, run: done(() => recordBench(`${settingName(key)} on the Bench`, () => pin(key))) })
     if (menu.onBench) {
       // The menu stays, so a row goes any way up by presses on one spot; both stand on every row, or one would lie where the other did
       items.push({ label: 'Move up', icon: <ArrowUp />, idle: at <= 0 ? 'It is the first on the Bench' : undefined, run: () => move(-1) })
@@ -435,7 +435,7 @@ function HintMenu () {
     if (category && menu.listed) {
       items.push({ label: `Show in ${settingsCategory(category).title}`, icon: <LocateFixed />, run: done(() => revealSetting(key), false) })
     }
-    if (at >= 0) items.push({ label: 'Take off the Bench', icon: <BookmarkMinus />, run: done(() => {
+    if (at >= 0) items.push({ label: 'Remove from Bench', icon: <BookmarkMinus />, run: done(() => {
       recordBench(`the removal of ${settingName(key)} from the Bench`, () => unpin(key))
       sayOverScene(`${settingName(key)} is off the Bench`, lent() ? '' : bringsBack())
     }, !menu.onBench) })
@@ -492,9 +492,9 @@ function HintMenu () {
         <div className="flex items-center justify-between gap-4">
           <p className="font-heading text-label font-medium text-foreground">{menu.label}</p>
           {explained !== undefined && more === null && (
-            <button type="button" role="menuitem" tabIndex={-1} onClick={explainIt} className="relative -my-1 -mr-2 [@media(pointer:coarse)]:-my-3 flex min-h-6 shrink-0 cursor-default items-center gap-1.5 px-2 text-micro text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground focus-visible:outline-1 focus-visible:-outline-offset-1 max-md:min-h-11 [@media(pointer:coarse)]:min-h-11">
+            <button type="button" role="menuitem" tabIndex={-1} onClick={explainIt} className="relative -my-1 -mr-2 [@media(pointer:coarse)]:-my-3 flex min-h-6 shrink-0 cursor-default items-center gap-1.5 px-2 text-micro text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground focus-visible:outline-1 focus-visible:-outline-offset-1 [@media(pointer:coarse)]:min-h-11">
               <BookOpen aria-hidden="true" className="h-3 w-3" />
-              More about it
+              Learn more
             </button>
           )}
         </div>

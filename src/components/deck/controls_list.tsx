@@ -238,7 +238,7 @@ function Row ({ row, last, idleOf, onPress }: { row: ControlRow, last: boolean, 
       data-control-last={last ? '' : undefined}
       // A row that is pressed is a finger's height where a finger presses it
       className={`relative grid min-h-[1.625rem] grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center pr-3 data-[control-last]:bg-muted
-        ${press || aims ? 'max-md:min-h-11 [@media(pointer:coarse)]:min-h-11' : ''} ${press && idleOf(press) === undefined ? 'hover:bg-foreground/[0.05]' : ''}`}
+        ${press || aims ? ' [@media(pointer:coarse)]:min-h-11' : ''} ${press && idleOf(press) === undefined ? 'hover:bg-foreground/[0.05]' : ''}`}
     >
       <span aria-hidden="true" className="flex justify-center">{last && <span className="h-[0.3125rem] w-[0.3125rem] bg-primary" />}</span>
       <dt className={`px-0.5 text-label leading-4 text-foreground ${aims ? '' : 'py-0.5'}`}>
@@ -268,7 +268,7 @@ function Row ({ row, last, idleOf, onPress }: { row: ControlRow, last: boolean, 
                   keys={part.keys}
                   idle={idleOf(part.press)}
                   onPress={onPress}
-                  className="-mx-0.5 h-[1.625rem] min-w-6 px-0.5 hover:bg-hover focus-visible:-outline-offset-2 max-md:h-11 [@media(pointer:coarse)]:-mx-1 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:px-1.5"
+                  className="-mx-0.5 h-[1.625rem] min-w-6 px-0.5 hover:bg-hover focus-visible:-outline-offset-2 [@media(pointer:coarse)]:-mx-1 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:px-1.5"
                 >
                   {part.word}
                 </PressButton>

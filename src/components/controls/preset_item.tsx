@@ -13,7 +13,7 @@ import Still from './still'
 
 const itemAction = cn(
   'flex h-full w-6 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-100 hover:text-foreground',
-  'focus-visible:-outline-offset-2 max-md:w-11'
+  'focus-visible:-outline-offset-2 max-md:[@media(pointer:coarse)]:w-11'
 )
 
 type Preset = Readonly<SimulationPreset>
@@ -102,7 +102,7 @@ const PresetItem = memo(function PresetItem ({ preset, acts, description, still,
   }
   const items: MenuItem[] = [
     { label: overFilm ? 'Back to the scene' : 'Apply', onSelect: () => acts.apply(preset) },
-    ...(overFilm ? [{ label: 'Lay over the film', onSelect: () => layOverFilm(preset) }] : []),
+    ...(overFilm ? [{ label: 'Lay over film', onSelect: () => layOverFilm(preset) }] : []),
     ...(acts.rename ? [{ label: 'Rename', keys: 'F2', onSelect: () => setRenaming(true) }] : []),
     ...(acts.update && (changed || picturable) ? [{ label: changed ? 'Update' : 'Update view and picture', onSelect: changed ? over.arm : save }] : []),
     ...(acts.copy ? [{ label: 'Copy settings', onSelect: () => acts.copy?.(preset) }] : []),
@@ -113,7 +113,7 @@ const PresetItem = memo(function PresetItem ({ preset, acts, description, still,
     <li
       ref={row}
       data-preset-id={id}
-      className={cn('relative grid h-8 grid-cols-[1.5rem_minmax(0,1fr)_auto_auto] items-stretch border-b border-border text-label has-[[aria-expanded=true]]:bg-hover max-md:h-11', active && 'bg-muted/50')}
+      className={cn('relative grid h-8 grid-cols-[1.5rem_minmax(0,1fr)_auto_auto] items-stretch border-b border-border text-label has-[[aria-expanded=true]]:bg-hover max-md:[@media(pointer:coarse)]:h-11', active && 'bg-muted/50')}
       onPointerLeave={(event) => {
         leave(event)
         over.leave(event)
@@ -190,7 +190,7 @@ const PresetItem = memo(function PresetItem ({ preset, acts, description, still,
       )}
       {/* The places of its acts are kept, there or not; a built-in one has none and gives its name the room */}
       {acts.remove && (
-        <div data-preset-acts="" className={cn('flex shrink-0 items-stretch justify-end', acts.update ? 'w-[4.5rem] max-md:w-[8.25rem]' : 'w-12 max-md:w-[5.5rem]')}>
+        <div data-preset-acts="" className={cn('flex shrink-0 items-stretch justify-end', acts.update ? 'w-[4.5rem] max-md:[@media(pointer:coarse)]:w-[8.25rem]' : 'w-12 max-md:[@media(pointer:coarse)]:w-[5.5rem]')}>
           {armed
             ? (
               <button {...second} tabIndex={-1} aria-label={removal} title={removal} className={`h-full w-full ${ARMED_BUTTON}`}>

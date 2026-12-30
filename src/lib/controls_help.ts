@@ -109,8 +109,8 @@ const VIEW = ({ trackpad, mouseLook, narrow, turn, flies, starts }: ControlState
     { does: 'Next view', keys: ['Shift', 'Backspace'], act: 'next', press: 'next' },
     { does: 'A finer step', keys: ['Shift', '(a key above)'] },
     ...(flies ? [{ does: 'Flight speed', mouse: ['Shift', '(wheel)'], keys: ['PgUp', 'PgDn'], act: 'scroll' } as const] : []),
-    ...(starts ? [{ does: 'Place where particles start', mouse: ['(drag its disc)'], touch: ['(drag its disc)'], act: 'start', press: 'start' } as const] : []),
-    { does: 'Go down into the hole', keys: ['G'], act: 'descent', press: 'descent' }
+    ...(starts ? [{ does: 'Set particle start', mouse: ['(drag its disc)'], touch: ['(drag its disc)'], act: 'start', press: 'start' } as const] : []),
+    { does: 'Descend into the hole', keys: ['G'], act: 'descent', press: 'descent' }
   ]
 })
 
@@ -154,7 +154,7 @@ const DESCENT: ControlGroup = {
         { word: 'sky', name: 'Look at the sky', press: 'sky', keys: '7' }
       ]
     },
-    { does: 'Leave the descent', keys: ['G'], act: 'descent', press: 'descent' }
+    { does: 'Leave descent', keys: ['G'], act: 'descent', press: 'descent' }
   ]
 }
 
@@ -185,9 +185,9 @@ const PAGE = ({ keys, narrow }: ControlState): ControlGroup => {
       { does: 'Undo', mouse: ['(mouse 4)'], keys: ['Ctrl', 'Z'], touch: button('back'), act: 'undo', press: 'undo' },
       { does: 'Redo', mouse: ['(mouse 5)'], keys: ['Ctrl', 'Shift', 'Z'], touch: button('forward'), act: 'redo', press: 'redo' },
       { does: 'The scene\'s menu', mouse: ['(right-click)'], keys: ['Shift', 'F10'], touch: ['(press and hold)'], act: 'menu' },
-      { does: 'Compare with the preset', keys: alone('\\'), act: 'compare', press: 'compare' },
-      { does: 'Hide the interface', keys: alone('H'), act: 'hide', press: 'hide' },
-      { does: 'Show the Bench alone', keys: keys ? ['Shift', 'H'] : undefined, press: 'bench' },
+      { does: 'Compare with preset', keys: alone('\\'), act: 'compare', press: 'compare' },
+      { does: 'Hide interface', keys: alone('H'), act: 'hide', press: 'hide' },
+      { does: 'Show Bench only', keys: keys ? ['Shift', 'H'] : undefined, press: 'bench' },
       { does: 'Close a card, else open the menu', keys: ['Esc'] },
       { does: 'Cancel a drag', mouse: ['(right-click)'], keys: ['Esc'] },
       { does: 'This card', keys: alone('?') }

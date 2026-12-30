@@ -29,7 +29,7 @@ import { NO_WAY, WHOLE_NAMES, presetOrigin, type Origin } from './list_ways'
 // The Bench: the settings of the task at hand, out of whatever categories they live in, in one short list under those
 // categories' names. Every preset has a Bench of its own (startBenches of workspace_store.ts), named in the card's
 // header: it comes with the settings the preset's look is made of (preset_bench.ts), and its user makes it theirs. A
-// setting comes here carried by its row's grip, dropped on the list or on the bar's button, or by Add to the Bench in its
+// setting comes here carried by its row's grip, dropped on the list or on the bar's button, or by Add to Bench in its
 // row's menu; here its row is carried the same way to another place in the list, and its menu moves it and takes it off.
 // Each row is the setting's own control, so the Bench and the category show one value, and its way back is to the preset
 
@@ -126,9 +126,9 @@ function OwnBench () {
         focusRows(event.currentTarget)
         recordBench('the reset of the Bench', () => useWorkspace.getState().resetBench())
       }}
-      className="max-w-full shrink gap-0 text-micro max-md:h-11"
+      className="max-w-full shrink gap-0 text-micro max-md:[@media(pointer:coarse)]:h-11"
     >
-      Reset the Bench
+      Reset Bench
     </Button>
   )
 }
@@ -154,7 +154,7 @@ function TakeBench () {
         focusRows(event.currentTarget)
         useWorkspace.getState().layBench(benches[from.id])
       }}
-      className="max-w-full shrink gap-0 text-micro max-md:h-11"
+      className="max-w-full shrink gap-0 text-micro max-md:[@media(pointer:coarse)]:h-11"
     >
       <span className="truncate">{`Copy the Bench of ${from.name}`}</span>
       <span aria-hidden="true" className="ml-1.5 shrink-0 font-mono tabular-nums">{count}</span>
@@ -201,10 +201,10 @@ function Bench () {
           <div className={`mx-4 flex flex-col items-center gap-2 border border-dashed px-4 py-6 text-center transition-colors duration-100 ${carrying ? 'border-ring bg-muted' : 'border-input'}`}>
             <Bookmark aria-hidden="true" className="h-4 w-4 text-subtle-foreground" strokeWidth={1.75} />
             <p className="text-label text-foreground">No settings here yet</p>
-            {alone && <Button variant="outline" onClick={() => useWorkspace.getState().setHidden(false)} className="text-micro max-md:h-11">Show the interface</Button>}
+            {alone && <Button variant="outline" onClick={() => useWorkspace.getState().setHidden(false)} className="text-micro max-md:[@media(pointer:coarse)]:h-11">Show interface</Button>}
             <p hidden={alone} className="text-micro leading-4 text-subtle-foreground">
-              <span className="[@media(pointer:coarse)]:hidden">Drag a setting here by the grip at the start of its row, or right-click it and choose Add to the Bench.</span>
-              <span className="hidden [@media(pointer:coarse)]:inline">Press and hold a setting and choose Add to the Bench.</span>
+              <span className="[@media(pointer:coarse)]:hidden">Drag a setting here by the grip at the start of its row, or right-click it and choose Add to Bench.</span>
+              <span className="hidden [@media(pointer:coarse)]:inline">Press and hold a setting and choose Add to Bench.</span>
             </p>
             {off ? <OwnBench /> : <TakeBench />}
           </div>

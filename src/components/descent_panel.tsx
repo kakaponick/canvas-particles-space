@@ -22,7 +22,7 @@ const BUTTON = cn(
   'flex h-8 items-center justify-center gap-1.5 px-2 text-label text-muted-foreground transition-colors duration-100 hover:bg-hover hover:text-foreground',
   'focus-visible:-outline-offset-2 aria-checked:bg-muted aria-checked:text-foreground aria-checked:shadow-[inset_0_-2px_0_0_theme(colors.foreground)]',
   'forced-colors:aria-checked:[forced-color-adjust:none] forced-colors:aria-checked:bg-[Highlight] forced-colors:aria-checked:text-[HighlightText]',
-  'max-md:h-11 [@media(pointer:coarse)]:h-11'
+  ' [@media(pointer:coarse)]:h-11'
 )
 const ICON = 'h-4 w-4 shrink-0'
 
@@ -125,7 +125,7 @@ function Gauge () {
       }}
       onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) send(event, true) }}
       onKeyDown={handleKeys}
-      className="relative mx-3 h-9 cursor-ew-resize touch-none select-none max-md:h-11 [@media(pointer:coarse)]:h-11"
+      className="relative mx-3 h-9 cursor-ew-resize touch-none select-none [@media(pointer:coarse)]:h-11"
     >
       <div className="absolute inset-x-0 top-3 h-px bg-subtle-foreground" />
       <div ref={inside} className="absolute right-0 top-[11px] h-[3px] bg-subtle-foreground" />
@@ -206,7 +206,7 @@ function DescentPanel () {
     >
       <div className="flex items-center border-b border-input py-0.5">
         <Readout />
-        <Press title="Leave the descent, back to the view it began from (G)" keys="G" onPress={leaveDescent}>
+        <Press title="Leave descent: back to the view it began from (G)" keys="G" onPress={leaveDescent}>
           <X aria-hidden="true" className={ICON} strokeWidth={1.75} />
           Leave
         </Press>

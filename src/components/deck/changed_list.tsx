@@ -91,7 +91,7 @@ function PaletteRow ({ changed }: { changed: boolean }) {
         aria-label={`${name}, ${count} in use: open the ${settingsCategory('particles').title} card`}
         title={`Open the ${settingsCategory('particles').title} card`}
         onClick={event => revealSetting(PALETTE_ROW, undefined, event.currentTarget)}
-        className="group flex h-[1.625rem] min-w-0 items-center gap-1 border-b border-border px-0.5 text-left focus-visible:-outline-offset-2 max-md:h-11"
+        className="group flex h-[1.625rem] min-w-0 items-center gap-1 border-b border-border px-0.5 text-left focus-visible:-outline-offset-2 max-md:[@media(pointer:coarse)]:h-11"
       >
         <span className={cn('min-w-0 flex-1 truncate text-label text-foreground', LINK)}>{name}</span>
         {colors.slice(0, SWATCHES).map((color, index) => (
