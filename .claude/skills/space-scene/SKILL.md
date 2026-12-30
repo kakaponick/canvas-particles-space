@@ -106,7 +106,8 @@ films in one video.
 2. Read `space_guide`, a page, then the topics the idea needs (`script` for more than a few things on the timeline,
    `recipes` for an effect's keys).
 3. Run the loop for every effect the idea asks for; its tracers' settings become the film's. A film of
-   `films/` gives tested settings for a law, never the shape of yours.
+   `films/` gives tested settings for a law, never the shape of yours: `node scripts/film_card.mjs <film>` tells
+   what each of its scenes shows, with no frame drawn.
 4. Write the film: a project film as CLAUDE.md, "Films", says, its renders where films/README.md, "Renders",
    says; a throwaway's file in `scratch/`. Before a film of more than one shot, read
    [references/films.md](references/films.md): cut it into shots, give each shot's particles a look.

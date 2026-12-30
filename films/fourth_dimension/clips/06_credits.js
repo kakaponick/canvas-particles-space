@@ -121,10 +121,10 @@ shot('nobody above exists', () => {
   const back = from + 4.2
   fallen.push([back, total], [back + 3, 0, 'out'])
   at(back, () => { to({ blackHoleSize: 5 }, 3, 'out') })
-  caption('Nobody above exists.\nThe whole crew is *{a hypothesis}.', 6.8, { at: [0.5, 0.26], size: 0.05, font: 'unbounded', color: INK, accent: W, reveal: 'lines', revealOver: 2.4 })
+  caption('Nobody above exists.\nThe whole crew is *{a hypothesis}.', 6.8, { at: [0.5, 0.26], size: 0.05, font: 'unbounded', color: INK, accent: W, plate: 'auto', reveal: 'lines', revealOver: 2.4 })
   wait(7.4)
   caption('the hypothesis  ·  its author\nthe picture  ·  canvas-particles-space\nthe voice  ·  Theo, a cloned voice, VoiceStudio\neverything else  ·  one AI', 7.2, {
-    at: [0.5, 0.3], size: 0.036, font: 'noto', color: INK, reveal: 'lines', revealOver: 3.2
+    at: [0.5, 0.3], size: 0.036, font: 'noto', color: INK, plate: 'auto', reveal: 'lines', revealOver: 3.2
   })
   wait(7)
   to({ fade: 1 }, 1.6)

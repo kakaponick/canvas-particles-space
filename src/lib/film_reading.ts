@@ -63,6 +63,34 @@ export function checkFilm (source: unknown, input?: unknown) {
   }
 }
 
+/**
+ * A film or a reel by its scenes, for its card (scripts/film_card.mjs): each scene's stretch in the film's seconds and
+ * the words on its picture, a line of the narration once with its subtitles left out. A film that is no reel is one scene
+ */
+export function tellScenes (source: unknown) {
+  const plan = isReel(source) ? planReel(source) : planFilm(source)
+  const clips = 'clips' in plan ? plan.clips : [{ plan, name: '', start: 0, fromFrame: 0, count: plan.frames }]
+  return {
+    ...frameOf(plan),
+    scenes: clips.map(({ plan: own, name, start, fromFrame, count }) => {
+      const from = fromFrame / plan.fps
+      const to = (fromFrame + count) / plan.fps
+      const moved = start / plan.fps - from
+      const within = <T extends { from: number, to: number, text: string }>(words: T[]) => words
+        .filter(one => one.to > from && one.from < to)
+        .map(one => ({ at: Math.max(one.from, from) + moved, text: one.text.replace(/\s+/g, ' ').trim() }))
+      return {
+        name,
+        start: start / plan.fps,
+        end: (start + count) / plan.fps,
+        shots: own.shots.filter(shot => shot.to > from && shot.from < to).map(shot => ({ at: Math.max(shot.from, from) + moved, text: shot.name })),
+        says: within(own.speech),
+        captions: within(own.captions.filter(caption => !caption.subtitle))
+      }
+    })
+  }
+}
+
 /** A film without cuts, or a reel's stretch between two, in parts for as many cards (film_parts.ts); a script comes as its JSON */
 export const filmParts = (source: unknown, count: number, cost: WalkCost) => cutFilm(isReel(source) ? planReel(source) : planFilm(source), count, cost)
 

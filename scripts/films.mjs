@@ -317,7 +317,7 @@ function create (name, named) {
   if (!FILM_FILE.test(file)) throw new Error('--file is a .js or .json name')
   fs.mkdirSync(folder, { recursive: true })
   writeMeta(folder, { title: named.title, about: named.about, kind, film: file, created: moscowMoment(Date.now()), made: [line] })
-  console.log(`Made films/${name}/meta.json: write the film into films/${name}/${file}, then draw its still for the library (pnpm build; node scripts/film_stills.mjs --only ${name})`)
+  console.log(`Made films/${name}/meta.json: write the film into films/${name}/${file}, then draw its still for the library (pnpm build; node scripts/film_stills.mjs --only ${name}) and write its seen.md (films/README.md, "The card")`)
 }
 
 function made (name, named) {

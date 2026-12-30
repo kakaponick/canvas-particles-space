@@ -2177,6 +2177,10 @@ export const filmFade = (plan: FilmPlan, time: number) => plan.fade ? trackValue
 const LONG_TRACK = 24
 // The most of a shape's text a timeline line shows
 const SHAPE_WORDS = 40
+// Shapes alike, each drawn within this many seconds of the one before, are one line once they are more than ALIKE_FEW:
+// a graph, a grid or a swarm drawn by a loop is hundreds
+const ALIKE_GAP = 0.5
+const ALIKE_FEW = 3
 
 // A shape as a timeline line names it: quoted, its first characters only, '' for the field
 const shapeWords = (shape: string | undefined) => {
@@ -2273,6 +2277,7 @@ function describeTimeline (plan: FilmPlan, more: { at: number, text: string }[])
     entries.push({ at: line.from, text: `${span(line.from, line.to)}  says "${line.text.length > 40 ? line.text.slice(0, 40) + '...' : line.text}" (${shown})` })
   }
   const where = (place: FilmPlace | null | undefined): string => !place || place.anchor === 'frame' ? 'on the frame' : place.anchor === 'metres' ? 'in metres' : place.anchor === 'hole' ? 'at the black hole' : place.anchor === 'sheet' ? 'on the space sheet' : place.anchor === 'space' ? 'in the space round the hole' : place.anchor === 'light' ? 'on the path of light' : place.anchor === 'straight' ? 'on the straight path' : place.anchor === 'axis' ? 'on the spin axis' : place.anchor === 'between' ? `between ${where(place.from)} and ${where(place.to)}` : 'at the second black hole'
+  const drawn: { from: number, to: number, what: string, kind: string }[] = []
   for (const graphic of plan.graphics) {
     const amount = (value: FilmNumber) => typeof value === 'number' ? seconds(value) : `"${value}"`
     const what = graphic.kind === 'line'
@@ -2286,7 +2291,22 @@ function describeTimeline (plan: FilmPlan, more: { at: number, text: string }[])
             : graphic.kind === 'image'
               ? `the picture ${graphic.src.startsWith('data:') ? 'given as data' : graphic.src.length > 40 ? '...' + graphic.src.slice(-37) : graphic.src} ${where(graphic.center)}${graphic.grid[0] * graphic.grid[1] > 1 ? `, frame ${amount(graphic.frame)} of its ${graphic.grid[0] * graphic.grid[1]}` : ''}`
               : `${graphic.kind === 'circle' ? (graphic.arc ? 'an arc' : 'a circle') + ` of radius ${amount(graphic.radius)}` : 'a box'} ${where(graphic.center)}`
-    entries.push({ at: graphic.from, text: `${span(graphic.from, graphic.to)}  draws ${what}${graphic.draw > 0 ? `, drawn over ${seconds(graphic.draw)} s` : ''}` })
+    // Lines are alike whatever the count of their places
+    drawn.push({ from: graphic.from, to: graphic.to, what: `${what}${graphic.draw > 0 ? `, drawn over ${seconds(graphic.draw)} s` : ''}`, kind: graphic.kind === 'line' ? what.replace(/ through \d+ places/, '') : what })
+  }
+  const alike = new Map<string, { to: number, shapes: typeof drawn }[]>()
+  for (const one of drawn.sort((a, b) => a.from - b.from)) {
+    const runs = alike.get(one.kind) ?? []
+    const last = runs[runs.length - 1]
+    if (last && one.from <= last.to + ALIKE_GAP) {
+      last.shapes.push(one)
+      last.to = Math.max(last.to, one.to)
+    } else runs.push({ to: one.to, shapes: [one] })
+    alike.set(one.kind, runs)
+  }
+  for (const { to, shapes } of [...alike.values()].flat()) {
+    if (shapes.length > ALIKE_FEW) entries.push({ at: shapes[0].from, text: `${span(shapes[0].from, to)}  draws ${shapes.length} times ${shapes[0].kind}` })
+    else for (const one of shapes) entries.push({ at: one.from, text: `${span(one.from, one.to)}  draws ${one.what}` })
   }
   return entries.sort((a, b) => a.at - b.at).map(entry => entry.text)
 }

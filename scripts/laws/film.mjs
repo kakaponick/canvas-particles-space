@@ -286,4 +286,13 @@ export default function film ({ law }, m) {
       }
     }
   })
+
+  law('A film\'s timeline tells shapes alike as one line, with their count and the seconds they stand, once they are more than three with no gap between them: a loop\'s swarm of lines never buries the captions beside it, and one drawn again later is told again', t => {
+    const line = (from, to) => ({ kind: 'line', points: [[0.1, 0.1], [0.2, 0.2]], from, to })
+    const told = shapes => planFilm(filmOf({}, { duration: 9, graphics: shapes })).timeline.filter(one => one.includes('draws')).join('; ')
+    const swarm = Array.from({ length: 200 }, (_, index) => line(1 + index / 100, 1.5 + index / 100))
+    t.is('200 lines, each begun as the last still stands', told(swarm), '1-3.49 s  draws 200 times a line on the frame')
+    t.is('the same and four more after a gap', told([...swarm, ...[6, 6, 6, 6].map(from => line(from, 7))]), '1-3.49 s  draws 200 times a line on the frame; 6-7 s  draws 4 times a line on the frame')
+    t.is('three', told([1, 1, 1].map(from => line(from, 2))), Array(3).fill('1-2 s  draws a line through 2 places on the frame').join('; '))
+  })
 }

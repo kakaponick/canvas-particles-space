@@ -1,7 +1,8 @@
 # Films to start from
 
 A line to each film of `films/`: what it shows, and in brackets the particle looks of craft/field.md it uses
-(`node scripts/films.mjs list` names them all). A bare `it_wakes.json` is `films/it_wakes/it_wakes.json`. Take from the
+(`node scripts/films.mjs list` names them all; `node scripts/film_card.mjs <film>` tells one scene by scene, with
+what is in the frame at which second). A bare `it_wakes.json` is `films/it_wakes/it_wakes.json`. Take from the
 nearest the settings of its law; a law none of them shows starts from its preset (knobs/presets.md) and its recipe. The
 film's shape comes from its brief (films.md, "Start from the idea"). Bring an older film's values to today's knobs after
 reading the traps of each key's section.

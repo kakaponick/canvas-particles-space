@@ -25,6 +25,7 @@ const STEPS = [
   ['scripts/doc_rot.mjs'],
   ['scripts/preset_stills.mjs', 'check'],
   ['scripts/film_stills.mjs', 'check'],
+  ['scripts/film_card.mjs', 'check'],
   ['scripts/prop.mjs', 'check'],
   ['.claude/skills/space-scene/scripts/audit.mjs']
 ]

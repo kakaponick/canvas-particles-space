@@ -10,6 +10,7 @@ films/
   <film>/
     meta.json          what the film is and who made it (below)
     <film>.js|.json    the film itself: a script or its JSON, or a reel
+    seen.md            what is in the frame, scene by scene, and the devices the film stands on ("The card")
     clips/             a reel's clips, numbered in the reel's order (01_down.js)
     voices/            the reel paced by another voice (scripts/voice.mjs writes them: ru.json)
     posters/           the posters: stills made by films of their own (poster.js)
@@ -39,6 +40,17 @@ They lie in the main checkout, the first line of `git worktree list`, since a wo
 - A render through `space.mjs` or `pod.mjs run` takes a path in `scratch/`, since only a relative one comes
   back from the pod, and is copied there. `pod_film.mjs` joins a film here and takes the absolute path there
   as its output.
+
+## The card
+
+`node scripts/film_card.mjs <film>` tells a film on a page without drawing it: length, frame, the language of its
+words, its scenes with their seconds, what is in the frame, its most telling second. Read it before choosing a second of
+a film, describing one or borrowing from one. What is in the frame is `seen.md`'s, the rest is read off the film.
+
+`seen.md` is written once the film is final and again for each scene the card calls changed: `film_card.mjs sheet
+<film>` draws the frames, the head of `scripts/film_card.mjs` gives the form, `film_card.mjs stamp <film>` ends it.
+Done when `film_card.mjs sheet <film> --seen`, a frame at each second it names, shows what each line tells, and the card
+marks no scene.
 
 ## meta.json
 
