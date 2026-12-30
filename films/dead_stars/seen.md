@@ -3,45 +3,49 @@
 best: 9 @ 11.8
 
 ## Holds by
-- 1 @ 0: It opens on the answer with no name to it, a beating star, and names it only at 13 s
-- 2 @ 0.2: Each number is set beside a known thing: a star over Moscow by night, a sugar cube of its matter, a skater pulling the arms in
+- 1 @ 0: It opens on the beating star itself; the voice calls it a dead star, and what kind it is comes only at {2 @ 0}
+- 2 @ 0.2: Each number stands beside a known thing: the star over Moscow by night, at {4 @ 5.8} a cube of its matter beside a cloud of sand, at {5 @ 0} its spin beside a skater pulling the arms in
 - 7 @ 0: Sound is made visible: each time the beam crosses the small Earth, a peak runs along the telescope's trace
 
-## 1 пульс (eb71fdf3)
-- 0: A blue-white neutron star with two beams sweeping the frame and thin loops of its field; "716 turns a second" stands over it from about 9 s
+## 1 пульс (cd1feae0)
+- 0: A blue-white neutron star, two beams sweeping the frame, thin loops of its field round it; «716 оборотов в секунду» from {7.8}
 
-## 2 размером с город (05d88fb2)
-- 0: The star hangs over the lights of Moscow by night, as wide as the ring road
+## 2 размером с город (db5b1971)
+- 0: The star hangs over the lights of Moscow by night
+- 2.8: A dashed circle, «МКАД», and the star's 24 km measured against it
 
-## 3 обвал (fa61c3b3)
+## 3 обвал (ff5c7e14)
 - 0: An orange boiling giant fills the middle
-- 5.6: The giant cut open: coloured layers round a small blue core, which falls in
-- 7.6: It has burst: a pale ragged ball of gas swells past the frame, days counted above it
+- 2.8: The giant cut open: coloured layers, all there by {6.1}, round «железное ядро»
+- 7.1: It has burst: a pale ragged ball of gas swells, days counted above it
+- 9.2: The gas fills the frame in the colours of fire, a small white star left in its middle
 
-## 4 одни нейтроны (b7c6d40c)
-- 0: Balls of neutrons crowd in from the edges and pack into rows, two orange protons left among them
-- 6.9: A grey cube the size of a sugar lump stands before a cloud of sand, its weight written above
+## 4 одни нейтроны (b5b644ef)
+- 0: Orange protons, small blue electrons and grey neutrons; all turn into neutrons and pack into rows
+- 5.8: A grey cube the size of a sugar lump before a cloud of sand, the weight of both written above from {7.9}
+- 10: The cube at the left, four white people at the right: «8 млрд человек» in one cube
 
-## 5 фигуристка (ba657375)
-- 0: The star shrinks and spins faster above a small skater who pulls the arms in; radius and turns are counted above
+## 5 фигуристка (b6f69c41)
+- 0: A large pale star over a skater with arms out; as the arms come in, the star shrinks and spins faster
+- 4.9: The skater is gone: the pulsar alone, from {6} in a red and green nebula, «≈ 30 оборотов в секунду»
 
-## 6 маяк (f1b532a4)
+## 6 маяк (961b8224)
 - 0: The star close, its field's loops drawn tight round it
-- 6.6: Two beams light up along the magnetic axis, which a drawn line shows leaning from the axis of spin; the beams go round like a lighthouse's
+- 6.5: Two beams along «магнитная ось», which leans from «ось вращения», named by {9.6}; the beams go round like a lighthouse's
 
-## 7 удар (42e82927)
-- 0: The star low, a small Earth above it: the beam passes over the Earth, and the trace of a radio telescope jumps each time
+## 7 удар (1a00a582)
+- 0: The star low at the left, a small Earth at the upper right: each time the beam passes over the Earth, the trace of a radio telescope jumps
 
-## 8 зелёные человечки (6075a38b)
-- 0: A field of wire aerials in perspective under a night sky, "1967"
-- 5.4: A paper chart draws even peaks; under it, in green, LGM-1, Little Green Men
+## 8 зелёные человечки (adfbec94)
+- 0: A field of wire aerials in perspective under a night sky, «1967»
+- 5.3: A paper chart draws even peaks; under it, in green by {8.4}, LGM-1, Little Green Men
 
-## 9 раскрутка (d427507e)
-- 0: An orange star pours a stream of gas into a bright disc round the small pulsar; the counter of turns climbs
-- 11: Close to the blue pulsar inside its white and orange disc, the count at 716
-- 12.6: The disc is gone: the beams and the field, the orange star behind
+## 9 раскрутка (8b8b3ee8)
+- 0: An orange star pours a stream of gas into a bright disc round the small pulsar, its turns counted from {6}
+- 10.2: Close to the blue pulsar inside its white and orange disc, the count climbing to 716
+- 12: The disc is gone: the pulsar bare, then its beams and its field
 
-## 10 адрес (94e087a8)
-- 0: The Galaxy from above with fourteen pulsars marked on it
-- 5.3: The gold plate of the Voyagers with the pulsar map engraved on it
-- 11.3: The plate's rays lie over the Galaxy itself and meet at one point, the Sun
+## 10 адрес (1d443646)
+- 0: The Galaxy from above, fourteen pulsars marked on it
+- 5.2: The gold plate of the Voyagers turns in, the map of those pulsars engraved on it
+- 11.2: The plate has faded: its rays lie over the Galaxy itself and meet at one point, named «Солнце» by {13.8}

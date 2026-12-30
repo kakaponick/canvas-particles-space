@@ -2,7 +2,7 @@
 // server in Node (mcp/film_reader.mjs bundles this module). So nothing here, or in what it imports, may need a page.
 import { BUILT_IN_PRESETS, DEFAULT_PRESET, usePresetStore } from '../store/preset_store'
 import { describeSettings, type DescribeQuery } from './describe_settings'
-import { filmPictures, planFilm } from './film'
+import { filmPictures, planFilm, type FilmPlan } from './film'
 import { cutFilm, type WalkCost } from './film_parts'
 import { writeFilm } from './film_script'
 import { isReel, planReel } from './reel'
@@ -63,9 +63,29 @@ export function checkFilm (source: unknown, input?: unknown) {
   }
 }
 
+// The seconds a film's values arrive somewhere, where its picture has changed: each key that differs from the one before,
+// and of a path drawn by a function its farthest places and its end; a shape's and a new shot's are when they begin
+const DRAWN_KEYS = 24
+function turnsOf (plan: FilmPlan): number[] {
+  const turns = [...plan.shots.map(shot => shot.from), ...plan.graphics.map(graphic => graphic.from)]
+  for (const { times, values } of [...plan.tracks, ...[plan.speed, plan.fade].filter(track => track !== null)]) {
+    if (values.length <= DRAWN_KEYS) turns.push(...times.filter((_, index) => index > 0 && values[index] !== values[index - 1]))
+    else turns.push(times[values.indexOf(Math.max(...values))], times[values.indexOf(Math.min(...values))], times[times.length - 1])
+  }
+  return turns
+}
+
+// The files of films/ a plan draws from: its pictures, and the places and motions its settings and tracks name
+const FILM_FILE = /films\/[\w./-]+\.\w+/g
+function filesOf (plan: FilmPlan): string[] {
+  const words = [...Object.values(plan.settings), ...plan.tracks.flatMap(track => track.words ?? []), ...filmPictures(plan)]
+  return [...new Set(words.flatMap(word => typeof word === 'string' && !word.startsWith('data:') ? word.match(FILM_FILE) ?? [] : []))].sort()
+}
+
 /**
- * A film or a reel by its scenes, for its card (scripts/film_card.mjs): each scene's stretch in the film's seconds and
- * the words on its picture, a line of the narration once with its subtitles left out. A film that is no reel is one scene
+ * A film or a reel by its scenes, for its card (scripts/film_card.mjs): each scene's stretch in the film's seconds, the
+ * words on its picture, a line of the narration once with its subtitles left out, the seconds its picture turns at and
+ * the files it draws from. A film that is no reel is one scene
  */
 export function tellScenes (source: unknown) {
   const plan = isReel(source) ? planReel(source) : planFilm(source)
@@ -85,7 +105,9 @@ export function tellScenes (source: unknown) {
         end: (start + count) / plan.fps,
         shots: own.shots.filter(shot => shot.to > from && shot.from < to).map(shot => ({ at: Math.max(shot.from, from) + moved, text: shot.name })),
         says: within(own.speech),
-        captions: within(own.captions.filter(caption => !caption.subtitle))
+        captions: within(own.captions.filter(caption => !caption.subtitle)),
+        turns: turnsOf(own).filter(turn => turn >= from && turn < to).map(turn => turn + moved).sort((a, b) => a - b),
+        files: filesOf(own)
       }
     })
   }

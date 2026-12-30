@@ -325,7 +325,7 @@ function made (name, named) {
   const meta = readMeta(folder)
   meta.made = [...(Array.isArray(meta.made) ? meta.made : []), madeLine(named)]
   writeMeta(folder, meta)
-  console.log(`${slash(path.relative(root, folder))}/meta.json: ${meta.made.length} lines in "made"`)
+  console.log(`${slash(path.relative(root, folder))}/meta.json: ${meta.made.length} lines in "made"; if its picture changed, its seen.md too (films/README.md, "The card")`)
 }
 
 // When a film or a take was first committed, in milliseconds: the author's time of the first commit of its meta.json or

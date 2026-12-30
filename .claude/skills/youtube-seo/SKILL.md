@@ -10,7 +10,8 @@ skill, `references/poster.md`).
 
 ## Steps
 
-1. **Seeds.** 8 to 12 short phrases for what the film shows, in its voice's language: the subject ("fourth
+1. **Seeds.** `node scripts/film_card.mjs <film> --words` tells what the film shows, scene by scene, with every word and
+   its language. From it, 8 to 12 short phrases for what the film shows, in its voice's language: the subject ("fourth
    dimension"), its synonyms ("4d space", "tesseract"), the questions it answers ("what is gravity").
 2. **Suggest.** `node scripts/yt_keywords.mjs "seed,seed,..." --serp 0 --lang <en|ru|...> --out yt-keywords/<film>`
    (its header says what each column means). `--lang`, the seeds' language, is for this step alone: step 4

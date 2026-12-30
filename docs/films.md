@@ -35,8 +35,8 @@ laws of the scene a film draws `docs/scene.md`'s.
   `meta.json`) by its file's date on disk.
 
 - **A film is told on a page by `scripts/film_card.mjs`**: what the planners know (`tellScenes` of `film_reading.ts`)
-  is read each time, what only the eye knows stands in the film's `seen.md` with a print of each scene's files.
-  Whatever a card should say that the plan holds goes into `tellScenes`, never into `seen.md`.
+  is read each time, what only the eye knows stands in the film's `seen.md` with a print of each scene's clip and
+  of the files it draws from. Whatever a card should say that the plan holds goes into `tellScenes`.
 
 ## Scripts
 

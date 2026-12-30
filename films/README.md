@@ -44,13 +44,16 @@ They lie in the main checkout, the first line of `git worktree list`, since a wo
 ## The card
 
 `node scripts/film_card.mjs <film>` tells a film on a page without drawing it: length, frame, the language of its
-words, its scenes with their seconds, what is in the frame, its most telling second. Read it before choosing a second of
-a film, describing one or borrowing from one. What is in the frame is `seen.md`'s, the rest is read off the film.
+words, its scenes with their seconds and files, what is in the frame, its most telling second. Read it before choosing a
+second of a film, describing one, borrowing from one or changing one. What is in the frame is `seen.md`'s, the rest is
+read off the film.
 
-`seen.md` is written once the film is final and again for each scene the card calls changed: `film_card.mjs sheet
-<film>` draws the frames, the head of `scripts/film_card.mjs` gives the form, `film_card.mjs stamp <film>` ends it.
-Done when `film_card.mjs sheet <film> --seen`, a frame at each second it names, shows what each line tells, and the card
-marks no scene.
+`seen.md` is written once the film is final, and again for each scene the card calls changed:
+
+1. `film_card.mjs sheet <film>` draws the frames. Write from them in the form the head of `scripts/film_card.mjs` gives.
+2. `film_card.mjs sheet <film> --seen` draws a frame for every line and prints which lines each frame is to show. Done
+   when each shows what its lines tell; a line changed is drawn again.
+3. `film_card.mjs stamp <film> <scene> ...`, for the scenes that went through step 2 and no other.
 
 ## meta.json
 
@@ -73,14 +76,16 @@ marks no scene.
 - `kind`: `film` or `reel` (a film with `clips`); the check holds
   that it is the kind the film's file reads as.
 - `film`: the film's own file in the folder.
-- `still`: the second the film's still is drawn at, for a film whose own choice says little (below).
+- `still`: the second the library's still is drawn at, for a film whose own choice says little (below): the frame that
+  reads at 192 x 108, which need not be the card's best second.
 - `created`: when the film was made, to the second, ISO 8601 in Moscow's zone; never rewritten. The library
   lists the newest first by it. `films.mjs created <film>` gives it to a film that has none, from when git
   first saw its file or `meta.json` (followed through renames), else now; a file's date on disk is no source,
   since a move or a fresh clone makes every file anew.
 - `made`: who made the film, a line per sitting of work, the newest last; never rewritten. `model` is the
   model's id in lower case (`unknown` when not known), `at` the day (Moscow), `did` what was done in a line,
-  `agent` the harness. Whoever makes or changes a film adds its line in the same commit:
+  `agent` the harness. Whoever makes or changes a film adds its line in the same commit, with `seen.md`
+  written again for the scenes the card then calls changed:
   `node scripts/films.mjs made <film> --model <id> --agent "<harness>" --did "<what>"`. A line with
   `"from": "git"` was read from the `Co-Authored-By` lines of the commits made before `meta.json` existed, one
   per model, with the count of its commits and its first and last day.
