@@ -1170,8 +1170,8 @@ export async function encodeVideo (job: EncodeJob, options: RenderOptions, start
 const FRAMES_AHEAD = 4
 
 // The same film through the encoder the film server's browser brings (mcp/local_encoder.cjs: ffmpeg on the
-// graphics card's own H.264 encoder). ffmpeg holds it: a minute of the default scene goes at 257 frames a second at 1080p
-// and twenty seconds at 70 in 4K, on a pod's RTX A4000. A frame is packed and read back by `packer` a few frames behind the drawing, and
+// graphics card's own H.264 encoder). On a pod's RTX A4000 the default scene goes at some 300 frames a second at 1080p and
+// 85 in 4K, after 2 to 3 s of start. In 4K the card's encoder holds it (PRESET there), the page close behind at 90. A frame is packed and read back by `packer` a few frames behind the drawing, and
 // written into ffmpeg's input as it arrives; the sound is ffmpeg's to read and lay under the picture
 async function encodeLocally (
   job: EncodeJob, path: string, audio: string | undefined, bitrate: number, quantizer: number,

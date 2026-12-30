@@ -9,8 +9,8 @@
 // Run from the root of the checkout whose page draws the film, the pods up (`pod.mjs up <pod> --encoder`).
 // - Every pod that is up takes part unless --pods names them. A shared pod's part goes to whichever of those has a
 //   place (pod_queue.mjs), taking turns at its card with other threads' work.
-// - A pod draws --at-once parts side by side. A film without a glow or a globe gains nothing by it on an RTX A4000, one alone
-//   keeping the card's encoder busy: 257 frames a second at 1080p and 70 in 4K, where four at once give 257 and 62 in all. The
+// - A pod draws --at-once parts side by side. A film without a glow or a globe gains nothing by it on an RTX A4000: one
+//   alone gives 257 frames a second at 1080p and 70 in 4K, four at once 257 and 62 in all. The
 //   times below are from before one alone could (it drew 92 and 44). The film it_wakes in 4K, 6 894 frames in four parts:
 //   RTX PRO 6000 Blackwell, $2.69/h     177 s, its four parts side by side; 114 s were the render, the rest its way here
 //   RTX 3090 and RTX A4000, $0.47/h     480 s, one part at a time on each (19 to 28 frames a second, and 7 to 11)
