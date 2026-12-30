@@ -236,6 +236,15 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
 - **A buffer the card alone writes is hinted `STATIC_COPY`** (the matter's two, a picture's two, the trails' cuts and sums, a copy's):
   under any other hint ANGLE on Vulkan keeps it in the machine's memory, and each step carries the field over the
   bus twice.
+- **No render shift**, a defect, the picture's layout shift: its look changes between two frames (light, colour, sharpness,
+  detail, a thing's place or size) as neither nature's law nor the viewer's act asks for. The camera backs off and, beside the
+  new view, the colours change; a finer map, a painted picture, a quality step or a cheaper law takes over and it
+  is seen. Each frame may look right alone: what one still shows (a line, a seam) is an artifact.
+  - **A handover** stands where the two agree, or goes by a share that no single step of the viewer's hand carries
+    far enough to be seen.
+  - **To tell one**, hold the moment and draw stills over small steps of the one thing that moves (the camera's
+    distance, zoom, a threshold's key) on both sides of the handover, and compare one place from step to step. A
+    copied view (`view_clip.ts`) keeps its `moment`, so two give the ends.
 - **The page never waits for a shader.** A cold compile of the composite takes seconds on ANGLE over D3D11,
   the step's minutes (docs/step_cost.md).
   - Programs are handed to the driver together and asked about only after (`startProgram`, then

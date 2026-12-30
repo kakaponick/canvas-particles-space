@@ -87,8 +87,6 @@ the scene as an agent" keeps the rules.
   inside `#root` of the page's HTML (`describePage` in `vite.config.ts` says why not a `<noscript>`); for
   `Accept: text/markdown` through `worker/site.mjs`; as the `service-doc` of the page's `Link` header
   (`public/_headers`); and in one sentence of `index.html`'s `<meta name="description">`.
-- **A number that shapes the picture is a knob** (CLAUDE.md), since agents make films from the knobs alone:
-  what a film cannot set, it cannot show.
 - **An end is found by doubling past it** (CLAUDE.md, "Every control opens as far as it goes") in the scene that
   shows the knob most: near, zoomed, aside, the camera turned. One set by nature's range, by taste or by
   "enough" is a defect, opened when found: `real` and the hint tell nature's.

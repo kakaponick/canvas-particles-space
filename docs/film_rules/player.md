@@ -19,8 +19,6 @@ hold). The code's comments say how each works; these are what a change keeps.
 - **The hole stands at its key in every frame** (`SceneInput.filmed`), in the warm-up and for a film in the page's scene
   too; the spring is the page's and the pointer's. A hold key is a cut (docs/scene/companion.md, "A hole moved at or
   past light is a cut").
-- **Its particles are stepped by the graphics card as the page's are**, and its bytes are *deterministic*: two builds
-  are compared on one machine.
 - **Every program a film's frames take is made before its first frame** (`filmPrograms` of `film_programs.ts`,
   handed to `scene.expect`): the step's variants (`src/lib/step_gates.ts`), the composite's and each effect's
   own. The player waits for those alone, so no frame of a render steps on another's text or waits for the

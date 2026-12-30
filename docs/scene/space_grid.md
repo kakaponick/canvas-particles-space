@@ -4,7 +4,7 @@
 
 A block of the composite gated by `u_gridSky`, read at the bent ray like the stars.
 
-- Its decades (`u_gridDecades`, gated inside it) draw four powers of ten of the cell, each level's light and width a function of its size on the screen alone, so a cell ten times larger draws the same frame and a pull back over orders of magnitude never jumps at a decade.
+- Its decades (`u_gridDecades`, gated inside it) draw four powers of ten of the cell, each level's light and width a function of its size on the screen alone, so a cell ten times larger draws the same frame and a pull back over orders of magnitude makes no render shift at a decade.
 
 ## The Sheet
 

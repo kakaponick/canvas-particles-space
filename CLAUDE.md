@@ -178,6 +178,8 @@ uniform, texture, program or per-particle value, `docs/render_adding.md` too. Ev
 - **Uniforms go through the dirty-checked setters**, a vector of separate numbers as a row of its table, and
   every texture on its unit of `TEXTURE_UNITS`.
 - **Every GL resource is created inside `createParticleRenderer`**, so a restored context rebuilds it all.
+- **No render shift**: between frames the look changes only as nature or the viewer asks; a finer map or law
+  takes over unseen (`docs/render.md`).
 - **The page never waits for a shader.**
 
 **The parts of the scene**: before a change to one, read the one file of `docs/scene/` that its row of
