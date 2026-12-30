@@ -137,5 +137,5 @@ Paths are under `src/components/` unless they begin with `src/`.
 
 ## Deploy check
 
-- A push of `master` deploys `https://space.xn--c6t.net/` on Vercel. It is out when `gh api repos/kakaponick/canvas-particles-space/commits/<sha>/status --jq .state` prints `success`, `<sha>` being `origin/master` right after the push, and the address answers 200; the page itself shows no sha.
+- A push of `master` deploys `https://space.xn--c6t.net/` on Cloudflare (`wrangler.jsonc`). It is out when `gh api repos/kakaponick/canvas-particles-space/commits/<sha>/check-runs --jq '.check_runs[] | [.name, .status, .conclusion] | @tsv'` prints `Workers Builds: canvas-particles-space completed success`, `<sha>` being `origin/master` right after the push, and the address answers 200; the page itself shows no sha.
 - A deploy adds files alone: no migration, cron, table or setting.
