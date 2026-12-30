@@ -387,6 +387,9 @@ number in Data, a note that follows it (the way back) in Label `muted-foreground
 columns, one to a setting: its name in Label `muted-foreground` over its number in Title, 1.5rem between columns.
 A gap parts what stands side by side on these plates, never a dot or a rule.
 
+**The main menu** (`main_menu.tsx`) is the one modal of the deck: 21rem of `popover` in the middle over black at 70%, its name in Title beside the
+key that closes it, its items those of a row's menu, in groups named in Micro, a rule over each.
+
 **The scene's menu** is a row's menu: `popover`, a Micro line that names what it is for, items with an `subtle-foreground`
 icon and, at the right, the key that does the same in Micro JetBrains Mono.
 

@@ -42,6 +42,9 @@ const PARTS = {
   rings: ['ringing']
 } as const
 
+/** Whether the choice leaves anything to play */
+export const openingShows = ({ star, hole, rings, words }: OpeningChoice) => star || hole || rings || words
+
 // The seconds of the words: from the blast's start its light finds them (with no star they fade in), and they leave the way the title's
 // Out says, gone before the scene is the viewer's
 const WORDS = { from: 0.6, whole: 1.8, leave: 2.9, gone: 5.3 } as const
@@ -95,6 +98,11 @@ export function createOpening (choice: () => OpeningChoice): Opening {
       chosen = now
       source = null
       left = (['star', 'hole', 'rings'] as const).flatMap(part => now[part] ? [] : PARTS[part])
+    }
+    // With every part left out the scene is the viewer's at once
+    if (!openingShows(now)) {
+      over = true
+      return state
     }
     time += dt * now.pace
     if (fieldComing && now.star) time = Math.min(time, burst)

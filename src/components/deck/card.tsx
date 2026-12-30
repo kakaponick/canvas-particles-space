@@ -18,6 +18,7 @@ import LatePart from './late_part'
 import { CONTROL_ROWS } from '../../lib/controls_help'
 import { watchCancel } from '../../lib/drag_cancel'
 import { sayOverScene } from '../../store/scene_pointer_store'
+import { recordBench } from '../../store/setting_history'
 import { loadFilmsCard } from '../../lib/mode_chunks'
 
 // A card of the deck: one category of settings, the list of what stands off its defaults, or the Bench. It is
@@ -126,6 +127,8 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
   // Where it stands among the floating cards, from the one behind
   const rank = useWorkspace(state => state.front.indexOf(id))
   const sheetSize = useWorkspace(state => state.sheet)
+  const benchEmpty = useWorkspace(state => state.pinned.length === 0)
+  const benchBack = useWorkspace(state => state.pinned.length === 0 && state.benchBefore.length > 0)
   // Among the kept cards, whatever shows it now: a narrow screen's sheet shows a kept card too
   const held = useWorkspace(state => state.open.includes(id))
   // The stacks a card that floats stands clear of, a peek and a kept one alike, so none covers a kept card
@@ -381,6 +384,10 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
   // A move the stack's end leaves no room for says so
   const moveItem = (by: -1 | 1, label: string, why: string | undefined, rule: boolean): MenuItem =>
     ({ label, rule, blocked: why, onSelect: () => { if (why) sayOverScene(why); else moveInStack(by) } })
+  const emptied = 'The Bench is empty'
+  const benchItem: MenuItem = benchBack
+    ? { label: 'Put the Bench back', rule: true, onSelect: () => recordBench('the Bench put back', () => useWorkspace.getState().restoreBench()) }
+    : { label: 'Empty the Bench', rule: true, blocked: benchEmpty ? emptied : undefined, onSelect: () => { if (benchEmpty) sayOverScene(emptied); else recordBench('the emptying of the Bench', () => useWorkspace.getState().emptyBench()) } }
   const items: MenuItem[] = [
     dockItem('left', 'Dock left'),
     dockItem('right', 'Dock right'),
@@ -401,7 +408,8 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
         { label: 'Height to fit', checked: (place?.height ?? 0) === 0, rule: true, onSelect: () => keep(id, { height: 0 }) },
         { label: 'Half the window high', checked: (place?.height ?? 0) > 0, onSelect: () => keep(id, { height: Math.round(view.height / 2) }) }
       ]
-      : [])
+      : []),
+    ...(id === BENCH_CARD ? [benchItem] : [])
   ]
 
   // Kept inside the window wherever it was put and however the window or the text's size changed since

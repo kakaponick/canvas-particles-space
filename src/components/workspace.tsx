@@ -7,8 +7,10 @@ import { useNarrow } from '../hooks/use_narrow'
 import { BENCH_CARD, COLUMN_REM, toggleBenchAlone, toggleControls, useWorkspace, type CardId, type Carried, sheetCard } from '../store/workspace_store'
 import { useSheetYields } from '../hooks/use_timeline_shown'
 import { useFilmStore } from '../store/film_store'
+import { openMainMenu } from '../store/main_menu_store'
 import { compare, putAgain, takeBack } from '../store/setting_history'
 import HintMenu from './controls/hint_menu'
+import MainMenu from './deck/main_menu'
 import LoopEditor from './controls/loop_editor'
 import Bar from './deck/bar'
 import Card from './deck/card'
@@ -157,7 +159,8 @@ function Workspace () {
   // The keys of the page itself. Ctrl+Z takes the last step on the settings back and Ctrl+Shift+Z or Ctrl+Y
   // puts it again (setting_history.ts), by the keys' places whatever the layout; a text field keeps its own
   // undo, and a film on show its timeline's. Escape with the focus on no text puts the peek away, or brings
-  // back a deck put away. A key alone does the rest, and can be turned off (the hand's Single-key Shortcuts):
+  // back a deck put away; with neither it opens the main menu, but over a film, whose player it is the way out of.
+  // A key alone does the rest, and can be turned off (the hand's Single-key Shortcuts):
   // the slash goes to the palette, the question mark opens the card of the controls and puts it away, H puts the deck away
   // and brings it back, with Shift all but the Bench, the backslash shows the preset in use beside what was made of it. Over a film the slash alone is
   // the page's, and the rest are the player's
@@ -175,7 +178,10 @@ function Workspace () {
       const workspace = useWorkspace.getState()
       if (event.key === 'Escape' && !event.shiftKey) {
         if (workspace.hidden && !films.open) workspace.setHidden(false)
-        else workspace.closePeek()
+        else if (!workspace.closePeek() && !films.open) {
+          event.preventDefault()
+          openMainMenu(true)
+        }
         return
       }
       // Over a film the deck is never put away, nothing is compared, and the question mark is the player's own list
@@ -288,6 +294,7 @@ function Workspace () {
       {/* The hint behind a right-click, Shift+F10 or a long press, for every card */}
       <HintMenu />
       <LoopEditor />
+      <MainMenu />
     </>
   )
 }

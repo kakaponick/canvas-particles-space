@@ -386,7 +386,7 @@ The disc the flight begins in, placed over the picture by hand, has a file of it
   of its keys; otherwise the gestures not tried yet, three at once (`HINTS_AT_ONCE`), so the line is one
   line at a desktop's widths, the deck's own first until the deck is found. Off the hole the way to the
   card of controls ends the line, a button, while a hint or the keys stand in it: once every hint has
-  retired nothing stands over the picture, and the bar's … menu and the ? key open the sheet.
+  retired nothing stands over the picture, and the main menu and the ? key open the sheet.
 - **The words over the scene stand on a plate**, the ground at 75%, so they hold over the brightest picture:
   the hints, the line of a wait, the zoom's factor; what is said for a moment has its own, edged. What
   happened is a line (`sayWords`), a value after it in the numbers' face and a note of three words or more in the

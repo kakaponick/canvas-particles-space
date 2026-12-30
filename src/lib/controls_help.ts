@@ -177,7 +177,7 @@ const SETTING: ControlGroup = {
 const PAGE = ({ keys, narrow }: ControlState): ControlGroup => {
   // A key alone, which the hand's Single-key Shortcuts turns off
   const alone = (key: string) => keys ? [key] : undefined
-  const button = (arrow: string) => [narrow ? '(the … menu)' : `(the ${arrow} arrow in the bar)`]
+  const button = (arrow: string) => [narrow ? '(the menu in the bar)' : `(the ${arrow} arrow in the bar)`]
   return {
     group: 'Everywhere',
     rows: [
@@ -188,7 +188,7 @@ const PAGE = ({ keys, narrow }: ControlState): ControlGroup => {
       { does: 'Compare with the preset', keys: alone('\\'), act: 'compare', press: 'compare' },
       { does: 'Hide the interface', keys: alone('H'), act: 'hide', press: 'hide' },
       { does: 'Show the Bench alone', keys: keys ? ['Shift', 'H'] : undefined, press: 'bench' },
-      { does: 'Close a card not kept open', keys: ['Esc'] },
+      { does: 'Close a card, else open the menu', keys: ['Esc'] },
       { does: 'Cancel a drag', mouse: ['(right-click)'], keys: ['Esc'] },
       { does: 'This card', keys: alone('?') }
     ]

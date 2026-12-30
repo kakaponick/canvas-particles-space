@@ -830,10 +830,10 @@ export const cardInSight = (state: WorkspaceState, id: CardId) =>
 export const cardShown = ({ peek, list, open }: WorkspaceState, id: CardId) => peek?.id === id || list?.id === id || open.includes(id)
 
 /**
- * Opens the card of controls, or puts it away: the question mark, the bar's menu, the scene's menu, the line of
+ * Opens the card of controls, or puts it away: the question mark, the main menu, the scene's menu, the line of
  * hints. It opens at the left, whatever opened it, clear of the hole and of the view's controls it speaks of;
  * a deck put away comes back with it. The scene keeps or takes the focus, so the key just read works, and Escape
- * closes the card from there; opened by the bar's menu, or while a film stands over the scene, the card takes it
+ * closes the card from there; opened by the main menu, or while a film stands over the scene, the card takes it
  */
 export function toggleControls (from: HTMLElement | null = null) {
   const state = useWorkspace.getState()

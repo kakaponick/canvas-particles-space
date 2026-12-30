@@ -54,8 +54,8 @@ What the lists of the deck keep, read before a change to one of them or to a ste
   (`SETTING_DRAG_TYPE`), and moves by a drag inside it. A category stands once, its rows together, and is carried with a
   row taken past them (`deck_merge.ts`). Every drag has its twin in the row's menu: Add to the
   Bench, Move up, Move down, Show in its category, Take off the Bench. A row off the preset's value goes back to that.
-  The deck's menu, which holds only what can be done as the deck stands, empties the Bench or closes
-  every card, and puts back what either took or Load file laid over.
+  The Bench's own card menu empties it, the main menu closes every card, and the same item then puts back
+  what it took or Load file laid over.
 - **Every preset has a Bench of its own** (`startBenches`), its name after the card's title. It comes with the settings
   the preset's look is made of, read off the preset itself (`preset_bench.ts`), so a new preset needs no list; what it is
   tuned by and leaves at its default it names in `bench` (`preset_scenes.ts`). The Bench is kept from the user's first
@@ -66,7 +66,7 @@ What the lists of the deck keep, read before a change to one of them or to a ste
   (`deck_merge.ts`).
 - **Every step on the settings is taken back and put again** (`setting_history.ts`): Ctrl+Z, and Ctrl+Shift+Z
   or Ctrl+Y; the mouse's side buttons, back and forward, wherever the pointer is; the bar's two buttons (under 48rem the
-  deck's menu) name the step. The hand's own settings are steps too, all but Mouse Look's switch, which a press of its own turns. A step is one move of the
+  main menu) name the step. The hand's own settings and the intro's are steps too, all but Mouse Look's switch, which a press of its own turns. A step is one move of the
   hand, read off the store, whatever moved the setting: writes of one kind under one press, or closer than 800
   ms, are one (the camera's settings are a kind, the hole's place another, any other setting its own), and
   what sets many at once is one named step (`recordAs`: a preset applied, a reset, a paste, a setup loaded,

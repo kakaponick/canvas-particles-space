@@ -77,7 +77,7 @@ The address is `?preset=` and a name, and **Copy link** in the scene makes one f
 | Go down into it | — | <kbd>G</kbd> | — |
 | Find any setting | the field in the bar | <kbd>/</kbd> | the field in the bar |
 | Undo | the back side button | <kbd>Ctrl</kbd> <kbd>Z</kbd> | back arrow in the bar |
-| Everything else | the … menu of the bar | <kbd>?</kbd> | the … menu of the bar |
+| Everything else | Menu in the bar | <kbd>Esc</kbd> | Menu in the bar |
 
 ## Bend its laws
 

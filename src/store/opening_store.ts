@@ -12,6 +12,10 @@ export const OPENING_PACE = { min: 0.01, max: 1000 } as const
 /** The opening as the page comes with it */
 export const OPENING_FIRST: Readonly<OpeningChoice> = { plays: true, star: true, hole: true, rings: true, words: false, text: 'Experience\nthe speed of light', pace: 1 }
 
+/** Each choice by its row's name, for the card, the undo and what is said over the scene */
+export const INTRO_NAMES: Record<keyof OpeningChoice, string> = { plays: 'Play on Load', pace: 'Speed', star: 'Star Explodes', hole: 'Hole Forms', rings: 'Hole Rings', words: 'Words', text: 'Text' }
+export const paceWords = (pace: number) => `${pace.toFixed(2)}\u00d7`
+
 const STORAGE_KEY = 'opening-v1'
 
 function read (): OpeningChoice {

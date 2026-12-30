@@ -18,7 +18,8 @@
 //
 // What the page's parts answer to: [data-preset-in-use] the scene's name, [data-palette] the search, [data-hit] a line it
 // found, [data-family="0".."6"] View to Image, then [data-category="<id>"] a row of its menu, [data-all-families] the menu
-// of a narrow bar, [data-changed-button], [data-bench-button], [data-films-toggle], [aria-label="Interface"] the … menu;
+// of a narrow bar, [data-changed-button], [data-bench-button], [data-films-toggle], [data-main-menu-button] the main menu,
+// [data-main-menu] it as it stands;
 // [data-card="<id>"] a card: a category's id (settings_categories.ts), "changed", "bench", "controls"; in it
 // [data-setting-key="<key>"] a row of a setting, [data-preset-id="<id>"] one of a preset.
 //

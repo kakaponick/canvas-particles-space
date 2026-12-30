@@ -5,8 +5,7 @@ What the deck's bar, a card as a whole and the palette keep, read before a chang
 
 - **Everything is opened from one bar** along the top of the scene (`deck/bar.tsx`), a Tab stop to each: the
   preset in use, the palette, the families of categories as a menu bar, and a toolbar of what is no category, a
-  rule between its purposes alone: undo, redo, Changed and the Bench; the films; full screen and the deck's menu,
-  which holds the card of controls. The arrows
+  rule between its purposes alone: undo, redo, Changed and the Bench; the films; full screen and the main menu. The arrows
   move along a run and down a menu, Home and End go to its ends, a letter to a menu's next item of that
   letter, and no letter goes past an open menu to the page's keys. With a menu open the next opens once the pointer
   rests on its name (`REST_MS`, begun anew by a move down): the straight way to a switch crosses it. From inside a
@@ -33,7 +32,7 @@ What the deck's bar, a card as a whole and the palette keep, read before a chang
 - **The bar folds by what it measures** (`useFold`), no width written down: first the tools lose their names,
   then the families become one list behind one button and the names come back, then they go again. A tool with
   no name is its sign with its count on the corner. Under 48rem undo and redo leave the bar for the
-  deck's menu, the families are one list, and the palette's field covers the bar while it holds the focus. Over a film the bar is whole.
+  main menu, the families are one list, and the palette's field covers the bar while it holds the focus. Over a film the bar is whole.
 - **Menus under a pointer** (`use_menu.ts`, for every menu of the page): the main button's press that puts a menu away works nothing under
   it, its click and a double click made of it too, but where it goes to another menu or along the bar; a right click on another row opens
   that row's menu at once, and one on a menu brings up no browser's. A menu stands under its point, over it, or beside it, never on it. One
@@ -98,6 +97,11 @@ What the deck's bar, a card as a whole and the palette keep, read before a chang
   unfolded, its row outlined for a moment and the focus on its control; a preset is applied, a command done.
 - **The page's parts are named** (`app.tsx`): the scene is `main` under the one h1, the bar the banner, and
   the first Tab offers the way past the scene to the palette. A card's name is an h2, a group's an h3.
+- **Escape leads to the main menu** (`main_menu.tsx`, `main_menu_store.ts`): it closes what is open first (a menu, a drag, a peek, a deck put
+  away comes back), and with nothing to close opens the menu, in the middle over the dimmed scene, which goes on under it. The
+  bar's last button opens the same one. Over a film Escape is the player's. The menu holds what is done to the whole scene and to the page itself, and
+  nothing the bar has a button for; an item keeps its place, dim with its reason while it has nothing to do, and the keys it shows
+  work in it. Escape, Tab or a press beside it closes it, and the focus goes back.
 - **H puts the deck away**, the picture judged with nothing over it: the way back shows for a moment, then
   under the pointer or the focus alone, and H or Escape brings the deck back. Over a film it does nothing.
   Shift+H leaves the Bench alone (`benchAlone`), where it stood, the focus on the scene; its own close puts it away too, and an

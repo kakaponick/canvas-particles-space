@@ -24,6 +24,8 @@ import { activePresetOf, keptPreset, usePresetStore, type KeptPreset } from './p
 import { markUsed, sayOverScene, sceneHand } from './scene_pointer_store'
 import { LOOPS_ROW, VIEW_KEYS, categoryOf, rowOf } from './setting_changes'
 import { holdForComparison, settingsHeld } from './settings_persistence'
+import type { OpeningChoice } from '../lib/opening'
+import { INTRO_NAMES, OPENING_FIRST, chooseOpening, paceWords, useOpeningChoice } from './opening_store'
 import { deckShown, putBench, showDeck, useWorkspace, type DeckShown, type Hand } from './workspace_store'
 
 // Writes of one kind that follow each other this closely are one step: a drag writes at the pointer's rate,
@@ -78,7 +80,13 @@ const KEYS: readonly string[] = [...SIMULATION_SETTING_KEYS, ...DEVICE_SETTING_K
 const HAND_MARK = 'hand.'
 const HAND_KEYS = (Object.keys(HAND_NAMES) as (keyof typeof HAND_NAMES)[]).map(key => `${HAND_MARK}${key}`)
 const handOf = (hand: Hand): Values => Object.fromEntries(HAND_KEYS.map(key => [key, hand[key.slice(HAND_MARK.length) as keyof Hand]]))
-const handName = (key: string) => key.startsWith(HAND_MARK) ? HAND_NAMES[key.slice(HAND_MARK.length) as keyof typeof HAND_NAMES] : undefined
+// The intro's choices (opening_store.ts) too: kept with the browser as the hand's are
+const INTRO_MARK = 'intro.'
+const INTRO_KEYS = Object.keys(OPENING_FIRST).map(key => `${INTRO_MARK}${key}`)
+const introOf = (choice: OpeningChoice): Values => Object.fromEntries(INTRO_KEYS.map(key => [key, choice[key.slice(INTRO_MARK.length) as keyof OpeningChoice]]))
+// What a step holds that is none of the scene's settings
+const isBrowsers = (key: string) => key.startsWith(HAND_MARK) || key.startsWith(INTRO_MARK)
+const handName = (key: string) => key.startsWith(INTRO_MARK) ? `Intro ${INTRO_NAMES[key.slice(INTRO_MARK.length) as keyof OpeningChoice]}` : key.startsWith(HAND_MARK) ? HAND_NAMES[key.slice(HAND_MARK.length) as keyof typeof HAND_NAMES] : undefined
 const isPlace = (key: string) => (CAMERA_KEYS as readonly string[]).includes(key)
 const HOLE_KEYS = new Set(['blackHoleX', 'blackHoleY', 'blackHoleFollowing'])
 
@@ -250,6 +258,14 @@ export function startSettingHistory () {
     const changed = HAND_KEYS.filter(key => now[key] !== then[key])
     if (changed.length > 0) note(changed, then, now, performance.now())
   })
+  // While the intro plays too: that is when it is set
+  useOpeningChoice.subscribe((is, was) => {
+    if (applying || lent()) return
+    const now = introOf(is)
+    const then = introOf(was)
+    const changed = INTRO_KEYS.filter(key => now[key] !== then[key])
+    if (changed.length > 0) note(changed, then, now, performance.now())
+  })
 }
 
 /**
@@ -290,7 +306,7 @@ export function recordAs<Result> (label: string, run: () => Result, moment: Scen
 
 /** The same for what lays the Bench alone and writes no setting: a preset on show to compare with stays on show */
 export const recordBench = (label: string, run: () => void) => { if (lent()) run(); else recordStep(label, run) }
-/** The same for the hand's own settings, which are none of the scene's either */
+/** The same for the hand's own settings and the intro's, which are none of the scene's either */
 export const recordHand = recordBench
 
 function recordStep<Result> (label: string, run: () => Result, moment: SceneStood | null = null): Result {
@@ -356,8 +372,10 @@ function apply (values: Values, preset: string | undefined, wrote?: { id: string
   try {
     const hands = Object.keys(values).filter(key => key.startsWith(HAND_MARK))
     if (hands.length > 0) useWorkspace.getState().setHand(Object.fromEntries(hands.map(key => [key.slice(HAND_MARK.length), values[key]])) as Partial<Hand>)
-    if (hands.length < Object.keys(values).length) {
-      useParticleStore.setState(Object.fromEntries(Object.entries(values).filter(([key]) => !key.startsWith(HAND_MARK))) as Partial<ParticleState>)
+    const intros = Object.keys(values).filter(key => key.startsWith(INTRO_MARK))
+    if (intros.length > 0) chooseOpening(Object.fromEntries(intros.map(key => [key.slice(INTRO_MARK.length), values[key]])) as Partial<OpeningChoice>)
+    if (hands.length + intros.length < Object.keys(values).length) {
+      useParticleStore.setState(Object.fromEntries(Object.entries(values).filter(([key]) => !isBrowsers(key))) as Partial<ParticleState>)
     }
     if (wrote) {
       usePresetStore.getState().putPreset(wrote.id, wrote.to, preset)
@@ -459,7 +477,7 @@ export const lastStep = (): Step | null => past[past.length - 1] ?? null
 export function movedLast (most: number): string[] {
   const keys = new Set<string>()
   for (let at = past.length - 1; at >= 0 && keys.size < most; at--) {
-    if (past[at].label === undefined) for (const key of Object.keys(past[at].after)) if (!key.startsWith(HAND_MARK)) keys.add(rowOf(key))
+    if (past[at].label === undefined) for (const key of Object.keys(past[at].after)) if (!isBrowsers(key)) keys.add(rowOf(key))
   }
   return [...keys].slice(0, most)
 }
@@ -476,6 +494,7 @@ export function written (key: string, value: unknown) {
   if (spec && typeof value === 'number') return spec.format(value)
   if (key === 'renderScale') return `${value}\u00d7`
   if (key.startsWith(HAND_MARK) && typeof value === 'number') return formatPace(value)
+  if (key.startsWith(INTRO_MARK) && typeof value === 'number') return paceWords(value)
   if (typeof value === 'boolean') return value ? 'on' : 'off'
   if (typeof value !== 'string') return ''
   if (key in SIMULATION_SYSTEM_SPECS) return systemCount(value)
@@ -518,7 +537,7 @@ export function stepValues (step: Step, back: boolean): string {
   return from !== '' && to !== '' ? `${from} → ${to}` : ''
 }
 
-/** Takes the last step back and says so over the scene: Ctrl+Z, the bar's button, the deck's menu */
+/** Takes the last step back and says so over the scene: Ctrl+Z, the bar's button, the main menu */
 export function takeBack () {
   const step = undo()
   if (step) {

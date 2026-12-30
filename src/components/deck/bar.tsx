@@ -2,13 +2,14 @@ import {
   memo, useEffect, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject
 } from 'react'
-import { ArrowLeft, Bookmark, ChevronDown, Clapperboard, Ellipsis, ListRestart, Maximize, Menu, Minimize, Redo2, Undo2 } from 'lucide-react'
+import { ArrowLeft, Bookmark, ChevronDown, Clapperboard, ListRestart, Maximize, Menu, Minimize, Redo2, SlidersHorizontal, Undo2 } from 'lucide-react'
 import { Kbd } from '@/components/ui/kbd'
 import { SwitchMark } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 import { useChangesFrom, useCountedFrom, useFilmInHand } from '../../hooks/use_changes'
 import { EDGE, useOutsidePress } from '../../hooks/use_menu'
 import { NARROW, useNarrow } from '../../hooks/use_narrow'
+import { useSteps } from '../../hooks/use_steps'
 import { useSheetYields } from '../../hooks/use_timeline_shown'
 import { useViewport } from '../../hooks/use_viewport'
 import { SETTINGS_CATEGORIES, SETTINGS_CATEGORY_RUNS, type SettingsCategory } from '../../lib/settings_categories'
@@ -17,20 +18,17 @@ import { rankByWords, type Sought } from '../../lib/word_match'
 import { flipCategory, turnedOn } from '../../store/category_turn'
 import { useFilmStore } from '../../store/film_store'
 import { useParticleStore } from '../../store/particle_store'
-import { sayOverScene } from '../../store/scene_pointer_store'
+import { openMainMenu, useMainMenu } from '../../store/main_menu_store'
 import { categoryOf, shiftOf, setupIn, type Changes } from '../../store/setting_changes'
 import { turnInert, useTurnInert } from '../../store/setting_inert'
 import { settingName } from '../../lib/setting_names'
-import { compare, movedLast, recordBench, stepName, useHistory, written } from '../../store/setting_history'
-import { BENCH_CARD, CHANGED_CARD, COLUMN_REM, FILMS_CARD, SETTING_DRAG_TYPE, cardInSight, toggleControls, useWorkspace, type CardId } from '../../store/workspace_store'
-import { useTimelineStore } from '../../store/timeline_store'
+import { compare, movedLast, recordBench, useHistory, written } from '../../store/setting_history'
+import { BENCH_CARD, CHANGED_CARD, COLUMN_REM, FILMS_CARD, SETTING_DRAG_TYPE, cardInSight, useWorkspace, type CardId } from '../../store/workspace_store'
 import { REDO_KEYS, UNDO_KEYS, keysOrTouch, withKeys } from '../../store/undo_words'
 import { FindField, FoundIn, type FindLine } from '../controls/find_list'
 import { placeOf, soughtSetting } from '../controls/found_settings'
 import { MeasuredFps } from '../controls/frame_rate_control'
-import { PopMenu, type MenuItem } from '../controls/pop_menu'
 import { usePresetInUse } from '../../hooks/use_preset_in_use'
-import { CONTROLS_TITLE, INTRO_TITLE } from './cards'
 import { COMMANDS, applyPresetSaid, presetChoices, stepBack, stepOn, toggleFullscreen, type Command } from './commands'
 import { bringFilms, openFound, soughtFilms, type FoundFilm } from './found_films'
 import { revealSetting, settingIndex, waitsFor, type Found } from './hosts'
@@ -468,7 +466,7 @@ function AllFamilies ({ named }: { named: boolean }) {
         }}
         className={nameTool(named, OPEN)}
       >
-        <Menu aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+        <SlidersHorizontal aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
         {named && <span className="max-md:hidden">Categories</span>}
       </button>
       {open && (
@@ -629,19 +627,6 @@ function Palette () {
 }
 
 // ---- What is not a category
-
-// The step that would be taken back (stepBack), by its name, and the one that would be put again. While a film is on
-// show they are the film's own, as Ctrl+Z is there (use_film_history.ts), and none of the page's is offered
-function useSteps () {
-  const page = useHistory(state => state.last)
-  const pageNext = useHistory(state => state.next)
-  const ofFilm = useFilmStore(state => state.open)
-  const filmStep = useTimelineStore(state => state.history[state.history.length - 1]?.label ?? '')
-  const filmNext = useTimelineStore(state => state.ahead[state.ahead.length - 1]?.label ?? '')
-  return ofFilm
-    ? { last: filmStep, next: filmNext }
-    : { last: page ? stepName(page) : '', next: pageNext ? stepName(pageNext) : '' }
-}
 
 // The last step on the settings taken back, and put again (setting_history.ts): the pointer's twins of Ctrl+Z
 // and Ctrl+Shift+Z. Each names the step it would act on; with none it stays in its place, dim, and a press says so
@@ -875,49 +860,26 @@ function FilmOnShow ({ tight }: { tight: boolean }) {
   )
 }
 
-// The deck's own menu: what is done to the deck as a whole and has no button of its own, each with its key.
-// Under 48rem, where undo and redo leave the bar, they stand here
-function DeckMenu () {
-  const narrow = useNarrow()
-  // Drawn again when what an item waits for changes
-  useWorkspace(state => `${state.open.length},${state.pinned.length},${state.benchBefore.length},${state.peek !== null},${state.list !== null},${state.cardsBefore !== null}`)
-  useHistory(state => state.comparing !== null)
-  // The palette finds the comparison whatever stands, and it says why there is nothing to compare; the menu leaves it out
-  const nothingToCompare = !usePresetInUse().changed
-  const { last, next } = useSteps()
-  const item = (label: string, more: Partial<MenuItem> = {}): MenuItem => {
-    const command = COMMANDS.find(entry => entry.label === label)
-    return { label, keys: command?.keys, disabled: command?.idle?.() ?? false, onSelect: () => command?.run(), ...more }
-  }
-  // The menu holds what can be done as the deck stands: an item with nothing to act on (no step to take
-  // back, nothing changed from the preset, no card to close, an empty Bench) is left out, and a group with none left
-  // takes its rule with it
-  const groups: MenuItem[][] = [
-    narrow
-      ? [
-        { label: `Undo ${last}`, keys: UNDO_KEYS, disabled: !last, onSelect: stepBack },
-        { label: `Redo ${next}`, keys: REDO_KEYS, disabled: !next, onSelect: stepOn }
-      ]
-      : [],
-    [
-      item('Compare with the preset in use', nothingToCompare ? { disabled: true } : {}),
-      item('Bring your settings back'),
-      // From here the card takes the focus, and gives it back to this menu's button, which has it as an item is taken
-      item(CONTROLS_TITLE, { onSelect: () => toggleControls(document.activeElement as HTMLElement | null) }),
-      item(INTRO_TITLE),
-      item('Hide the interface'),
-      item('Show the Bench alone')
-    ],
-    [item('Close every card'), item('Put the cards back'), useWorkspace.getState().benchBefore.length > 0 ? item('Put the Bench back') : item('Empty the Bench')]
-  ]
-  const items = groups.map(group => group.filter(entry => !entry.disabled)).filter(group => group.length > 0)
-    .flatMap((group, index) => group.map((entry, at): MenuItem => ({ ...entry, rule: index > 0 && at === 0 })))
-  // Over a film with no card open nothing is left: the menu says that much
-  const nothing: MenuItem = { label: 'Close every card', blocked: 'No card is open', onSelect: () => sayOverScene('No card is open') }
+// The main menu (deck/main_menu.tsx): what is done to the whole scene and to the page, by a press as by Escape
+function MainMenuButton ({ named }: { named: boolean }) {
+  const open = useMainMenu(state => state.open)
   return (
-    <PopMenu label="Interface" items={items.length > 0 ? items : [nothing]} className={cn(TOOL_BUTTON, OPEN)} roving>
-      <Ellipsis aria-hidden="true" className="h-4 w-4" />
-    </PopMenu>
+    <button
+      type="button"
+      data-main-menu-button=""
+      data-roving=""
+      tabIndex={-1}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-label="Menu"
+      aria-keyshortcuts="Escape"
+      title={withKeys('Menu', 'Esc')}
+      onClick={event => openMainMenu(event.detail === 0)}
+      className={nameTool(named, OPEN)}
+    >
+      <Menu aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+      {named && <span className="max-md:hidden">Menu</span>}
+    </button>
   )
 }
 
@@ -1011,7 +973,7 @@ function Bar () {
         {/* The page itself. Under 48rem the way back from a film has the room of full screen, which its transport has too */}
         <div role="none" className={TOOLS}>
           {!(film && narrow) && <Fullscreen />}
-          <DeckMenu />
+          <MainMenuButton named={named} />
         </div>
       </div>
     </header>

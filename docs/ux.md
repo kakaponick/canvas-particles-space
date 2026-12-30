@@ -134,9 +134,10 @@ A narrow screen is one under 48rem, 768 px at the usual text size: large text ma
   any other setting at the loop's start. A hand that moves the camera takes what it moves from its loops (`takeFromLoops`), said, and
   Backspace brings them back. Playback's Loops row names them all, goes to each and stops them. A reset of a row, a category
   or all ends the loops of what it puts back, in one step.
-- **What plays as the page opens is the viewer's** (`opening_store.ts`, the Intro card `deck/intro_card.tsx`, opened from the deck's menu,
-  the scene's menu and the palette): whether it plays at a load, its star, hole, ringing and words each by a switch, the words' text and
-  its pace, and Play or Skip now. `opening.ts` reads the choice every frame, so a switch acts on an opening that plays; a part left out
+- **What plays as the page opens is the viewer's** (`opening_store.ts`, the Intro card `deck/intro_card.tsx`, opened from the main menu
+  and the palette): whether it plays at a load, its star, hole, ringing and words each by a switch, the words' text and
+  its pace, and Play or Skip now; Play is dim, with the reason, while all it shows is off or a film is on show. Each choice off `OPENING_FIRST` has the
+  mark, the reset and the undo step of any setting. `opening.ts` reads the choice every frame, so a switch acts on an opening that plays; a part left out
   stands as the page's settings have it. Kept with the browser (`opening-v1`), in no preset, link or film; the opening every visitor
   first gets is `films/opening` with `OPENING_FIRST`, its words off.
 - **The title is played by one press** (`title_run_store.ts`, `title_player.tsx`): Play in its card, or Play the title in the palette,
