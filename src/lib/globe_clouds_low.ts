@@ -10,8 +10,10 @@
 //   of a heap that looks at the sun they are a slab's that stands upright.
 import { SHADE_NEAR } from './globe_clouds_shade'
 
-// At `fine` 1, and as many times more as it says; a loop's own end at the most of it
-const DOWN_STEPS = 64
+// At `fine` 1, and as many times more as it says. The first is where a ray is given up, not what one takes: it ends in the cloud it
+// meets or on the ground. One that skims the tops near the horizon goes on over them for a hundred kilometres; given up on its way (at
+// 64) it leaves the ground bare in the middle of a cloud, a dark speck a pixel wide
+const DOWN_STEPS = 256
 const SUN_STEPS = 6
 export const FINE_MOST = 8
 
@@ -102,11 +104,11 @@ Low heapsOn (vec3 from, vec3 toward, vec3 sun, float slim) {
     }
     Heap heap = heapAt(p, up, high, slim);
     // One that came down under a heap from over it passed all of it, a heap shallower far off than the least stride goes down: back to its top and
-    // through it by quarters, or the shaded ground would stand in a field of clouds as dark specks
+    // through it by tenths as far as it had come, or the shaded ground would stand in a field of clouds as dark specks
     if (above && high < heap.foot && heap.thick > 0.005 && on > passed) {
       passed = on;
       on -= (heap.top - high) / max(rise, 0.02);
-      longest = 0.25 * (heap.top - heap.foot) / max(rise, 0.02);
+      longest = 0.1 * (heap.top - heap.foot) / max(rise, 0.02);
       back = 0.0;
       above = false;
       continue;
@@ -183,7 +185,7 @@ Low heapsOn (vec3 from, vec3 toward, vec3 sun, float slim) {
     else if (high < heap.foot) back = max((high > LAYERS_PART ? high - LAYERS_PART + 0.01 : 0.35 * high) / max(rise, 0.05), least);
     else back = max(gap / (max(rise, 0.0) + (gap > 1.5 ? 0.25 : 0.55)), least);
     back = min(back, longest);
-    longest *= 2.0;
+    if (on + back >= passed) longest *= 2.0;
     on += back;
   }
   low.high = weigh > 0.0 ? low.high / weigh : 0.0;

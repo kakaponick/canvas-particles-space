@@ -26,8 +26,9 @@ export interface EarthPainter {
   /** Whether a picture can be begun; where `whole`, it waits for the programs there and then */
   ready: (whole: boolean) => boolean
   /** Begins a picture `wide` by `tall` device pixels in the canvas's lower left corner, as `view` sees the Earth through a lens of
-   *  `lens`, the tangent of half its height; gives the picture's number */
-  begin: (frame: EarthFrame, view: EarthView, lens: number, wide: number, tall: number) => number
+   *  `lens`, the tangent of half its height, its middle `asideX` to the right and `asideY` up of the lens's axis, tangents; gives the
+   *  picture's number */
+  begin: (frame: EarthFrame, view: EarthView, lens: number, asideX: number, asideY: number, wide: number, tall: number) => number
   /** Paints so many pixels more of the picture of that number: 1 it is done, 0 there is more of it, -1 another scene of the page, a
    *  film over it, has begun one on it since */
   paint: (picture: number, pixels: number) => number
@@ -242,7 +243,7 @@ export function createEarthPainter (full: boolean): EarthPainter & { wear: (plac
     }
   }
 
-  function begin (frame: EarthFrame, view: EarthView, lens: number, wide: number, tall: number) {
+  function begin (frame: EarthFrame, view: EarthView, lens: number, asideX: number, asideY: number, wide: number, tall: number) {
     begun++
     if (!globe) return begun
     const { look } = frame
@@ -254,8 +255,9 @@ export function createEarthPainter (full: boolean): EarthPainter & { wear: (plac
     const onWorld = [0, 1, 2].map(k => turn[3 * k] * sun[0] + turn[3 * k + 1] * sun[1] + turn[3 * k + 2] * sun[2])
     if (full || shadedBy.length === 0 || Math.hypot(...onWorld.map((side, k) => side - shadedBy[k])) > SHADE_TURN) shadedBy = onWorld
     gl.disable(gl.SCISSOR_TEST)
+    const unit = tall / 2 / lens
     dressGlobe(globe, mapsFor(frame, view), print, { turn: [...turn], sun: [sun[0], sun[1], sun[2]], eye: [eye[0], eye[1], eye[2]] }, look.earthFalloff,
-      { wide, tall, unit: tall / 2 / lens, x: wide / 2, y: tall / 2 }, shadedBy)
+      { wide, tall, unit, x: wide / 2 - asideX * unit, y: tall / 2 + asideY * unit }, shadedBy)
     size.wide = wide
     size.tall = tall
     painted = 0

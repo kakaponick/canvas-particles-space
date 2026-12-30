@@ -70,13 +70,16 @@ The globe reads sixteen maps, every unit a shader has, so `earth_painter.ts` pai
   millisecond. Clouds gone through more finely come less often and cost a frame no more.
 - **Each pixel is looked up by its ray**: down to the clouds' height, and that place in the picture's own camera. So a picture a
   second old shows no lag, and the next one comes in through the time it was painted in.
+- **It is painted about the frame's middle**, not about the lens's axis (`asideX`, `asideY` of `Picture`): a zoom to the pointer
+  or a pan carries the frame many of its own widths off the axis, and a picture about that is as much wider and coarser. What
+  looks a picture up (`seenIn`, `covers`) takes its middle off.
 - **A camera that turns past what is painted** gets a rough picture first (`TURNING_SHARE`). It is told by the places in the
   frame's corners: over a world that turns, the directions alone pass a long lens's edge in a frame.
 - **A frame drawn whole** (a film's render) has its picture painted from its own camera there and then, so nothing of an earlier
   frame is in it, and a film draws the same bytes.
 - **A flight never outruns its picture** (`beginFor`): the page paints one as wide as the camera, going on as in the last frame, will need until
-  the next has come, coarser by as much and past `WIDEST` of fewer pixels, so a fast one is blurred and has no bare corner. A hand's turn, whose
-  next frames nothing tells, bares one for as long as a rough picture takes.
+  the next has come, coarser by as much and past `WIDEST` of fewer pixels, so a fast one is blurred and has no bare corner. A hand's turn and slide are
+  told ahead alike, by the camera's mean pace (`noteView`); one that starts at once bares a corner for as long as a rough picture takes.
 - **It lies in the bodies' layer before the centre** ([bodies.md](bodies.md)), unbent: over the sky and what is farther, under the
   particles before it. A camera falling into the hole sees none of it.
 

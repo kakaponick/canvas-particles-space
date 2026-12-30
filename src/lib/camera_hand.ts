@@ -23,7 +23,8 @@ export interface Pan {
 
 // Finer than the sliders' steps, so a drag and a tween move the picture evenly; the sliders show it rounded
 const ZOOM_GRAIN = 1000
-const PAN_GRAIN = 1000
+// The Earth's radius is a thousand pixels and more before the zoom: a step of it stays under one at the closest zoom
+const PAN_GRAIN = 100000
 const TURN_GRAIN = 10
 // Mouse Look: degrees a CSS pixel of the mouse's way turns the camera at its pace of 1 (750 px a quarter turn), and the
 // finer grain so slow a turn is written on

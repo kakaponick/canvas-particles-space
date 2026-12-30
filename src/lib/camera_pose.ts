@@ -832,12 +832,15 @@ export interface Zoomed {
   cameraZoom: number
   zoomX: number
   zoomY: number
+  // What it holds still while the camera looks nowhere
+  centreX: number
+  centreY: number
 }
 
 /**
  * Lays a frame's zoom and look into `record` (a stage of advance, scene.ts). `kick`: the blast's punch of the zoom;
- * `companion`: the second hole's size, 0 for none. In CSS pixels: `companionX/Y` as seen, `centreX/Y` the pair's
- * centre, `holeX/Y` the main hole as seen, `shadowRadius`.
+ * `companion`: the second hole's size, 0 for none. In CSS pixels: `companionX/Y` as seen, `centreX/Y` what it holds
+ * still, the pair's centre, `holeX/Y` the main hole as seen, `shadowRadius`.
  */
 export function layZoom (
   record: Zoomed, state: ZoomSettings, kick: number, companion: number, companionX: number, companionY: number,
@@ -863,6 +866,8 @@ export function layZoom (
   record.cameraZoom = cameraZoom
   record.zoomX = zoomX
   record.zoomY = zoomY
+  record.centreX = centreX
+  record.centreY = centreY
 }
 
 // Part of SimulationSettings (simulation_presets.ts)

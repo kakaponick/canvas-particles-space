@@ -2,6 +2,13 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node but the mirrors, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### The live page's Earth judged under a moving hand, and by two texts of its shader (2026-12-30)
+- Missing: `ui_page.mjs hand '<steps>'`: a wheel, a turn and a slide on the page with its scene, told frame by frame by the share
+  of the picture left bare and the longest frame, for two checkouts in turn; and a shader's number tried from the line, with
+  the page's own picture timed. A still at rest passes a picture that is torn while the camera goes.
+- Where: `scripts/ui_page.mjs`, `src/lib/earth_pass.ts` (the operator found it: the Nile Delta preset at Zoom 7.39); the habit: a
+  script in `scratch/` over `openUi` with `scene: true`, which reads the page's canvas after each frame in `requestAnimationFrame`.
+
 ### A film whose bytes part only from a cold start (2026-12-28)
 - Missing: `space.mjs repeat <film> [--runs 10]`: the film drawn that many times, several at once, each by a browser whose
   driver has an empty shader cache, its frames' hashes compared, and for the first frame that parts the channel and the

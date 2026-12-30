@@ -177,7 +177,7 @@ export interface ZoomSeen {
   // The zoom's fixed point
   x: number
   y: number
-  // What the zoom holds still while the camera looks nowhere: the hole, or a pair's centre
+  // What the zoom holds still while the camera looks nowhere: the hole, a pair's centre, or round the Earth the picture's middle
   centreX: number
   centreY: number
   // The shadow's radius before the zoom, the length Pan X and Pan Y count in
@@ -1111,7 +1111,9 @@ function createSceneParts (seed: number, input: SceneInput) {
     zoomed: {
       cameraZoom: 0,
       zoomX: 0,
-      zoomY: 0
+      zoomY: 0,
+      centreX: 0,
+      centreY: 0
     },
     faces: {
       frontScale: 0
@@ -1699,13 +1701,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     get spun () { return view.spin / DEGREE },
     seeHole: (out) => holeOnScreen(out, frame.composite),
     seeZoom: (out) => {
-      const { clocks, twoHoles, sights, zoomed } = parts.made
+      const { clocks, twoHoles, zoomed } = parts.made
       // Before the first frame nothing is zoomed
       out.zoom = Math.max(zoomed.cameraZoom, 1)
       out.x = zoomed.zoomX
       out.y = zoomed.zoomY
-      out.centreX = sights.centreX
-      out.centreY = sights.centreY
+      out.centreX = zoomed.centreX
+      out.centreY = zoomed.centreY
       out.radius = twoHoles.shadowRadius
       out.width = clocks.viewportWidth
       out.height = clocks.viewportHeight

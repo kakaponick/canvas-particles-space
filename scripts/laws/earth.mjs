@@ -170,6 +170,33 @@ export default function earth ({ law }, m) {
     }
   })
 
+  // As the page's hand turns the wheel (zoomCamera of particle_canvas.tsx): the point held is read once, then each frame's zoom is laid with
+  // the pan that keeps it
+  law('A wheel turned over the Earth keeps the place under the pointer there, whatever part of the frame it is over and however near it comes', t => {
+    const { pictureAt, lookHolding, panFor, fitZoom } = m.camera_hand
+    for (const [x, y] of [[500, 640], [420, 260], [1700, 900], [960, 540]]) {
+      const { scene, input } = sceneOf(m, { ...AT_REST, ...realEarth(m), earthTime: 0 })
+      const seen = { zoom: 1, x: 0, y: 0, centreX: 0, centreY: 0, radius: 0, width: 0, height: 0 }
+      const held = { x: 0, y: 0 }
+      const now = { x: 0, y: 0 }
+      const look = { x: 0, y: 0 }
+      scene.advance(1 / 60, input)
+      scene.seeZoom(seen)
+      pictureAt(seen, x, y, held)
+      let worst = 0
+      for (let zoom = 1.06; zoom < 12; zoom *= 1.06) {
+        input.settings.cameraZoom = fitZoom(zoom)
+        lookHolding(seen, held.x, held.y, x, y, input.settings.cameraZoom, look)
+        panFor(look, seen, { x: 0, y: 0 }, input.settings)
+        scene.advance(1 / 60, input)
+        scene.seeZoom(seen)
+        pictureAt(seen, x, y, now)
+        worst = Math.max(worst, Math.hypot(now.x - held.x, now.y - held.y) * seen.zoom)
+      }
+      t.below(`at ${x}, ${y}: how far it goes from the pointer, CSS pixels`, worst, 0.5)
+    }
+  })
+
   // Where the painter's camera is over the ground, from the turn it sees the Earth by
   law('Orbit Angle turns the camera\'s head over a place, whose fine maps end near by, and carries it round the whole Earth', t => {
     const under = sets => {
