@@ -46,6 +46,9 @@ const TRAFFIC_GB = { down: 3, up: 1 }
 // key, or by a limit of 64 or less, it draws 64 by chance: the cheapest and a whole kind of card may be missing. Its
 // `truncated` is false in either case, so an answer as long as this is what tells of more
 const MOST = 512
+// Each offer of an answer is a row of the 20 000 the account's key is given a day, whichever program asks, and `up` asks
+// each minute while no card is free: so a choice is made of this many, and a named card is asked for by its name
+const ENOUGH = 100
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const key = () => process.env.SECRET_VAST
@@ -53,13 +56,13 @@ const hidden = text => key() ? String(text).replaceAll(key(), '<the key>') : Str
 const json = text => { try { return JSON.parse(text) } catch { return null } }
 
 // An error's `status` is the code Vast answered with; `unheard` says that a request may have done its work all the same
-async function api (method, route, body) {
+async function api (method, route, body, { keyless } = {}) {
   const what = `${method} ${route.split('?')[0]}`
   for (let attempt = 1; ; attempt++) {
     let response, text
     try {
       response = await fetch(API + route, {
-        method, headers: { ...key() ? { Authorization: `Bearer ${key()}` } : {}, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(API_MS)
+        method, headers: { ...key() && !keyless ? { Authorization: `Bearer ${key()}` } : {}, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(API_MS)
       })
       text = await response.text()
     } catch (error) {
@@ -87,22 +90,41 @@ const fits = (offer, { rate, cpus, disk, hours }) => offer.verification === 'ver
   offer.cpu_ram >= RAM_MB && offer.gpu_ram >= CARD_MB && offer.compute_cap >= COMPUTE_CAP && offer.disk_space >= disk && offer.inet_down >= DOWN_MBIT &&
   offer.duration >= hours * 3600 && offer.dph_total > 0 && offer.dph_total <= rate && offer.inet_down_cost >= 0 && offer.inet_up_cost >= 0
 
+// A card as Vast.ai writes it: 3070 is RTX 3070, `2060 super` RTX 2060S, a4000 RTX A4000. null where that is not known
+function exactName (card) {
+  const [, number, kind = ''] = /^(?:nvidia )?(?:geforce )?(?:rtx )?([2-5]0[5-9]0|a\d{4})( ?super| ?s| ?ti| laptop)?$/i.exec(card.replaceAll('_', ' ').trim()) ?? []
+  const word = kind.trim().toLowerCase()
+  return number ? `RTX ${number.toUpperCase()}${{ super: 'S', s: 'S', ti: ' Ti', laptop: ' laptop' }[word] ?? ''}` : null
+}
+
 async function offers ({ rate, cards = [], cpus, disk, hours }) {
   const wants = { rate, cpus, disk, hours }
+  const names = cards.map(exactName)
+  const byName = cards.length > 0 && !names.includes(null)
   const found = new Map()
-  for (let from = 0; ;) {
+  const search = async (from, more, how) => {
     const { offers: some = [] } = await api('POST', '/v0/bundles/', {
-      type: 'ondemand', limit: MOST, order: [['dph_total', 'asc']], allocated_storage: disk,
+      type: 'ondemand', limit: cards.length === 0 ? ENOUGH : MOST, order: [['dph_total', 'asc']], allocated_storage: disk,
       verified: { eq: true }, rentable: { eq: true }, rented: { eq: false }, external: { eq: false }, num_gpus: { eq: 1 }, gpu_arch: { eq: 'nvidia' }, cpu_arch: { eq: 'amd64' },
       reliability2: { gte: RELIABLE }, direct_port_count: { gte: PORTS }, cpu_cores_effective: { gte: cpus }, cpu_ram: { gte: RAM_MB }, gpu_ram: { gte: CARD_MB }, compute_cap: { gte: COMPUTE_CAP },
-      disk_space: { gte: disk }, inet_down: { gte: DOWN_MBIT }, duration: { gte: Math.ceil(hours * 3600) }, dph_total: { gte: from, lte: rate }
-    })
-    const before = found.size
+      disk_space: { gte: disk }, inet_down: { gte: DOWN_MBIT }, duration: { gte: Math.ceil(hours * 3600) }, dph_total: { gte: from, lte: rate }, ...more
+    }, how)
     for (const offer of some) found.set(offer.id, offer)
-    // The dearer ones are asked for only where cards are named
-    if (cards.length === 0 || some.length < MOST || found.size === before) break
-    // The search holds its price to the bounds without the disk of ours
-    from = some.at(-1).dph_base
+    return some
+  }
+  try {
+    for (let from = 0; ;) {
+      const before = found.size
+      const some = await search(from, byName ? { gpu_name: { in: names } } : {})
+      // The dearer ones are asked for only where cards are named
+      if (cards.length === 0 || some.length < MOST || found.size === before) break
+      // The search holds its price to the bounds without the disk of ours
+      from = some.at(-1).dph_base
+    }
+  } catch (error) {
+    if (error.word !== 'search_quota_exceeded') throw error
+    // The day's rows are spent, until 03:00 МСК: without the key a search still answers, a card's offers whole where it is alone
+    for (const name of byName ? names : [null]) await search(0, name ? { gpu_name: { in: [name] } } : {}, { keyless: true })
   }
   return [...found.values()]
     .filter(offer => fits(offer, wants) && (cards.length === 0 || cards.some(name => isCard(offer.gpu_name, name))))

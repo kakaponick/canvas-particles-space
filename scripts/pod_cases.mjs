@@ -37,6 +37,8 @@ const offer = (id, more = {}) => {
 async function world ({ offers = [offer(1), offer(2), offer(3)], machines = [], orders = [], credit = 5, busy = 0, speed = 60, deny = () => null } = {}) {
   const now = () => began + (Date.now() - began) * speed
   const seen = []
+  // The rows of searches by the key: the account has 20 000 of them a day
+  let rows = 0
   const up = new Map()
   let born = 0
   let ordered = 0
@@ -105,10 +107,12 @@ async function world ({ offers = [offer(1), offer(2), offer(3)], machines = [], 
     if (what === 'POST /v0/bundles/') {
       // The cheapest first, 512 at most; without the key or by a limit of 64 or less, 64 drawn by chance, here all but the
       // cheapest. The price is held to the ceiling without the disk, and nothing says that more were left out
-      const { limit = 64, dph_total: { gte, lte } } = body
-      const free = offers.filter(one => one.dph_base >= gte && one.dph_base <= lte && ![...up.values()].some(other => other.offer === one.id)).sort((a, b) => a.dph_total - b.dph_total)
+      const { limit = 64, dph_total: { gte, lte }, gpu_name } = body
+      const free = offers.filter(one => one.dph_base >= gte && one.dph_base <= lte && (!gpu_name || gpu_name.in.includes(one.gpu_name)) && ![...up.values()].some(other => other.offer === one.id)).sort((a, b) => a.dph_total - b.dph_total)
       const drawn = limit <= 64 || request.headers.authorization !== `Bearer ${KEY}`
-      return say(200, { offers: drawn && free.length > 64 ? free.slice(1, 65) : free.slice(0, Math.min(limit, 512)), truncated: false })
+      const some = drawn && free.length > 64 ? free.slice(1, 65) : free.slice(0, Math.min(limit, 512))
+      if (request.headers.authorization) rows += some.length
+      return say(200, { offers: some, truncated: false })
     }
     if (request.headers.authorization !== `Bearer ${KEY}`) return say(404, { success: false, error: 'auth_error', msg: 'Invalid user key' })
     if (what === 'GET /v0/users/current/') return say(200, { id: 1, balance: 0, credit, can_pay: credit > 0 })
@@ -161,6 +165,7 @@ async function world ({ offers = [offer(1), offer(2), offer(3)], machines = [], 
   const kill = () => { for (const pid of guards()) try { process.kill(pid) } catch { /* it ended before */ } }
   return {
     now, seen, up, pod, read, pods, kill, said: () => all,
+    rows: () => rows,
     orders: () => seen.filter(({ what }) => what.startsWith('PUT /v0/asks/')),
     count: word => seen.filter(({ what }) => what.startsWith(word)).length,
     // Waits, by the case's own clock, for what a guard does
@@ -300,7 +305,13 @@ const CASES = {
     holds('the cheapest is seen and goes first', /in stock: RTX 2060S, /.test(all.said))
     holds('a card dearer than the first 512 is found by its name', /; 1 offers at .*in stock: RTX A4000/.test(named.said))
     holds('without a key it says that it saw some of them alone', /64 offers drawn by chance/.test(keyless.said))
+    holds('and the two by the key took no more of the day\'s rows than a choice needs', it.rows() === 101)
   }],
+  'the day\'s searches by the key are spent': [{}, async (it, holds) => {
+    const { code, said } = await it.pod(`${UP} --card 3070`)
+    holds('the search goes on without it, and the pod is raised', code === 0 && /1 of 1 up/.test(said))
+    holds('the order goes by the key', it.orders()[0]?.by === `Bearer ${KEY}`)
+  }, () => (what, seen) => what === 'POST /v0/bundles/' && seen.at(-1).by ? [429, { error: 'search_quota_exceeded', msg: 'Daily search row quota exhausted', retry_after: 15504, limit: 20000, remaining: 0 }] : null],
   'Runpod by one word': [{}, async (it, holds) => {
     const by = { secret: 'SECRET_RUN_POD' }
     const { code, said } = await it.pod('up one --runpod --hours 2 --rate 0.4 --budget 0.8', by)
