@@ -454,6 +454,8 @@ export const SIMULATION_SETTING_DESCRIPTIONS: Record<SimulationSliderKey, string
   sunSpots: 'How wide the star\'s spots are, against a common large one. A spot stands where the field passes some 900 gauss, dark in its middle where the upright field passes 1 867.',
   sunPenumbra: 'How far the fibers round a spot stand out, and the bright grains at their inner ends. They follow the field\'s way over the surface.',
   sunFlow: 'How fast what a spot carries goes, over the Sun\'s: its bright grains, which creep in toward the dark middle near it and out over the rest of the fringe, the clouds of light that run out along the fibers, and the flow round the spot, which bears away the granules and the bright points of the field it sheds. Boiling sets the time they all keep. At 0 the fibers still come and go where they stand.',
+  sunWaves: 'How far the light of a spot\'s fibers swells as the gas runs out along them in clouds, one every fifteen minutes or so. At 0 the fibers are lit evenly.',
+  sunShed: 'The light of the knots of magnetic field a spot sheds: bright points between the granules round it, borne away faster than they are, for an hour or so each. This is how a spot loses its field.',
   sunFaculae: 'The light of the faculae, the walls of the tubes a region\'s field gathers in: bright patches round the spots, seen toward the limb while the disc is seen whole.',
   sunUneven: 'How far the star\'s limb is from round. 0 is the Sun; 1 a red giant, whose few huge cells push it out by a hundredth or two.',
   sunAir: 'The light of the wide thin atmosphere round a cool giant, seen past its limb.',

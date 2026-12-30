@@ -39,6 +39,8 @@ export interface SimulationPreset {
   // preset saved in the browser has none
   group?: string
   settings: SimulationSettings
+  // What a built-in preset leaves at its default and is tuned by all the same: on its Bench beside what it sets (preset_bench.ts)
+  bench?: readonly (keyof SimulationSettings)[]
 }
 
 export const PRESET_NAME_MAX_LENGTH = 32

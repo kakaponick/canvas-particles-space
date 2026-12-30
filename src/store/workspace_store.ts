@@ -202,7 +202,7 @@ const strings = (value: unknown) => Array.isArray(value) ? value.filter((entry):
 export const readBench = (stored: unknown): readonly string[] => grouped([...new Set(strings(stored))].filter(key => rowKindOf(key) !== null), categoryOf)
 
 /** The Bench a preset comes with (preset_bench.ts), which stands until its user changes it */
-export const ownBench = (id: string) => presetBench(activePresetOf({ presets: usePresetStore.getState().presets, activeId: id }).settings)
+export const ownBench = (id: string) => presetBench(activePresetOf({ presets: usePresetStore.getState().presets, activeId: id }))
 const benchIn = (benches: Benches, id: string) => benches[id] ?? ownBench(id)
 
 // The Benches with one preset's written anew, which goes to the end: the one touched last (lastBench)
@@ -775,16 +775,19 @@ export function startBenches () {
       .filter(([of]) => state.presets.some(preset => preset.id === of) || !previous.presets.some(preset => preset.id === of)))
     // Saved in this very change: its entry is new, or written anew
     const saved = state.presets.find(preset => preset.id === id)
-    const taken = saved !== undefined && id !== benchOf && benchOf in benches && !previous.presets.includes(saved)
+    const fresh = saved !== undefined && id !== benchOf && !previous.presets.includes(saved)
+    // One a preset came with goes on by what the saved one sets itself, but for the settings that preset named beside
+    const named = BUILT_IN_PRESETS.some(preset => preset.id === benchOf && preset.bench)
+    const taken = fresh && (benchOf in benches || named)
     // Another page's preset came or was written: this one's deck stands as it stood, and writes nothing over
     // that page's. The preset in use written anew has another Bench where it is its own that stands
     if (id === benchOf && Object.keys(kept).length === Object.keys(benches).length) {
       if (!(id in benches) && ownBench(id).join() !== pinned.join()) useWorkspace.setState({ pinned: ownBench(id) })
       return
     }
-    const own = taken ? pinned : benchIn(kept, id)
+    const own = !taken ? benchIn(kept, id) : benchOf in benches ? pinned : grouped([...new Set([...pinned, ...ownBench(id)])], categoryOf)
     useWorkspace.setState({
-      benches: taken ? withBench(kept, id, pinned) : kept,
+      benches: taken ? withBench(kept, id, own) : kept,
       ...(id === benchOf ? {} : { benchOf: id, pinned: own, benchBefore: [] })
     })
     write(useWorkspace.getState())

@@ -980,6 +980,10 @@ export const SIMULATION_SETTING_SPECS = {
     sunPenumbra: curved(spoken(spec('Spot Fibers', 0, 128, 0.01, times(2), 'Threads round a spot, seen from near', { default: 1, gate: ['starSystem=sun', '!sunSeen', 'sunActivity', 'sunSpots'] }), 'Sun Spot Fibers'), 4),
     // Past 4 a grain is carried so far in its life that its fibre is crumpled: from 6 on it shows
     sunFlow: curved(spoken(spec('Spot Flow', 0, 4, 0.01, times(2), 'How fast a spot\'s grains and flows go', { default: 1, real: 1, gate: ['starSystem=sun', '!sunSeen', 'sunActivity', 'sunSpots'] }), 'Sun Spot Flow'), 2),
+    // At 3.33 a wave is dark between its crests; past that its light would be less than none
+    sunWaves: spoken(spec('Spot Waves', 0, 3.33, 0.01, times(2), 'Light that runs out along the threads', { default: 1, gate: ['starSystem=sun', '!sunSeen', 'sunActivity', 'sunSpots', 'sunFlow'] }), 'Sun Spot Waves'),
+    // By 64 every point is burnt white
+    sunShed: curved(spoken(spec('Spot Bright Points', 0, 64, 0.01, times(2), 'Knots of its field, borne off round it', { default: 1, gate: ['starSystem=sun', '!sunSeen', 'sunActivity', 'sunSpots', 'sunGranules'] }), 'Sun Spot Bright Points'), 4),
     // Ends: 0, none; 6, where the picture stops: patches white at the limb
     sunFaculae: curved(spoken(spec('Faculae', 0, 6, 0.01, times(2), 'Bright patches near the limb', { default: 1, gate: ['starSystem=sun', '!sunSeen', 'sunActivity', 'sunSpots'] }), 'Sun Faculae'), 2),
     // Ends: 0, round; 4, a supergiant's limb out by a tenth; 2 000, where the picture stops: its rays cover the frame

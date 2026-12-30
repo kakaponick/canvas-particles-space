@@ -105,12 +105,13 @@ export const WHITE_HOLE_PRESET: Readonly<SimulationPreset> = {
 
 // The scenes of preset_scenes.ts, one to a thing the engine draws: Default with a scene's own settings over
 // it and the hole held where the scene puts it, so the cursor does not carry a framed picture away
-const SCENE_PRESET_LIST: readonly Readonly<SimulationPreset>[] = SCENE_PRESETS.map(({ id, name, group, description, sets }) => ({
+const SCENE_PRESET_LIST: readonly Readonly<SimulationPreset>[] = SCENE_PRESETS.map(({ id, name, group, description, sets, bench }) => ({
   id,
   name,
   group,
   description,
-  settings: pickSimulationSettings({ ...defaultSettings, blackHoleFollowing: false, ...sets })
+  settings: pickSimulationSettings({ ...defaultSettings, blackHoleFollowing: false, ...sets }),
+  ...(bench ? { bench } : {})
 }))
 
 // Two setups are the same in every setting, where the camera stands included

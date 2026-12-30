@@ -57,12 +57,13 @@ What the lists of the deck keep, read before a change to one of them or to a ste
   The deck's menu, which holds only what can be done as the deck stands, empties the Bench or closes
   every card, and puts back what either took or Load file laid over.
 - **Every preset has a Bench of its own** (`startBenches`), its name after the card's title. It comes with the settings
-  the preset's look is made of, read off the preset itself (`preset_bench.ts`), so a new preset needs no list, and is
-  kept from the user's first change of it on; Reset the Bench, under the rows while it differs, brings the preset's
-  back. A preset saved takes the Bench that stands where that was changed, else its own; an empty one with nothing of its own
-  (Default's) offers the last touched. Save file and Copy carry a changed one, a link does
-  not. A changed Bench on show stays, as Default's, when the preset in use is deleted. Two tabs of a browser share
-  the Benches (`deck_merge.ts`).
+  the preset's look is made of, read off the preset itself (`preset_bench.ts`), so a new preset needs no list; what it is
+  tuned by and leaves at its default it names in `bench` (`preset_scenes.ts`). The Bench is kept from the user's first
+  change of it on; Reset the Bench, under the rows while it differs, brings the preset's back.
+- **A preset saved takes the Bench that stands** where that was changed or named settings, else its own; an empty one with
+  nothing of its own (Default's) offers the last touched. Save file and Copy carry a changed one, a link does not. A
+  changed Bench on show stays, as Default's, when the preset in use is deleted. Two tabs of a browser share the Benches
+  (`deck_merge.ts`).
 - **Every step on the settings is taken back and put again** (`setting_history.ts`): Ctrl+Z, and Ctrl+Shift+Z
   or Ctrl+Y; the mouse's side buttons, back and forward, wherever the pointer is; the bar's two buttons (under 48rem the
   deck's menu) name the step. The hand's own settings are steps too, all but Mouse Look's switch, which a press of its own turns. A step is one move of the

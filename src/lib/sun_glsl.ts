@@ -28,8 +28,8 @@ export const SUN_ROWS = {
   sunSeen: ['tint', 'uneven', 'air', 'soft'],
   // How far apart the colours' own pictures lie, the seed, the dipole and the source surface
   sunMore: ['bands', 'seed', 'dipole', 'source'],
-  // How fast a spot's grains, dots and clouds go, over the Sun's
-  sunSpot: ['flow', '']
+  // How fast a spot's grains, dots and clouds go, over the Sun's; the light of the clouds and of the elements it sheds
+  sunSpot: ['flow', 'waves', 'shed']
 } as const satisfies UniformRows
 
 export const SUN_VIEW_GLSL = `${declareRows(SUN_ROWS)}
@@ -256,7 +256,7 @@ ${SUN_CELLS_GLSL}
     light -= 0.16 * smoothstep(0.34, 0.0, textureLod(u_sunNoise, p * 0.10 + 0.9, 1.8).z) * (1.0 - lane);
     // Bright points in the lanes where the field gathers
     float gathered = smoothstep(0.54, 0.72, bend.z + 0.25 * field) * smoothstep(0.80, 0.50, cell.leads) * smoothstep(0.60, 0.78, textureLod(u_sunNoise, p * 0.115 + 0.5, 0.0).w);
-    light += 0.50 * gathered + ${SPOT_MOTION.shedLight.toFixed(2)} * magnetic * smoothstep(0.92, 0.55, cell.leads);
+    light += 0.50 * gathered + ${SPOT_MOTION.shedLight.toFixed(2)} * u_sunSpot_shed * magnetic * smoothstep(0.92, 0.55, cell.leads);
     return 1.0 + u_sunCell_granules * seen * light;
   }
 
@@ -387,7 +387,7 @@ ${bodyAsideMain('u_sunStar_swell')}
         float creep = mix(-${SPOT_MOTION.grainsIn.toFixed(4)}, ${SPOT_MOTION.grainsOut.toFixed(4)}, smoothstep(${SPOT_MOTION.parting[0].toFixed(1)}, ${SPOT_MOTION.parting[1].toFixed(1)}, whole_));
         float borne = creep * ${SPOT_MOTION.grainLives.toFixed(2)} * u_sunSpot_flow * u_sunCell_size;
         // A faster cloud is farther ahead when the next one sets out; with next to no flow there is none
-        float swelling = ${SPOT_MOTION.cloudLight.toFixed(2)} * smoothstep(0.0, 0.3, u_sunSpot_flow);
+        float swelling = ${SPOT_MOTION.cloudLight.toFixed(2)} * u_sunSpot_waves * smoothstep(0.0, 0.3, u_sunSpot_flow);
         float cloud = ${(SPOT_MOTION.clouds * SPOT_MOTION.cloudEvery).toFixed(3)} * max(u_sunSpot_flow, 0.1) * u_sunCell_size;
         float blown = u_sunStar_lives / ${SPOT_MOTION.cloudEvery.toFixed(3)};
         float clock = u_sunStar_lives / ${SPOT_MOTION.grainLives.toFixed(2)} + own;

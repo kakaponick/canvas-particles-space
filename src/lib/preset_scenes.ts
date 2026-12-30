@@ -28,6 +28,8 @@ export interface ScenePreset {
   description: string
   // What it sets apart from Default
   sets: Partial<SimulationSettings>
+  // What it leaves at Default and is tuned by all the same: on its Bench beside what it sets
+  bench?: readonly (keyof SimulationSettings)[]
 }
 
 // A disc of flowing matter drawn as light sees it, bent over the shadow and under it
@@ -957,7 +959,8 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     name: 'Sunspot',
     group: 'Bodies',
     description: 'A spot from near: black umbra, bright fibers, granules that boil round it',
-    sets: { ...NEAR_STAR, cameraZoom: 56, blackHoleMass: 3555.7, starSystem: starSystemText([nearSun({ mass: 0, radius: 25.5 })]), sunTint: 1, sunLongitude: 7.75, sunTilt: 20.9, sunPace: 0, sunLife: 0.25 }
+    sets: { ...NEAR_STAR, cameraZoom: 56, blackHoleMass: 3555.7, starSystem: starSystemText([nearSun({ mass: 0, radius: 25.5 })]), sunTint: 1, sunLongitude: 7.75, sunTilt: 20.9, sunPace: 0, sunLife: 0.25 },
+    bench: ['sunSpots', 'sunPenumbra', 'sunFlow', 'sunWaves', 'sunShed', 'sunGranules']
   },
   {
     id: 'red-giant',

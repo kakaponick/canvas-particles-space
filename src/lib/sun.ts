@@ -255,7 +255,7 @@ export function sunPotential ({ charges, count, dipole, source }: SunField, x: n
 /** The settings the passes take as they are, by the store's keys */
 export const SUN_LOOK = [
   'sunSeen', 'sunSeed', 'sunLimb', 'sunGranules', 'sunCells', 'sunPenumbra', 'sunFaculae', 'sunTint', 'sunUneven', 'sunAir',
-  'sunSoft', 'sunBands', 'sunFlow', 'sunLoops', 'sunStrands', 'sunNetwork', 'sunHoles', 'sunFilaments', 'sunCorona', 'sunCoronaHeight', 'sunRange', 'sunRays'
+  'sunSoft', 'sunBands', 'sunFlow', 'sunWaves', 'sunShed', 'sunLoops', 'sunStrands', 'sunNetwork', 'sunHoles', 'sunFilaments', 'sunCorona', 'sunCoronaHeight', 'sunRange', 'sunRays'
 ] as const
 export type SunLook = Record<typeof SUN_LOOK[number], number>
 
