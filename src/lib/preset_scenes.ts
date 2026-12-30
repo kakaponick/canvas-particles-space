@@ -959,8 +959,17 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     name: 'Sunspot',
     group: 'Bodies',
     description: 'A spot from near: black umbra, bright fibers, granules that boil round it',
-    sets: { ...NEAR_STAR, cameraZoom: 56, blackHoleMass: 3555.7, starSystem: starSystemText([nearSun({ mass: 0, radius: 25.5 })]), sunTint: 1, sunLongitude: 7.75, sunTilt: 20.9, sunPace: 0, sunLife: 0.25 },
-    bench: ['sunSpots', 'sunPenumbra', 'sunFlow', 'sunWaves', 'sunShed', 'sunGranules']
+    sets: { ...NEAR_STAR, cameraZoom: 56, blackHoleMass: 3555.7, starSystem: starSystemText([nearSun({ mass: 0, radius: 25.5 })]), sunTint: 1, sunLongitude: 7.75, sunTilt: 20.9, sunPace: 0, sunLife: 0.5 },
+    bench: ['sunSpots', 'sunPenumbra', 'sunFlow', 'sunWaves', 'sunShed', 'sunGranules', 'sunFieldLines', 'sunPolarity']
+  },
+  // The same group of spots from farther off, both its poles in the frame, with its field drawn over it
+  {
+    id: 'sunspot-field',
+    name: 'Sunspot Field',
+    group: 'Bodies',
+    description: 'The magnetic field over a group of spots: its lines arch from pole to pole, waves run up them',
+    sets: { ...NEAR_STAR, cameraZoom: 16, blackHoleMass: 3555.7, starSystem: starSystemText([nearSun({ mass: 0, radius: 25.5 })]), sunTint: 1, sunLongitude: 3.2, sunTilt: 21.6, sunPace: 0, sunLife: 0.5, sunFieldLines: 1, sunPolarity: 0.5 },
+    bench: ['sunFieldCount', 'sunFieldWaves', 'sunFieldUnder', 'sunSpots', 'sunActivity']
   },
   {
     id: 'red-giant',

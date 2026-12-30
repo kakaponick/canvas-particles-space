@@ -4,9 +4,10 @@ A body of `starSystem` whose `face` is `sun` (star-system.md). Its place, size, 
 5772 K), `light`. The look, one for every such body, is these keys: what it is seen in `sunSeen`; whose colours `sunTint`; which side
 faces the camera `sunLongitude`, `sunTilt`, `sunRoll`; its time `sunPace`, `sunClock`, `sunLife`, `sunAge`; its surface `sunLimb`,
 `sunGranules`, `sunCells`, `sunSeed`; its field `sunActivity`, `sunSpots`, `sunPenumbra`, `sunFlow`, `sunWaves`, `sunShed`, `sunFaculae`,
+`sunFieldLines`, `sunFieldCount`, `sunFieldWaves`, `sunFieldUnder`, `sunPolarity`,
 `sunSource`; the gas on the field `sunLoops`, `sunStrands`, `sunNetwork`, `sunHoles`, `sunFilaments`, `sunCorona`,
 `sunCoronaHeight`; the picture `sunRange`, `sunRays`, `sunSoft`; a giant `sunUneven`, `sunAir`, `sunBands`.
-A said look: a warm-up of 0, since `sunPace` turns the star through one and off its aim. Start from the preset nearest the shot: `Sun`, `Sunspot`, `Sun in Ultraviolet`, `Eclipse`, `Red Giant`.
+A said look: a warm-up of 0, since `sunPace` turns the star through one and off its aim. Start from the preset nearest the shot: `Sun`, `Sunspot`, `Sunspot Field`, `Sun in Ultraviolet`, `Eclipse`, `Red Giant`.
 
 | The shot | Set over its preset |
 |---|---|
@@ -17,6 +18,7 @@ A said look: a warm-up of 0, since `sunPace` turns the star through one and off 
 | The hot corona, its coronal holes black | `Sun in Ultraviolet` with `sunSeen` 2 |
 | The red network, prominences | `Sun in Ultraviolet` with `sunSeen` 3 |
 | Betelgeuse, sharper than any telescope | `Red Giant` with `sunSoft` 2, `sunAir` 1 |
+| The magnetic field of a group of spots, drawn over it | `Sunspot Field`; from near, `Sunspot` with `sunFieldLines` 1, `sunFieldCount` 2 |
 | The Sun in a quiet year | `sunActivity` 0 to 0.2: long streamers at an eclipse, wide holes at the poles |
 | An observatory's photograph | `photoNoise` 0.005 to 0.012 with `photoReadNoise` 0, its dark sky being cleaned; `Eclipse`: `photoNoise` 0.01 with `photoReadNoise` 4 (film.md) |
 
@@ -48,7 +50,7 @@ A said look: a warm-up of 0, since `sunPace` turns the star through one and off 
 - **A spot moves by the granules' clock**, `sunLife` or `sunAge`: near the umbra its grains creep in, farther out they go out, clouds
   of light run out along the fibres, dots come and go in the umbra, round it the granules and bright points of its field
   are borne away, and its outline stands. A life is eight minutes, so the
-  motion is seen at 0.2 lives a second or more (`Sunspot` has `sunLife` 0.25); `sunFlow` is its speed over the Sun's, `sunWaves` the light of the clouds, `sunShed` that of the bright points.
+  motion is seen at 0.2 lives a second or more (`Sunspot` has `sunLife` 0.5); `sunFlow` is its speed over the Sun's, `sunWaves` the light of the clouds, `sunShed` that of the bright points.
 - **A film moves `sunClock` and `sunAge`** and holds `sunPace` and `sunLife` at 0, so a cut comes back to the same star.
   Some thirteen days of `sunClock` carry a region from limb to limb.
 - **A giant's `sunSeed` is its picture**, a handful of cells: choose it by eye from a preview with --vary over its values.

@@ -28,11 +28,16 @@ export const SUN_ROWS = {
   sunSeen: ['tint', 'uneven', 'air', 'soft'],
   // How far apart the colours' own pictures lie, the seed, the dipole and the source surface
   sunMore: ['bands', 'seed', 'dipole', 'source'],
-  // How fast a spot's grains, dots and clouds go, over the Sun's; the light of the clouds and of the elements it sheds
-  sunSpot: ['flow', 'waves', 'shed']
+  // How fast a spot's grains, dots and clouds go, over the Sun's; the light of the clouds and of the elements it sheds; how
+  // far the face is tinted by its field's way
+  sunSpot: ['flow', 'waves', 'shed', 'polarity'],
+  // How far the picture is put down under the lines of its field, so they stand out from it
+  sunUnder: ['down', '']
 } as const satisfies UniformRows
 
 export const SUN_VIEW_GLSL = `${declareRows(SUN_ROWS)}
+  // The two hues of the field, where it comes out of the star and where it goes in
+  const vec3 FIELD_OUT = vec3(0.06, 0.66, 1.0), FIELD_IN = vec3(1.0, 0.26, 0.48);
   uniform vec3 u_bodyTurn[3];   // where the star's own three directions point along the camera's right, down and ahead
   // From the camera's directions to the star's own
   vec3 onStar (vec3 seen) { return vec3(dot(seen, u_bodyTurn[0]), dot(seen, u_bodyTurn[1]), dot(seen, u_bodyTurn[2])); }
@@ -430,6 +435,14 @@ ${bodyAsideMain('u_sunStar_swell')}
       }
       if (u_sunSeen_tint > 0.5) sent = gold(0.62 * s * mix(1.0, dot(sent, LUMA), 0.8) * pow(bright, 0.4545)) / bright;
       else sent *= s * level;
+      // The upright field as a magnetogram tells it, over the picture: one hue where it comes out, the other where it goes in,
+      // full at a spot's strength
+      if (u_sunSpot_polarity > 0.0) {
+        float told = u_sunSpot_polarity * smoothstep(80.0, 1300.0, abs(up));
+        // The picture's own light and dark stay, the umbra black: the hue alone is the field's
+        sent = mix(sent, (up > 0.0 ? FIELD_OUT : FIELD_IN) * dot(sent, LUMA) / dot(up > 0.0 ? FIELD_OUT : FIELD_IN, LUMA) * 0.8, told);
+      }
+      if (u_sunUnder_down > 0.0) sent *= 1.0 - u_sunUnder_down;
     }
 
     float covered = cover;

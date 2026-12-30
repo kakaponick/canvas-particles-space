@@ -32,7 +32,7 @@
 //   out r_s / R of their place. Stops holding where the star is under some fifty of its Schwarzschild radii wide, which no star
 //   with such a corona is. Nature's law is the same solve as above, round the star.
 
-import { REGION_CHARGES, SUN_REGIONS } from './sun'
+import { REGION_CHARGES, SPOT_WAVES, SUN_REGIONS } from './sun'
 import { SUN_CELLS_GLSL, SUN_FIELD_GLSL, SUN_VIEW_GLSL } from './sun_glsl'
 import { SUPERNOVA_NOISE_GLSL } from './supernova_glsl'
 import { BODY_FACE_GLSL, BODY_GROUND_GLSL, SYSTEM_BODY_ROWS, bodyAsideMain } from './system_shaders'
@@ -49,13 +49,15 @@ export const SUN_PROMINENCES = 9
 export const PROMINENCE_THREADS = 150
 
 export const SUN_FAR_ROWS = {
-  // Which light: 1 to 3 the lines at 171, 193 and 304 angstrom, 4 the white corona; how much of the skin's contrast, how dark
+  // Which light: 1 to 3 the lines at 171, 193 and 304 angstrom, 4 the white corona, 5 the field's lines by themselves; how much of the skin's contrast, how dark
   // the holes, how dark the filaments
   sunLine: ['seen', 'network', 'holes', 'cool'],
   // The strands' light, how many lines, the even glow's light, how high it reaches in radii
   sunGlow: ['loops', 'count', 'corona', 'height'],
   // The picture's range, how much of the white corona shows, how far its rays stand out, a pixel in the star's radii
-  sunShow: ['range', 'shown', 'rays', 'pixel']
+  sunShow: ['range', 'shown', 'rays', 'pixel'],
+  // The field's lines shown by themselves: how strong they are drawn, and the waves on them
+  sunFieldShow: ['lines', 'waves']
 } as const satisfies UniformRows
 
 const FACE_GLSL = `
@@ -252,6 +254,7 @@ export const sunLineFragment = `#version 300 es
   uniform float u_sunStands[${SUN_REGIONS}];
   out vec4 laid;
 ${SUN_VIEW_GLSL}
+${declareRows({ sunLine: SUN_FAR_ROWS.sunLine })}
 ${SUN_FIELD_GLSL}
 ${SUPERNOVA_NOISE_GLSL}
 ${STEP_GLSL}
@@ -278,6 +281,21 @@ ${STEP_GLSL}
     vec4 one = chance(uvec4(bundle, 1, 2, salt)), two = chance(uvec4(bundle, 3, 4, salt)), own = chance(uvec4(id, 5, 6, salt));
     vec3 foot;
     vec4 pole = vec4(0.0);
+    if (u_sunLine_seen > 4.5) {
+      // The field shown by itself: as many lines from a place as it has flux. A charge takes its share by its strength, and a
+      // charge "deep" under the surface sends the share u of its flux through the circle deep * sqrt(1 / (1 - u)^2 - 1) wide
+      float all = 0.0, sum = 0.0;
+      for (int i = 0; i < ${SUN_REGIONS * REGION_CHARGES}; i++) all += abs(u_sunCharges[i].w);
+      for (int i = 0; i < ${SUN_REGIONS * REGION_CHARGES}; i++) {
+        sum += abs(u_sunCharges[i].w);
+        if (sum >= own.x * all) { pole = u_sunCharges[i]; break; }
+      }
+      vec3 up = normalize(pole.xyz + vec3(0.0, 0.0, 1e-6)), side = normalize(cross(up, vec3(0.31, 0.77, -0.56)));
+      float in_ = 1.0 - 0.96 * own.y, turn = 6.2831853 * own.z;
+      foot = normalize(up + (1.0 - length(pole.xyz)) * sqrt(1.0 / (in_ * in_) - 1.0) * (side * cos(turn) + cross(up, side) * sin(turn)));
+      laid = vec4(foot * 1.00002, (dot(sunField(foot), foot) < 0.0 ? -1.0 : 1.0) * 1e-6);
+      return;
+    }
     // Five in eight stand on the regions' poles, close about each, a region's as many of its own as it has of its grown
     // flux, whose lines they are; the rest anywhere
     int region = int(one.x * ${SUN_REGIONS}.0);
@@ -321,6 +339,7 @@ ${SUPERNOVA_NOISE_GLSL}
   out float v_across;   // from one edge of the ribbon to the other, -1 to 1
   flat out float v_cool;
   out float v_light;
+  out float v_out;      // how far the line is one the field comes out by here, 1, or goes in by, 0
   const float FULL = 6.2831853;
   int id;
   vec4 placeAt (int point) {
@@ -331,7 +350,7 @@ ${SUPERNOVA_NOISE_GLSL}
   // once where weakest, as no wind turns it, and a streamer's points would each show a corner there
   vec3 eased (int point) {
     vec3 at = placeAt(point).xyz;
-    float share = u_sunLine_seen > 3.5 ? smoothstep(1.35, 2.1, length(at)) : 0.0;
+    float share = u_sunLine_seen > 3.5 && u_sunLine_seen < 4.5 ? smoothstep(1.35, 2.1, length(at)) : 0.0;
     if (share <= 0.0) return at;
     vec3 sum = 0.28 * at;
     sum += 0.22 * (placeAt(max(point - 2, 0)).xyz + placeAt(min(point + 2, ${SUN_LINE_POINTS - 1})).xyz);
@@ -422,7 +441,21 @@ ${SUPERNOVA_NOISE_GLSL}
       // Each fills with hot gas, cools through this line's heat and drains, in a time of its own
       float beat = 0.55 + 0.45 * sin(FULL * (own.x + u_sunStar_lives * (0.05 + 0.07 * own.y)));
       float light;
-      if (u_sunLine_seen > 3.5) {
+      v_out = now.w > 0.0 ? 1.0 : 0.0;
+      if (u_sunLine_seen > 4.5) {
+        // The field shown by itself: every line alike, and the waves that run up it
+        float gone = abs(now.w), size = u_sunCell_size;
+        if (down > 0.5) v_out = mix(v_out, 1.0 - v_out, smoothstep(0.30, 0.70, gone / max(whole_, 1e-6)));
+        vec3 up = normalize(foot.xyz);
+        float lean = max(dot(normalize(placeAt(3).xyz - foot.xyz), up), 0.45);
+        // Neighbours swing together: the wave comes up from under the spot
+        float late = 0.35 * textureLod(u_sunNoise, foot.xyz / (size * 60.0), 2.0).x;
+        float turn = fract(gone / (size * ${(SPOT_WAVES.speed * SPOT_WAVES.period).toFixed(3)} / lean) - u_sunStar_lives * lean / ${SPOT_WAVES.period.toFixed(3)} + late);
+        float crest = exp(-pow((turn - 0.5) / 0.16, 2.0)) * exp(-gone / (size * 26.0));
+        light = (0.42 + 0.30 * exp(-gone / (size * 12.0))) * (1.0 - 0.60 * u_sunFieldShow_waves * exp(-gone / (size * 26.0))) + 1.9 * u_sunFieldShow_waves * crest;
+        light *= smoothstep(1.0, 0.85, gone / max(whole_, 1e-6) * (1.0 - down)) * mix(1.0, 0.35, smoothstep(0.05, 0.6, whole_));
+        wide = size * 0.13;
+      } else if (u_sunLine_seen > 3.5) {
         // An eclipse: light scattered by electrons, their number falling with height as Baumbach and Allen found, many
         // times fewer on lines that run out than under those that close
         float r = 1.0 + high;
@@ -492,7 +525,7 @@ ${SUPERNOVA_NOISE_GLSL}
     vec2 across = vec2(-run.y, run.x) / flat_;
     // Never thinner than a pixel, its light then spread over it
     float drawn = v_light < 1e-5 ? 0.0 : max(wide, 0.75 * max(place.z, 0.0) / u_bodyEye_focal);
-    v_light *= drawn > 0.0 ? wide / drawn : 0.0;
+    if (u_sunLine_seen < 4.5) v_light *= drawn > 0.0 ? wide / drawn : 0.0;
     v_from = seen;
     v_place = place;
     // What is behind the camera the card cuts by the depth, one at the camera's own plane before it is drawn over the picture
@@ -509,6 +542,7 @@ export const sunStrandFragment = `#version 300 es
   in float v_across;
   flat in float v_cool;
   in float v_light;
+  in float v_out;
   out vec4 lit;
 ${declareRows(SUN_FAR_ROWS)}
   void main () {
@@ -520,6 +554,7 @@ ${declareRows(SUN_FAR_ROWS)}
     float light = v_light * exp(-3.5 * v_across * v_across);
     // What stands behind the star comes out from its edge over two pixels, not by whole ones
     if (along > 0.0) light *= smoothstep(1.0, 1.0 + 4.0 * u_sunShow_pixel, out_);
+    if (u_sunLine_seen > 4.5) { lit = vec4(light * v_out, light * (1.0 - v_out), 0.0, 0.0); return; }
     lit = vec4(light * (1.0 - v_cool), light * v_cool * step(out_, 1.0), light * v_cool * step(1.0, out_), 0.0);
   }
 `
@@ -654,6 +689,15 @@ ${bodyAsideMain('u_sunStar_swell')}
     float pixel = min(sqrt(most), 1.0 / LEAST);
     vec3 side = aside / max(miss, 0.000001);
     vec2 place = strandsAt(aside, way);
+    if (u_sunLine_seen > 4.5) {
+      // A drawing over the picture, so it hides what it lies on: each line in the hue of the way the field goes there
+      vec4 lines = glowAt(place, 0.0);
+      float both = lines.r + lines.g, cover = (1.0 - exp(-4.0 * both)) * u_sunFieldShow_lines * smoothstep(u_sunStar_swell, 0.75 * u_sunStar_swell, miss);
+      vec3 hue = (lines.r * FIELD_OUT + lines.g * FIELD_IN) / max(both, 1e-6);
+      // A wave's crest is lit through to white
+      lay(mix(hue, vec3(1.0), 0.85 * smoothstep(0.75, 1.7, both)) * cover, cover, share);
+      return;
+    }
     if (u_sunLine_seen > 3.5) {
       // The face's own light, scattered by the gas, and so shifted as the face's is
       lay(whiteCorona(side, miss, pixel, place) * (u_sunShow_shown * u_bodyFace_light * exp2(u_bodyLook_beam * v_seen.x)), 0.0, share);

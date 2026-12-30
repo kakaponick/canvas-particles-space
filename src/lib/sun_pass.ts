@@ -15,7 +15,7 @@
 
 import { createViewSets } from './body_layer'
 import { dropProgram, finishProgram, programDone, startProgram, ATTRIBUTE_LOCATIONS, type ProgramBuild } from './gl_program'
-import { getUniform, put3, put4, rowUniforms, setUniform1f, setUniform2f } from './gl_uniforms'
+import { getUniform, put2, put4, rowUniforms, setUniform1f, setUniform2f } from './gl_uniforms'
 import { QUAD_VERTEX_COUNT } from './stroke_shaders'
 import { SUPERNOVA_VERTEX, SUPERNOVA_VOLUME, supernovaVolumeFragment } from './supernova_glsl'
 import { SUN_REACH_MOST, coronaShown, type SunFrame } from './sun'
@@ -38,6 +38,8 @@ const ON_LATTICE: readonly SunProgram[] = ['face', 'mark', 'far']
 export const SUN_PROGRAMS = NAMES.length
 // The light of the white corona, past the choices of Seen in (sunLine.seen of sun_corona.ts)
 const WHITE_CORONA = 4
+// The field's lines shown by themselves over the white face, drawn as strands from feet of their own
+const FIELD_LINES = 5
 export type SunPrograms = Record<SunProgram, ProgramBuild | null>
 
 /** Hands the passes' programs to the driver */
@@ -83,6 +85,9 @@ export interface SunStage<Seen> {
 const UNEVEN_REACH = 0.07
 const AIR_REACH = 2.6
 const GLOW_REACH = 6
+// The field's lines shown by themselves; and the largest granules, percent of the radius, of a star that has spots (Granule Size)
+const FIELD_REACH = 2.6
+const FIELD_CELLS = 5
 // Under so many pixels of radius the strands round a star are not drawn, and up to so many they come
 const GAS_FROM = 1.5
 const GAS_WHOLE = 5
@@ -241,11 +246,35 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
 
   type Uniforms = ReturnType<typeof uniformsOf>
 
-  // What the cubes and the lines were laid from: the field's own settings, then those of the skin
+  // What the cubes were laid from: the field's own settings, then those of the skin; and the lines: the field's, and whether their
+  // feet are those of the field shown by itself
   const laidFrom = new Float64Array(8).fill(NaN)
+  const linesFrom = new Float64Array(5).fill(NaN)
+
+  function layLines (frame: SunFrame, light: number) {
+    const { from } = frame
+    const own = light === FIELD_LINES ? 1 : 0
+    if (linesFrom[0] === from[0] && linesFrom[1] === from[1] && linesFrom[2] === from[2] && linesFrom[3] === from[3] && linesFrom[4] === own) return
+    linesFrom.set(from)
+    linesFrom[4] = own
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0])
+    gl.useProgram(programs.line)
+    send(lineUniforms, frame, nowhere, light)
+    gl.viewport(0, 0, SUN_LINES_SIDE, SUN_LINES_SIDE)
+    for (let point = 0; point < SUN_LINE_POINTS; point++) {
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, lines[point & 1], 0, point >> 1)
+      gl.uniform1i(before.location, (point & 1) === 0 ? ARRAY_UNITS.sunOdd : ARRAY_UNITS.sunEven)
+      setUniform1f(gl, lineUniforms.slice, point)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+    }
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, null, 0, 0)
+  }
 
   function layFar (frame: SunFrame, light: number) {
     makeFar()
+    layLines(frame, light)
+    if (light === FIELD_LINES) return
     const { from, look } = frame
     const moved = laidFrom[0] !== from[0] || laidFrom[1] !== from[1] || laidFrom[2] !== from[2] || laidFrom[3] !== from[3]
     const reskinned = light < WHITE_CORONA && (moved || laidFrom[4] !== light || laidFrom[5] !== look.sunNetwork || laidFrom[6] !== look.sunHoles ||
@@ -261,19 +290,7 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
     gl.drawBuffers([gl.COLOR_ATTACHMENT0])
-    if (moved) {
-      layCube(programs.reach, reachUniforms, reach, SUN_REACH, CUBE_UNITS.sunReach, frame)
-      gl.useProgram(programs.line)
-      send(lineUniforms, frame)
-      gl.viewport(0, 0, SUN_LINES_SIDE, SUN_LINES_SIDE)
-      for (let point = 0; point < SUN_LINE_POINTS; point++) {
-        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, lines[point & 1], 0, point >> 1)
-        gl.uniform1i(before.location, (point & 1) === 0 ? ARRAY_UNITS.sunOdd : ARRAY_UNITS.sunEven)
-        setUniform1f(gl, lineUniforms.slice, point)
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
-      }
-      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, null, 0, 0)
-    }
+    if (moved) layCube(programs.reach, reachUniforms, reach, SUN_REACH, CUBE_UNITS.sunReach, frame)
     if (reskinned) layCube(programs.skin, skinUniforms, skin, SUN_SKIN, CUBE_UNITS.sunSkin, frame)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X, null, 0)
   }
@@ -301,7 +318,7 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE)
     gl.bindVertexArray(bare)
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * SUN_LINE_POINTS, linesOf(frame) + (frame.look.sunFilaments > 0 ? SUN_PROMINENCES * PROMINENCE_THREADS : 0))
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * SUN_LINE_POINTS, linesOf(frame, light) + (light !== FIELD_LINES && frame.look.sunFilaments > 0 ? SUN_PROMINENCES * PROMINENCE_THREADS : 0))
     gl.bindVertexArray(null)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     if (light === WHITE_CORONA) {
@@ -311,7 +328,7 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
     }
   }
 
-  const linesOf = (frame: SunFrame) => Math.min(Math.round(frame.look.sunStrands * 1000), SUN_LINES_SIDE * SUN_LINES_SIDE)
+  const linesOf = ({ look }: SunFrame, light: number) => Math.min(Math.round((light === FIELD_LINES ? look.sunFieldCount : look.sunStrands) * 1000), SUN_LINES_SIDE * SUN_LINES_SIDE)
   const dark = new Float32Array(4)
 
   function layPlate () {
@@ -336,10 +353,12 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
     put4(gl, u.sunCell, 'size', look.sunCells / 100, 'granules', look.sunGranules, 'fibres', look.sunPenumbra, 'faculae', look.sunFaculae)
     put4(gl, u.sunSeen, 'tint', look.sunTint, 'uneven', look.sunUneven, 'air', look.sunAir, 'soft', look.sunSoft / 100)
     put4(gl, u.sunMore, 'bands', look.sunBands, 'seed', look.sunSeed, 'dipole', field.dipole, 'source', field.source)
-    put3(gl, u.sunSpot, 'flow', look.sunFlow, 'waves', look.sunWaves, 'shed', look.sunShed)
+    put4(gl, u.sunSpot, 'flow', look.sunFlow, 'waves', look.sunWaves, 'shed', look.sunShed, 'polarity', look.sunPolarity)
     put4(gl, u.sunLine, 'seen', light, 'network', look.sunNetwork, 'holes', look.sunHoles, 'cool', look.sunFilaments)
-    put4(gl, u.sunGlow, 'loops', look.sunLoops, 'count', linesOf(frame), 'corona', look.sunCorona, 'height', look.sunCoronaHeight / 100)
+    put4(gl, u.sunGlow, 'loops', look.sunLoops, 'count', linesOf(frame, light), 'corona', look.sunCorona, 'height', look.sunCoronaHeight / 100)
     put4(gl, u.sunShow, 'range', look.sunRange, 'shown', shown, 'rays', look.sunRays, 'pixel', 1 / seen.radius)
+    put2(gl, u.sunUnder, 'down', look.sunFieldLines * look.sunFieldUnder, '', 0)
+    put2(gl, u.sunFieldShow, 'lines', look.sunFieldLines, 'waves', look.sunFieldWaves)
     if (u.turn) gl.uniform3fv(u.turn, seen.turned)
     const { held } = u
     const { from } = frame
@@ -392,6 +411,17 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
       gl.useProgram(programs.face)
       stage.send(faceSeen, swell, behind, false)
       send(face, frame, seen, light, swell)
+      stage.lattice(swell, false)
+    }
+    // Its lines lie over the face, and give way to the corona an eclipse shows, whose lines take their place
+    if (white && !hidden && gas <= 0 && look.sunFieldLines > 0 && look.sunCells <= FIELD_CELLS) {
+      const swell = Math.max(Math.min(FIELD_REACH, seen.room), 1)
+      layFar(frame, FIELD_LINES)
+      drawStrands(frame, seen, FIELD_LINES)
+      onto(blurred ? kept.plateBuffer : stage.target)
+      gl.useProgram(programs.far)
+      stage.send(farSeen, swell, behind, false)
+      send(farUniforms, frame, seen, FIELD_LINES, swell)
       stage.lattice(swell, false)
     }
     if (!white || gas > 0) {

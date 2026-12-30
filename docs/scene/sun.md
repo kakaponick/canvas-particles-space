@@ -64,6 +64,22 @@ frames a second apart, which turns from in to out across the fringe and stays ou
 over the moat. The rest by eye, beside photographs
 (`scripts/photo_match.mjs`).
 
+## The field itself is drawn over the white face
+
+`sunFieldLines` above 0: the field's lines as strands of a kind of their own (`FIELD_LINES` of `sun_pass.ts`), over the face put down by Field Backdrop.
+
+- **The lines stand by flux**: a charge takes its share of them by its strength, and each foot lies where that charge's own flux
+  through the surface puts it (`sunLineFragment`), so they crowd where the field is strong.
+- **They share the lines' textures with the gas's**, laid anew as one takes the other's place: the two are never on one frame, since the
+  corona shows once the face is covered.
+- **Waves run up them by the cutoff's law** (`SPOT_WAVES`): 3 minutes on an upright line, longer by the cosine of its lean.
+- **The hues are the field's way** (`FIELD_OUT`, `FIELD_IN`), those of Polarity, which tints the face by the upright field and
+  leaves its light and dark alone.
+
+Changes with it: a hue or the backdrop's default is judged by the contrast of the lines with what they lie on, 3 to 1 at the middle one.
+
+Checked: by eye, stills with the lines and with next to none compared for that contrast.
+
 ## The far ultraviolet and the white corona draw the gas on the field's lines
 
 `src/lib/sun_corona.ts`. The field is laid into textures on a change (`laidFrom`, `sun_pass.ts`): whether each place's

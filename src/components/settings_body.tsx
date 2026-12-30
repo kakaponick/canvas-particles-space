@@ -476,6 +476,8 @@ function SettingsBody () {
           <SettingsGroup label="Field">
             <SettingSlider field="sunActivity" />
             <SettingSlider field="sunSpots" />
+            <SettingSlider field="sunFieldLines" />
+            <SettingSlider field="sunPolarity" />
             <SettingSlider field="sunLoops" />
             <SettingSlider field="sunCorona" />
             <SettingSlider field="sunFilaments" />
@@ -495,6 +497,11 @@ function SettingsBody () {
               <SettingSlider field="sunWaves" />
               <SettingSlider field="sunShed" />
               <SettingSlider field="sunFaculae" />
+            </SettingsGroup>
+            <SettingsGroup label="Field">
+              <SettingSlider field="sunFieldCount" />
+              <SettingSlider field="sunFieldWaves" />
+              <SettingSlider field="sunFieldUnder" />
             </SettingsGroup>
             <SettingsGroup label="Corona">
               <SettingSlider field="sunSource" />
