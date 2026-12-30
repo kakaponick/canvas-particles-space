@@ -1,6 +1,7 @@
 // Films read in Node, with no browser and no turn on the machine: the guide, what can be set, and what a film will be.
 // It bundles src/lib/film_reading.ts with the project's esbuild, at the first question and again after a source
-// changes, so it reads the checkout's sources as they stand, where a drawing reads dist/ as last built.
+// changes, so it reads the checkout's sources as they stand, where a drawing reads dist/ as last built. The bundle stays in
+// the temporary folder for the checkout's next reader: made anew by each, it held every command of space.mjs for 0.4 s.
 //
 //   const reader = createReader(root)
 //   await reader.ask('checkFilm', film, input)     an export of film_reading.ts, called; what it throws is thrown here
@@ -9,6 +10,7 @@
 // A film's script is a program somebody wrote, so it runs in a process of its own (film_reader_child.mjs) that may read
 // its bundle and nothing else, starts no other process, and is killed when it does not answer in ANSWER_MS: a script
 // that never ends costs one answer, not the server.
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -20,8 +22,11 @@ import { fileURLToPath } from 'node:url'
 const CHILD = path.join(path.dirname(fileURLToPath(import.meta.url)), 'film_reader_child.mjs')
 const ANSWER_MS = 30_000
 const BUNDLES = 'space-reader-'
-// A bundle older than this was left by a reader that was killed
+// Written last, so a bundle that has it is whole
+const ABOUT = 'about.json'
+// A bundle goes a day after it was made, one whose sources have moved on once no reader can be about to start from it
 const LEFT_MS = 24 * 3600 * 1000
+const STALE_MS = 10 * 60 * 1000
 
 const changedAt = file => {
   try {
@@ -32,14 +37,26 @@ const changedAt = file => {
   }
 }
 
-function sweepLeft () {
+const current = ({ at, sources }) => !sources.some(file => changedAt(file) > at)
+
+// The bundle a reader of this checkout left whole, its sources as they were
+function keptBundle (mine) {
   for (const name of fs.readdirSync(os.tmpdir())) {
-    const left = path.join(os.tmpdir(), name)
-    if (name.startsWith(BUNDLES) && Date.now() - changedAt(left) > LEFT_MS) fs.rmSync(left, { recursive: true, force: true })
+    if (!name.startsWith(BUNDLES)) continue
+    const folder = path.join(fs.realpathSync.native(os.tmpdir()), name)
+    try {
+      const about = name.startsWith(mine) ? { folder, ...JSON.parse(fs.readFileSync(path.join(folder, ABOUT), 'utf8')) } : null
+      if (about && current(about)) return about
+      if (Date.now() - changedAt(folder) > (about ? STALE_MS : LEFT_MS)) fs.rmSync(folder, { recursive: true, force: true })
+    } catch {
+      // One being made this moment, or taken away by another reader
+    }
   }
+  return null
 }
 
 export function createReader (root) {
+  const mine = `${BUNDLES}${crypto.createHash('sha1').update(root).digest('hex').slice(0, 12)}-`
   let bundle = null
   let child = null
   let nextId = 0
@@ -48,13 +65,13 @@ export function createReader (root) {
   const drop = () => {
     child?.kill()
     child = null
-    if (bundle) fs.rmSync(bundle.folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
     bundle = null
   }
 
   async function build () {
-    sweepLeft()
-    const folder = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), BUNDLES))
+    const kept = keptBundle(mine)
+    if (kept) return kept
+    const folder = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), mine))
     const at = Date.now()
     try {
       const esbuild = createRequire(path.join(root, 'package.json'))('esbuild')
@@ -63,7 +80,9 @@ export function createReader (root) {
         outfile: path.join(folder, 'reading.mjs'), metafile: true, logLevel: 'silent'
       })
       fs.copyFileSync(CHILD, path.join(folder, 'child.mjs'))
-      return { folder, at, sources: Object.keys(metafile.inputs).map(file => path.resolve(root, file)) }
+      const sources = [CHILD, ...Object.keys(metafile.inputs).map(file => path.resolve(root, file))]
+      fs.writeFileSync(path.join(folder, ABOUT), JSON.stringify({ at, sources }))
+      return { folder, at, sources }
     } catch (error) {
       fs.rmSync(folder, { recursive: true, force: true })
       throw error
@@ -96,7 +115,7 @@ export function createReader (root) {
   }
 
   async function ask (call, ...args) {
-    if (bundle?.sources.some(file => changedAt(file) > bundle.at)) drop()
+    if (bundle && (!current(bundle) || !fs.existsSync(bundle.folder))) drop()
     bundle ??= await build()
     child ??= start()
     const of = child

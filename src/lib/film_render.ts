@@ -38,7 +38,7 @@ import { clamp, fail } from './agent_values'
 import { createFramePacker, packable, type FramePacker } from './frame_pack'
 import { createPastPace, followPast, pastWords, type PastPace } from './past_pace'
 import { note, type PlanNote } from './plan_notes'
-import { fieldOf, glErrors, tilesTold, watchFilm, watchTiles, type TileNumbers } from './film_watch'
+import { dropWatch, fieldOf, glErrors, tilesTold, watchFilm, watchTiles, type TileNumbers } from './film_watch'
 import type { FilmPart } from './picture_numbers'
 import { hasFace, wearsMap } from './star_system'
 
@@ -881,6 +881,7 @@ export async function exclusively<T> (frames: number, work: () => Promise<T>): P
     progress.phase = cancelRequested ? 'cancelled' : 'failed'
     throw error
   } finally {
+    dropWatch()
     busy = false
     // A player made after it, the film mode's included, asks the same question as it waits for its shaders
     cancelRequested = false
@@ -1047,7 +1048,7 @@ export async function encodeVideo (job: EncodeJob, options: RenderOptions, start
 
   // The film server's browser on a machine with an encoder of its own takes the frames there
   if (options.local && window.spaceEncoder && packable(canvas.width, canvas.height)) {
-    const packer = createFramePacker(canvas)
+    const packer = await createFramePacker(canvas)
     if (packer) return encodeLocally(job, options.local, options.audio, bitrate, QUALITY_QUANTIZER[quality], window.spaceEncoder, packer, started)
   }
 
@@ -1169,9 +1170,9 @@ export async function encodeVideo (job: EncodeJob, options: RenderOptions, start
 const FRAMES_AHEAD = 4
 
 // The same film through the encoder the film server's browser brings (mcp/local_encoder.cjs: ffmpeg on the
-// graphics card's own H.264 encoder). It is held by how fast a frame is read back and passed on: about
-// 285 frames a second at 1080p and 77 at 4K on an RTX 3070. A frame is packed and read back by `packer` a few frames behind the drawing, and written into
-// ffmpeg's input as it arrives; the sound is ffmpeg's to read and lay under the picture
+// graphics card's own H.264 encoder). ffmpeg holds it: a minute of the default scene goes at 257 frames a second at 1080p
+// and twenty seconds at 70 in 4K, on a pod's RTX A4000. A frame is packed and read back by `packer` a few frames behind the drawing, and
+// written into ffmpeg's input as it arrives; the sound is ffmpeg's to read and lay under the picture
 async function encodeLocally (
   job: EncodeJob, path: string, audio: string | undefined, bitrate: number, quantizer: number,
   outside: NonNullable<Window['spaceEncoder']>, packer: FramePacker, started: number
@@ -1181,25 +1182,17 @@ async function encodeLocally (
     path, width: canvas.width, height: canvas.height, fps: job.fps, bitrate, quantizer, keyFrames: keyFramesApart(job.fps),
     fragments: job.drawn !== undefined, duration: job.frames / job.fps, audio, audioBitrate: AUDIO_BITRATE
   })
-  // A buffer is the encoder's from the write until it has taken the frame
-  const free: Uint8Array[] = []
   const taking = new Set<Promise<void>>()
-  let made = 0
   let broken: unknown = null
   const send = async (slot: number) => {
-    while (free.length === 0 && made >= FRAMES_AHEAD && !broken) await Promise.race(taking)
+    while (taking.size >= FRAMES_AHEAD && !broken) await Promise.race(taking)
     if (broken) throw broken
-    let bytes = free.pop()
-    if (!bytes) {
-      bytes = new Uint8Array(packer.bytes)
-      made++
-    }
-    const frame = bytes
-    await packer.finish(slot, frame)
+    // The bytes are the encoder's from the write until it has taken the frame
+    const frame = await packer.finish(slot)
     const taken: Promise<void> = encoder.write(frame)
       .catch((error: unknown) => { broken ??= error })
       .then(() => {
-        free.push(frame)
+        packer.free(frame)
         taking.delete(taken)
       })
     taking.add(taken)

@@ -30,6 +30,7 @@
 //   SPACE_FFMPEG=path               ffmpeg
 //   SPACE_BROWSER_ENCODER=1         Chrome and its own encoder, as on a machine without them
 import fs from 'node:fs'
+import http from 'node:http'
 import path from 'node:path'
 import vm from 'node:vm'
 import crypto from 'node:crypto'
@@ -379,6 +380,42 @@ const FILMS_OF_NODE = {
   serve: () => ''
 }
 
+// A preview's picture comes from the page by a request of its own to this process: over the DevTools socket its 3 MB took a
+// third of a second, as long as the still was drawn. Told apart by a one-off word; the page's origin is another's where its
+// browser stands (warm_browser.mjs), hence no-cors, by which the page is told nothing back
+const pictures = new Map()
+let pictureServer = null
+async function drawPicture (page, film, options) {
+  pictureServer ??= new Promise((resolve, reject) => {
+    const server = http.createServer((request, response) => {
+      const parts = []
+      request.on('data', part => parts.push(part))
+      request.on('end', () => {
+        const word = request.url.slice(1)
+        if (request.complete && pictures.has(word)) pictures.set(word, Buffer.concat(parts).toString('latin1'))
+        response.writeHead(204).end()
+      })
+    })
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => { server.unref(); resolve(server.address().port) })
+  })
+  const word = crypto.randomUUID()
+  pictures.set(word, null)
+  try {
+    const to = `http://127.0.0.1:${await pictureServer}/${word}`
+    const told = await page.evaluate(`(async () => {
+      const { image, ...told } = await ${inPage('film.preview', film, options)}
+      await fetch(${JSON.stringify(to)}, { method: 'POST', mode: 'no-cors', body: image })
+      return told
+    })()`)
+    const image = pictures.get(word)
+    if (!image) throw new Error('The picture did not arrive from the page')
+    return { ...told, image }
+  } finally {
+    pictures.delete(word)
+  }
+}
+
 // The pictures a film names by a path: where each is read from, and the ones that are not there. A script's paths are
 // known only once it has written its JSON, so that comes first
 async function filmPictures (films, film, input) {
@@ -529,7 +566,7 @@ async function runTool (name, args, report, copy = null) {
     const sheet = await filmPictures(films, film, args.input).then(pictures => {
       if (pictures.missing.length > 0) throw new Error(pictures.missing.join('\n'))
       options.images = pictures.images
-      return withProgress(page, report, () => page.evaluate(inPage('film.preview', film, options)))
+      return withProgress(page, report, () => drawPicture(page, film, options))
     }).finally(films.release)
     const note = oldBuild() + toldLines(sheet.notes).map(line => `\n${line}`).join('') + crowdedLines(sheet.crowded) + pictureLines(sheet.picture)
     // The film as it was understood, so what was meant can be checked against it before a render

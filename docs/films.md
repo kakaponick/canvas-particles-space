@@ -13,7 +13,7 @@ laws of the scene a film draws `docs/scene.md`'s.
 | The films of the repository: `films/README.md`, `scripts/films.mjs` | below |
 | Scripts: `film_script.ts` | below |
 | Reels: `reel.ts`, `reel_render.ts` | below |
-| Encoding and output: `encodeVideo`, `encodeLocally`, `frame_pack.ts`, `mcp/local_*.cjs` | below |
+| Encoding and output: `encodeVideo`, `encodeLocally`, `frame_pack*.ts`, `mcp/local_*.cjs` | below |
 | The `space` MCP server: `mcp/space_mcp.mjs`, `mcp/film_reader.mjs`; a film told in numbers: `film_watch.ts`, `picture_numbers.ts`; variants: `film_variants.ts` | below |
 | Narration: `scripts/voice.mjs`, `scripts/drama3_*` | below |
 
@@ -90,9 +90,9 @@ A reel is several films in one video (`src/lib/reel.ts`, `src/lib/reel_render.ts
 - **The film server encodes outside the browser where the machine lets it**: Chrome cannot hand frames to
   another program, so the server's browser is then Electron (`mcp/local_host.cjs`), whose page gets
   `window.spaceEncoder` (`mcp/local_encoder.cjs`: ffmpeg on `h264_nvenc`, on Linux on `libx264` where the card gives
-  no encoder). `encodeLocally` feeds it, `frame_pack.ts` turning the finished frame into NV12 on the card and
-  reading it back a few frames behind. It replaces `encodeVideo`'s encoder alone, so every kind of film goes
-  through it.
+  no encoder). `encodeLocally` feeds it, the workers of `frame_pack.ts` turning the finished frames into NV12 on the card
+  and reading them back a few frames behind. It replaces `encodeVideo`'s encoder alone, so every kind of film
+  goes through it.
 - **The machine is set up by hand, once**: Electron in `~/.space-film/electron/` and an ffmpeg with
   `h264_nvenc` at `~/.space-film/ffmpeg` or on the `PATH`, or the two named by `SPACE_ELECTRON` and
   `SPACE_FFMPEG`. `findLocalEncoder` tries one frame, and with none to take it leaves the film to

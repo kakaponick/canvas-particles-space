@@ -29,7 +29,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 // handed to an encoder that drops them): 0.4 s and 150 to 171. Firefox 162 by the card's own OpenGL: 0.8 s and 28. Servo 0.9 draws
 // by the processor, and the scene's shaders do not build in it. headless-gl 10 rc in Node, ANGLE with no browser: 1.1 to 1.7 s and 92, its frames copied by the
 // processor. By Vulkan Chrome gives those numbers only with --in-process-gpu, else 19 to 29, its 2D canvas then being the processor's; by
-// Direct3D 11 the flag gains nothing. A film's mp4 is fastest by Direct3D 11 with Chrome's own encoder: 95 to 113, and 32 in 4K
+// Direct3D 11 the flag gains nothing, and on a pod it spoils a film (scripts/pod_start.sh, `encoder`). A film's mp4 is fastest by Direct3D 11 with Chrome's own encoder: 95 to 113, and 32 in 4K
 function findChrome () {
   const fromEnv = process.env.CHROME_PATH
   if (fromEnv) return fromEnv
@@ -70,15 +70,27 @@ export function localPrograms () {
     .map(dir => path.join(dir, `ffmpeg${exe}`)).find(file => fs.existsSync(file))
   return ffmpeg && fs.existsSync(electron) && fs.existsSync(ffmpeg) ? { electron, ffmpeg } : null
 }
+// The encoder last found, kept beside the shaders: asking each time held every browser's start for half a second. None found is
+// asked anew, and one that has since gone fails the render's ffmpeg, whose film Chrome then encodes
+const ENCODER = path.join(os.tmpdir(), 'space-film-encoder.json')
 function findLocalEncoder () {
   const { electron, ffmpeg } = localPrograms() ?? {}
   if (!electron) return null
+  const asked = `${ffmpeg} ${fs.statSync(ffmpeg).mtimeMs}`
+  try {
+    const found = JSON.parse(fs.readFileSync(ENCODER, 'utf8'))
+    if (found.asked === asked) return { electron, ffmpeg, encoder: found.encoder }
+  } catch {
+    // None kept yet, or one is being written this moment
+  }
   // One black frame through each: ffmpeg may be built without it, the machine may have no such card
   const encoder = ['h264_nvenc', ...(process.platform === 'linux' ? ['libx264'] : [])].find(name => spawnSync(ffmpeg, [
     '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=black:s=256x256:r=30', '-frames:v', '1',
     '-c:v', name, '-f', 'null', '-'
   ], { stdio: 'ignore', timeout: 15_000, windowsHide: true }).status === 0)
-  return encoder ? { electron, ffmpeg, encoder } : null
+  if (!encoder) return null
+  fs.writeFileSync(ENCODER, JSON.stringify({ asked, encoder }))
+  return { electron, ffmpeg, encoder }
 }
 
 // ---- The shaders a browser compiled, kept for the next one ----

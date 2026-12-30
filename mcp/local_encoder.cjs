@@ -8,8 +8,8 @@ const crypto = require('node:crypto')
 const fs = require('node:fs')
 const net = require('node:net')
 
-// Encoder effort, p1 the fastest to p7. On an RTX 3070 at a film's bitrate the picture is the same to the third decimal
-// of SSIM from p1 to p7, and p1 renders no faster than p4: the encoder is not what holds a render
+// Encoder effort, p1 the fastest to p7. In 4K the encoder holds a render: on a pod's RTX A4000 p1 gives 80 frames a second for
+// p4's 56, and loses by it (SSIM against the finest quality 0.978 for 0.988)
 const PRESET = 'p4'
 // The processor's encoder (SPACE_ENCODER, findLocalEncoder in space_mcp.mjs) is held to one quality, not one bitrate, so a film's first frames are as
 // fine as the rest; its bits stay under the bitrate the card's would spend. 31 processors take 40 frames of 4K a second; eight steps under the browser's

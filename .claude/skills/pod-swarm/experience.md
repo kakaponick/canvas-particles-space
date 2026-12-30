@@ -16,7 +16,8 @@ command is called stands in `node scripts/pod.mjs --help`.
   --budget 1 --dry` rents nothing and prints the cards in stock with their prices: name in the question the dearest rate you
   would take, not a card.
 - **A long film**: the minutes and the price of a strong card and of cheap ones stand in the header of
-  `scripts/pod_film.mjs`. Its parts go side by side on one pod: one alone takes nearly as long as four.
+  `scripts/pod_film.mjs`. With a glow or a globe in it, its parts go side by side on one pod: one alone takes nearly as long
+  as four. Any other goes whole by one `space.mjs render`, a minute of 1080p in 14 s on an RTX A4000.
 - **Pods of one card seldom have one driver**: of three RTX A4000 raised by one plan each had its own (595.91.07, 595.112.07,
   595.112.13), and all three drew 3 000 frames of four films to the byte. So for a film without cuts on several pods
   ask `up` for one model (`--card A4000`). Where their drivers differ, first send some 20 s without cuts to the same pods by

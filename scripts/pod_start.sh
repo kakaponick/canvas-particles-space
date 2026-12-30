@@ -87,7 +87,9 @@ E
 encoder () {
   # The card's own H.264 encoder, by Electron and ffmpeg where the film server looks for them (findLocalEncoder in
   # mcp/studio.mjs): Chrome on Linux encodes 4K on one processor, a frame in half a second and more. Electron goes
-  # without Chrome's --enable-features=Vulkan: with it a 4K frame's copy takes 240 ms, without it 6
+  # without Chrome's --enable-features=Vulkan: with it a 4K frame's copy takes 240 ms, without it 6. Nor has it
+  # --in-process-gpu: a film without a glow or a globe gains nothing by it (RTX A4000, 1080p and 4K, one and four at once),
+  # and one with them, three times as fast, comes out with the dark lines down the frame that LINES_SHOW of mcp/space_mcp.mjs is there to keep off
   HOST=/root/.space-film/electron
   mkdir -p $HOST.new
   apt-get install -y -qq --no-install-recommends ffmpeg && wait $ELECTRON_COMES &&
