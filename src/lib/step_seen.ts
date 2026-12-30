@@ -10,6 +10,12 @@ import { SEEN_BALL_GLSL } from './step_ball'
 export const SEEN_GLSL = `  // Strokes are cut where they pass this close in front of the camera, in scene units
   const float NEAR = 1.0;
 
+  // A place of the scene in the camera's frame, scene units
+  vec3 inView (vec3 at) {
+    vec3 fromPivot = vec3(at.xy, at.z - s_holeDepth);
+    return vec3(dot(u_pose[0].xyz, fromPivot), dot(u_pose[1].xyz, fromPivot), dot(u_pose[2].xyz, fromPivot)) + vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
+  }
+
   // How the camera sees a particle that went from "from" to "at" in this step: its stroke from where it
   // stood, through the camera of the frame before, to where it stands, through this one, cut where it
   // crosses the near plane; a particle that stood still on the screen draws its disc there. Writes the
@@ -18,12 +24,10 @@ export const SEEN_GLSL = `  // Strokes are cut where they pass this close in fro
   // comes back with its distances below 0, for its second image alone
   bool seenStroke (vec3 from, vec3 at, inout Stepped did, out vec3 seenTo) {
     float pivot = s_holeDepth;
-    vec3 offset = vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
     vec3 fromPivot = vec3(from.xy, from.z - pivot);
     vec3 seenFrom = vec3(dot(u_poseFrom[0].xyz, fromPivot), dot(u_poseFrom[1].xyz, fromPivot), dot(u_poseFrom[2].xyz, fromPivot)) +
       vec3(u_poseFrom[0].w, u_poseFrom[1].w, u_poseFrom[2].w);
-    vec3 atPivot = vec3(at.xy, at.z - pivot);
-    seenTo = vec3(dot(u_pose[0].xyz, atPivot), dot(u_pose[1].xyz, atPivot), dot(u_pose[2].xyz, atPivot)) + offset;
+    seenTo = inView(at);
     // With a world line (lineOf) its primary image's ends stand where it stood when their light left
     // (step_retarded.ts): the end where the light this camera sees left it, the start where the light the camera
     // of the frame before saw did, solved from when the last step found it left (lightLeft). Without one no
@@ -87,6 +91,7 @@ export const SEEN_GLSL = `  // Strokes are cut where they pass this close in fro
         }
       }
       if (image > 0) {
+        if (to != vec3(0.0)) secondLeftAt = to * (pivot / s_focal);
         did.secondSolved = true;
         did.secondTo = to;
         did.secondBack = back;
@@ -105,6 +110,7 @@ export const SEEN_GLSL = `  // Strokes are cut where they pass this close in fro
         // What stood behind the camera when the light this camera sees left it is out of its primary image's view,
         // as a body that has flown past it: the near plane below cuts the stroke there and its share of the light
         seenTo = to * (pivot / s_focal);
+        leftAt = seenTo;
         seenFrom = back * (pivot / s_focal);
       }
       // The move nearer than the near plane is cut away, and with it its share of the particle's light. A move wholly
@@ -159,6 +165,7 @@ ${SEEN_BALL_GLSL}      vec2 vanish = vec2(s_vanishX, s_vanishY);
       else if (offPicture(start, end, disc.x)) return false;
 #endif
       did.drawn = true;
+      leftAt = seenTo;
       did.start = start;
       did.end = end;
       did.away = away;
@@ -284,8 +291,9 @@ export const LINE_SEEN_GLSL = `  // The hole whose rays show a place "at" of the
   // where the third order would leave its image half a pixel off: within PAST_NEAR r_s of a hole, where the delay
   // the image last took (lightLeft; with none the straight line's) reaches past half the line's reach, or where the
   // line's next term, its third over its second times its third, is half a pixel at the body's depth; while Gravity
-  // pulls, Expansion is off or the camera moves with the growth, and the body keeps its speed (Inertia 1, or matter in
-  // orbit)
+  // pulls, Expansion is off or the camera moves with the growth, and the body keeps its speed (Inertia
+  // above 0, or matter in orbit); and for what keeps none, whose flow the holes' reaches alone bend, where its past may
+  // have been within one
   void seeLine (vec3 seen, inout Stepped did) {
     float unit = s_holeDepth / s_focal;
     did.lineAt = seen / unit;
@@ -301,15 +309,25 @@ export const LINE_SEEN_GLSL = `  // The hole whose rays show a place "at" of the
     if (b_size(1) > 0.0 && s_hasHole > 0.5 && s_light > 0.0) inHoleFrame(did, centres, vec3(s_vanishX, s_vanishY, s_focal), unit);
 #endif
     pastOn = false;
+#if STEP_DRIFT
+    pastDrifts = false;
+#endif
     pastShifted = false;
     // (and a hole in front of it, which McVittie's slice is read round)
     pastGrown = imageGrowth != 0.0 && s_holeSeen > 0.0;
 #if STEP_SYSTEM
     // (the bodies of a star system pull with no hole too)
-    if ((system_count > 0.0 ? system_gravity : s_gravityStrength * s_hasHole) <= 0.0 || (s_expansion != 0.0 && !pastGrown) || s_light <= 0.0 || !(s_inertial > 0.5 || !isFlight(place))) return;
+    if ((system_count > 0.0 ? system_gravity : s_gravityStrength * s_hasHole) <= 0.0 || (s_expansion != 0.0 && !pastGrown) || s_light <= 0.0) return;
 #else
-    if (s_gravityStrength <= 0.0 || s_hasHole < 0.5 || (s_expansion != 0.0 && !pastGrown) || s_light <= 0.0 ||
-      !(s_inertial > 0.5 || !isFlight(place))) return;
+    if (s_gravityStrength <= 0.0 || s_hasHole < 0.5 || (s_expansion != 0.0 && !pastGrown) || s_light <= 0.0) return;
+#endif
+    // At Inertia 0 the flight's matter keeps no speed, and its past is the flow of its place (pastDrifts)
+#if STEP_DRIFT
+    pastDrifts = !(s_inertial > 0.5 || !isFlight(place));
+    if (pastDrifts && s_expansion != 0.0) return;
+    pastSwirl = seenWay(vec3(s_swirlX, s_swirlY, s_swirlZ), 1.0);
+#else
+    if (!(s_inertial > 0.5 || !isFlight(place))) return;
 #endif
 #if STEP_PAIR
     pastHoles = b_size(1) > 0.0 ? 2 : 1;
@@ -326,21 +344,24 @@ export const LINE_SEEN_GLSL = `  // The hole whose rays show a place "at" of the
     pastReach = vec2(reach, reach * b_size(1) / max(s_holeRadius, 0.000001));
     pastCapture = vec2(s_captureRadius, b_capture(1));
     bool near = false;
+    float outside = 1.0e18;
     for (int k = 0; k < pastHoles; k++) {
       vec3 spin = bodySpin(k);
       pastSpin[k] = length(spin);
       pastAxis[k] = pastSpin[k] > 0.0 ? seenWay(spin, pastSpin[k]) : vec3(0.0);
-      near = near || length(did.lineAt - pastCentre[k]) < PAST_NEAR * pastShadow[k] / SHADOW_RADII;
+      float apart = length(did.lineAt - pastCentre[k]);
+      outside = min(outside, apart - pastReach[k]);
+      near = near || (!pastDrifts && apart < PAST_NEAR * pastShadow[k] / SHADOW_RADII);
     }
     if (pastHoles < 2) pastSpin.y = 0.0;
-    float shared = s_focal / s_light;
+    float shared = s_pivotAway / s_light;
     float back = (lightLeft.y > 0.0 ? max(abs(lightLeft.x), lightLeft.w > 0.0 ? abs(lightLeft.z) : 0.0) :
       abs(length(did.lineAt) / s_light - shared)) + did.lineSpan;
     float second = 0.5 * length(did.linePull) * back * back;
     float third = length(did.lineRate) * back * back * back / 6.0;
     float ratio = third / max(second, 1.0e-12);
     float seenBy = s_focal / max(did.lineAt.z, s_focal / s_holeDepth);
-    pastOn = near || back > 0.5 * lineReach(did.lineSpeed, did.linePull, did.lineRate, s_light) || ratio >= 1.0 ||
+    pastOn = near || (pastDrifts && outside < back * length(did.lineSpeed)) || back > 0.5 * lineReach(did.lineSpeed, did.linePull, did.lineRate, s_light) || ratio >= 1.0 ||
       third * ratio * seenBy > 0.5;
     if (!pastOn) return;
     pastAt = did.lineAt;

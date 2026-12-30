@@ -288,12 +288,12 @@ function pairInPage () {
   }
   // The two programs' records read as one, by the float: what the matter's holds, then what the picture's does. An age is
   // counted from the step after a birth (step_record.ts), and what the step told is read as it stands
-  const PARTS = [['v_place', 4], ['v_drift', 4], ['v_look', 3], ['age', 1], ['told', 3], ['v_rushed', 1], ['v_segment', 4], ['v_style', 4], ['v_deposit', 3], ['v_secondStroke', 4], ['v_secondLight', 3], ['v_heat', 1], ['v_lightLeft', 4]]
+  const PARTS = [['v_place', 4], ['v_drift', 4], ['v_look', 3], ['age', 1], ['told', 3], ['v_rushed', 1], ['v_segment', 4], ['v_style', 4], ['v_deposit', 3], ['v_secondStroke', 4], ['v_secondLight', 3], ['v_heat', 1], ['v_leftAt', 3], ['v_secondLeftAt', 3], ['v_lightLeft', 4]]
   const AT = {}
   let FLOATS = 0
   for (const [name, floats] of PARTS) { AT[name] = FLOATS; FLOATS += floats }
   const MATTER = [['v_place', 4], ['v_drift', 4], ['v_look', 3], ['age', 1], ['told', 3], ['v_rushed', 1]]
-  const PICTURE = [['v_segment', 4], ['v_style', 4], ['v_secondStroke', 4], ['v_secondLight', 3], ['v_heat', 1], ['v_deposit', 3], ['v_lightLeft', 4]]
+  const PICTURE = [['v_segment', 4], ['v_style', 4], ['v_secondStroke', 4], ['v_secondLight', 3], ['v_heat', 1], ['v_deposit', 3], ['v_leftAt', 3], ['v_secondLeftAt', 3], ['v_lightLeft', 4]]
   // and the record of the one program there was before the two: a body's youth stood in its primary image's b, -1 less its
   // age, where the matter's record holds the age now, and it told nothing beside
   const ONE = [['v_place', 4], ['v_drift', 4], ['v_look', 3], ['v_segment', 4], ['v_style', 4], ['v_deposit', 3], ['v_rushed', 1], ['v_secondStroke', 4], ['v_secondLight', 3], ['v_heat', 1], ['v_lightLeft', 4]]

@@ -309,14 +309,16 @@ export function spaceHorizon (lift: number) {
 /**
  * The surface of no return, in Schwarzschild radii: what reaches it is taken. Event Horizon (`eventHorizon`)
  * times the horizon of a hole spinning at `spin` (horizonRadius), never nearer than the sphere its light is
- * lost at (leastCapture) while Event Horizon is above 0; or the surface of a body standing in the hole's
+ * lost at (leastCapture) while Event Horizon is above 0, and at that sphere with Event Horizon 0 where what falls in
+ * comes to rest in the dark (`stops`: Far Clock and Gravitational Redshift nature's): left there it gave no light, came
+ * back no more, and drained the stream of four of its five particles in 40 s; or the surface of a body standing in the hole's
  * stead, `surface` Schwarzschild radii from its middle, where that lies farther out. 0 with neither. A hole that
  * does not spin in a growing space (`growth`, growthOf) takes at its grown horizon and the sphere its light is
  * lost at there (grownHorizon, grownCapture), and one that spins at Kerr and de Sitter's (spunGrowth, E38). The
  * field, the orbiting stars and the flows all take what reaches it, and no module works the surface out again.
  */
-export function noReturn (eventHorizon: number, spin: number, surface = 0, growth = 0) {
-  if (eventHorizon <= 0) return Math.max(surface, 0)
+export function noReturn (eventHorizon: number, spin: number, surface = 0, growth = 0, stops = false) {
+  if (eventHorizon <= 0 && !stops) return Math.max(surface, 0)
   let horizon = horizonRadius(spin)
   let least = leastCapture(spin)
   if (growth > 0 && spin === 0) {

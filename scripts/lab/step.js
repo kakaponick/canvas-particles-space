@@ -28,7 +28,7 @@ const PICTURE_ATTRIBUTES = { a_place: 0, a_drift: 1, a_look: 2, a_told: 3, a_was
 // The parts of the matter's record and of the picture's as the step's two programs write them (FIELD_VARYINGS,
 // PICTURE_VARYINGS), by how many floats each takes
 const PARTS = [['place', 4], ['drift', 4], ['look', 3], ['age', 1], ['told', 3], ['rushed', 1]]
-const SEEN_PARTS = [['segment', 4], ['style', 4], ['second stroke', 4], ['second light', 3], ['heat', 1], ['deposit', 3], ['light left', 4]]
+const SEEN_PARTS = [['segment', 4], ['style', 4], ['second stroke', 4], ['second light', 3], ['heat', 1], ['deposit', 3], ['left at', 3], ['second left at', 3], ['light left', 4]]
 
 function build (gl, vertex, fragment, attributes, varyings) {
   const program = gl.createProgram()
@@ -270,6 +270,8 @@ function runField (gl, opts) {
       farZ: 5000, orbitalStrength: 40, gravityRedshift: 1, particleDoppler: 1, particleBeam: 4, particleDopplerTint: 1, companionX: 800, companionY: 450
     }
     : {}, opts.settings ?? {})
+  // The camera at rest, its light counted from the pivot straight ahead
+  if (!('pivotAway' in (opts.settings ?? {}))) settings.pivotAway = settings.focal
   // --aim: the flight's particles shot through the hole, that many of its horizon's widths a 60 Hz frame: across the
   // view by the speed they keep (Inertia 1), or with --slide toward the camera by the flight itself (Base Speed) at
   // Inertia 0, born with it as rebirth gives it; none is born in orbit when made anew. With --sheet, sheet particles

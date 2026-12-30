@@ -53,13 +53,13 @@ export type SystemPrograms = Record<SystemProgram, ProgramBuild | null>
 
 /** Hands the passes' programs to the driver: the bodies', the one that wipes the trails behind them, and the field's strokes under their depth */
 export function startSystemPrograms (gl: WebGL2RenderingContext): SystemPrograms {
-  const { position, segment, style, color, secondLight, heat, fieldPlace, fieldDrift, fieldLightLeft } = ATTRIBUTE_LOCATIONS
+  const { position, segment, style, color, secondLight, heat, fieldPlace, fieldLeftAt, fieldSecondLeftAt } = ATTRIBUTE_LOCATIONS
   return {
     body: startProgram(gl, systemBodyVertexShaderSource, systemBodyFragmentShaderSource, {}),
     wipe: startProgram(gl, fadeVertexShaderSource, systemWipeFragmentShaderSource, { a_position: position }),
     stroke: startProgram(gl, particleOrderedVertexShaderSource, particleFragmentShaderSource, {
       a_position: position, a_segment: segment, a_style: style, a_color: color, a_secondLight: secondLight, a_heat: heat, a_place: fieldPlace,
-      a_drift: fieldDrift, a_lightLeft: fieldLightLeft
+      a_leftAt: fieldLeftAt, a_secondLeftAt: fieldSecondLeftAt
     })
   }
 }
@@ -346,7 +346,7 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, f
       'vanish.x', x + (step.vanishX * ratio - x) * zoom, 'vanish.y', y + (step.vanishY * ratio - y) * zoom, 'focal', step.focal * scale, 'rayImage', step.rayImage)
     put4(gl, u.bodyMainSpin, 'axis.x', spins[0], 'axis.y', spins[1], 'axis.z', spins[2], 'chi', spins[3])
     put4(gl, u.bodySecondSpin, 'axis.x', spins[4], 'axis.y', spins[5], 'axis.z', spins[6], 'chi', spins[7])
-    put4(gl, u.bodyLens, 'mass', step.lensMass, 'growth', step.lensGrowth, 'shared', frame.shared, 'near', SYSTEM_NEAR * frame.shared)
+    put4(gl, u.bodyLens, 'mass', step.lensMass, 'growth', step.lensGrowth, 'shared', frame.shared, 'near', frame.near)
     put4(gl, u.bodyShape, 'mainSpins', step.spinShape, 'mainTurn', step.spinTurn, 'secondSpins', step.companionSpinShape, 'secondTurn', step.companionSpinTurn)
     put4(gl, u.bodyMainBent, 'middle', step.bentMiddle, 'level', step.bentLevel, 'slope', step.bentSlope, 'curve', step.bentCurve)
     put4(gl, u.bodySecondBent,
@@ -580,7 +580,7 @@ function createSystemPass (gl: WebGL2RenderingContext, builds: SystemPrograms, f
     // Beams of several stars add where they cross, so all of them join one side: before the centre
     const parts = frame.beaming > 1 ? 0 : 1
     put4(gl, beams.beamParts, 'way.x', parts * frame.parts[0], 'way.y', parts * frame.parts[1], 'way.z', parts * frame.parts[2], 'past', parts > 0 ? frame.parts[3] : 1)
-    put2(gl, beams.beamNear, 'near', SYSTEM_NEAR * frame.shared, 'round', frame.round)
+    put2(gl, beams.beamNear, 'near', frame.near, 'round', frame.round)
     for (let k = 0; k < image.count; k++) {
       const i = image.order[k]
       const laid = frame.beams[i]
@@ -849,22 +849,18 @@ export type SystemHand = ReturnType<typeof createSystemHand>
 /** The nearest the camera sees, in the step's measure of a distance (CSS pixels at the pivot's depth), which rayOrder counts from */
 export const systemNear = (step: StepSettings) => SYSTEM_NEAR * step.focal
 
-/** Sends the strokes' program the pose, the holes and the speeds that say how far off each particle stood (particleOrderedVertexShaderSource): `pose` as cameraPose lays it */
-export function sendStrokeOrder (gl: WebGL2RenderingContext, u: StrokeOrder, pose: ArrayLike<number>, step: StepSettings) {
+/** Sends the strokes' program the holes round which each particle is laid in its order (particleOrderedVertexShaderSource) */
+export function sendStrokeOrder (gl: WebGL2RenderingContext, u: StrokeOrder, step: StepSettings) {
   const unit = step.holeDepth / step.focal
   const front = step.holeSeen > 0
   const second = step.companionSeen > 0
-  put4(gl, u.orderRight, 'turn.x', pose[0], 'turn.y', pose[1], 'turn.z', pose[2], 'move', pose[9])
-  put4(gl, u.orderDown, 'turn.x', pose[3], 'turn.y', pose[4], 'turn.z', pose[5], 'move', pose[10])
-  put4(gl, u.orderAhead, 'turn.x', pose[6], 'turn.y', pose[7], 'turn.z', pose[8], 'move', pose[11])
   put4(gl, u.orderHole,
     'place.x', front ? (step.holeX - step.vanishX) * step.holeFront / step.focal * unit : 0, 'place.y', front ? (step.holeY - step.vanishY) * step.holeFront / step.focal * unit : 0,
     'place.z', front ? step.holeFront * unit : step.holeDepth, 'size', front ? step.holeRadius * step.holeMass * unit / SHADOW_RADII : 0)
   put4(gl, u.orderSecond,
     'place.x', second ? (step.companionX - step.vanishX) * step.companionFront / step.focal * unit : 0, 'place.y', second ? (step.companionY - step.vanishY) * step.companionFront / step.focal * unit : 0,
     'place.z', second ? step.companionFront * unit : 0, 'size', second ? step.companionRadius * unit / SHADOW_RADII : 0)
-  put4(gl, u.orderPivot, 'depth', step.holeDepth, 'near', SYSTEM_NEAR * step.holeDepth, 'flight', step.gravityInertia > 0 ? 0 : step.speed, 'light', step.light * unit)
-  put3(gl, u.orderSide, 'before', step.frontAway > 0 ? 0 : 1, 'pull', step.gravityStrength, 'growth', step.expansion)
+  put2(gl, u.orderSide, 'before', step.frontAway > 0 ? 0 : 1, 'near', SYSTEM_NEAR * step.holeDepth)
 }
 type StrokeOrder = ReturnType<typeof strokeOrderUniforms>
 export const strokeOrderUniforms = (gl: WebGL2RenderingContext, program: WebGLProgram) => rowUniforms(gl, program, ORDER_ROWS)

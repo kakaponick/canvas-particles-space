@@ -23,8 +23,8 @@ export function webgl2Context (canvas: HTMLCanvasElement, attributes: WebGLConte
 
 // Shared by the programs that draw from this table, where 0 is always the full-screen quad. A context is sure of 16
 // locations (0 to 15), and only 14 is free. The trails' sum and table programs number their own, in vertex arrays of
-// their own. fieldLightLeft (a picture's: when each image's light left a particle) shares the ring deposit's location:
-// no program reads both, and each reads the field's pictures through its own vertex array
+// their own. fieldLeftAt and fieldSecondLeftAt (a picture's: where the light of each image left a particle) share the ring
+// deposit's location and the drift's: no program reads both, and each reads the field through its own vertex array
 export const ATTRIBUTE_LOCATIONS = {
   position: 0,
   segment: 1,
@@ -38,7 +38,8 @@ export const ATTRIBUTE_LOCATIONS = {
   fieldDrift: 9,
   fieldLook: 10,
   fieldDeposit: 11,
-  fieldLightLeft: 11,
+  fieldLeftAt: 11,
+  fieldSecondLeftAt: 9,
   secondLight: 12,
   heat: 13,
   orbitFrame: 15

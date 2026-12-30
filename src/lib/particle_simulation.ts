@@ -245,6 +245,9 @@ export interface StepSettings extends Record<StepCopy, number> {
   // front of the holes and is drawn into the layer the lens does not bend. 0 while nothing can be in front
   // (no hole, a hole behind the camera)
   frontAway: number
+  // How far the camera stands from the pivot, or from the Earth it flies round, the point it goes round, in frontAway's measure: every image's light time is
+  // counted from the light that left the pivot, so the scene there shows one moment wherever the camera goes
+  pivotAway: number
   // How deep behind that, in the same measure, a stroke passes from in front to behind (Front Depth): the
   // share of it seen through the lens grows over this depth. 0 is a hard plane
   frontDepth: number
@@ -1303,8 +1306,9 @@ export function layHolePulls (
   // star's as many of that hole's r_s out as Radius puts it (a planet keeps lighter 1)
   const mainOwnGrowth = alone ? aloneGrowth : growthOf(state.expansion, massCrossing)
   const secondGrowth = alone || horizon <= 0 ? 0 : growthOf(state.expansion, crossing * companionRadius / horizon)
-  const mainTaken = lighter * noReturn(state.horizonScale, spin, Math.max(planetAt, starAt) * SHADOW_RADII, mainOwnGrowth)
-  const secondTaken = noReturn(state.horizonScale, companionSpin, secondAt * SHADOW_RADII, secondGrowth)
+  const stops = state.gravityStrength > 0 && state.gravityFarClock >= 1 && state.gravityRedshift >= 1
+  const mainTaken = lighter * noReturn(state.horizonScale, spin, Math.max(planetAt, starAt) * SHADOW_RADII, mainOwnGrowth, stops)
+  const secondTaken = noReturn(state.horizonScale, companionSpin, secondAt * SHADOW_RADII, secondGrowth, stops)
   settings.holeLift = turnaroundLift(mainGrowth)
   settings.holeTurn = settings.holeLift > 0 ? PHOTON_SPHERE + settings.holeLift : 0
   settings.holeStretch = settings.holeLift > 0 ? settings.holeTurn / settings.holeLift : 1
@@ -1586,6 +1590,7 @@ export function createStepSettings (state: StepCopied, ringEnergy: RingEnergy | 
     cameraMoveUpFrom: 0,
     cameraMoveInFrom: 0,
     frontAway: 0,
+    pivotAway: 0,
     frontDepth: 0,
     holeSeen: 0,
     companionSeen: 0,

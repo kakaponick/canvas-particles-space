@@ -34,8 +34,11 @@ export const STEP_EARTH = 128
 // An opaque ball at the centre, which hides matter: the Earth or an exploding star, none with no light of any
 // (ball_radius; step_ball.ts)
 export const STEP_BALL = 256
+// The flight's matter keeps no speed: Inertia at 0 (its pieces closed at the mean of its place's speeds, step_space.ts, and
+// its past its place's flow run backward, pastDrifts of step_past.ts). Unlike the rest it is a setting's 0 that turns it on
+export const STEP_DRIFT = 512
 // Every gate on: the whole text of the step's programs
-export const STEP_ALL = STEP_PAIR | STEP_GROW | STEP_SPIN | STEP_SHEET | STEP_SHAPE | STEP_SYSTEM | STEP_STREAM | STEP_EARTH | STEP_BALL
+export const STEP_ALL = STEP_PAIR | STEP_GROW | STEP_SPIN | STEP_SHEET | STEP_SHAPE | STEP_SYSTEM | STEP_STREAM | STEP_EARTH | STEP_BALL | STEP_DRIFT
 // The variants there are, by their sum; one is two programs of the same gates, the matter's and the picture's (field_step.ts)
 export const STEP_VARIANTS = STEP_ALL + 1
 
@@ -50,7 +53,7 @@ export function popCount (gates: number) {
 }
 
 // Each gate by the word its lines name it by
-const GATE_WORDS: Readonly<Record<string, number>> = { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, STEP_SYSTEM, STEP_STREAM, STEP_EARTH, STEP_BALL }
+const GATE_WORDS: Readonly<Record<string, number>> = { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, STEP_SYSTEM, STEP_STREAM, STEP_EARTH, STEP_BALL, STEP_DRIFT }
 
 // The step's numbers each gate keeps at 0 while it is off, written into its text as 0.0 there (gateZeros), so the
 // compiler folds what they gate where the text does not take it out: s_<name> of step_numbers.ts
@@ -121,6 +124,7 @@ export interface GatedSettings {
   readonly shapeShare: number
   readonly starSystem: string
   readonly orbitalStrength: number
+  readonly gravityInertia: number
   readonly blackHoleSize: number
   readonly supernova: number
   readonly blast: number
@@ -145,5 +149,6 @@ export function stepGatesOf (settings: GatedSettings): number {
     (settings.blackHoleSpin > 0 || settings.companionSize > 0 ? STEP_SPIN : 0) | (settings.gridRide > 0 ? STEP_SHEET : 0) |
     (settings.shape > 0 && settings.shapeShare > 0 ? STEP_SHAPE : 0) | (settings.starSystem !== '' ? STEP_SYSTEM : 0) |
     (settings.orbitalStrength !== 0 ? STEP_STREAM : 0) | (flownEarth(settings) >= 0 ? STEP_EARTH : 0) |
-    (flownEarth(settings) >= 0 || (settings.supernova > 0 && (settings.blast > 0 || settings.star > 0)) ? STEP_BALL : 0)
+    (flownEarth(settings) >= 0 || (settings.supernova > 0 && (settings.blast > 0 || settings.star > 0)) ? STEP_BALL : 0) |
+    (settings.gravityInertia > 0 ? 0 : STEP_DRIFT)
 }

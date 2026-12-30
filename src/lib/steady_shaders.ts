@@ -8,7 +8,7 @@ import { BEHIND_GLSL } from './behind_glsl'
 import { MOTION_EYE_ROWS, MOTION_PLACE_GLSL, MOTION_ROWS } from './camera_motion'
 import { SHIFT_GLSL } from './shift_light'
 import { SHEET_SHARE } from './step_record'
-import { ORDER_ROWS, PARTICLE_ROWS, STOOD_GLSL, STROKE_MOST, STROKE_REACH, flightTint, motionTint } from './stroke_shaders'
+import { ORDER_ROWS, PARTICLE_ROWS, STROKE_MOST, STROKE_REACH, flightTint, motionTint } from './stroke_shaders'
 import { ORDER_GLSL } from './system_light'
 import { declareRows, type UniformRows } from './uniform_rows'
 
@@ -97,23 +97,24 @@ ${BEHIND_GLSL}
 
 // Keeps a particle's place: where its light left it in the camera's frame (the primary image's, then the second's), whose
 // life it is (its pulse phase, drawn anew at every birth), its stroke's look, and how far the stroke's end was drawn from
-// where the text below has the place seen. That rest holds what the text leaves out (the light's time solved whole, the
-// disc's stretch by the rays, the sheet's well), so while the camera stands a place is drawn where its stroke ended
+// where the text below has the place seen. The place is the step's own, solved whole (leftAt of step_record.ts), so that rest
+// holds only the bend the step solved to its own depth and what lies on the sheet: a gap on the picture is right for the
+// camera it was kept by alone, and a place off along the line of sight would run aside as soon as the camera turned
 export const steadyKeepVertexShaderSource = `#version 300 es
   precision highp float;
   precision highp int;
 
   in vec4 a_place;          // where it stands in the scene, and its speed share; on the sheet its place in the main hole's equator, in the hole's radii
-  in vec4 a_drift;          // the speed the holes gave it
   in vec3 a_look;           // its pulse phase, a shape's claim, its colour's bytes
   in vec4 a_segment;        // its stroke, CSS pixels
   in vec4 a_style;          // the stroke's width, light, crossing and shift
   in vec4 a_secondStroke;   // its second image's stroke
   in vec3 a_secondLight;    // that image's light, its heat or its shift, and its width
   in float a_heat;          // the heat a disc's gas is seen at (0: none)
-  in vec4 a_lightLeft;      // how many frames ago the light of each image left it, and its ray's b (0: not solved)
+  in vec3 a_leftAt;         // where the light of its image left it, in the camera's frame, and where its second image's did
+  in vec3 a_secondLeftAt;
   uniform vec2 u_picture;         // the picture's size, CSS pixels
-  uniform vec3 u_steadyEquator[3];  // the main hole's equator in the scene: its two directions, the way its well goes
+  uniform vec3 u_steadyEquator[3];  // the main hole's equator in the camera's frame: its two directions, the way its well goes
   uniform float u_steadyRadius;   // the main hole's shadow's radius, scene units
 ${declareRows(ORDER_ROWS)}
   out vec4 v_at;
@@ -122,43 +123,6 @@ ${declareRows(ORDER_ROWS)}
   flat out uvec3 v_secondLook;
 
 ${SEEN_GLSL}
-${STOOD_GLSL}
-  vec3 turned (vec3 way) {
-    return vec3(dot(u_orderRight_turn, way), dot(u_orderDown_turn, way), dot(u_orderAhead_turn, way));
-  }
-
-  // Where the light of an image left what stands at "seen" in the camera's frame and moves at "speed", space carrying it by "grown"
-  vec3 leftFrom (vec3 seen, vec3 speed, vec3 grown, vec2 left) {
-    float ago = leftAgo(left);
-    vec4 hole = vec4(u_orderHole_place, u_orderHole_size);
-    if (u_orderSecond_size > 0.0 && (hole.w <= 0.0 || distance(seen, u_orderSecond_place) * hole.w < distance(seen, hole.xyz) * u_orderSecond_size)) hole = vec4(u_orderSecond_place, u_orderSecond_size);
-    return stoodAt(seen - hole.xyz, speed, hole.w, ago) + hole.xyz - grown * ago;
-  }
-
-  // Moves "seen", at its depth, to the place whose image by hole "by" stands at "drawn", where the text has it at
-  // "modelled", and returns where the text then has it. A place and its images stand on one line through the hole's
-  // centre, the second on the far side; along it the primary's image moves by half to all of the place's step, so a step
-  // of the whole miss closes on it, and the second's hardly moves, so only its way round the hole is taken. Beside the
-  // sight line behind a hole a place some pixels off has its image a quarter turn round the ring
-  vec2 unbend (inout vec3 seen, vec2 modelled, vec2 drawn, bool second, int by) {
-    vec4 hole = by == 0 ? u_steadyMain : u_steadySecond;
-    vec2 shown = drawn - hole.xy;
-    float apart = length(shown);
-    if (hole.z <= 0.0 || apart < 0.001) return modelled;
-    vec2 way = shown / (second != (seen.z < 0.0) ? -apart : apart);
-    float stands = length(straight(seen) - hole.xy);
-    vec3 found = seen;
-    vec2 image = modelled;
-    for (int k = 0; k < (second ? 1 : 4); k++) {
-      found.xy = (hole.xy + way * stands - u_steadyEye_vanish) * (seen.z / u_steadyEye_focal);
-      image = straight(found) + raysMove(found, second, by);
-      stands = max(stands + apart - length(image - hole.xy), 0.0);
-    }
-    if (distance(image, drawn) >= distance(modelled, drawn)) return modelled;
-    seen = found;
-    return image;
-  }
-
   bool finite (vec4 v) {
     return !any(isnan(v)) && !any(isinf(v));
   }
@@ -172,25 +136,19 @@ ${STOOD_GLSL}
     bool rides = a_place.w == ${SHEET_SHARE.toFixed(1)};
     bool claimed = !rides && a_look.y >= 1.0;
     float light = finite(a_segment) && finite(a_style) ? clamp(a_style.y, -65000.0, 65000.0) : 0.0;
-    vec3 seen;
-    vec3 seenSecond;
+    vec3 seen = a_leftAt;
+    vec3 seenSecond = a_secondLeftAt;
     if (rides) {
-      seen = u_orderHole_place + turned((u_steadyEquator[0] * a_place.x + u_steadyEquator[1] * a_place.y) * u_steadyRadius);
+      seen = u_orderHole_place + (u_steadyEquator[0] * a_place.x + u_steadyEquator[1] * a_place.y) * u_steadyRadius;
       // up or down the sheet's well, to where its stroke ended on the picture
       if (light != 0.0) {
-        vec3 well = turned(u_steadyEquator[2]);
+        vec3 well = u_steadyEquator[2];
         vec3 ray = vec3((a_segment.zw - u_steadyEye_vanish) / u_steadyEye_focal, 1.0);
         vec3 side = cross(well, ray);
         float steep = dot(side, side);
         if (steep > 0.0001) seen -= well * (dot(cross(seen, ray), side) / steep);
       }
       seenSecond = seen;
-    } else {
-      vec3 now = turned(vec3(a_place.xy, a_place.z - u_orderPivot_depth)) + vec3(u_orderRight_move, u_orderDown_move, u_orderAhead_move);
-      vec3 speed = turned(recordSpeed(a_place, a_drift.xyz));
-      vec3 grown = turned(recordCarry(a_place, a_drift.w));
-      seen = claimed ? now : leftFrom(now, speed, grown, a_lightLeft.xy);
-      seenSecond = claimed ? now : leftFrom(now, speed, grown, a_lightLeft.zw);
     }
     // A place that is no number belongs to no life
     bool stands = finite(vec4(seen, a_look.x)) && finite(vec4(seenSecond, 0.0));
@@ -203,10 +161,7 @@ ${STOOD_GLSL}
       bool imaged = !rides && !claimed;
       vec2 modelled = straight(seen) + (imaged ? raysMove(seen, false, 0) : vec2(0.0));
       if (light == 0.0) marks |= onPicture(modelled) ? 0u : OFF_PICTURE;
-      else if (onPicture(a_segment.zw)) {
-        if (imaged) modelled = unbend(seen, modelled, a_segment.zw, false, steadyHole(seen));
-        off = a_segment.zw - modelled;
-      }
+      else if (onPicture(a_segment.zw)) off = a_segment.zw - modelled;
     }
     else if (light == 0.0) marks |= OFF_PICTURE;
     v_at = stands ? vec4(seen, a_look.x) : vec4(0.0, 0.0, 0.0, -1.0);
@@ -218,7 +173,6 @@ ${STOOD_GLSL}
     if (secondLit > 0.0 && abs(seenSecond.z) >= NEAREST) {
       int by = steadyHole(seenSecond);
       vec2 modelled = straight(seenSecond) + (rides ? vec2(0.0) : raysMove(seenSecond, true, by));
-      if (!rides && u_steadyLens_image > 0.0) modelled = unbend(seenSecond, modelled, a_secondStroke.zw, true, by);
       secondOff = a_secondStroke.zw - modelled;
     }
     bool hot = a_heat > 0.0 && a_secondLight.y > 1.0;
@@ -417,7 +371,7 @@ ${flightTint('to.xy')}
     float order = 0.0;
     if (u_ordered > 0.0) {
       v_front = max(v_front, u_orderSide_before);
-      order = (marks & RIDES) != 0u ? -1.0 : (second ? stands.x : rayOrder(to.z, u_orderPivot_near));
+      order = (marks & RIDES) != 0u ? -1.0 : (second ? stands.x : rayOrder(to.z, u_orderSide_near));
     }
     gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, order, 1.0);
   }

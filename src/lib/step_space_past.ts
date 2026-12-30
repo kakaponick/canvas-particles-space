@@ -70,6 +70,9 @@ export const SPACE_PAST_GLSL = `      if (left <= 0.0) {
         turning = float[2](0.0, 0.0);
         spanS = 0.0;
         turnOpen = vec3(0.0);
+#if STEP_DRIFT
+        driven = false;
+#endif
         beside = false;
         rode = vec3(0.0); turnedBy = vec3(0.0); carry = vec3(0.0); turnHere = vec3(0.0); hx = vec3(0.0); hy = vec3(0.0); hz = vec3(0.0);
         lapse = 1.0;

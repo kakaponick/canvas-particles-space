@@ -208,7 +208,7 @@ ${SPACE_SYSTEM_CLIMB_GLSL}    // Matter in orbit that the nearer hole holds (bou
     }
     // and stretched by the growth over the time its light took to come (stretched, E9), the flight's matter and matter
     // in orbit alike: bound matter keeps its size as space grows, but its light crosses the same growing space to the
-    // camera. The time is the one its image's place was taken back by (seenStroke left it in lightLeft, counted from the frames every body shares, s_focal / s_light), no
+    // camera. The time is the one its image's place was taken back by (seenStroke left it in lightLeft, counted from the frames every body shares, s_pivotAway / s_light), no
     // less than the straight line's from where it is drawn, which a delay held at its line's reach (lineReach) falls short of.
     // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
     // taken as recommended), 13.12.2026, E9 of docs/physics_plan.md: the light is stretched as the camera that moves with
@@ -227,7 +227,7 @@ ${SPACE_SYSTEM_CLIMB_GLSL}    // Matter in orbit that the nearer hole holds (bou
       // farther when its light left than that light went. In a growing space the light goes farther than the place
       // stood, and the line's floor stays: it holds a solve that ended below 0 from bluing the light. No light took
       // less than no time
-      if (did.retarded) came = imageGrowth < 0.0 ? max(lightLeft.x + s_focal / s_light, 0.0) : max(lightLeft.x + s_focal / s_light, came);
+      if (did.retarded) came = imageGrowth < 0.0 ? max(lightLeft.x + s_pivotAway / s_light, 0.0) : max(lightLeft.x + s_pivotAway / s_light, came);
       shown *= stretched(came, did.shift);
     }
     // (none of the way for a place behind the camera, whose second image alone is drawn: seenStroke)

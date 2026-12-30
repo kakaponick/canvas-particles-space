@@ -14,7 +14,7 @@ function censusCard () {
 }
 
 export default function gates ({ law }, m) {
-  const { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, STEP_SYSTEM, STEP_STREAM, STEP_EARTH, STEP_BALL, GATE_ZEROS, STEP_NONE, stepGatesOf } = m.step_gates
+  const { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, STEP_SYSTEM, STEP_STREAM, STEP_EARTH, STEP_BALL, STEP_DRIFT, GATE_ZEROS, STEP_NONE, stepGatesOf } = m.step_gates
   const { STEP_SLOTS, STEP_VECTOR_COUNT, fillStepNumbers } = m.field_step
 
   const LIST = m.star_system.starSystemText([{ name: 'Companion', mass: 0.5, closest: 9 }, { name: 'Planet', closest: 5 }])
@@ -29,6 +29,7 @@ export default function gates ({ law }, m) {
     ['Particles on Sheet 0.5', { gridRide: 0.5 }],
     ['a star system', { starSystem: LIST }],
     ['Orbital Force -40', { orbitalStrength: -40 }],
+    ['Inertia 0', { gravityInertia: 0 }],
     ['the Earth', realEarth(m)],
     ['the Earth beside a hole, seen by the scene\'s own camera', { starSystem: m.star_system.starSystemText([{ name: 'Earth', face: 'earth', closest: 9, tilt: 60 }]), earthFlight: 0 }],
     ['a star seen near', { starSystem: m.star_system.starSystemText([{ name: 'Sun', face: 'sun' }]) }],
@@ -45,7 +46,8 @@ export default function gates ({ law }, m) {
     [STEP_SHAPE, 'a shape', step => [['shapeHeld', step.shapeHeld]]],
     [STEP_SYSTEM, 'a star system', step => [['systemBodies', step.systemBodies], ['the largest of its numbers', step.system.head.reduce((most, value) => Math.max(most, Math.abs(value)), 0)]]],
     [STEP_EARTH, 'the Earth', step => [['the way to its sun', Math.hypot(...step.ball.slice(4, 7))]]],
-    [STEP_BALL, 'a ball at the centre', step => [['its radius', step.ball[3]]]]
+    [STEP_BALL, 'a ball at the centre', step => [['its radius', step.ball[3]]]],
+    [STEP_DRIFT, 'matter that keeps no speed', step => [['1 at Inertia 0', step.gravityInertia > 0 ? 0 : 1]]]
   ]
 
   law('A scene takes its variant of the step from its settings alone: the same settings take the same gates whatever the seed and whatever the scene ran before, so a film or a seed run again steps with the same text', t => {
@@ -127,7 +129,7 @@ export default function gates ({ law }, m) {
     const named = (text, words) => [...new Set([...bare(text).matchAll(/[A-Za-z_]\w*/g)].map(([name]) => name).filter(name => words.test(name)))].sort().join(' ')
     // (u_ride_lensed is a component of the row that says what share of the field lives on the sheet)
     const CAMERA = /pose(?!\d)|camera|picture|image|lens(?!ed$)|eye|ray|front(?!$|.*Front)|opacity|stroke|segment|lightLeft/i
-    const alone = [0, STEP_PAIR, STEP_PAIR | STEP_SPIN, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SYSTEM, STEP_STREAM, STEP_EARTH | STEP_BALL, STEP_BALL, STEP_ALL & ~STEP_SHAPE]
+    const alone = [0, STEP_PAIR, STEP_PAIR | STEP_SPIN, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SYSTEM, STEP_STREAM, STEP_EARTH | STEP_BALL, STEP_BALL, STEP_DRIFT, STEP_ALL & ~STEP_SHAPE]
     for (const gates of alone) for (const past of [false, true]) t.is(`gates ${gates}${past ? ', the past\'s' : ''}: what its text names of a camera`, named(matterStepSource(past, gates), CAMERA).replace(/s_blastFront|transpose/g, '').trim(), '')
     for (const gates of [STEP_SHAPE, STEP_ALL]) t.is(`gates ${gates}, a shape: what its text names of a camera`, named(matterStepSource(false, gates), CAMERA).replace(/s_blastFront|transpose/g, '').trim().replace(/ +/g, ' '), 'u_shapeEye u_shapeEyeFrom')
     const picture = bare(pictureStepSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL))

@@ -174,6 +174,8 @@ and a loop of a count it knows out again for each pass. Slots are counted offlin
   seventh of the slots, a third of fxc's seconds.
 - **The stream has a gate** (`STEP_STREAM`: Orbital Force, and the passes of a past that run under it alone), a tenth of
   the defaults' slots.
+- **Matter that keeps no speed has a gate** (`STEP_DRIFT`, on at Inertia 0): its pieces and its past run backward, left in
+  the text of every scene, took the step at 200 000 particles from 1.27 to 2.17 ms on the RTX 3070.
 - **Matter in orbit has no gate**: its gas, its births and a torn star's take 466 slots, and a gate of theirs would have the first Accretion Ring, Gas Disc or Tidal Disruption of a browser wait for a
   variant's compile of 15 s and more where they open at once.
 - **Kerr's law written out once.** A loop over the holes runs to `holes`, a count the compiler is not told, so it

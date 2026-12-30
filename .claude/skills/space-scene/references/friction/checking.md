@@ -2,6 +2,12 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node but the mirrors, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### Particles that answered the camera answered the frame's length (2026-12-30)
+- Missing: a check that draws a scene at Frame Rate Cap 30, 60 and 0 and compares the pictures: Inertia 0 stepped a frame
+  whole for months, and a drag of the camera, which lengthens frames, was read as the cause. Meanwhile set the three by
+  hand before blaming the camera, and read `measure()`'s `field.distances` twice, some 30 s apart, for a stream that drains.
+- Where: `stepSpace` (`src/lib/step_space.ts`), `scripts/laws/flight.mjs` ("keeps no speed goes the same way"), `docs/checks.md`.
+
 ### The live page's Earth judged under a moving hand, and by two texts of its shader (2026-12-30)
 - Missing: `ui_page.mjs hand '<steps>'`: a wheel, a turn and a slide on the page with its scene, told frame by frame by the share
   of the picture left bare and the longest frame, for two checkouts in turn; and a shader's number tried from the line, with

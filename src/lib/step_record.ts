@@ -20,9 +20,11 @@ export const FIELD_STRIDE = FIELD_FLOATS * 4
 //   colour (its own ray's shift: the heat it is seen at for a disc's gas, else its turn by Doppler Tint) and its width.
 // - The heat a disc's gas is seen at, kelvin (0: none).
 // - The light it leaves in the ring (where round the hole, how much).
+// - Where the light of each image left it, in the camera's frame (leftAt, secondLeftAt): the place its stroke ends at before
+//   the rays bend it, which the trails drawn anew keep (steady_shaders.ts) and a star system's bodies order it by.
 // - When the light of each image the camera saw at the step's end left it (lightLeft, step_retarded.ts), the one part the
 //   next step's picture reads back.
-export const PICTURE_FLOATS = 23
+export const PICTURE_FLOATS = 29
 export const PICTURE_STRIDE = PICTURE_FLOATS * 4
 
 // Offsets in the matter's record, bytes
@@ -37,7 +39,9 @@ export const PICTURE_SECOND_OFFSET = 32
 export const PICTURE_SECOND_LIGHT_OFFSET = 48
 export const PICTURE_HEAT_OFFSET = 60
 export const PICTURE_DEPOSIT_OFFSET = 64
-export const PICTURE_LIGHT_LEFT_OFFSET = 76
+export const PICTURE_LEFT_AT_OFFSET = 76
+export const PICTURE_SECOND_LEFT_AT_OFFSET = 88
+export const PICTURE_LIGHT_LEFT_OFFSET = 100
 // The step's programs write their records and draw nothing: their fragment shader
 export const fieldStepFragmentShaderSource = `#version 300 es
   precision lowp float;
@@ -48,7 +52,7 @@ export const fieldStepFragmentShaderSource = `#version 300 es
 `
 // What each program's feedback writes, in its record's order
 export const FIELD_VARYINGS = ['v_place', 'v_drift', 'v_look', 'v_told']
-export const PICTURE_VARYINGS = ['v_segment', 'v_style', 'v_secondStroke', 'v_secondLight', 'v_heat', 'v_deposit', 'v_lightLeft']
+export const PICTURE_VARYINGS = ['v_segment', 'v_style', 'v_secondStroke', 'v_secondLight', 'v_heat', 'v_deposit', 'v_leftAt', 'v_secondLeftAt', 'v_lightLeft']
 // A colour's bytes are kept in a float; this byte on top keeps that float an ordinary number, which a card
 // passes on bit for bit
 export const COLOR_KEPT = 0x40000000
@@ -265,6 +269,10 @@ export const PICTURE_SEEN_GLSL = `  // What this camera sees of the particle
   // - A body born in place (in orbit, a torn star's) is young while the light the camera sees may have left before its
   //   birth: its primary's b is kept 0 till then, so it is solved unseeded, by its age (seenStroke).
   vec4 lightLeft;
+  // Where the light of each image left it, in the camera's frame, scene units, the near plane's cut taken: where it stands
+  // now for an image no light of which was solved
+  vec3 leftAt;
+  vec3 secondLeftAt;
 
   // What the picture's parts hand on: seenParticle (step_picture.ts) fills one, and main draws its stroke by it (stroke)
   struct Stepped {
@@ -368,6 +376,8 @@ export const PICTURE_RECORD_GLSL = `${PICTURE_READS_GLSL}  in vec4 a_place;   //
   out vec3 v_secondLight;   // that stroke's light, drawn in front of the holes as the stroke's is (0 draws nothing), its colour: shifted along its own ray, the heat it is seen at for a disc's gas (kelvin), else its shift times Doppler Tint, as v_style's; and its width, CSS pixels, the image's own (imageShape)
   out float v_heat;     // the heat its light is seen at, kelvin, when it is a disc's gas (both strokes' colour); 0 when it has none
   out vec3 v_deposit;   // light for the photon ring: where round the hole it lands, how much
+  out vec3 v_leftAt;    // where the light of its image left it, in the camera's frame, scene units (leftAt)
+  out vec3 v_secondLeftAt;   // and where its second image's did
   out vec4 v_lightLeft;   // when the light of each image the camera sees at this step's end left it (lightLeft)
 
 ${KINDS_GLSL}${SIDES_GLSL}

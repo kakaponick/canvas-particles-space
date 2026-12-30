@@ -12,7 +12,7 @@ import { createGasPass, dropGasPrograms, gasProgramsLeft, startGasPrograms, type
 import { SYSTEM_MOST } from './star_system'
 import { motionBluer } from './camera_motion'
 import { shiftLight } from './shift_light'
-import { SYSTEM_NEAR, type SystemFrame } from './system_light'
+import type { SystemFrame } from './system_light'
 import type { StepSettings } from './particle_simulation'
 import { SUPERNOVA_VERTEX, SUPERNOVA_VOLUME, supernovaVolumeFragment } from './supernova_glsl'
 import { QUAD_VERTEX_COUNT } from './stroke_shaders'
@@ -80,9 +80,9 @@ function createDonorPass (gl: WebGL2RenderingContext, builds = startDonorProgram
   gl.uniform1i(gl.getUniformLocation(marchProgram, 'u_systemDepth'), ARRAY_UNITS.systemDepth)
   gl.uniform1i(gl.getUniformLocation(marchProgram, 'u_systemSide'), ARRAY_UNITS.systemSide)
 
-  // Lays a pair over what the bound layers hold. `shared`: the light's time to the pivot, which the bodies' depth is counted by, and
+  // Lays a pair over what the bound layers hold. `near`: the nearest the camera sees, which the bodies' depth is counted by, and
   // `climb` what the camera's climb out of the holes' wells makes of light
-  function draw (laid: DonorLaid, view: BodyCamera, shared: number, climb: number) {
+  function draw (laid: DonorLaid, view: BodyCamera, near: number, climb: number) {
     const { frame, look, light, turn, magnet, fed, apart } = laid
     gl.useProgram(marchProgram)
     // The camera from the body fed, by the pair's axes
@@ -91,7 +91,7 @@ function createDonorPass (gl: WebGL2RenderingContext, builds = startDonorProgram
     const z = -fed[2]
     put4(gl, u.dnView, 'axis.x', view.axisX, 'axis.y', view.axisY, 'focal', view.focal, 'height', view.height)
     setUniform3f(gl, u.eye, x * turn[0] + y * turn[1] + z * turn[2], x * turn[3] + y * turn[4] + z * turn[5], x * turn[6] + y * turn[7] + z * turn[8])
-    put4(gl, u.dnLaid, 'side', laid.side, 'near', SYSTEM_NEAR * shared / apart, 'climb', climb, 'reach', laid.reach)
+    put4(gl, u.dnLaid, 'side', laid.side, 'near', near / apart, 'climb', climb, 'reach', laid.reach)
     put2(gl, u.dnBody, 'well', laid.well, 'bend', laid.bend)
     put2(gl, u.dnTip, 'skin', laid.gas.skin, 'over', 0.07 * frame.first)
     put4(gl, u.dnPair, 'share', frame.share, 'first', frame.first, 'level', laid.level, 'pole', frame.pole)
@@ -195,7 +195,7 @@ export function createDonorBody (gl: WebGL2RenderingContext, parallel: KHR_paral
         pass.gas.show(laid, camera.whole)
         gl.viewport(0, 0, camera.width, camera.height)
         layers.open(0)
-        pass.draw(laid, camera, system.shared, 1)
+        pass.draw(laid, camera, system.near, 1)
       }
       if (over) {
         for (let k = 0; k < donors.count; k++) {
@@ -208,7 +208,7 @@ export function createDonorBody (gl: WebGL2RenderingContext, parallel: KHR_paral
           const [x, y, z] = laid.fed
           const far = Math.sqrt(x * x + y * y + z * z)
           const bluer = system.motion[3] > 0 ? motionBluer(system.motion, x / far, y / far, z / far) : 0
-          pass.draw(laid, camera, system.shared, shiftLight(step.cameraClimb + bluer, step.particleBeam))
+          pass.draw(laid, camera, system.near, shiftLight(step.cameraClimb + bluer, step.particleBeam))
         }
       }
       layers.close()

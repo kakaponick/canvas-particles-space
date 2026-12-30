@@ -109,7 +109,8 @@ ${SPACE_CARRY_GLSL}    // Matter in orbit feels the holes at any distance: the r
     // piece takes is that time over its clock's pace, taken in the tortoise radius (ownSpan: step_space_clock.ts), so a fall ends in the
     // far camera's time with no room to bound it: far time bounded as its own cut a frame short. A frame takes FIELD_STEPS pieces at
     // most for each 60 Hz frame it is long (pieces), so a longer frame, of which the card draws fewer a second, is stepped as finely,
-    // and the last piece takes what is left of it (rushed tells how much past its bound); what keeps no speed takes the frame whole.
+    // and the last piece takes what is left of it (rushed tells how much past its bound); what keeps no speed takes pieces bounded the
+    // same way by the speed it moves at.
     // Under Inertia below 1 the pull's change along a piece bounds it too, as the drag's kicks take it (dragSpan, E64).
     // Away from every hole's reach its clock is slowed by its speed alone, which Gravity Reach does not cut (special relativity): the
     // far camera's time passes sqrt(1 + u^2) times its own, so a speed u by its own clock carries it u / sqrt(1 + u^2) of light's way
@@ -142,6 +143,11 @@ ${SPACE_PAIR_GLSL}    float lived = 0.0;
     float turning[2] = float[2](0.0, 0.0);
     float spanS = 0.0;
     vec3 turnOpen = vec3(0.0);
+#if STEP_DRIFT
+    // The speed the piece was moved at, and whether it was moved so (a whirled piece rides space's own velocity)
+    vec3 drove = vec3(0.0);
+    bool driven = false;
+#endif
     // Where both holes of a spinning pair pull it the speed it keeps is counted beside space's own, w = u + b T
     // (pairWhirled; "beside" says that kept is w), and a piece rides space's velocity where it opens, a rigid
     // motion turning at "turnedBy", which took it round by "rode"; the pair's field where the round stands: b,
@@ -180,6 +186,9 @@ ${SPACE_PAIR_GLSL}    float lived = 0.0;
         vec3 swept = turnAbout(from, axes[k], turning[k]);
         at = centres[k] + swept;
         if (inertial) kept = turnAbout(kept, axes[k], turning[k]);
+#if STEP_DRIFT
+        else drove = turnAbout(drove, axes[k], turning[k]);
+#endif
       }
 
       // What the holes do to it where it stands: the pull along the distance and Orbital Force's medium, moving
@@ -248,15 +257,32 @@ ${pushesOf('space', 'beside')}      swirlRate *= sPace;
 ${SPACE_OWN_HAND_GLSL}      if (!whirled) turnedBy = vec3(0.0);
       bool byMain = by[0];
       bool bySecond = by[1];
+#if STEP_DRIFT
+      if (outside) break;
+#else
       if (outside || (left <= 0.0 && !inertial)) break;
+#endif
 
 ${pushesOf('space', 'after')}      nearMain = nearMain || byMain;
       nearSecond = nearSecond || bySecond;
 
       // The half kick that closes the piece before, with the pull where it ended; what it keeps of its speed
       // beside the flight's, the flight makes up (Inertia below 1)
+#if STEP_DRIFT
+      if (inertial)
+#endif
       kept = closeSpan < 0.0 ? kept * shut.x + flow * shut.y + (force * sPace + closeForce + swirlAim) * shut.z :
         streamKick(kept, flow, force * sPace + closeForce + swirlAim, closeSpan, orbiting, swirlRate, turnOpen);
+#if STEP_DRIFT
+      // At Inertia 0 its speed is the place's alone (the flight, the push and the medium there), so the piece is closed by
+      // that speed's change along it: the move at the mean of the speeds at its two ends (Heun's), of the second order as
+      // the kicks are. Moved a whole frame by the speed where it began, matter ran off its circle by half the square of
+      // the angle it went, so a stream round the hole stood wider the longer the frame, twice as wide at 30 as at 180
+      else if (closeSpan >= 0.0 && driven) {
+        vec3 drives = streamKick(kept, flow, force * sPace + closeForce + swirlAim, closeSpan, orbiting, swirlRate, turnOpen);
+        at += comovingMove((drives - drove) * closeSpan, at - centres[0], pushed < 0.0);
+      }
+#endif
 ${past ? SPACE_PAST_GLSL : '      if (left <= 0.0) break;\n'}      // The stream's turn of the piece this round opens, per its time s (step_stream.ts)
 #if STEP_STREAM
       turnOpen = inertial && swirlRate > 0.0 ? streamTurn(at, centres, circlings, holes, orbitScale, swirl, kept, swirlRate) * (sPace * sPace) : vec3(0.0);
@@ -277,6 +303,10 @@ ${SPACE_WHIRL_GLSL}${SPACE_CLOCK_GLSL}      // The half kick that opens it, then
       // by the flight and the push alone (Inertia 0)
       vec3 moving = streamKick(kept, flow, force * sPace + openForce + swirlAim, 0.5 * spanS, orbiting, swirlRate, turnOpen);
       moveFrom = at;
+#if STEP_DRIFT
+      drove = moving;
+      driven = true;
+#endif
       at += comovingMove(streamMove(moving, turnOpen, spanS), at - centres[0], pushed < 0.0);
       if (inertial) kept = moving;
       closeSpan = 0.5 * spanS;

@@ -176,7 +176,7 @@ export default function flight ({ law }, m) {
       const most = Math.max(Math.abs(dragOut[0]), Math.abs(dragOut[1]), Math.abs(dragOut[2]), 1)
       t.below(`u (${ux}, ${uy}, ${uz}) flying ${flight}: a hundred steps of e^-0.05 against one of e^-5, the widest gap over the speed`, Math.max(Math.abs(x - dragOut[0]), Math.abs(y - dragOut[1]), Math.abs(z - dragOut[2])) / most, 1e-9)
       hubbleDrag(ux, uy, uz, flight, Math.exp(-2), 0, dragOut)
-      t.near(`with no speed of light, along the flight`, dragOut[2], -flight + (uz + flight) * Math.exp(-2), 1e-9 * Math.max(1, Math.abs(uz)))
+      t.near('with no speed of light, along the flight', dragOut[2], -flight + (uz + flight) * Math.exp(-2), 1e-9 * Math.max(1, Math.abs(uz)))
       t.near('and across it', dragOut[0], ux * Math.exp(-2), 1e-12)
     }
     for (const flight of [1.5, 300]) {
@@ -374,7 +374,7 @@ export default function flight ({ law }, m) {
     kickOrbiters(orbiters, 30, LIGHT)
     speeds.forEach(([x, y, z], i) => {
       t.near(`star ${i}'s speed along the line of flight, c`, orbiters.vz[i], boosted(x, y, z, FLIGHT / LIGHT, 30 / LIGHT, 1), 1e-12)
-      t.is(`and across it`, orbiters.vx[i] === x && orbiters.vy[i] === y, true)
+      t.is('and across it', orbiters.vx[i] === x && orbiters.vy[i] === y, true)
     })
   })
 
@@ -429,6 +429,39 @@ export default function flight ({ law }, m) {
       const most = Math.max(...still)
       t.below(`${JSON.stringify(settings)}: the fastest over 128 spans of ${span} steps, c (with no swirl ${most.toPrecision(3)} c), under`, Math.max(...swirled), 2 * most)
     }))
+
+  // Matter that keeps no speed (Inertia 0) round a hole that pulls and stirs hard, by frames of 180, 60, 30 and 10 a second
+  // over the same time. Moved a whole frame by the speed where it began it left a circle by half the square of its angle
+  law('The flight\'s matter that keeps no speed goes the same way whatever the frame\'s length: at Inertia 0 under Gravity 50 and Orbital Force 330 five bodies from 1.2 to 4.5 of the hole\'s shadow out end 36 frames of a sixtieth where frames of a hundred and eightieth take them, by one frame, two and six at a time, within a two hundredth of the way they went round a still hole and three hundredths round one that spins at 0.9', t => {
+    for (const blackHoleSpin of [0, 0.9]) {
+      const { scene, input } = sceneOf(m, { gravityInertia: 0, gravityStrength: 50, orbitalStrength: 330, gravityReach: 6, blackHoleDepth: 83, farZ: 500, blackHoleSize: 5, baseSpeed: 0.047, blackHoleSpin, fieldOrbit: 0, cameraFloat: 0, blackHoleFollowing: false, horizonScale: 0, gravityRedshift: 0 })
+      scene.advance(1 / 60, input)
+      const { step, spawnRadius, speedVariance } = scene.frame
+      const unit = step.holeRadius * step.holeDepth / step.focal
+      const hole = [step.holeWorldX, step.holeWorldY, step.holeWorldZ]
+      const from = [[4.4, 0, 1], [3, 0, 0.4], [2.2, 1.3, 0.2], [0, 2.6, 0.8], [1.2, 0, 0]]
+      const after = (scale, frames) => {
+        const records = new Float64Array(from.length * RECORD)
+        from.forEach((at, i) => records.set([...at.map((v, c) => hole[c] + v * unit), 1, 0, 0, 0, 1], i * RECORD))
+        const model = stepModel(m, step, { spawnRadius, speedVariance }, {})
+        const placeOf = i => hole.map((v, c) => records[i * RECORD + c] - v)
+        const went = from.map(() => 0)
+        for (let k = 0; k < Math.round(frames / scale); k++) {
+          const was = from.map((_, i) => placeOf(i))
+          model.run(records, from.length, 1, scale, k, {})
+          was.forEach((at, i) => { went[i] += Math.hypot(...placeOf(i).map((v, c) => v - at[c])) })
+        }
+        return from.map((_, i) => ({ at: placeOf(i), went: went[i] }))
+      }
+      for (const frames of [12, 36]) {
+        const fine = after(1 / 3, frames)
+        for (const scale of [1, 2, 6]) {
+          const apart = after(scale, frames).map(({ at }, i) => Math.hypot(...at.map((v, c) => v - fine[i].at[c])) / fine[i].went)
+          t.below(`Spin ${blackHoleSpin}, ${frames} frames by ${scale} at a time: the farthest of the five, of the way it went`, Math.max(...apart), blackHoleSpin > 0 ? 0.03 : 0.005)
+        }
+      }
+    }
+  })
 
   // Growing space stretches the light of the flight's matter by as much as space grew while it came, 1 + z = e^(H t)
   // (stretched of step_light.ts, cut from the step's text, run as a card rounds it, on the numbers advance hands the

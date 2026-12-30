@@ -152,8 +152,8 @@ export {
 } from './step_gas'
 export { STEP_SLOTS, STEP_VECTOR_COUNT, fillStepNumbers, flightStepNumbers, settleStepNumbers } from './step_numbers'
 export {
-  COLOR_KEPT, FIELD_AGE_FLOAT, FIELD_COLOR_OFFSET, FIELD_FLOATS, FIELD_STRIDE, FIELD_TOLD_OFFSET, FIELD_VARYINGS, GROWN, PICTURE_DEPOSIT_OFFSET, PICTURE_FLOATS, PICTURE_HEAT_OFFSET,
-  PICTURE_LIGHT_LEFT_OFFSET, PICTURE_SECOND_LIGHT_OFFSET, PICTURE_SECOND_OFFSET, PICTURE_SEGMENT_OFFSET, PICTURE_STRIDE, PICTURE_STYLE_OFFSET, PICTURE_VARYINGS,
+  COLOR_KEPT, FIELD_AGE_FLOAT, FIELD_COLOR_OFFSET, FIELD_FLOATS, FIELD_STRIDE, FIELD_TOLD_OFFSET, FIELD_VARYINGS, GROWN, PICTURE_DEPOSIT_OFFSET, PICTURE_FLOATS, PICTURE_HEAT_OFFSET, PICTURE_LEFT_AT_OFFSET,
+  PICTURE_LIGHT_LEFT_OFFSET, PICTURE_SECOND_LEFT_AT_OFFSET, PICTURE_SECOND_LIGHT_OFFSET, PICTURE_SECOND_OFFSET, PICTURE_SEGMENT_OFFSET, PICTURE_STRIDE, PICTURE_STYLE_OFFSET, PICTURE_VARYINGS,
   fieldStepFragmentShaderSource
 } from './step_record'
 export { ringDepositFragmentShaderSource, ringDepositVertexShaderSource } from './step_ring'
@@ -346,6 +346,8 @@ ${PICTURE_GLSL}
     drift = a_drift;
     look = a_look.xyz;
     lightLeft = uint(gl_VertexID) < u_afresh ? a_lightLeft : vec4(0.0);
+    leftAt = inView(place.xyz);
+    secondLeftAt = leftAt;
     // The camera the field's images are seen by (behind_glsl.ts): the one that moves with the growth round a lone
     // still hole in a growing space (F41), else the static one
     imageMass = s_lensMass;
@@ -386,6 +388,8 @@ ${PICTURE_GLSL}
     v_secondLight = secondLight;
     v_heat = heat;
     v_deposit = deposit;
+    v_leftAt = leftAt;
+    v_secondLeftAt = secondLeftAt;
     v_lightLeft = lightLeft;
     gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
   }

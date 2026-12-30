@@ -2261,7 +2261,7 @@ function seeHoles (
   record.seenTurn = composite.turn
   // Where each hole and their centre stand and are seen, and the camera's pose the step and the frame take
   // (while the sheet is drawn, over its wells: a diagram of where the holes stand)
-  layHolesSeen(record, settings, frame, pose, hole, view, seen, state, twoHoles, flown, camera, p.holesStood, p.world.light, 1 - sheetDrawn(state), state.lensingEnabled ? state.lensingFormed : 0)
+  layHolesSeen(record, settings, frame, pose, hole, view, seen, state, twoHoles, flown, camera, p.holesStood, p.world.light, 1 - sheetDrawn(state), state.lensingEnabled ? state.lensingFormed : 0, frame.earth.flies)
   // The holes' spins as the line to each sees them
   const axes = p.made.axes
   axes.roll = camera.roll

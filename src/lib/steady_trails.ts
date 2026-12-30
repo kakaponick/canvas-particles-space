@@ -32,7 +32,7 @@ import { getUniform, getUniforms, put3, put4, rowUniforms, setUniform1f, setUnif
 import type { StepSettings } from './particle_simulation'
 import { LEAST_MARGIN } from './step_bounds'
 import {
-  FIELD_DRIFT_OFFSET, FIELD_LOOK_OFFSET, FIELD_STRIDE, PICTURE_HEAT_OFFSET, PICTURE_LIGHT_LEFT_OFFSET, PICTURE_SECOND_LIGHT_OFFSET, PICTURE_SECOND_OFFSET, PICTURE_SEGMENT_OFFSET,
+  FIELD_LOOK_OFFSET, FIELD_STRIDE, PICTURE_HEAT_OFFSET, PICTURE_LEFT_AT_OFFSET, PICTURE_SECOND_LEFT_AT_OFFSET, PICTURE_SECOND_LIGHT_OFFSET, PICTURE_SECOND_OFFSET, PICTURE_SEGMENT_OFFSET,
   PICTURE_STRIDE, PICTURE_STYLE_OFFSET, fieldStepFragmentShaderSource
 } from './step_record'
 import {
@@ -61,7 +61,7 @@ const NEAR_SHARE = 0.25
 // The numbers a hole is kept by
 const HOLE_SLOTS = 4
 // Each attribute's location, in an array of its program's own
-const KEEP_AT = { a_place: 0, a_drift: 1, a_look: 2, a_segment: 3, a_style: 4, a_secondStroke: 5, a_secondLight: 6, a_heat: 7, a_lightLeft: 8 } as const
+const KEEP_AT = { a_place: 0, a_look: 1, a_segment: 2, a_style: 3, a_secondStroke: 4, a_secondLight: 5, a_heat: 6, a_leftAt: 7, a_secondLeftAt: 8 } as const
 const SEEN_AT = { a_at: 0, a_colour: 1, a_off: 2, a_secondAt: 3, a_secondOff: 4 } as const
 const DRAW_AT = {
   a_newerSeen: 0, a_newerStands: 1, a_newerLife: 2, a_newerLook: 3, a_newerColour: 4, a_olderSeen: 5, a_olderStands: 6, a_olderLife: 7, a_olderLook: 8, a_nowLife: 9,
@@ -176,6 +176,8 @@ function createSteadyPass (gl: WebGL2RenderingContext, builds: SteadyPrograms) {
   const holes = new Float64Array(SLOTS * 2 * HOLE_SLOTS)
   const found = [gl.createBuffer(), gl.createBuffer()]
   const carried = new Float32Array(12)
+  // The main hole's equator in the camera's frame
+  const equator = new Float32Array(9)
   // Room in each buffer, particles
   let room = 0
 
@@ -279,14 +281,18 @@ function createSteadyPass (gl: WebGL2RenderingContext, builds: SteadyPrograms) {
       gl.useProgram(keep)
       sendSeen(u, step)
       sendHoles(u, step)
-      sendStrokeOrder(gl, u, pose, step)
+      sendStrokeOrder(gl, u, step)
       setUniform2f(gl, u.picture, view.width / view.ratio, view.height / view.ratio)
       setUniform1f(gl, u.radius, step.holeRadius * step.holeDepth / step.focal)
-      gl.uniform3fv(u.equator, step.sheet.equator)
+      for (let way = 0; way < 9; way += 3) {
+        for (let row = 0; row < 3; row++) {
+          equator[way + row] = pose[row * 3] * step.sheet.equator[way] + pose[row * 3 + 1] * step.sheet.equator[way + 1] + pose[row * 3 + 2] * step.sheet.equator[way + 2]
+        }
+      }
+      gl.uniform3fv(u.equator, equator)
       gl.bindVertexArray(keepArray)
       bindMatter()
       pointRecord(KEEP_AT.a_place, 4, FIELD_STRIDE, 0)
-      pointRecord(KEEP_AT.a_drift, 4, FIELD_STRIDE, FIELD_DRIFT_OFFSET)
       pointRecord(KEEP_AT.a_look, 3, FIELD_STRIDE, FIELD_LOOK_OFFSET)
       bindPicture()
       pointRecord(KEEP_AT.a_segment, 4, PICTURE_STRIDE, PICTURE_SEGMENT_OFFSET)
@@ -294,7 +300,8 @@ function createSteadyPass (gl: WebGL2RenderingContext, builds: SteadyPrograms) {
       pointRecord(KEEP_AT.a_secondStroke, 4, PICTURE_STRIDE, PICTURE_SECOND_OFFSET)
       pointRecord(KEEP_AT.a_secondLight, 3, PICTURE_STRIDE, PICTURE_SECOND_LIGHT_OFFSET)
       pointRecord(KEEP_AT.a_heat, 1, PICTURE_STRIDE, PICTURE_HEAT_OFFSET)
-      pointRecord(KEEP_AT.a_lightLeft, 4, PICTURE_STRIDE, PICTURE_LIGHT_LEFT_OFFSET)
+      pointRecord(KEEP_AT.a_leftAt, 3, PICTURE_STRIDE, PICTURE_LEFT_AT_OFFSET)
+      pointRecord(KEEP_AT.a_secondLeftAt, 3, PICTURE_STRIDE, PICTURE_SECOND_LEFT_AT_OFFSET)
       feed(buffers[slot], count)
       gl.bindVertexArray(null)
       counts[slot] = count
@@ -306,7 +313,7 @@ function createSteadyPass (gl: WebGL2RenderingContext, builds: SteadyPrograms) {
     },
     // Draws the stretches between the slots of `order`, newest first, `kept` of them after the first, into the layers bound,
     // the stretches' program sent the strokes' own numbers
-    draw (order: Int32Array, kept: number, step: StepSettings, pose: ArrayLike<number>, rate: number, face: number, ordered: boolean) {
+    draw (order: Int32Array, kept: number, step: StepSettings, rate: number, face: number, ordered: boolean) {
       const now = order[0]
       gl.useProgram(seen)
       sendSeen(seenUniforms, step)
@@ -317,7 +324,7 @@ function createSteadyPass (gl: WebGL2RenderingContext, builds: SteadyPrograms) {
       gl.useProgram(stretch)
       sendSeen(stretchUniforms, step)
       sendHoles(stretchUniforms, step)
-      sendStrokeOrder(gl, stretchUniforms, pose, step)
+      sendStrokeOrder(gl, stretchUniforms, step)
       setUniform1f(gl, stretchUniforms.ordered, ordered ? 1 : 0)
       const images = step.rayImage > 0 && step.frontAway > 0 ? 2 : 1
       for (let k = 0; k < kept; k++) {
@@ -469,8 +476,8 @@ export function createSteadyTrails (gl: WebGL2RenderingContext, parallel: KHR_pa
     /** The program the stretches are drawn by and its uniforms, those of the strokes among them; null while there is none */
     get stretch () { return pass },
     /** Draws the trails anew into the layers bound, blended by adding; `face`: how far a shape's matter goes with the camera */
-    draw (step: StepSettings, pose: ArrayLike<number>, rate: number, face: number, ordered: boolean) {
-      pass?.draw(order, kept, step, pose, rate, face, ordered)
+    draw (step: StepSettings, rate: number, face: number, ordered: boolean) {
+      pass?.draw(order, kept, step, rate, face, ordered)
     },
     dispose () {
       pass?.dispose()

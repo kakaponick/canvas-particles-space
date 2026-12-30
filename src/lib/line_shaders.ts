@@ -1849,7 +1849,7 @@ ${FLOW_GLSL}${LIGHT_TIME_GLSL}${LIGHT_DELAY_GLSL}
   }
 
   // How many lives the light of image "order" takes from the end "end" to the camera, less those every body's light
-  // shares (u_delay_shared, the light from the pivot's depth straight ahead, as the field's step counts it): as
+  // shares (u_delay_shared, the light from the pivot, as the field's step counts it): as
   // strokes along that image's own ray round the hole whose image it is, the one it stands nearer in that hole's own
   // radii, by the field's own text (lightDelay of step_retarded.ts), the straight line's with no hole in front of the
   // camera; on the traced disc's map along the ray of its crossing from the lens's camera (mapDelay)

@@ -494,6 +494,7 @@ export interface HolesPlaced {
   holeX: number
   holeY: number
   holeDepth: number
+  pivotAway: number
   cameraYaw: number
   cameraPitch: number
   cameraRoll: number
@@ -583,11 +584,11 @@ const soon = new Float64Array(3)
 
 // Into `left`, where the hole (the `second` or the main one) stood when the light that shows it left it, scene units, and
 // `leftBack` how long ago: the pair's centre at `x`, `y`, `z`, `unit` a main radius there, `light` CSS pixels at the pivot a
-// second, `delayed` the share of the delay taken. The delay is counted from the light that leaves the pivot's depth
-// straight ahead, as matter's is (step_retarded.ts). False where the hole stands still
+// second, `delayed` the share of the delay taken. The delay is counted from the light that left the point the camera goes round,
+// `apart` scene units from it, as matter's is (pivotAway). False where the hole stands still
 function holeLeft (
   stood: HoleStood, second: boolean, pose: ArrayLike<number>, x: number, y: number, z: number, unit: number, pivot: number, focal: number,
-  light: number, delayed: number
+  light: number, delayed: number, apart: number
 ) {
   leftBack = 0
   for (let round = 0; round < LEFT_ROUNDS; round++) {
@@ -600,7 +601,7 @@ function holeLeft (
     const right = pose[0] * left[0] + pose[1] * left[1] + pose[2] * away + pose[9]
     const down = pose[3] * left[0] + pose[4] * left[1] + pose[5] * away + pose[10]
     const ahead = pose[6] * left[0] + pose[7] * left[1] + pose[8] * away + pose[11]
-    const next = delayed * (Math.sqrt(right * right + down * down + ahead * ahead) / pivot - 1) * focal / light
+    const next = delayed * (Math.sqrt(right * right + down * down + ahead * ahead) - apart) / pivot * focal / light
     if (Math.abs(next - leftBack) < 1e-9) return true
     leftBack = next
   }
@@ -676,7 +677,7 @@ export function pairHolesSeen (
   unit: number, pivot: number, focal: number, light: number, delayed: number, size: number, gap: number, bent: number
 ) {
   for (let k = 0; k < 2; k++) {
-    layCarried(askedCarried[k], holeLeft(stood, k === 1, pose, x, y, z, unit, pivot, focal, light, delayed), stood, k === 1, pose, x, y, z, unit, pivot, focal, light)
+    layCarried(askedCarried[k], holeLeft(stood, k === 1, pose, x, y, z, unit, pivot, focal, light, delayed, Math.hypot(pose[9], pose[10], pose[11])), stood, k === 1, pose, x, y, z, unit, pivot, focal, light)
   }
   carryLate(askedCarried[0], askedCarried[1], unit * focal / pivot, size, gap, delayed * bent)
   for (let k = 0; k < 2; k++) {
@@ -709,11 +710,13 @@ export interface HolesSeen {
 // The holes as the camera sees them this frame, into `out`, and the camera's pose into the step's settings and
 // the frame; `seen` is scratch, `state` gives the cut (Cut at Turn, Cut at Move). Each hole of a pair is seen where it
 // stood when the light that shows it left it (`stood`, `light`, `delayed`: holeLeft), and pulls from where it stands
-// (holeWorldX...). `bent`: the share of the lens shown, by which the light of one moving hole is held by the other's well
+// (holeWorldX...). `bent`: the share of the lens shown, by which the light of one moving hole is held by the other's well.
+// `rides`: the camera goes round a row of the list (rideRow of earth.ts), which stands the pivot's depth off it wherever its orbit
+// has it, and not round the pivot, which may be the Sun's whole distance away
 export function layHolesSeen (
   out: HolesSeen, settings: HolesPlaced, frame: FrameTurned, pose: ArrayLike<number>, hole: { x: number, y: number },
   view: CameraFrom, seen: PointSeen, state: Pick<SimulationSettings, 'cameraCutTurn' | 'cameraCutShift'>,
-  twoHoles: PairStands, flown: PairKicked, camera: CameraStands, stood: HoleStood, light: number, delayed: number, bent: number
+  twoHoles: PairStands, flown: PairKicked, camera: CameraStands, stood: HoleStood, light: number, delayed: number, bent: number, rides: boolean
 ) {
   const { mainSceneX, mainSceneY, mainSceneZ, companionSceneX, companionSceneY, companionSceneZ } = twoHoles
   const { pairUnit, kickedX, kickedY, kickedZ } = flown
@@ -734,6 +737,7 @@ export function layHolesSeen (
   const pairY = (hole.y - settings.vanishY + kickedY) * worldPerPixel
   const pairZ = pivot + kickedZ * worldPerPixel
   const unit = pairUnit * worldPerPixel
+  const apart = rides ? pivot : Math.hypot(pose[9], pose[10], pose[11])
   settings.holeWorldX = pairX + mainSceneX * unit
   settings.holeWorldY = pairY + mainSceneY * unit
   settings.holeWorldZ = pairZ + mainSceneZ * unit
@@ -741,7 +745,7 @@ export function layHolesSeen (
   settings.companionWorldY = pairY + companionSceneY * unit
   settings.companionWorldZ = pairZ + companionSceneZ * unit
   layCarried(
-    out.secondCarried, holeLeft(stood, true, pose, pairX, pairY, pairZ, unit, pivot, focal, light, delayed), stood, true, pose,
+    out.secondCarried, holeLeft(stood, true, pose, pairX, pairY, pairZ, unit, pivot, focal, light, delayed, apart), stood, true, pose,
     settings.companionWorldX, settings.companionWorldY, settings.companionWorldZ, unit, pivot, focal, light
   )
   lookAt(pose, settings.vanishX, settings.vanishY, left[0], left[1], left[2], pivot, focal, seen)
@@ -750,7 +754,7 @@ export function layHolesSeen (
   const companionAway = seen.depth
   const companionScale = companionAway > NEAR_DEPTH ? pivot / companionAway : 0
   layCarried(
-    out.mainCarried, holeLeft(stood, false, pose, pairX, pairY, pairZ, unit, pivot, focal, light, delayed), stood, false, pose,
+    out.mainCarried, holeLeft(stood, false, pose, pairX, pairY, pairZ, unit, pivot, focal, light, delayed, apart), stood, false, pose,
     settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, unit, pivot, focal, light
   )
   lookAt(pose, settings.vanishX, settings.vanishY, left[0], left[1], left[2], pivot, focal, seen)
@@ -776,6 +780,7 @@ export function layHolesSeen (
   settings.holeX = holeX
   settings.holeY = holeY
   settings.holeDepth = pivot
+  settings.pivotAway = apart / worldPerPixel
   settings.cameraYaw = yaw
   settings.cameraPitch = pitch
   settings.cameraRoll = roll

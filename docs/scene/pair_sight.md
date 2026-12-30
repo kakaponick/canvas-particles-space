@@ -4,7 +4,7 @@ A hole of a pair, and all that is its own, is drawn where the light that shows i
 
 ## A hole is drawn where its light left it
 
-- `holeLeft` solves how long ago that was on the hole's own path (`pairStood`: the pair some seconds before the frame, by the laws `stepPair` moves it by), counted from the light that leaves the pivot's depth straight ahead, as matter's is ([front.md](front.md), "The image"). At the default Distance, seen from the edge, a hole is drawn up to 36 pixels from where it stands.
+- `holeLeft` solves how long ago that was on the hole's own path (`pairStood`: the pair some seconds before the frame, by the laws `stepPair` moves it by), counted from the light that left the pivot, as matter's is ([front.md](front.md), "The image"). At the default Distance, seen from the edge, a hole is drawn up to 36 pixels from where it stands.
 - **Beside another hole that moves its light comes later still** and is carried along by it: `layPairLate` ([pair_light.md](pair_light.md), "Matter goes with its hole") moves the drawn place on, by the share of the lens shown.
 - So a hole has two places. `holeX`, `companionX` are where it is drawn: its shadow, ring, lens, spin, disc and flows. `holeWorldX`, `companionWorldX` are where it stands: its pull, the sheet's wells, the centre the two keep.
 - `mainCarried`, `secondCarried` (`HoleCarried`) hold the difference along the camera's axes, with the hole's speed when that light left it and the turn it is seen by.

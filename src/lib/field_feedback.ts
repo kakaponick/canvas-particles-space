@@ -22,7 +22,7 @@ import { SWIRL_NODES, layStream, laySwirl, placeStream, placeSwirl, prepareStrea
 import { ORBIT_PLACED, orbitKind, orbitSpent, ownOrbit, ownSheet, placeOrbit, placeSheet, sheetKind } from './orbit_age'
 import {
   COLOR_KEPT, FIELD_AGE_FLOAT, FIELD_COLOR_OFFSET, FIELD_DRIFT_OFFSET, FIELD_FLOATS, FIELD_LOOK_OFFSET, FIELD_STRIDE, FIELD_TOLD_OFFSET, FIELD_VARYINGS, GROWN,
-  PICTURE_DEPOSIT_OFFSET, PICTURE_HEAT_OFFSET, PICTURE_LIGHT_LEFT_OFFSET, PICTURE_SECOND_LIGHT_OFFSET, PICTURE_SECOND_OFFSET, PICTURE_SEGMENT_OFFSET, PICTURE_STRIDE,
+  PICTURE_DEPOSIT_OFFSET, PICTURE_HEAT_OFFSET, PICTURE_LEFT_AT_OFFSET, PICTURE_LIGHT_LEFT_OFFSET, PICTURE_SECOND_LEFT_AT_OFFSET, PICTURE_SECOND_LIGHT_OFFSET, PICTURE_SECOND_OFFSET, PICTURE_SEGMENT_OFFSET, PICTURE_STRIDE,
   PICTURE_STYLE_OFFSET, PICTURE_VARYINGS, STREAM_WAITS, fieldStepFragmentShaderSource
 } from './step_record'
 import { STEP_VECTOR_COUNT, fillStepNumbers, flightStepNumbers, settleStepNumbers } from './step_numbers'
@@ -1495,9 +1495,9 @@ export function createFieldFeedback<Target> (
   function bindStands () {
     bindMatter()
     gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.fieldPlace, 4, gl.FLOAT, false, FIELD_STRIDE, 0)
-    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.fieldDrift, 4, gl.FLOAT, false, FIELD_STRIDE, FIELD_DRIFT_OFFSET)
     bindPicture()
-    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.fieldLightLeft, 4, gl.FLOAT, false, PICTURE_STRIDE, PICTURE_LIGHT_LEFT_OFFSET)
+    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.fieldLeftAt, 3, gl.FLOAT, false, PICTURE_STRIDE, PICTURE_LEFT_AT_OFFSET)
+    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.fieldSecondLeftAt, 3, gl.FLOAT, false, PICTURE_STRIDE, PICTURE_SECOND_LEFT_AT_OFFSET)
   }
 
   // A copy holds a field through its past: what is left of a past under way runs first. A paced past is the

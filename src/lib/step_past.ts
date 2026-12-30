@@ -14,11 +14,13 @@
 // its two ends; a spinning hole's turn of the piece the trapezoid of its rate. The cursor (pastAt, pastKept,
 // pastS) is one for the body's two images: the primary's solve leaves it where that image's light left, and the
 // second's steps on from there, so a frame steps the body's past about once over its longer delay.
+// What keeps no speed (Inertia 0: pastDrifts) falls along no geodesic: its past is its place's flow (the flight, the push
+// and Orbital Force's medium) run backward, a piece at the mean of the speeds at its two ends, as stepSpace runs it on.
 // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
 // taken as recommended), 14.12.2026, F43's Target. What it leaves out: the holes' motion over the delay (a pair's
 // orbit, a hole's flight; each stands where the frame ends, as the third order has them), the exact pair's metric
 // where both holes pull (each hole's own term summed, as the step takes a pair off nature's knobs), Orbital Force's
-// medium, Inertia below 1 (no flight matter that does not keep its speed is stepped), Expansion where the camera does
+// medium on what keeps a speed, Inertia between 0 and 1 (its drag run backward grows without end), Expansion where the camera does
 // not move with the growth (a shrinking space, a spin, a pair: nothing is stepped there) and the gas's push. Where
 // it stops holding: matter round a pair that moves within some ten times the pair's separation over its
 // orbit's time, and a delay past PAST_PIECES pieces a call, where the image stands where the stepped past got (not
@@ -73,6 +75,9 @@ export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
   // frames: a floor under a solve that ran off, as lineReach is the line's (a bound the shader's numbers hold, not
   // nature's); McVittie's clock (pastCone) tells a place none of whose light reaches the camera
   const float PAST_REACH = 100000.0;
+  const float PAST_RESTS = 0.0003;
+  // A piece of a flow run backward, in the step's own (pieceSpan)
+  const float PAST_DRIFT_PIECE = 2.0;
   const float PAST_GROWTH_SHARE = ${PAST_GROWTH_SHARE.toFixed(2)};
 
   // The cursor on the body's past (seeLine of step_seen.ts opens it, pastStep moves it): whether this body's images take it,
@@ -106,6 +111,13 @@ export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
   // How fast the frame the past is counted in falls (inHoleFrame of step_seen.ts), a hole's of a pair: what is left of
   // the other hole's pull beside it is its tide
   vec3 pastFall = vec3(0.0);
+  // Whether the body keeps no speed, pastKept its flight's then, and the axis of Orbital Force's medium as the camera sees it
+#if STEP_DRIFT
+  bool pastDrifts = false;
+  vec3 pastSwirl;
+#else
+  const bool pastDrifts = false;
+#endif
   // While the camera moves with the growth (pastGrown): the cursor's far clock's frames before the frame's end
   // (pastFar; pastS then McVittie's, else the far clock's), the slice's lead where it stands (sliceFrames), whether the
   // hole's static frame holds its speed (within the turnaround radius) and the field's middle space carries from, and
@@ -174,75 +186,95 @@ export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
   // into "rates" each spinning hole's turn a unit of s (kerrRate), as stepSpace reads them
   vec3 pastPush (vec3 at, vec3 w, bool opens, inout vec4 held[2], out vec3 clock, out vec2 rates) {
     float light = s_light;
-    vec3 force = vec3(0.0);
-    vec3 spun = vec3(0.0);
-    float pace = 1.0;
-    float sPace = 1.0;
-    float nearest = 1.0e18, room = 1.0e18, wide = 1.0e18, turnSpeed = 0.0;
-    vec3 toward = vec3(0.0);
-    int within = 0;
-    float comovedPace = -1.0;
-    rates = vec2(0.0);
-    for (int k = 0; k < pastHoles; k++) {
-      vec3 from = at - pastCentre[k];
-      float distSq = dot(from, from);
-      if (distSq >= pastReach[k] * pastReach[k]) continue;
-      within++;
-      // no nearer than a unit of the scene, as stepSpace reads a hole
-      float away = max(sqrt(distSq), s_focal / s_holeDepth);
-      float shadow = pastShadow[k];
-      float rs = shadow / SHADOW_RADII;
-      float spin = pastSpin[k];
-      float space = fieldRoom(away, pastCapture[k], rs, spin, s_gravityFarClock);
-      wide = min(wide, sqrt(space * away));
-      if (spin <= 0.0) space = away;
-      nearest = min(nearest, away);
-      if (space < room) { room = space; toward = from / away; }
-#if STEP_SPIN
-      if (spin > 0.0) {
-        if (opens) held[k] = kerrHeld(from / rs, w / light, pastAxis[k], spin);
-        spun += kerrClose(from, away, pastAxis[k], spin, held[k], shadow, 1.0, true);
-        float lean = 0.5 * spin * rs * dot(from, pastAxis[k]) / (away * away);
-        sPace *= 1.0 + s_gravityRelativity * lean * lean;
-        if (s_gravityFarClock > 0.0) pace *= mix(1.0, kerrClock(from / rs, pastAxis[k], spin, held[k]).x, s_gravityFarClock);
-        float rate = kerrRate(from, away, pastAxis[k], spin, held[k], shadow, light);
-        rates[k] = rate;
-        turnSpeed += abs(rate) * length(cross(pastAxis[k], from));
-      } else {
+    vec3 push = vec3(0.0);
+    vec3 drives = vec3(0.0);
+    // Twice over for what keeps no speed: the push gives its speed, and its speed its clock
+#if STEP_DRIFT
+    int passes = pastDrifts ? 2 : 1;
+    for (int pass = 0; pass < passes; pass++) {
+#else
+    const int pass = 0;
+    {
 #endif
-        vec3 momentum = cross(from, w);
-        float newton = pullAt(away, shadow, 1.0) / away;
-        float pull = newton * wellPull(dot(momentum, momentum), away, light);
-        // In a growing space past the turnaround radius McVittie's comoving pull and the frame's clock (bodyPull of
-        // step_bodies.ts, the step's clock), within it the static frame's pull less the growth's push H^2 r
-        if (k == 0 && pastGrown && !pastStill) {
-          vec4 frame = comoving(from * pastScale());
-          force -= comovingPull(from, away, w, newton, pull, frame, light);
-          if (s_gravityFarClock > 0.0) comovedPace = mix(1.0, comovingClock(frame, from / away, w, light), s_gravityFarClock);
-          continue;
+      vec3 force = vec3(0.0);
+      vec3 spun = vec3(0.0);
+      float pace = 1.0;
+      float sPace = 1.0;
+      float nearest = 1.0e18, room = 1.0e18, wide = 1.0e18, turnSpeed = 0.0;
+      vec3 toward = vec3(0.0);
+      int within = 0;
+      float comovedPace = -1.0;
+      float draws = 0.0;
+      vec3 aim = vec3(0.0);
+      float circling = 0.0;
+      rates = vec2(0.0);
+      for (int k = 0; k < pastHoles; k++) {
+        vec3 from = at - pastCentre[k];
+        float distSq = dot(from, from);
+        if (distSq >= pastReach[k] * pastReach[k]) continue;
+        within++;
+        // no nearer than a unit of the scene, as stepSpace reads a hole
+        float away = max(sqrt(distSq), s_focal / s_holeDepth);
+        float shadow = pastShadow[k];
+        float rs = shadow / SHADOW_RADII;
+        float spin = pastSpin[k];
+        float space = fieldRoom(away, pastCapture[k], rs, spin, s_gravityFarClock);
+        wide = min(wide, sqrt(space * away));
+        if (spin <= 0.0) space = away;
+        nearest = min(nearest, away);
+        if (space < room) { room = space; toward = from / away; }
+#if STEP_DRIFT
+        if (pastDrifts && s_orbitalStrength != 0.0) streamOf(from, pullAt(away, shadow, 1.0) / away, s_orbitalStrength * ORBIT_FORCE_UNIT, pastSwirl, draws, aim, circling);
+#endif
+#if STEP_SPIN
+        if (spin > 0.0) {
+          if (opens && pass == 0) held[k] = kerrHeld(from / rs, w / light, pastAxis[k], spin);
+          spun += kerrClose(from, away, pastAxis[k], spin, held[k], shadow, 1.0, true);
+          float lean = 0.5 * spin * rs * dot(from, pastAxis[k]) / (away * away);
+          sPace *= 1.0 + s_gravityRelativity * lean * lean;
+          if (s_gravityFarClock > 0.0) pace *= mix(1.0, kerrClock(from / rs, pastAxis[k], spin, held[k]).x, s_gravityFarClock);
+          float rate = kerrRate(from, away, pastAxis[k], spin, held[k], shadow, light);
+          rates[k] = rate;
+          turnSpeed += abs(rate) * length(cross(pastAxis[k], from));
+        } else {
+#endif
+          vec3 momentum = cross(from, w);
+          float newton = pullAt(away, shadow, 1.0) / away;
+          float pull = newton * wellPull(dot(momentum, momentum), away, light);
+          // In a growing space past the turnaround radius McVittie's comoving pull and the frame's clock (bodyPull of
+          // step_bodies.ts, the step's clock), within it the static frame's pull less the growth's push H^2 r
+          if (k == 0 && pastGrown && !pastStill) {
+            vec4 frame = comoving(from * pastScale());
+            force -= comovingPull(from, away, w, newton, pull, frame, light);
+            if (s_gravityFarClock > 0.0) comovedPace = mix(1.0, comovingClock(frame, from / away, w, light), s_gravityFarClock);
+            continue;
+          }
+          force -= from * (pull - (k == 0 && pastGrown ? s_expansion * s_expansion : 0.0));
+          if (s_gravityFarClock > 0.0) pace *= mix(1.0, ownClock(from, max(away, pastCapture[k]), shadow, w, light, k == 0 ? s_holeLift : 0.0), s_gravityFarClock);
+#if STEP_SPIN
         }
-        force -= from * (pull - (k == 0 && pastGrown ? s_expansion * s_expansion : 0.0));
-        if (s_gravityFarClock > 0.0) pace *= mix(1.0, ownClock(from, max(away, pastCapture[k]), shadow, w, light, k == 0 ? s_holeLift : 0.0), s_gravityFarClock);
-#if STEP_SPIN
-      }
 #endif
-    }
-${pushesOf('stepped', 'beside')}${pushesOf('stepped', 'after')}    // Away from every reach its speed alone slows its clock; where both pull, that slowing is in each hole's clock
-    // and is taken once (E13b), as stepSpace's clock has it
-    float moving = mix(1.0, inversesqrt(1.0 + dot(w, w) / (light * light)), s_gravityFarClock);
-    if (s_gravityFarClock > 0.0 && within == 0) pace = moving;
-    else if (s_gravityFarClock > 0.0 && within == 2) pace /= moving;
-    // the comoving frame's clock at any distance, as space carries the body at any distance (the step's)
-    if (pastGrown && !pastStill && s_gravityFarClock > 0.0) {
-      if (comovedPace < 0.0) {
-        vec3 from = at - pastCentre[0];
-        comovedPace = mix(1.0, comovingClock(comoving(from * pastScale()), normalize(from), w, light), s_gravityFarClock);
       }
-      pace = comovedPace;
+  ${pushesOf('stepped', 'beside')}${pushesOf('stepped', 'after')}    // Away from every reach its speed alone slows its clock; where both pull, that slowing is in each hole's clock
+      // and is taken once (E13b), as stepSpace's clock has it
+      float moving = mix(1.0, inversesqrt(1.0 + dot(w, w) / (light * light)), s_gravityFarClock);
+      if (s_gravityFarClock > 0.0 && within == 0) pace = moving;
+      else if (s_gravityFarClock > 0.0 && within == 2) pace /= moving;
+      // the comoving frame's clock at any distance, as space carries the body at any distance (the step's)
+      if (pastGrown && !pastStill && s_gravityFarClock > 0.0) {
+        if (comovedPace < 0.0) {
+          vec3 from = at - pastCentre[0];
+          comovedPace = mix(1.0, comovingClock(comoving(from * pastScale()), normalize(from), w, light), s_gravityFarClock);
+        }
+        pace = comovedPace;
+      }
+      push = (force - pastFall) * sPace + spun;
+      // (the speed the place gives, stepSpace's at Inertia 0: the flight's, and the push and the medium's draw over it)
+      if (pastDrifts && pass == 0) drives = pastKept + (push + aim * sPace) / (1.0 + draws * sPace);
+      if (pastDrifts) w = drives;
+      clock = vec3(pace, sPace, pieceSpan(w, pastDrifts ? 0.0 : length(push), toward, room, wide, nearest, turnSpeed, 1.0));
     }
-    vec3 push = (force - pastFall) * sPace + spun;
-    clock = vec3(pace, sPace, pieceSpan(w, length(push), toward, room, wide, nearest, turnSpeed, 1.0));
-    return push;
+    return pastDrifts ? drives : push;
   }
 
   // Steps the cursor toward "s" frames before the frame's end (below 0 after it), at most pastPieces pieces: each a
@@ -281,14 +313,16 @@ ${pushesOf('stepped', 'beside')}${pushesOf('stepped', 'after')}    // Away from 
       if (opens && abs(left) <= 0.001) break;
       vec3 clock;
       vec2 turns;
-      vec3 push = pastPush(pastAt, opens ? pastKept : moving, opens, held, clock, turns);
+      vec3 push = pastPush(pastAt, opens || pastDrifts ? pastKept : moving, opens, held, clock, turns);
       if (opens) {
         rates = turns;
         pace = max(clock.x / clock.y, 1.0e-20);
-        float most = clock.z / pace;
+        // At a horizon a place's floats hold no room to run back through: what rests there, dark, is held
+        if (pastDrifts && pace < PAST_RESTS) { pastMoving = vec3(0.0); pastFar = goal; break; }
+        float most = (pastDrifts ? PAST_DRIFT_PIECE : 1.0) * clock.z / pace;
         if (pastGrown) most = min(most, PAST_GROWTH_SHARE / max(abs(s_expansion), 1.0e-12));
         span = -clamp(left, -most, most) * pace;
-        moving = pastKept + push * (0.5 * span);
+        moving = pastDrifts ? push : pastKept + push * (0.5 * span);
         was = pastAt;
         carried = pastGrown && !pastStill;
         // half the carry before the move and half after it, over the piece's far time
@@ -315,14 +349,15 @@ ${pushesOf('stepped', 'beside')}${pushesOf('stepped', 'after')}    // Away from 
         pastAt = was;
         break;
       }
-      pastKept = moving + close * (0.5 * span);
+      if (pastDrifts) pastAt += (close - moving) * (0.5 * span);
+      else pastKept = moving + close * (0.5 * span);
       float endPace = max(ended.x / ended.y, 1.0e-20);
       float far = 0.5 * span * (1.0 / pace + 1.0 / endPace);
       if (carried) {
         pastAt = pastCarried(pastAt, far - 0.5 * span / pace);
         pastKept = pastDragged(pastKept, pastAt, far);
       }
-      pastMoving = pastKept * endPace;
+      pastMoving = (pastDrifts ? close : pastKept) * endPace;
 #if STEP_SYSTEM
       pastMoving += systemTurned(systemGoes) * (s_focal / s_holeDepth);
 #endif

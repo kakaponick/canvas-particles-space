@@ -13,7 +13,7 @@ What joins the field's step (`docs/render.md`, "The field is the graphics card's
   and the newborn's past does not. What the step alone knows and a picture needs is told in the matter's (`told`), only
   where the picture cannot work it out from the two records and the step's numbers. One the next step reads back is an
   attribute of the vertex arrays too, whose location is one no program that reads the same array takes (all 16 locations
-  a context is sure of hold one, so `a_lightLeft` shares the ring deposit's); `lab/step.js`, `step_pair.mjs` and
+  a context is sure of hold one, so `a_leftAt` shares the ring deposit's); `lab/step.js`, `step_pair.mjs` and
   `steady_trails.ts` lay the records out as the page does;
 - a slider the step takes unchanged: its key in `STEP_COPIES` (`step_numbers.ts`), which makes it a number of
   `StepSettings` and of `u_step` under the store's key, read as `s_<key>`, and copies it in `advance`; a number

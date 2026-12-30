@@ -95,7 +95,7 @@ import { traceFieldRing, type FieldRingSettings } from './field_ring'
 const STRETCH_STRIDE = STRETCH_FLOATS * 4
 const INSTANCED_ATTRIBUTES = [ATTRIBUTE_LOCATIONS.segment, ATTRIBUTE_LOCATIONS.style, ATTRIBUTE_LOCATIONS.color]
 // and those its strokes read beside them while a star system's bodies are drawn, by which each is laid behind or before one
-const ORDERED_ATTRIBUTES = [ATTRIBUTE_LOCATIONS.fieldPlace, ATTRIBUTE_LOCATIONS.fieldDrift, ATTRIBUTE_LOCATIONS.fieldLightLeft]
+const ORDERED_ATTRIBUTES = [ATTRIBUTE_LOCATIONS.fieldPlace, ATTRIBUTE_LOCATIONS.fieldLeftAt, ATTRIBUTE_LOCATIONS.fieldSecondLeftAt]
 // An orbit's trace reads those and the light each of its ends left with (pointTraces)
 const TRACE_ATTRIBUTES = [...INSTANCED_ATTRIBUTES, ATTRIBUTE_LOCATIONS.secondLight]
 
@@ -2595,7 +2595,7 @@ export function createParticleRenderer (
     sendStrokes(pass.uniforms, frame, energy)
     if (system.shown) gl.enable(gl.DEPTH_TEST)
     gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE)
-    steady.draw(frame.step, sidePose, frame.fadeRate, frame.shape.face, system.shown)
+    steady.draw(frame.step, frame.fadeRate, frame.shape.face, system.shown)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     if (system.shown) gl.disable(gl.DEPTH_TEST)
   }
@@ -2616,7 +2616,7 @@ export function createParticleRenderer (
     if (ordered && orderedUniforms) {
       setUniform2f(gl, orderedUniforms.resolution, width, height)
       setUniform1f(gl, orderedUniforms.pixelRatio, ratio)
-      sendStrokeOrder(gl, orderedUniforms, sidePose, frame.step)
+      sendStrokeOrder(gl, orderedUniforms, frame.step)
     }
     sendStrokes(particleUniforms, frame, energy)
     field.bindStrokes()
@@ -3254,7 +3254,7 @@ export function createParticleRenderer (
     // The scene's light, CSS pixels a second: as strokes in the flow's centre's distance a life, on the map in the
     // hole's Schwarzschild radii (Size over SHADOW_RADII) a life, from the lens's camera's distance
     const light = step.light * REFERENCE_FPS * flow.seconds
-    const shared = light > 0 ? step.focal / light : 0
+    const shared = light > 0 ? step.pivotAway / light : 0
     if (onMap) {
       const radius = composite.horizon / SHADOW_RADII
       const turn = composite.discSeen

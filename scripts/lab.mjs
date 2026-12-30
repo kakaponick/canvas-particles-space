@@ -100,7 +100,9 @@
 //                           past the lab's Gravity Reach, 180 px: --set '{"gravityReach":1500,"orbitalStrength":40}'
 //   --records '<json>'      steps these particles instead of the ring, each [x, y, z, its share of the
 //                           flight, the speed it keeps (x, y, z), alpha, pulse, claim, colour], and prints
-//                           each one's record as the step wrote it: place, drift, look, segment, style, deposit
+//                           each one's record as the step wrote it: place, drift, look, segment, style, deposit. A place
+//                           drawn (left at) is checked by its own history: with --every 1 and no hole in front (frontAway,
+//                           holeSeen, rayImage 0) it is the place of the step its delay (light left) goes back to
 // Reading step: an angle read off a place is the angle modulo a turn, so a rate is read from a line every
 // step, or each line's angle unwrapped by the rate the law expects (circleRun in scripts/laws/sheet_matter.mjs).
 // A particle the step takes is made anew in its own slot and printed as the same particle: a fall read off

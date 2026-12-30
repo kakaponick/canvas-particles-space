@@ -167,8 +167,9 @@ export const PICTURE_GLSL = `  // Where a way of the scene points on the picture
     if (!shaped) {
 ${SPACE_RING_GLSL}${SPACE_SYSTEM_FROM_GLSL}      // The world line it came along, whose places its images are drawn at where their light left them (lineOf), and its age
       // while it may be young (born in place, in orbit or torn from a star: seenStroke)
+      // (at Inertia 0 the pull is a speed and bends no line: its past is stepped, pastDrifts of step_past.ts)
       lineOf(was, at, s_frameScale, kept, centres[0], centres[1], vec2(hasHole ? shadows[0] : 0.0, hasSecond ? shadows[1] : 0.0) *
-        (s_gravityStrength / SHADOW_RADII), vec2(reaches[0], reaches[1]), light, did);
+        (inertial ? s_gravityStrength / SHADOW_RADII : 0.0), vec2(reaches[0], reaches[1]), light, did);
       if (orbiting) did.lineAge = a_look.w;
 ${SPACE_SYSTEM_LINE_GLSL}    }
 

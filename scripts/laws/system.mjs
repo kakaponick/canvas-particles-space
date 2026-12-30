@@ -745,7 +745,7 @@ export default function system ({ law }, m) {
     const second = seen(1)
     flown.unit = UNIT
     layStarSystem(frame, flown, holes, state, {
-      focal: FOCAL, holeDepth: 1, vanishX: 0, vanishY: 0, rayImage: 1, ball: new Float32Array(8), holeFront: main.front, holeSeen: main.shadow, holeX: main.x, holeY: main.y,
+      focal: FOCAL, holeDepth: 1, pivotAway: FOCAL, vanishX: 0, vanishY: 0, rayImage: 1, ball: new Float32Array(8), holeFront: main.front, holeSeen: main.shadow, holeX: main.x, holeY: main.y,
       companionFront: second.front, companionSeen: second.shadow, companionX: second.x, companionY: second.y, expansion: 0, expansionRedshift: 0, light: UNIT,
       gravityRedshift: 1, cameraClimb: 0, particleDoppler: 1, particleBeam: 4, ...light
     }, { x: 0, y: 0 }, { kickedX: flown.centre[0] * UNIT, kickedY: flown.centre[1] * UNIT, kickedZ: flown.centre[2] * UNIT }, POSE, null)

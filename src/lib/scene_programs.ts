@@ -78,6 +78,7 @@ export const OPENERS: Readonly<Record<string, (value: unknown) => boolean | numb
   // A star system's list, 0 for none (stepGatesOf), else 1 and a bit more for what its bodies need of their own (LISTS)
   starSystem: value => listOpens(String(value ?? '')),
   orbitalStrength: value => Number(value) !== 0,
+  gravityInertia: on,
   ...Object.fromEntries(FLOW_KEYS.flatMap(keys => [
     [keys.brightness, on], [keys.count, (value: unknown) => Number(value) >= 1], [keys.tilt, none], [keys.face, none], [keys.pair, (value: unknown) => Number(value) <= -1]
   ]))

@@ -4,8 +4,8 @@
 // that image's own ray (imageTime of LIGHT_TIME_GLSL, Schwarzschild's coordinate time along the null geodesic,
 // light_time.ts; round a hole that spins, the main one or the second, Kerr's, kerrImageTime, F45), x(t_e) where the body's own path
 // put it then. A delay every body shares only moves the scene's
-// clock, so it is counted from the light that leaves the pivot's depth straight ahead, focal / c in the camera's
-// measure: what stands nearer the camera is drawn where it will stand, what stands farther where it stood.
+// clock, so it is counted from the light that left the pivot, s_pivotAway / c: what
+// stands nearer is drawn where it will stand, what stands farther where it stood, wherever a hand moves the camera.
 //
 // The world line is the body's past to third order from where the frame ends (lineOf): its speed, the pull and
 // the pull's rate along its motion, Schwarzschild's geodesic in the far camera's time. Its speed is the chord
@@ -381,12 +381,12 @@ ${stepped ? '        if (pastOn) s1 = pastS;\n' : ''}      }
     // Round the hole whose image it is while it spins (F45), the second as the main one: its spin as the stroke takes
     // it for kerrLeaving (holeKerr); the camera that moves with a growth stands round a still hole alone
     imageKerr = imageGrowth == 0.0 ? holeKerr(hole.z > 0.0 && hole == b_row(1, 0)) : vec4(0.0);
-    // counted from the light that leaves the pivot's depth straight ahead, focal / c in the camera's measure.
+    // counted from the light that left the pivot (s_pivotAway).
     // A body born in place (lineAge, 0 and up while it is young) is drawn from where it was born: no light left it
     // before, so the stroke starts no earlier than its birth. The start first, so the stepped past (PAST_GLSL) is
     // left where the light of the end left, whose motion the image's Doppler takes (pastSeen)
     vec3 start;
-    retardedDelay(did.lineAt, did.lineSpeed, did.linePull, did.lineRate, hole, eye, s_light, s_focal / s_light, did.lineSpan, other, kept,
+    retardedDelay(did.lineAt, did.lineSpeed, did.linePull, did.lineRate, hole, eye, s_light, s_pivotAway / s_light, did.lineSpan, other, kept,
       true, did.lineAge, start, to);
     float unit = s_holeDepth / s_focal;
     // (the hole whose frame the past is counted in stood a frame's move back when the frame before saw it)

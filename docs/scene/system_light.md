@@ -26,7 +26,7 @@ Checked: "A body is seen as large and as far round its limb as its own mass bend
 
 ## A body is drawn where its light left it
 
-Each image shows the body where it stood when the light the camera sees now left it, counted from the light of the pivot's depth, as the field's matter is.
+Each image shows the body where it stood when the light the camera sees now left it, counted from the light that left the pivot, as the field's matter is.
 
 - The main thread guesses that light's time (`lightGuess`) and carries the body there along its orbit (`conic`); the card solves the time by the field's own text (`lightDelay`) and carries the body on by its speed over the rest.
 - **An orbit is Kepler's round all that is nearer the centre** (`layRounds`): a pair of bodies that hold each other turns about its own middle (`pairUp`), and the heavy ones carry the centre the other way.
@@ -68,7 +68,7 @@ Checked: "A body's light is shifted by its own clock and its motion" holds a cir
 The bodies are drawn before the frame's strokes, with a depth beside their layer. While they are, the strokes and the lines are tested against it, so what stands behind a body is not laid and what stands before it is.
 
 - **Depth is a place among what one ray meets**, not a distance (`ORDER_GLSL`): first what it shows the short way round a hole, by its distance, then what it shows the long way round, by the angle left to turn.
-- **A stroke takes the place its light left** (`particleOrderedVertexShaderSource`), carried back from the record by the delay the step solved, along the speed it keeps, which the flight is in, and the carry of a growing space (`STOOD_GLSL`). With no hole a ray has no `b`, and its delay stands all the same.
+- **A stroke takes the place its light left** (`particleOrderedVertexShaderSource`), as the step solved it and the picture's record keeps it (`leftAt`, `secondLeftAt`).
 - **The trails keep no depth**: where a body comes to stand they are taken, and from then on hold there only what passed before it; the stencil marks the pixels that were a body's a frame ago.
 - **Every stroke goes to the layers in front while there is no hole**, which the composite lays over the bodies.
 - **The composite lays the layer twice** (`SYSTEM_FAR_MAIN`, `SYSTEM_NEAR_MAIN`): a body behind what is drawn at the centre (its light below 0; the traced disc's plane parts them, the hole's middle, or with no hole the edge of the ball there: [bodies.md](bodies.md)) over the shadows and their rings and under the traced disc, any other over all that and under the layers in front.

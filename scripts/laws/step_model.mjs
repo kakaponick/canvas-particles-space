@@ -914,6 +914,17 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     const opened = [false, false]
     let spanS = 0
     const spinTurns = [0, 0]
+    // The speed the last piece was moved at, and whether it was moved so (a whirled one is not)
+    const drove = [0, 0, 0]
+    let driven = false
+    // comovingMove of a move from (x, y, z)
+    const stretched = (move, x, y, z) => {
+      const from = [x, y, z].map((v, c) => v + 0.5 * move[c] - holes[0].at[c])
+      const away = Math.max(Math.hypot(...from), 1e-12)
+      const frame = comovingOf(away, holes[0].shadow, holes[0].lift)
+      const stretch = step.gravityFarClock * (frame[2] + frame[1] * frame[3] - 1) * (move[0] * from[0] + move[1] * from[1] + move[2] * from[2]) / (away * away)
+      for (let c = 0; c < 3; c++) move[c] += stretch * from[c]
+    }
     const middle = [0, 0]
     const spinAt = [0, 0, 0]
     const spinKept = [0, 0, 0]
@@ -1052,7 +1063,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         x = centre[0] + spinAt[0]
         y = centre[1] + spinAt[1]
         z = centre[2] + spinAt[2]
-        if (inertial) {
+        if (!inertial) turnBy(drove, tx, ty, tz, angle)
+        else {
           spinKept[0] = kx
           spinKept[1] = ky
           spinKept[2] = kz
@@ -1309,8 +1321,17 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         }
       }
       if (!whirled) turnedBy.fill(0)
-      if (left <= 0 && !inertial) break
-      if (closeSpan >= 0 && wx * wx + wy * wy + wz * wz > 0) {
+      if (!inertial) {
+        // At Inertia 0 the piece is closed by the change along it of the speed the place gives (Heun's)
+        if (closeSpan >= 0 && driven) {
+          const share = 0.5 * spanS
+          const moves = [(fx + ax) * shut[2] - drove[0], (fy + ay) * shut[2] - drove[1], flowZ * shut[1] + (fz + az) * shut[2] - drove[2]].map(v => v * share)
+          if (comoved && step.gravityFarClock > 0) stretched(moves, x, y, z)
+          x += moves[0]
+          y += moves[1]
+          z += moves[2]
+        }
+      } else if (closeSpan >= 0 && wx * wx + wy * wy + wz * wz > 0) {
         streamKick(closeSpan, drawOf(orbiting, rate), shareOf(orbiting), wx, wy, wz, kx, ky, kz, fx + ax, fy + ay, fz + az, flowZ)
         kx = streamed[0]
         ky = streamed[1]
@@ -1578,8 +1599,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         sOverHere = sOver
         if (round === 0) {
           paceStart = Math.max(paceHere, 1e-20)
-          if (inertial && nearest < 1e17) {
-            ownBound = Math.min(pieceSpan(kx * roomX + ky * roomY + kz * roomZ, Math.hypot(kx, ky, kz), Math.hypot(gx, gy, gz), room, wide, nearest, turnSpeed, 1),
+          if (nearest < 1e17) {
+            ownBound = !inertial ? pieceSpan(mx * roomX + my * roomY + mz * roomZ, Math.hypot(mx, my, mz), 0, room, wide, nearest, turnSpeed, 1) / fine : Math.min(pieceSpan(kx * roomX + ky * roomY + kz * roomZ, Math.hypot(kx, ky, kz), Math.hypot(gx, gy, gz), room, wide, nearest, turnSpeed, 1),
               dragBound(orbiting, kx * roomX + ky * roomY + kz * roomZ, Math.hypot(kx, ky, kz), Math.hypot(gx, gy, gz), nearest, rate)) / fine
             const bound = ownBound / paceStart
             if (i < pieces - 1) span = Math.min(left, bound)
@@ -1588,7 +1609,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           lived = span * paceStart
         } else if (tortoise) {
           slope = reach > 0 ? (paceHere - paceStart) / reach : 0
-          if (inertial && nearest < 1e17 && i < pieces - 1) span = Math.min(span, farSpan(ownBound, paceStart, slope))
+          if (nearest < 1e17 && i < pieces - 1) span = Math.min(span, farSpan(ownBound, paceStart, slope))
           lived = ownSpan(span, paceStart, slope)
         } else lived = span * paceHere
       }
@@ -1612,15 +1633,9 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       // In McVittie's comoving frame the scene sees s + beta H R / c of the move along the radius, read where the move is
       // halfway (comovingMove)
       if (comoved && step.gravityFarClock > 0) {
-        const ox = x + 0.5 * dx - holes[0].at[0]
-        const oy = y + 0.5 * dy - holes[0].at[1]
-        const oz = z + 0.5 * dz - holes[0].at[2]
-        const away = Math.max(Math.hypot(ox, oy, oz), 1e-12)
-        const frame = comovingOf(away, holes[0].shadow, holes[0].lift)
-        const stretch = step.gravityFarClock * (frame[2] + frame[1] * frame[3] - 1) * (dx * ox + dy * oy + dz * oz) / (away * away)
-        dx += stretch * ox
-        dy += stretch * oy
-        dz += stretch * oz
+        const moves = [dx, dy, dz]
+        stretched(moves, x, y, z)
+        ;[dx, dy, dz] = moves
       }
       for (let c = 0; c < 3; c++) ownFrom[c] = ownAt[c]
       if (owned) {
@@ -1635,6 +1650,10 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       x += dx
       y += dy
       z += dz
+      drove[0] = mx
+      drove[1] = my
+      drove[2] = mz
+      driven = true
       if (inertial) {
         kx = mx
         ky = my

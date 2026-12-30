@@ -79,7 +79,9 @@ const SPUN_KEYS = ['spinGrowth', 'spinReach', 'spinTop', 'spinCapture'] as const
 // A pair's static frame in a growing space; after them all for the same reason
 const PAIR_GROWN_KEYS = ['pairTurn', 'pairMainLift', 'pairSecondLift', 'pairMainPush', 'pairMainCapture', 'pairMainTop', 'pairSecondPush',
   'pairSecondCapture', 'pairSecondTop'] as const satisfies readonly (keyof StepSettings)[]
-const STEP = packed('u_step', 's', [...STEP_KEYS, ...DERIVED_KEYS, ...FRAME_KEYS, ...FRAME_DERIVED_KEYS, ...BLAST_KEYS, ...LENS_KEYS, ...SPUN_KEYS, ...PAIR_GROWN_KEYS, ...START_COPIES])
+// How far the camera stands from the pivot, by which an image's light time is counted; after them all for the same reason
+const AWAY_KEYS = ['pivotAway'] as const satisfies readonly (keyof StepSettings)[]
+const STEP = packed('u_step', 's', [...STEP_KEYS, ...DERIVED_KEYS, ...FRAME_KEYS, ...FRAME_DERIVED_KEYS, ...BLAST_KEYS, ...LENS_KEYS, ...SPUN_KEYS, ...PAIR_GROWN_KEYS, ...START_COPIES, ...AWAY_KEYS])
 
 // The holes as a list, the main one first, each a row of vec4s of the bodies' table. The table goes up in u_step after
 // the step's numbers: every program that reads those reads it, in the one upload.
@@ -150,7 +152,7 @@ export const STEP_NUMBERS_GLSL = `  uniform vec4 u_step[${STEP_VECTOR_COUNT}];\n
 const PICTURE_NUMBERS = [
   'width', 'height', 'clipMargin', 'opacityScale', 'particleSize', 'particleSizeMin', 'particleSizeSpread', 'particleLightSpread', 'threeDEndFade', 'depthFade',
   'pulseSpeedMultiplier', 'pulseIntensity', 'baseBrightness', 'minOpacity', 'maxOpacity', 'gravityRedshift', 'expansionRedshift', 'particleDoppler', 'particleBeam',
-  'particleDopplerTint', 'discKelvin', 'fieldOrbitHeat', 'revealing', 'revealRadius', 'revealFeather', 'frontAway', 'frontDepth', 'frontReach', 'frontLetGo',
+  'particleDopplerTint', 'discKelvin', 'fieldOrbitHeat', 'revealing', 'revealRadius', 'revealFeather', 'frontAway', 'pivotAway', 'frontDepth', 'frontReach', 'frontLetGo',
   'frontPower', 'rayImage', 'cameraClimb', 'lensMass', 'lensGrowth', 'ringFed', 'ringFeedCapture', 'ringFeedReach', 'ringFeedSkim'
 ]
 const PICTURE_BODY = ['x', 'y', 'seen', 'front', 'heatPeak', 'sheetHeatPeak', 'fed', 'shape', 'turn', 'bentRoom', 'bentMiddle', 'bentLevel', 'bentSlope', 'bentCurve', 'wentX', 'wentY', 'wentZ']
@@ -175,6 +177,7 @@ export function fillStepNumbers (out: Float32Array, settings: StepSettings, spaw
   for (const key of SPUN_KEYS) out[STEP.slot[key]] = finite(settings[key])
   for (const key of PAIR_GROWN_KEYS) out[STEP.slot[key]] = finite(settings[key])
   for (const key of START_COPIES) out[STEP.slot[key]] = finite(settings[key])
+  for (const key of AWAY_KEYS) out[STEP.slot[key]] = finite(settings[key])
   for (let at = 0; at < BODY_TABLE.length; at++) {
     const [, ...from] = BODY_TABLE[at]
     for (let k = 0; k < BODIES; k++) {

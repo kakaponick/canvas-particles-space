@@ -129,8 +129,8 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
     each image's light time (`lightLeft`, the one part of a picture the next step's reads back), the step's numbers as
     the first had them, and what is the camera's: its pose now and the frame before, the lens, the sheet, the near
     body's ball. What a body hides from the camera and the Earth's shadow are its; what a body pulls and takes is the
-    first's. **It writes** its record (23 floats, `PICTURE_RECORD_GLSL`): the stroke, the second image's stroke and
-    light, the disc's heat, the light left in a ring, `lightLeft`. It moves nothing, and draws no random number the
+    first's. **It writes** its record (29 floats, `PICTURE_RECORD_GLSL`): the stroke, the second image's stroke and
+    light, the disc's heat, the light left in a ring, where each image's light left it (`leftAt`), `lightLeft`. It moves nothing, and draws no random number the
     next step would miss.
   - **The pull and its rate at the frame's end**, which the images' world line is drawn by, are the picture's to work
     out again from the numbers the step had, not kept (`docs/step_cost.md`, "What sets it").

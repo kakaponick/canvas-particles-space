@@ -3,7 +3,7 @@
 // the stars that light it as they stood when their light left them, and which body may stand before which star.
 //
 // - Where a body stood. The light the camera sees now left it T(x) before, T the light's time along that image's own ray,
-//   counted from the light that leaves the pivot's depth straight ahead, as the field's matter's is (step_retarded.ts).
+//   counted from the light that left the pivot, as the field's matter's is (step_retarded.ts).
 //   The card solves that time by the field's own text (lightDelay, in the body's vertex shader); here a near guess of it
 //   (lightGuess) says how long ago to take the place, and the card carries the body on by its speed over what is left.
 //   A place `t` of the system's time away is its orbit's, carried by Kepler's law (conic): the bodies are paired by who
@@ -177,9 +177,11 @@ export const FACE_GLOBE = 5
 export interface SystemFrame {
   // How many bodies the system has while it is drawn; 0 costs nothing
   shown: number
-  // The length the places are counted in, CSS pixels at the pivot's distance; the light's time from the pivot's depth
+  // The length the places are counted in, CSS pixels at the pivot's distance; the light's time from the pivot (pivotAway of
+  // StepSettings); and the nearest the camera sees
   unit: number
   shared: number
+  near: number
   // The settings the faces are drawn by
   brightness: number
   fill: number
@@ -234,7 +236,7 @@ const createImage = (leans: StarLean[]): SystemImage => ({
 })
 
 export const createSystemFrame = (leans = Array.from({ length: SYSTEM_MOST }, createStarLean)): SystemFrame => ({
-  shown: 0, unit: 1, shared: 0, brightness: 1, fill: 0, detail: 0, images: Array.from({ length: SYSTEM_IMAGES }, () => createImage(leans)), ground: floats(4), face: floats(4),
+  shown: 0, unit: 1, shared: 0, near: 0, brightness: 1, fill: 0, detail: 0, images: Array.from({ length: SYSTEM_IMAGES }, () => createImage(leans)), ground: floats(4), face: floats(4),
   spots: floats(4 * SYSTEM_SPOTS), faces: new Uint8Array(SYSTEM_MOST), steads: new Int8Array(SYSTEM_MOST), heats: new Float64Array(SYSTEM_MOST), leans, planet: createPlanetLook(),
   beams: Array.from({ length: SYSTEM_MOST }, createBeamLaid), beaming: 0, beamColor: new Float32Array(3), motion: new Float32Array(4), parts: new Float32Array(4), round: 0,
   fedBy: new Int8Array(SYSTEM_MOST).fill(FEEDS_NONE), atCentre: -1, seen: new Float64Array(6 * (SYSTEM_MOST + 1)), there: new Uint8Array(SYSTEM_MOST), donors: createDonorsLaid(),
@@ -899,7 +901,8 @@ export function layStarSystem (
   keep(kept, out.spots, system, list, way)
   out.shown = system.count
   out.unit = unit
-  out.shared = settings.focal / unit
+  out.shared = settings.pivotAway / unit
+  out.near = SYSTEM_NEAR * settings.focal / unit
   out.brightness = state.systemBrightness
   out.fill = state.systemFill
   out.detail = state.systemDetail
@@ -971,7 +974,7 @@ export function layStarSystem (
     sunWay[1] = turnY(pose, earth.sun[0], earth.sun[1], earth.sun[2])
     sunWay[2] = turnZ(pose, earth.sun[0], earth.sun[1], earth.sun[2])
   }
-  const near = SYSTEM_NEAR * settings.focal / unit
+  const { near } = out
   const grown = grownPerPixel(settings.expansion, settings.expansionRedshift, settings.light) * unit
   // The side of the traced disc the camera stands on
   const cameraSide = disc ? -(holeSeen[0] * disc[6] + holeSeen[1] * disc[7] + holeSeen[2] * disc[8]) : 0

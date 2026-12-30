@@ -31,21 +31,13 @@ export const PARTICLE_ROWS = {
   zoomFrom: ['centre.x', 'centre.y', 'zoom', '']
 } as const satisfies UniformRows
 
-// The packed uniforms of the strokes' order under a star system's bodies (particleOrderedVertexShaderSource): the pose that
-// sees the scene (cameraPose), row by row
+// The packed uniforms of the strokes' order under a star system's bodies (particleOrderedVertexShaderSource)
 export const ORDER_ROWS = {
-  orderRight: ['turn.x', 'turn.y', 'turn.z', 'move'],
-  orderDown: ['turn.x', 'turn.y', 'turn.z', 'move'],
-  orderAhead: ['turn.x', 'turn.y', 'turn.z', 'move'],
   // The holes in the camera's frame and their Schwarzschild radii (0: none), in the scene's units
   orderHole: ['place.x', 'place.y', 'place.z', 'size'],
   orderSecond: ['place.x', 'place.y', 'place.z', 'size'],
-  // The depth of the point the pose turns about; the nearest the camera sees; the flight's speed where matter keeps none of
-  // its own (Inertia 0; else 0) and light's, a 60 Hz frame
-  orderPivot: ['depth', 'near', 'flight', 'light'],
-  // 1 while every stroke is laid in front of the holes, there being none; the pull's strength (Gravity); how fast space
-  // grows, shares a 60 Hz frame (Expansion)
-  orderSide: ['before', 'pull', 'growth']
+  // 1 while every stroke is laid in front of the holes, there being none; the nearest the camera sees, in the scene's units
+  orderSide: ['before', 'near']
 } as const satisfies UniformRows
 
 // The packed uniforms of a stroke drawn on the sheet over the finished frame, which the photons'
@@ -161,36 +153,6 @@ export const brightestFragmentShaderSource = `#version 300 es
   }
 `
 
-// Where a particle stood when the light of an image left it, on the circle its hole's pull there turns it on, by the numbers
-// of ORDER_ROWS: the strokes' under a star system's bodies, and the trails' drawn anew (steady_shaders.ts)
-export const STOOD_GLSL = `  // Where it stood "ago" frames back, "from" a hole of the Schwarzschild radius "size" (0: none) and moving at "speed"
-  vec3 stoodAt (vec3 from, vec3 speed, float size, float ago) {
-    float away = max(length(from), 0.000001);
-    speed *= sqrt(max(1.0 - size / away, 0.02) / (1.0 + dot(speed, speed) / (u_orderPivot_light * u_orderPivot_light)));
-    float turn = u_orderPivot_light * sqrt(0.5 * u_orderSide_pull * size / away) / away;
-    float swept = turn * ago;
-    return from * cos(swept) - speed * (abs(swept) > 0.0001 ? sin(swept) / turn : ago);
-  }
-
-  // How many frames ago the light of an image left it, by the record's "left": 0 where none was solved, or while the
-  // particle is young and its age stands there (b below 0). With no hole a ray has no b, and its light's time is solved all the same
-  float leftAgo (vec2 left) {
-    return left.y < 0.0 ? 0.0 : left.x;
-  }
-
-  // The speed in the scene of a particle of the record's "place" and "drift", as the step reads it: the speed it keeps,
-  // which the flight is in, and at Inertia 0, where the flight's matter keeps none, the flight alone (u_orderPivot_flight, 0 above)
-  vec3 recordSpeed (vec4 place, vec3 drift) {
-    return u_orderPivot_flight != 0.0 && place.w > 0.0 ? vec3(0.0, 0.0, -u_orderPivot_flight * place.w) : drift;
-  }
-
-  // What a growing space carries it by beside that, scene units a 60 Hz frame: none in a hole's static frame, where the
-  // record's "alpha" is below 0 (alphaOf in step_expansion.ts)
-  vec3 recordCarry (vec4 place, float alpha) {
-    return alpha < 0.0 ? vec3(0.0) : u_orderSide_growth * vec3(place.xy, place.z - u_orderPivot_depth);
-  }
-`
-
 // What the camera's own motion makes of the colour of a stroke that ends at `at` on the picture, CSS pixels: the heat it is
 // seen at, "kelvin", and its turn by the shift, `turns`; its light is the composite's (camera_motion.ts)
 export const motionTint = (at: string, turns: string) => `    if (u_cameraMotion_rest > 0.0) {
@@ -220,8 +182,7 @@ export const flightTint = (at: string) => `    // Relativistic aberration, styli
 // "ordered": the strokes laid while a star system's bodies are drawn (system_pass.ts), each at its particle's place among
 // them on the camera's ray (ORDER_GLSL), so the bodies' depth leaves out what stands behind one; what lives on the sheet, a
 // diagram laid over the picture, before them all. That place is where the light of the image left it, as the step solved it
-// (lightLeft): the matter's record keeps the place the frame ends at, carried back here on the circle its hole's pull there turns
-// it on, exact for matter that goes round
+// (leftAt of step_record.ts)
 const particleVertex = (ordered: boolean) => MODERN_VERTEX + `
   attribute vec2 a_position;  // quad corner: x picks the segment end, y the side
   attribute vec4 a_segment;   // x0, y0, x1, y1 in CSS pixels, top-left origin
@@ -230,11 +191,10 @@ const particleVertex = (ordered: boolean) => MODERN_VERTEX + `
   attribute vec3 a_secondLight;   // the second image's light, its colour, its own ray's shift (step_record.ts): the heat a disc's gas is seen at there, else its shift times Doppler Tint, and its width, CSS pixels; read while u_second is 1
   attribute float a_heat;     // the heat a disc's gas is seen at, kelvin (step_record.ts); 0 for the palette's particles
 ${ordered ? `  attribute vec4 a_place;     // where it stands in the scene, and its speed share, which marks what lives on the sheet
-  attribute vec4 a_drift;     // the speed the holes gave it, scene units a 60 Hz frame of its own clock
-  attribute vec4 a_lightLeft; // how many frames ago the light of each image left it, and its ray's b (0: not solved)
+  attribute vec3 a_leftAt;    // where the light of its image left it, in the camera's frame, scene units
+  attribute vec3 a_secondLeftAt; // and where its second image's did
 ${declareRows(ORDER_ROWS)}
-${ORDER_GLSL}
-${STOOD_GLSL}` : ''}
+${ORDER_GLSL}` : ''}
   uniform vec2 u_resolution;  // drawing buffer size in device pixels
   uniform float u_pixelRatio;
   uniform vec2 u_center;      // vanishing point in CSS pixels
@@ -330,19 +290,11 @@ ${flightTint('a_segment.zw')}
     // held within the most the layer it is laid in holds (STROKE_MOST)
     v_color = vec4(min(shines * min(opacity * u_energy * spread, ${STROKE_MOST}.0), vec3(${STROKE_MOST}.0)), 0.0);
 
-${ordered ? `    vec3 from = vec3(a_place.xy, a_place.z - u_orderPivot_depth);
-    vec3 seen = vec3(dot(u_orderRight_turn, from) + u_orderRight_move, dot(u_orderDown_turn, from) + u_orderDown_move, dot(u_orderAhead_turn, from) + u_orderAhead_move);
-    vec3 speed = recordSpeed(a_place, a_drift.xyz);
-    speed = vec3(dot(u_orderRight_turn, speed), dot(u_orderDown_turn, speed), dot(u_orderAhead_turn, speed));
-    vec3 grown = recordCarry(a_place, a_drift.w);
-    grown = vec3(dot(u_orderRight_turn, grown), dot(u_orderDown_turn, grown), dot(u_orderAhead_turn, grown));
+${ordered ? `    vec3 stood = u_second > 0.0 ? a_secondLeftAt : a_leftAt;
     // The hole it stands nearer in that hole's own radii, whose image it is (imagedBy)
     vec4 hole = vec4(u_orderHole_place, u_orderHole_size);
-    if (u_orderSecond_size > 0.0 && (hole.w <= 0.0 || distance(seen, u_orderSecond_place) * hole.w < distance(seen, hole.xyz) * u_orderSecond_size)) hole = vec4(u_orderSecond_place, u_orderSecond_size);
-    vec2 left = u_second > 0.0 ? a_lightLeft.zw : a_lightLeft.xy;
-    float ago = leftAgo(left);
-    vec3 stood = stoodAt(seen - hole.xyz, speed, hole.w, ago) - grown * ago;
-    float order = a_place.w == ${SHEET_SHARE.toFixed(1)} ? -1.0 : (u_second > 0.0 ? roundOrder(stood, hole.xyz) : rayOrder(stood.z + hole.z, u_orderPivot_near));
+    if (u_orderSecond_size > 0.0 && (hole.w <= 0.0 || distance(stood, u_orderSecond_place) * hole.w < distance(stood, hole.xyz) * u_orderSecond_size)) hole = vec4(u_orderSecond_place, u_orderSecond_size);
+    float order = a_place.w == ${SHEET_SHARE.toFixed(1)} ? -1.0 : (u_second > 0.0 ? roundOrder(stood - hole.xyz, hole.xyz) : rayOrder(stood.z, u_orderSide_near));
 ` : ''}    // Rows stay top-down in the scene texture, which is the layout the composite pass samples
     gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, ${ordered ? 'order' : '0.0'}, 1.0);
   }

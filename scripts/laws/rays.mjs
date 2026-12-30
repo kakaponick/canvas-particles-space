@@ -1321,6 +1321,26 @@ export default function rays ({ law, waiting }, m) {
     t.above('the widest, px', widest, 0)
   }
   law('Every image of a field particle is drawn where the particle stood when its light left: from the default camera (Size 8%, 28.9 r_s off) the card\'s place on the line the step writes from the frame\'s two places, by the light time\'s table, is seen under half a pixel from where the light that arrives now left the body on its own path, at both images and both ends of a frame\'s stroke, for a particle at Base Speed 0.044 c from a quarter of the hole\'s depth to the field\'s far end, one falling from rest far away and one on a circle in the plane of the sight, all of them 4 r_s from the hole or farther', t => retardedHolds(t, [0.044], true))
+  law('A camera moved by hand runs nothing on: moved in and out 15 hole radii, aside, round and with its head turned, the pivot shows the scene\'s own moment, a body at rest there its light\'s time 0, and one behind it the light\'s time between the two', t => {
+    for (const [what, moved] of [
+      ['at rest', {}], ['15 radii in', { cameraMoveIn: 15 }], ['15 radii out', { cameraMoveIn: -15 }], ['turned half round, 12 aside', { cameraYaw: 174, cameraPitch: -125, cameraMoveRight: 12 }],
+      ['its head turned', { cameraLookYaw: 30, cameraMoveIn: -5 }]
+    ]) {
+      const { step } = frameOf(m, { cameraFloat: 0, blackHoleFollowing: false, blackHoleDepth: 83, ...moved })
+      const pose = new Float64Array(12)
+      m.camera_pose.cameraPose(step.cameraYaw, step.cameraPitch, step.cameraRoll, step.cameraLookYaw, step.cameraLookPitch, step.cameraMoveRight, step.cameraMoveUp, step.cameraMoveIn, step.holeDepth, pose)
+      const unit = step.holeDepth / step.focal
+      for (const [body, behind] of [['a body at the pivot', 0], ['one half the depth behind it', 0.5 * step.focal]]) {
+        const at = [0, 1, 2].map(row => pose[9 + row] / unit + pose[3 * row + 2] * behind)
+        const late = (Math.hypot(...at) - Math.hypot(pose[9], pose[10], pose[11]) / unit) / step.light
+        const [delay] = retardedRun({ x: at[0], y: at[1], z: at[2], focal: step.focal, light: step.light, shared: step.pivotAway / step.light },
+          'vec2 kept = vec2(0.0); vec3 placeFrom; vec3 placeTo; vec2 delay = retardedDelay(vec3(x, y, z), vec3(0.0), vec3(0.0), vec3(0.0), vec4(0.0), vec3(0.0, 0.0, focal), light, shared, 1.0, false, kept, false, -1.0, placeFrom, placeTo);',
+          ['delay.x'])
+        t.near(`${what}: ${body}, how long ago the light that shows it left, 60 Hz frames`, delay, late, 0.001)
+      }
+    }
+  })
+
   // The past to third order holds over a short past only: at Base Speed 0.3 a particle a quarter of the hole's depth
   // from the camera is drawn where it will stand some 21 r_s / c on, and the line's fourth order leaves it 24 px off at
   // the frame's side

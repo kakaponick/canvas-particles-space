@@ -115,12 +115,21 @@ ${own ? '' : `#else
 `}        float pace = clock.x / clock.y;
         if (k == 0) {
           start = max(pace, 1.0e-20);
+#if STEP_DRIFT
+          if (nearest < 1.0e17) {
+#else
           if (inertial && nearest < 1.0e17) {
+#endif
             // Its own motion by its room along the radius and its width any way; a spinning hole's turn, taken whole as
             // a turn, by its distance (pieceSpan); under Inertia below 1 the drag's error as the pull changes along the
-            // piece, the pull falling by Pull Falloff's powers and Relativity's two more (dragSpan)
+            // piece, the pull falling by Pull Falloff's powers and Relativity's two more (dragSpan). At Inertia 0 its
+            // motion is the speed the place gives it, and the pull speeds it no more
+#if STEP_DRIFT
+            most = pieceSpan(inertial ? kept : moving, inertial ? length(force + openForce) : 0.0, toward, room, wide, nearest, turnSpeed, 1.0);
+#else
             most = pieceSpan(kept, length(force + openForce), toward, room, wide, nearest, turnSpeed, 1.0);
-            if (s_gravityInertia < 1.0) {
+#endif
+            if (inertial && s_gravityInertia < 1.0) {
               vec2 dragged = dragOf(orbiting, swirlRate);
               most = min(most, dragSpan(kept, length(force + openForce), toward, nearest, s_gravityFalloff + (s_gravityRelativity > 0.0 ? 2.0 : 0.0), dragged.x, dragged.y, light));
             }
@@ -131,7 +140,12 @@ ${own ? '' : `#else
           guess = piece * start;
         } else if (s_gravityFarClock > 0.0) {
           slope = reach > 0.0 ? (pace - start) / reach : 0.0;
-          if (inertial && nearest < 1.0e17 && i < pieces - 1) piece = min(piece, farSpan(most, start, slope));
+#if STEP_DRIFT
+          if (nearest < 1.0e17 && i < pieces - 1)
+#else
+          if (inertial && nearest < 1.0e17 && i < pieces - 1)
+#endif
+          piece = min(piece, farSpan(most, start, slope));
           guess = ownSpan(piece, start, slope);
         } else guess = piece * pace;
       }

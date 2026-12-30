@@ -85,6 +85,8 @@ export default function kerrMatter ({ law }, m) {
     t.near('at 0.998 the horizon is under two thirds of a Schwarzschild radius, r_s', horizonRadius(0.998), 0.5316, 1e-4)
     t.is('a surface farther out than the horizon takes there, r_s', noReturn(1, 0.9, 3), 3)
     t.is('no horizon and no surface take nothing', noReturn(0, 0.9), 0)
+    t.near('with no horizon, what rests at it in the dark is taken where its light is lost, r_s', noReturn(0, 0.9, 0, 0, true), leastCapture(0.9), 1e-15)
+    t.is('or at a surface farther out, r_s', noReturn(0, 0.9, 3, 0, true), 3)
   })
 
   // By a far camera's clock a body never crosses a horizon, it dims as its light climbs out of the well: it is lost

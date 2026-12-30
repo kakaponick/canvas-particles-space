@@ -3300,8 +3300,8 @@ export default function birth ({ law, waiting }, m) {
   // 1.001 of the size), to 1e7 and 1e10 c. Nature takes such a body at r_s; held, the pull at PAIR_FLOOR of the size
   // carries it through the sphere at 2.1 to 4.3 c by its own clock. The bound of ten is one no read inside r_s stays
   // under
-  law('Round a close pair at Pull Falloff 2 and Relativity 1 with Event Horizon 0, where no horizon takes, the step reads each hole\'s metric no nearer than PAIR_FLOOR of its size: on the step\'s model a body let go at rest 4 r_s from either hole, through it and 0.3 and 1 r_s aside, keeps every number of its record finite and its own speed under 10 c over 120 frames', t => {
-    const { scene, input } = sceneOf(m, { ...METRIC_PAIRS[0], horizonScale: 0, numParticles: 100 })
+  law('Round a close pair at Pull Falloff 2 and Relativity 1 with Event Horizon 0 and no Redshift, where no horizon takes, the step reads each hole\'s metric no nearer than PAIR_FLOOR of its size: on the step\'s model a body let go at rest 4 r_s from either hole, through it and 0.3 and 1 r_s aside, keeps every number of its record finite and its own speed under 10 c over 120 frames', t => {
+    const { scene, input } = sceneOf(m, { ...METRIC_PAIRS[0], horizonScale: 0, gravityRedshift: 0, numParticles: 100 })
     scene.advance(0, input, false)
     const { frame } = scene
     const step = frame.step
