@@ -5,7 +5,7 @@
 //   guarded                       true where nothing of the provider's ends a machine at its hour: pod_guard.mjs then watches
 //   billedAfterMs                 how long after its end a machine's bill is whole
 //   hasKey()                      whether the account's key is here
-//   offers({ rate, cards, cpus, disk, hours })   what may be rented, the best first; Vast.ai's needs no key
+//   offers({ rate, cards, cpus, disk, hours })   what may be rented, the best first; Vast.ai's needs no key, but sees 64 by chance without one
 //       each { card, cloud, label, which, sole, stock, rate, hourly, traffic }: `which` is what is refused where it fails,
 //       `sole` that it is one machine; `hourly` the dollars of an hour with the disk, `traffic` those set aside for the network
 //   request({ name, image, env, cmd, offer, until, dollars, disk, cpus, token })   the order's body, for --dry too

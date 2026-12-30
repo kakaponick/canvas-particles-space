@@ -228,7 +228,7 @@ async function up (words) {
   const list = await offers({ rate, cards, cpus, disk, hours })
   const inStock = list.filter(offer => offer.stock !== 'NONE')
   const told = inStock.slice(0, 12).map(offer => `${offer.label.replace(/^NVIDIA (GeForce )?/, '')} $${offer.rate}${offer.traffic > 0 ? ` and $${offer.traffic.toFixed(2)} of traffic` : ''}`)
-  say(`${title}: ${money === null ? 'its key is not here, so the balance is not told' : `balance $${money.toFixed(2)}${broke ? ', NO MONEY: nothing can be raised' : ''}`}; ${list.length} offers at $${rate}/h or less, in stock: ${told.join('; ') || 'none'}${inStock.length > told.length ? `; and ${inStock.length - told.length} more` : ''}`)
+  say(`${title}: ${money === null ? 'its key is not here, so the balance is not told and only 64 offers drawn by chance are seen' : `balance $${money.toFixed(2)}${broke ? ', NO MONEY: nothing can be raised' : ''}`}; ${list.length} offers at $${rate}/h or less, in stock: ${told.join('; ') || 'none'}${inStock.length > told.length ? `; and ${inStock.length - told.length} more` : ''}`)
   say(`${names.join(', ')}: at most ${hours} h and $${share.toFixed(2)} each, $${budget} in all; a pod ends after ${idle} min without a command`)
   if (dry) {
     for (const name of ['pod_start.sh', 'pod_run.sh', ...files]) {

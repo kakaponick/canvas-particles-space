@@ -42,8 +42,10 @@ const PORTS = 2
 // Gigabytes a pod is reckoned to take and to send, by which offers are compared and the dollars set aside: some hosts ask
 // $0.04 a gigabyte, half an hour of a card. What it sends in truth it counts itself (pod_vast_end.sh)
 const TRAFFIC_GB = { down: 3, up: 1 }
-// A search answers with 64 offers at most, the cheapest; further ones are asked for only where cards are named
-const PAGES = 6
+// A search gives the account's key the cheapest offers in their order, 512 at most, one of each group of like ones. With no
+// key, or by a limit of 64 or less, it draws 64 by chance: the cheapest and a whole kind of card may be missing. Its
+// `truncated` is false in either case, so an answer as long as this is what tells of more
+const MOST = 512
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const key = () => process.env.SECRET_VAST
@@ -88,18 +90,19 @@ const fits = (offer, { rate, cpus, disk, hours }) => offer.verification === 'ver
 async function offers ({ rate, cards = [], cpus, disk, hours }) {
   const wants = { rate, cpus, disk, hours }
   const found = new Map()
-  let from = 0
-  for (let page = 0; page < (cards.length > 0 ? PAGES : 1); page++) {
-    const { offers: some = [], truncated } = await api('POST', '/v0/bundles/', {
-      type: 'ondemand', limit: 64, order: [['dph_total', 'asc']], allocated_storage: disk,
+  for (let from = 0; ;) {
+    const { offers: some = [] } = await api('POST', '/v0/bundles/', {
+      type: 'ondemand', limit: MOST, order: [['dph_total', 'asc']], allocated_storage: disk,
       verified: { eq: true }, rentable: { eq: true }, rented: { eq: false }, external: { eq: false }, num_gpus: { eq: 1 }, gpu_arch: { eq: 'nvidia' }, cpu_arch: { eq: 'amd64' },
       reliability2: { gte: RELIABLE }, direct_port_count: { gte: PORTS }, cpu_cores_effective: { gte: cpus }, cpu_ram: { gte: RAM_MB }, gpu_ram: { gte: CARD_MB }, compute_cap: { gte: COMPUTE_CAP },
       disk_space: { gte: disk }, inet_down: { gte: DOWN_MBIT }, duration: { gte: Math.ceil(hours * 3600) }, dph_total: { gte: from, lte: rate }
     })
     const before = found.size
     for (const offer of some) found.set(offer.id, offer)
-    if (!truncated || found.size === before) break
-    from = some.at(-1).dph_total
+    // The dearer ones are asked for only where cards are named
+    if (cards.length === 0 || some.length < MOST || found.size === before) break
+    // The search holds its price to the bounds without the disk of ours
+    from = some.at(-1).dph_base
   }
   return [...found.values()]
     .filter(offer => fits(offer, wants) && (cards.length === 0 || cards.some(name => isCard(offer.gpu_name, name))))

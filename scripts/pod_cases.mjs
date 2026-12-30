@@ -22,11 +22,14 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const MIN = 60e3
 
 // An offer of the public search, the fields that are read
-const offer = (id, more = {}) => ({
-  id, machine_id: id + 1000, gpu_name: 'RTX 3070', gpu_arch: 'nvidia', cpu_arch: 'amd64', gpu_ram: 8192, compute_cap: 860, num_gpus: 1, cpu_cores_effective: 12, cpu_ram: 32069,
-  disk_space: 200, inet_down: 573, inet_up: 608, inet_down_cost: 0.0026, inet_up_cost: 0.0039, direct_port_count: 49, reliability2: 0.994, verification: 'verified', rentable: true,
-  is_bid: false, duration: 90 * 86400, dph_total: 0.08 + id / 1000, geolocation: 'Japan, JP', ...more
-})
+const offer = (id, more = {}) => {
+  const one = {
+    id, machine_id: id + 1000, gpu_name: 'RTX 3070', gpu_arch: 'nvidia', cpu_arch: 'amd64', gpu_ram: 8192, compute_cap: 860, num_gpus: 1, cpu_cores_effective: 12, cpu_ram: 32069,
+    disk_space: 200, inet_down: 573, inet_up: 608, inet_down_cost: 0.0026, inet_up_cost: 0.0039, direct_port_count: 49, reliability2: 0.994, verification: 'verified', rentable: true,
+    is_bid: false, duration: 90 * 86400, dph_total: 0.08 + id / 1000, geolocation: 'Japan, JP', ...more
+  }
+  return { ...one, dph_base: one.dph_total - 0.01 }
+}
 
 // ---- The made-up Vast.ai ----
 
@@ -99,7 +102,14 @@ async function world ({ offers = [offer(1), offer(2), offer(3)], machines = [], 
     if (busy-- > 0) return say(429, 'API requests too frequent: endpoint threshold=3.0')
     const denied = deny(what, seen)
     if (denied) return say(...denied)
-    if (what === 'POST /v0/bundles/') return say(200, { offers: offers.filter(one => ![...up.values()].some(other => other.offer === one.id)), truncated: false })
+    if (what === 'POST /v0/bundles/') {
+      // The cheapest first, 512 at most; without the key or by a limit of 64 or less, 64 drawn by chance, here all but the
+      // cheapest. The price is held to the ceiling without the disk, and nothing says that more were left out
+      const { limit = 64, dph_total: { gte, lte } } = body
+      const free = offers.filter(one => one.dph_base >= gte && one.dph_base <= lte && ![...up.values()].some(other => other.offer === one.id)).sort((a, b) => a.dph_total - b.dph_total)
+      const drawn = limit <= 64 || request.headers.authorization !== `Bearer ${KEY}`
+      return say(200, { offers: drawn && free.length > 64 ? free.slice(1, 65) : free.slice(0, Math.min(limit, 512)), truncated: false })
+    }
     if (request.headers.authorization !== `Bearer ${KEY}`) return say(404, { success: false, error: 'auth_error', msg: 'Invalid user key' })
     if (what === 'GET /v0/users/current/') return say(200, { id: 1, balance: 0, credit, can_pay: credit > 0 })
     if (what === 'GET /v1/instances/') {
@@ -282,6 +292,14 @@ const CASES = {
     holds('--card 3070 is no 3070 Ti and no laptop\'s', isCard('NVIDIA GeForce RTX 3070', '3070') && !isCard('RTX 3070 Ti', '3070') && !isCard('RTX_3070_laptop', '3070') &&
       !isCard('RTX 2070S', '2070') && isCard('RTX 3070 Ti', '3070 ti') && isCard('NVIDIA RTX PRO 6000 Blackwell Server Edition', 'RTX PRO 6000 Blackwell'))
     holds('--card names it', /; 1 offers at .*in stock: RTX A4000/.test(named.said))
+  }],
+  'a market of more than one answer': [{ offers: [
+    ...Array.from({ length: 560 }, (_, at) => offer(at + 1, { gpu_name: 'RTX 3060', dph_total: 0.08 + at / 2000 })), offer(601, { gpu_name: 'RTX 2060S', dph_total: 0.07 }), offer(602, { gpu_name: 'RTX A4000', dph_total: 0.39 })
+  ] }, async (it, holds) => {
+    const [all, named, keyless] = await Promise.all([it.pod(`${UP} --dry`), it.pod(`${UP} --card a4000 --dry`), it.pod(`${UP} --dry`, { key: null })])
+    holds('the cheapest is seen and goes first', /in stock: RTX 2060S, /.test(all.said))
+    holds('a card dearer than the first 512 is found by its name', /; 1 offers at .*in stock: RTX A4000/.test(named.said))
+    holds('without a key it says that it saw some of them alone', /64 offers drawn by chance/.test(keyless.said))
   }],
   'Runpod by one word': [{}, async (it, holds) => {
     const by = { secret: 'SECRET_RUN_POD' }
