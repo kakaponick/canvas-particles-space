@@ -4,7 +4,7 @@ A body of `starSystem` whose `face` is `sun` (star-system.md). Its place, size, 
 5772 K), `light`. The look, one for every such body, is these keys: what it is seen in `sunSeen`; whose colours `sunTint`; which side
 faces the camera `sunLongitude`, `sunTilt`, `sunRoll`; its time `sunPace`, `sunClock`, `sunLife`, `sunAge`; its surface `sunLimb`,
 `sunGranules`, `sunCells`, `sunSeed`; its field `sunActivity`, `sunSpots`, `sunPenumbra`, `sunFlow`, `sunWaves`, `sunShed`, `sunFaculae`,
-`sunFieldLines`, `sunFieldCount`, `sunFieldWaves`, `sunFieldUnder`, `sunPolarity`,
+`sunFieldLines`, `sunFieldCount`, `sunFieldWaves`, `sunFieldReflection`, `sunFieldSway`, `sunFieldUnder`, `sunPolarity`,
 `sunSource`; the gas on the field `sunLoops`, `sunStrands`, `sunNetwork`, `sunHoles`, `sunFilaments`, `sunCorona`,
 `sunCoronaHeight`; the picture `sunRange`, `sunRays`, `sunSoft`; a giant `sunUneven`, `sunAir`, `sunBands`.
 A said look: a warm-up of 0, since `sunPace` turns the star through one and off its aim. Start from the preset nearest the shot: `Sun`, `Sunspot`, `Sunspot Field`, `Sun in Ultraviolet`, `Eclipse`, `Red Giant`.

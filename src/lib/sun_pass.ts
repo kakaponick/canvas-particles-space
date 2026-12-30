@@ -358,7 +358,7 @@ export function createSunPass<Seen> (gl: WebGL2RenderingContext, builds: SunProg
     put4(gl, u.sunGlow, 'loops', look.sunLoops, 'count', linesOf(frame, light), 'corona', look.sunCorona, 'height', look.sunCoronaHeight / 100)
     put4(gl, u.sunShow, 'range', look.sunRange, 'shown', shown, 'rays', look.sunRays, 'pixel', 1 / seen.radius)
     put2(gl, u.sunUnder, 'down', look.sunFieldLines * look.sunFieldUnder, '', 0)
-    put2(gl, u.sunFieldShow, 'lines', look.sunFieldLines, 'waves', look.sunFieldWaves)
+    put4(gl, u.sunFieldShow, 'lines', look.sunFieldLines, 'waves', look.sunFieldWaves, 'turned', look.sunFieldReflection, 'sway', look.sunFieldSway)
     if (u.turn) gl.uniform3fv(u.turn, seen.turned)
     const { held } = u
     const { from } = frame

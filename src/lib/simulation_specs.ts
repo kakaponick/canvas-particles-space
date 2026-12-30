@@ -988,7 +988,11 @@ export const SIMULATION_SETTING_SPECS = {
     // The texture the lines are followed in holds 16 384
     sunFieldCount: spoken(spec('Field Line Count', 0.1, 16, 0.1, plain(1), 'Lines over the whole star, in thousands', { default: 3, gate: ['starSystem=sun', '!sunSeen', 'sunFieldLines'] }), 'Sun Field Line Count'),
     sunFieldWaves: spoken(spec('Field Waves', 0, 1, 0.01, share(0), 'Waves that run up the lines from a spot', { default: 1, gate: ['starSystem=sun', '!sunSeen', 'sunFieldLines'] }), 'Sun Field Waves'),
-    sunFieldUnder: spoken(spec('Field Backdrop', 0, 1, 0.01, share(0), 'How dark the picture is under the lines', { default: 0.88, gate: ['starSystem=sun', '!sunSeen', 'sunFieldLines'] }), 'Sun Field Backdrop'),
+    // Ends: 0, none; 1, all of it: a mirror. Nature's by the two sounds' speeds (TURNED_BACK of sun.ts)
+    sunFieldReflection: spoken(spec('Wave Reflection', 0, 1, 0.01, share(0), 'What of a wave turns back 2,000 km up', { default: 0.78, real: 0.78, gate: ['starSystem=sun', '!sunSeen', 'sunFieldLines', 'sunFieldWaves'] }), 'Sun Wave Reflection'),
+    // Ends: 0, still; 24, where the law stops: a loop of 40 000 km swings by a tenth of its length
+    sunFieldSway: curved(spoken(spec('Line Sway', 0, 24, 0.01, times(2), 'How far the lines swing to and fro', { default: 1, real: 1, gate: ['starSystem=sun', '!sunSeen', 'sunFieldLines'] }), 'Sun Line Sway'), 2),
+    sunFieldUnder: spoken(spec('Field Backdrop', 0, 1, 0.01, share(0), 'How dark the picture is under the lines', { default: 0.93, gate: ['starSystem=sun', '!sunSeen', 'sunFieldLines'] }), 'Sun Field Backdrop'),
     sunPolarity: spoken(spec('Polarity', 0, 1, 0.01, share(0), 'Blue: its field comes out · red: goes in', { default: 0, gate: ['starSystem=sun', '!sunSeen'] }), 'Sun Polarity'),
     // Ends: 0, none; 6, where the picture stops: patches white at the limb
     sunFaculae: curved(spoken(spec('Faculae', 0, 6, 0.01, times(2), 'Bright patches near the limb', { default: 1, gate: ['starSystem=sun', '!sunSeen', 'sunActivity', 'sunSpots'] }), 'Sun Faculae'), 2),

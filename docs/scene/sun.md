@@ -72,7 +72,15 @@ over the moat. The rest by eye, beside photographs
   through the surface puts it (`sunLineFragment`), so they crowd where the field is strong.
 - **They share the lines' textures with the gas's**, laid anew as one takes the other's place: the two are never on one frame, since the
   corona shows once the face is covered.
-- **Waves run up them by the cutoff's law** (`SPOT_WAVES`): 3 minutes on an upright line, longer by the cosine of its lean.
+- **Waves run up them by the cutoff's law** (`SPOT_WAVES`): 3 minutes on an upright line, longer by the cosine of its lean; 13 km/s
+  up to 2 000 km, sound's 107 km/s over that. A line's two feet both send them.
+- **They meet** (`wavesMet`): a foot takes the sum of what the sources under its neighbourhood send, each as late as it is far, so
+  crests cross and some feet stay dark. A source's train lasts some ten minutes and the next has a phase of its own: with no such end
+  the lines' unequal periods would wind the pattern ever finer.
+- **They turn back** (`waveUp`, Wave Reflection) where the gas grows hot at once, by the two speeds (`TURNED_BACK`): under that height the light
+  beats in place, dark a quarter of a wave below it. The fragment works a wave out by the way up its line, as one is shorter than the
+  way between two of the line's points.
+- **The lines swing** (`LINE_SWING`, Line Sway) as loops of the corona do at all times: 170 km, 1.08 s for each 1 000 km of length.
 - **The hues are the field's way** (`FIELD_OUT`, `FIELD_IN`), those of Polarity, which tints the face by the upright field and
   leaves its light and dark alone.
 

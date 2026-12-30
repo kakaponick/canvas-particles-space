@@ -32,7 +32,7 @@
 //   out r_s / R of their place. Stops holding where the star is under some fifty of its Schwarzschild radii wide, which no star
 //   with such a corona is. Nature's law is the same solve as above, round the star.
 
-import { REGION_CHARGES, SPOT_WAVES, SUN_REGIONS } from './sun'
+import { LINE_SWING, REGION_CHARGES, SPOT_WAVES, SUN_REGIONS } from './sun'
 import { SUN_CELLS_GLSL, SUN_FIELD_GLSL, SUN_VIEW_GLSL } from './sun_glsl'
 import { SUPERNOVA_NOISE_GLSL } from './supernova_glsl'
 import { BODY_FACE_GLSL, BODY_GROUND_GLSL, SYSTEM_BODY_ROWS, bodyAsideMain } from './system_shaders'
@@ -56,8 +56,9 @@ export const SUN_FAR_ROWS = {
   sunGlow: ['loops', 'count', 'corona', 'height'],
   // The picture's range, how much of the white corona shows, how far its rays stand out, a pixel in the star's radii
   sunShow: ['range', 'shown', 'rays', 'pixel'],
-  // The field's lines shown by themselves: how strong they are drawn, and the waves on them
-  sunFieldShow: ['lines', 'waves']
+  // The field's lines shown by themselves: how strong they are drawn, the waves on them, the share of a wave that turns back,
+  // how far the lines swing, times nature's
+  sunFieldShow: ['lines', 'waves', 'turned', 'sway']
 } as const satisfies UniformRows
 
 const FACE_GLSL = `
@@ -321,6 +322,46 @@ ${STEP_GLSL}
   }
 `
 
+// A spot's waves at a line's foot: the sum of what its neighbouring sources send, each as late as it is far, as a turning
+// arrow whose x is the swing now and whose y is a quarter of a wave later. `lean`: the cosine the period is longer by
+const WAVES_MET_GLSL = `
+  vec2 wavesMet (vec3 foot, float lean) {
+    float time = u_sunStar_lives / ${SPOT_WAVES.packet.toFixed(4)}, pace = 6.2831853 * lean / ${SPOT_WAVES.period.toFixed(4)};
+    vec3 at = foot / (u_sunCell_size * ${SPOT_WAVES.sources.toFixed(1)}) - 0.5;
+    vec3 cell = floor(at), into = at - cell;
+    vec2 met = vec2(0.0);
+    // Two trains of each source, one rising as the other dies
+    for (int train = 0; train < 2; train++) {
+      float of = floor(time + 0.5 * float(train)), gone = time + 0.5 * float(train) - of;
+      vec2 sum = vec2(0.0);
+      float all = 0.0;
+      for (int i = 0; i < 8; i++) {
+        vec3 corner = vec3(float(i & 1), float((i >> 1) & 1), float(i >> 2)), share = mix(1.0 - into, into, corner);
+        vec4 own = chance(uvec4(ivec4(cell + corner, 2.0 * of + float(train)) + 4096));
+        // Its place on the surface; it stands under it
+        vec3 off = foot - normalize((cell + corner + own.xyz) * u_sunCell_size * ${SPOT_WAVES.sources.toFixed(1)});
+        float far = length(vec2(length(off) / u_sunCell_size, ${SPOT_WAVES.deep.toFixed(4)}));
+        float loud = share.x * share.y * share.z, turn = pace * (gone * ${SPOT_WAVES.packet.toFixed(4)} - far / ${SPOT_WAVES.under.toFixed(4)}) + 6.2831853 * own.w;
+        sum += loud * vec2(cos(turn), sin(turn));
+        all += loud * loud;
+      }
+      met += sin(3.1415927 * gone) * sum / sqrt(all);
+    }
+    return met;
+  }
+`
+
+// The swing of a wave some way up its line, granules' widths. Under the height it turns at, what goes up and what comes back add
+// up; the light is the gas's speed, which is one from both sides there. `rate`: how far it turns in one of the granules' widths
+// under that height and over it; `turns`: how far up the line that height is
+const WAVE_UP_GLSL = `
+  float waveUp (vec2 met, vec2 rate, float turns, float up, float back) {
+    if (up > turns) { float far = rate.x * turns + rate.y * (up - turns); return dot(met, vec2(cos(far), sin(far))); }
+    vec2 go = vec2(rate.x * up, rate.x * (2.0 * turns - up));
+    return (dot(met, vec2(cos(go.x), sin(go.x))) + back * dot(met, vec2(cos(go.y), sin(go.y)))) / (1.0 + back);
+  }
+`
+
 export const sunStrandVertex = `#version 300 es
   precision highp float;
   precision highp int;
@@ -340,7 +381,13 @@ ${SUPERNOVA_NOISE_GLSL}
   flat out float v_cool;
   out float v_light;
   out float v_out;      // how far the line is one the field comes out by here, 1, or goes in by, 0
+  // The field shown by itself: how far up the line, granules' widths; the waves at its two feet; the cosines of its lean there; its
+  // whole length, 0 for one that comes down nowhere
+  out float v_up;
+  flat out vec4 v_met;
+  flat out vec3 v_line;
   const float FULL = 6.2831853;
+${WAVES_MET_GLSL}
   int id;
   vec4 placeAt (int point) {
     ivec3 at = ivec3(id % ${SUN_LINES_SIDE}, id / ${SUN_LINES_SIDE}, point / 2);
@@ -443,18 +490,41 @@ ${SUPERNOVA_NOISE_GLSL}
       float light;
       v_out = now.w > 0.0 ? 1.0 : 0.0;
       if (u_sunLine_seen > 4.5) {
-        // The field shown by itself: every line alike, and the waves that run up it
+        // The field shown by itself: every line alike, its light and its waves' the fragment's
         float gone = abs(now.w), size = u_sunCell_size;
         if (down > 0.5) v_out = mix(v_out, 1.0 - v_out, smoothstep(0.30, 0.70, gone / max(whole_, 1e-6)));
-        vec3 up = normalize(foot.xyz);
-        float lean = max(dot(normalize(placeAt(3).xyz - foot.xyz), up), 0.45);
-        // Neighbours swing together: the wave comes up from under the spot
-        float late = 0.35 * textureLod(u_sunNoise, foot.xyz / (size * 60.0), 2.0).x;
-        float turn = fract(gone / (size * ${(SPOT_WAVES.speed * SPOT_WAVES.period).toFixed(3)} / lean) - u_sunStar_lives * lean / ${SPOT_WAVES.period.toFixed(3)} + late);
-        float crest = exp(-pow((turn - 0.5) / 0.16, 2.0)) * exp(-gone / (size * 26.0));
-        light = (0.42 + 0.30 * exp(-gone / (size * 12.0))) * (1.0 - 0.60 * u_sunFieldShow_waves * exp(-gone / (size * 26.0))) + 1.9 * u_sunFieldShow_waves * crest;
-        light *= smoothstep(1.0, 0.85, gone / max(whole_, 1e-6) * (1.0 - down)) * mix(1.0, 0.35, smoothstep(0.05, 0.6, whole_));
+        v_up = gone / size;
+        v_line = vec3(max(dot(normalize(placeAt(3).xyz - foot.xyz), normalize(foot.xyz)), 0.45), 1.0, down * whole_ / size);
+        v_met = vec4(0.0);
+        if (u_sunFieldShow_waves > 0.0) {
+          v_met.xy = wavesMet(foot.xyz, v_line.x);
+          if (down > 0.5) {
+            // Its other foot is where its length stops growing
+            int low = 0, top = ${SUN_LINE_POINTS - 1};
+            for (int i = 0; i < 7 && low < top; i++) { int middle = (low + top) / 2; if (abs(placeAt(middle).w) < whole_) low = middle + 1; else top = middle; }
+            v_line.y = max(dot(normalize(placeAt(max(top - 2, 0)).xyz - end.xyz), normalize(end.xyz)), 0.45);
+            v_met.zw = wavesMet(end.xyz, v_line.y);
+          }
+        }
+        light = smoothstep(1.0, 0.85, gone / max(whole_, 1e-6) * (1.0 - down)) * mix(1.0, 0.35, smoothstep(0.05, 0.6, whole_));
         wide = size * 0.13;
+        // It swings as a string held at both ends, level and across its own plane; one that comes down nowhere hands the swing on
+        if (u_sunFieldShow_sway > 0.0) {
+          float long_ = whole_ / size, period = down > 0.5 ? ${LINE_SWING.slow.toExponential(4)} * long_ : ${LINE_SWING.open.toFixed(4)};
+          vec3 about = down > 0.5 ? 0.5 * (foot.xyz + end.xyz) : foot.xyz;
+          vec4 chanced = textureLod(u_sunNoise, about / (size * 90.0), 2.0);
+          vec3 level = cross(foot.xyz, down > 0.5 ? end.xyz : foot.xyz + 0.1 * (chanced.yzw - 0.5)) * (foot.w < 0.0 ? -1.0 : 1.0);
+          float time = u_sunStar_lives / ${LINE_SWING.packet.toFixed(4)} + 2.0 * chanced.x, swing = 0.0;
+          for (int train = 0; train < 2; train++) {
+            float of = floor(time + 0.5 * float(train)), into = time + 0.5 * float(train) - of;
+            float late = down > 0.5 ? 0.0 : v_up * ${(LINE_SWING.slow / 2).toExponential(4)};
+            swing += sin(0.5 * FULL * into) * sin(FULL * ((into * ${LINE_SWING.packet.toFixed(4)} - late) / period + fract(0.618034 * (2.0 * of + float(train)))));
+          }
+          float held = down > 0.5 ? sin(0.5 * FULL * gone / max(whole_, 1e-6)) : 1.0 - exp(-v_up / ${LINE_SWING.least.toFixed(3)});
+          float shorter = min(long_ / ${LINE_SWING.least.toFixed(3)}, 1.0);
+          vec3 moved = level / max(length(level), 1e-6) * (u_sunFieldShow_sway * ${LINE_SWING.wide.toFixed(4)} * size * shorter * shorter * held * swing);
+          here += moved; ahead += moved; behind += moved;
+        }
       } else if (u_sunLine_seen > 3.5) {
         // An eclipse: light scattered by electrons, their number falling with height as Baumbach and Allen found, many
         // times fewer on lines that run out than under those that close
@@ -543,8 +613,29 @@ export const sunStrandFragment = `#version 300 es
   flat in float v_cool;
   in float v_light;
   in float v_out;
+  in float v_up;
+  flat in vec4 v_met;
+  flat in vec3 v_line;
   out vec4 lit;
 ${declareRows(SUN_FAR_ROWS)}
+${WAVE_UP_GLSL}
+  // A line's light by the way up it. A wave is worked out here, as one is shorter than the way between two of a line's points
+  float fieldLight () {
+    float base = 0.42 + 0.30 * exp(-v_up / 12.0);
+    if (u_sunFieldShow_waves <= 0.0) return base;
+    const vec2 rate = vec2(${(2 * Math.PI / (SPOT_WAVES.speed * SPOT_WAVES.period)).toFixed(4)}, ${(2 * Math.PI / (SPOT_WAVES.above * SPOT_WAVES.period)).toFixed(4)});
+    vec2 up = vec2(v_up, max(v_line.z - v_up, 0.0)), turns = ${SPOT_WAVES.turns.toFixed(4)} / v_line.xy;
+    // How strong it still is, the farther the weaker, and what of it a pixel can show
+    vec2 left = exp(-up / 26.0);
+    if (v_line.z <= 0.0) left.y = 0.0;
+    float pixel = fwidth(v_up);
+    vec2 turned = pixel * v_line.xy * mix(vec2(rate.x), vec2(rate.y), step(turns, up)), shown = left * exp(-0.25 * turned * turned);
+    float swing = shown.x * waveUp(v_met.xy, rate * v_line.x, turns.x, up.x, u_sunFieldShow_turned);
+    if (v_line.z > 0.0) swing += shown.y * waveUp(v_met.zw, rate * v_line.y, turns.y, up.y, u_sunFieldShow_turned);
+    float some = 1.0 - (1.0 - left.x) * (1.0 - left.y);
+    float crest = pow(clamp(0.5 + 0.5 * swing / max(some, 1e-4), 0.0, 1.15), 3.0);
+    return base * (1.0 - 0.82 * u_sunFieldShow_waves * some) + 1.9 * u_sunFieldShow_waves * some * crest;
+  }
   void main () {
     // How far off the star's middle this ray passes it, squared, and whether it comes to the strand past there
     vec3 to = normalize(v_place);
@@ -554,7 +645,7 @@ ${declareRows(SUN_FAR_ROWS)}
     float light = v_light * exp(-3.5 * v_across * v_across);
     // What stands behind the star comes out from its edge over two pixels, not by whole ones
     if (along > 0.0) light *= smoothstep(1.0, 1.0 + 4.0 * u_sunShow_pixel, out_);
-    if (u_sunLine_seen > 4.5) { lit = vec4(light * v_out, light * (1.0 - v_out), 0.0, 0.0); return; }
+    if (u_sunLine_seen > 4.5) { light *= fieldLight(); lit = vec4(light * v_out, light * (1.0 - v_out), 0.0, 0.0); return; }
     lit = vec4(light * (1.0 - v_cool), light * v_cool * step(out_, 1.0), light * v_cool * step(1.0, out_), 0.0);
   }
 `

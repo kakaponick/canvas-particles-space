@@ -501,6 +501,8 @@ function SettingsBody () {
             <SettingsGroup label="Field">
               <SettingSlider field="sunFieldCount" />
               <SettingSlider field="sunFieldWaves" />
+              <SettingSlider field="sunFieldReflection" />
+              <SettingSlider field="sunFieldSway" />
               <SettingSlider field="sunFieldUnder" />
             </SettingsGroup>
             <SettingsGroup label="Corona">

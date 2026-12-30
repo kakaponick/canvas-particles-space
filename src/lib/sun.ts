@@ -32,10 +32,12 @@
 //   and the cloud that passes it. Stops holding past a day or so of the granules' clock, some 180 lives, when a spot has
 //   changed its outline, and over a Spot Flow of 4. Nature's law, the gas's convection in the field with its light, takes a
 //   supercomputer hours for minutes of one spot.
-// - The lines drawn over the face are the field's own, but stand still: the waves on them are a swell of light carried up at one speed,
-//   none solved, and none meets another (the same word, 30.12.2026). Leaves out the lines' own swaying, how the wave's speed grows with
-//   height, and the waves that turn back and beat with those that come. Holds for where and when a crest is seen low over a spot,
-//   not past some 10 000 km up. Nature's law is a plasma's equations over the spot, which no frame can run.
+// - The lines drawn over the face are the field's own; the waves on them and their swing are sums of plane waves in closed form, not
+//   solved (the same word, 30.12.2026). Leaves out how the gas's heat and its waves' speed change by degrees (two
+//   speeds, parted at one height), a second turning at the surface, the waves' steepening into shocks, and the true places of
+//   a spot's sources, which chance sets here. Holds for the periods, the speeds and where waves meet
+//   and stand; not for one named spot's pattern, nor past a wave's own strength near 1. Nature's law is a plasma's equations over the
+//   spot, which no frame can run.
 // - The field has no currents: loops are not twisted, nothing erupts. Holds for a quiet region at every setting, never
 //   for a flare or an eruption; nature's law steps a plasma's equations over the whole corona, which no frame can run.
 
@@ -87,10 +89,32 @@ export const SPOT_MOTION = {
 /**
  * The waves of a spot, slow magnetoacoustic ones that the field guides up its lines. Only those quicker than the gas's own
  * cutoff get up, and along a line that leans the pull is less, so the cutoff's period is longer by the cosine of its lean (Bel and
- * Leroy 1977): 3 minutes over the umbra, 5 and more over the fringe. They run at some 13 km/s, so from above rings
- * are seen to run out over the fringe (Khomenko and Collados 2015)
+ * Leroy 1977): 3 minutes over the umbra, 5 and more over the fringe.
+ * - `sources`: how far apart the places are that send them, by chance, one to a cell so wide; they stand `deep` under the surface,
+ *   and from there a wave runs `under` it in every way at 20 km/s (Kang and others 2019), so a foot takes the sum of its
+ *   neighbours' waves, each as late as it is far: they meet in crossed crests and in places that stand still
+ * - `packet`: a source's train of waves, seen some 5 minutes (the same), rises and dies in twice that
+ * - `speed`: a wave's own up a line, 13 km/s (Khomenko and Collados 2015), till at the height `turns`, 2 000 km, the gas grows hot at
+ *   once (Felipe and others 2020): `above` it is sound's in half a million kelvins, 107 km/s
  */
-export const SPOT_WAVES = { period: inLives(3), speed: inGranules(13) } as const
+export const SPOT_WAVES = {
+  period: inLives(3), speed: inGranules(13), turns: 2000 / 1300, above: inGranules(107),
+  under: inGranules(20), deep: 1600 / 1300, sources: 5, packet: inLives(10)
+} as const
+
+/**
+ * The share of a wave's swing that turns back where the gas grows hot at once: at one pressure the gas's resistance to sound goes as
+ * one over sound's speed, so of two gases with speeds a and b it is (b - a) / (b + a)
+ */
+export const TURNED_BACK = (SPOT_WAVES.above - SPOT_WAVES.speed) / (SPOT_WAVES.above + SPOT_WAVES.speed)
+
+/**
+ * How the lines swing, as loops of the corona are seen to all the time (Anfinogentov, Nakariakov and Nistico 2015): 170 km to a
+ * side at the middle of a loop, its ends held, once in 1.08 s for each 1 000 km of its length (lives to a granule's width here). The
+ * shortest they measured is 40 000 km long; a shorter one swings less by the square of its length, no measure's. `packet`: one swing's time
+ * from rest to rest; `open`: the period on a line that comes down nowhere, along which the swing runs out
+ */
+export const LINE_SWING = { wide: 170 / 1300, least: 40000 / 1300, slow: 1.08 * 1.3 / GRANULE_LIFE_S, packet: inLives(40), open: inLives(5) } as const
 
 /** The source surface, in the star's radii (Altschuler and Newkirk 1969) */
 export const SOURCE_SURFACE = 2.5
@@ -267,7 +291,7 @@ export function sunPotential ({ charges, count, dipole, source }: SunField, x: n
 /** The settings the passes take as they are, by the store's keys */
 export const SUN_LOOK = [
   'sunSeen', 'sunSeed', 'sunLimb', 'sunGranules', 'sunCells', 'sunPenumbra', 'sunFaculae', 'sunTint', 'sunUneven', 'sunAir',
-  'sunSoft', 'sunBands', 'sunFlow', 'sunWaves', 'sunShed', 'sunFieldLines', 'sunFieldCount', 'sunFieldWaves', 'sunFieldUnder', 'sunPolarity', 'sunLoops', 'sunStrands', 'sunNetwork', 'sunHoles', 'sunFilaments', 'sunCorona', 'sunCoronaHeight', 'sunRange', 'sunRays'
+  'sunSoft', 'sunBands', 'sunFlow', 'sunWaves', 'sunShed', 'sunFieldLines', 'sunFieldCount', 'sunFieldWaves', 'sunFieldReflection', 'sunFieldSway', 'sunFieldUnder', 'sunPolarity', 'sunLoops', 'sunStrands', 'sunNetwork', 'sunHoles', 'sunFilaments', 'sunCorona', 'sunCoronaHeight', 'sunRange', 'sunRays'
 ] as const
 export type SunLook = Record<typeof SUN_LOOK[number], number>
 

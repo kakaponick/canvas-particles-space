@@ -67,6 +67,21 @@ export default function sun ({ law }, m) {
 
   // The potential's fall between a line's two ends is the field summed over its length. The card's `followed`
   // (SUN_LINE_POINTS steps, its text from the shader) against steps a hundred times finer
+  // Two plane waves, one up and its share back from one height: what a string tied to a heavier one does. Any slip of a sign or
+  // of the way back moves the dark place
+  law('A spot\'s wave that turns back leaves its line dark a quarter of a wave under the height it turns at, and goes on whole over it', t => {
+    const { SPOT_WAVES, TURNED_BACK } = m.sun
+    const run = readGlsl(cutFunction(m.sun_corona.sunStrandFragment, 'waveUp').text)
+    const rate = [SPOT_WAVES.speed, SPOT_WAVES.above].map(speed => 2 * Math.PI / (speed * SPOT_WAVES.period))
+    // The widest swing at a place, over a whole turn of the wave
+    const widest = up => Math.hypot(...[[1, 0], [0, 1]].map(([mx, my]) => run({ up }, `float s = waveUp(vec2(${mx.toFixed(1)}, ${my.toFixed(1)}), vec2(${rate[0].toFixed(9)}, ${rate[1].toFixed(9)}), ${SPOT_WAVES.turns.toFixed(9)}, up, ${TURNED_BACK.toFixed(9)});`, ['s'])[0]))
+    const quarter = SPOT_WAVES.speed * SPOT_WAVES.period / 4
+    t.near('the swing a quarter of a wave under that height, against its widest', widest(SPOT_WAVES.turns - quarter), SPOT_WAVES.speed / SPOT_WAVES.above, 1e-6)
+    t.near('the swing just under that height', widest(SPOT_WAVES.turns - 1e-6), 1, 1e-5)
+    t.near('the swing far over it', widest(20), 1, 1e-6)
+    t.near('the share that turns back by default', m.simulation_specs.SIMULATION_SETTING_SPECS.sunFieldReflection.default, TURNED_BACK, 0.005)
+  })
+
   law('A line of a star\'s field followed on the card comes down where the potential says, and at the other pole', t => {
     const field = createSunField()
     const pole = [0.05, -0.05].map(a => [0.97 * Math.sin(a), 0, 0.97 * Math.cos(a)])

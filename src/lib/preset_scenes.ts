@@ -968,8 +968,8 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     name: 'Sunspot Field',
     group: 'Bodies',
     description: 'The magnetic field over a group of spots: its lines arch from pole to pole, waves run up them',
-    sets: { ...NEAR_STAR, cameraZoom: 16, blackHoleMass: 3555.7, starSystem: starSystemText([nearSun({ mass: 0, radius: 25.5 })]), sunTint: 1, sunLongitude: 3.2, sunTilt: 21.6, sunPace: 0, sunLife: 0.5, sunFieldLines: 1, sunPolarity: 0.5 },
-    bench: ['sunFieldCount', 'sunFieldWaves', 'sunFieldUnder', 'sunSpots', 'sunActivity']
+    sets: { ...NEAR_STAR, cameraZoom: 16, blackHoleMass: 3555.7, starSystem: starSystemText([nearSun({ mass: 0, radius: 25.5 })]), sunTint: 1, sunLongitude: 3.2, sunTilt: 21.6, sunPace: 0, sunLife: 0.5, sunFieldLines: 1, sunFieldSway: 8, sunPolarity: 0.5 },
+    bench: ['sunFieldCount', 'sunFieldWaves', 'sunFieldReflection', 'sunFieldSway', 'sunFieldUnder', 'sunSpots', 'sunActivity']
   },
   {
     id: 'red-giant',
