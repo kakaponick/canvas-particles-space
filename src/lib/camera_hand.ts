@@ -26,11 +26,14 @@ const ZOOM_GRAIN = 1000
 // The Earth's radius is a thousand pixels and more before the zoom: a step of it stays under one at the closest zoom
 const PAN_GRAIN = 100000
 const TURN_GRAIN = 10
+// A turn over the Earth through a long lens, where a tenth of a degree is a tenth of the frame
+export const FINE_TURN_GRAIN = 10000
 // Mouse Look: degrees a CSS pixel of the mouse's way turns the camera at its pace of 1 (750 px a quarter turn), and the
 // finer grain so slow a turn is written on
 const LOOK_DEGREES_PER_PIXEL = 0.12
-const LOOK_GRAIN = 100
-const MOVE_GRAIN = 100
+const LOOK_GRAIN = 10000
+// A move over the Earth is one of its radius, a hundred thousand pixels of near ground through a long lens
+const MOVE_GRAIN = 1000000
 
 const held = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high)
 

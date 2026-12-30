@@ -17,7 +17,7 @@ import { watchCancel } from '../lib/drag_cancel'
 import { cameraAtHome } from '../lib/camera_keys'
 import { cameraPose, POSE_SLOTS } from '../lib/camera_pose'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
-import { NOTHING_PLACED, capital, circledOf, placeMoves, placedOf, steadOf, whyNoHole } from '../lib/stead_words'
+import { NOTHING_PLACED, capital, circledOf, fliesRound, placeMoves, placedOf, steadOf, whyNoHole } from '../lib/stead_words'
 import { DEGREE } from '../lib/units'
 import { reducedMotion } from '../lib/scroll_motion'
 import { loopSeen, watchLoops } from '../lib/knob_loops'
@@ -510,6 +510,8 @@ function SceneNav () {
   const why = useParticleStore(whyNoHole)
   const placed = useParticleStore(placeMoves)
   const round = useParticleStore(state => circledOf(state) && ` round the ${circledOf(state)}`)
+  // Over the Earth a step is as much of the frame at any zoom, no count of degrees
+  const step = useParticleStore(fliesRound) ? '' : ` ${TURN_STEP}°`
   const shown = openingOver && !filmInScene && !hidden && !descending
   useBesideCards(ref, shown)
   if (!shown) return null
@@ -538,16 +540,16 @@ function SceneNav () {
           <div style={{ gridArea: 'gizmo' }} className="flex">
             <Gizmo />
           </div>
-          <Step area="up" label="Turn up" title={`Turn the camera ${TURN_STEP}° up, to see more from above (↑)`} keys="ArrowUp" yaw={0} pitch={TURN_STEP}>
+          <Step area="up" label="Turn up" title={`Turn the camera${step} up${step || round ? ', to see more from above' : ''} (↑)`} keys="ArrowUp" yaw={0} pitch={TURN_STEP}>
             <ChevronUp aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
           </Step>
-          <Step area="left" label="Turn left" title={`Turn the camera ${TURN_STEP}° left${round} (←)`} keys="ArrowLeft" yaw={-TURN_STEP} pitch={0}>
+          <Step area="left" label="Turn left" title={`Turn the camera${step} left${round} (←)`} keys="ArrowLeft" yaw={-TURN_STEP} pitch={0}>
             <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
           </Step>
-          <Step area="right" label="Turn right" title={`Turn the camera ${TURN_STEP}° right${round} (→)`} keys="ArrowRight" yaw={TURN_STEP} pitch={0}>
+          <Step area="right" label="Turn right" title={`Turn the camera${step} right${round} (→)`} keys="ArrowRight" yaw={TURN_STEP} pitch={0}>
             <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
           </Step>
-          <Step area="down" label="Turn down" title={`Turn the camera ${TURN_STEP}° down, to see more from below (↓)`} keys="ArrowDown" yaw={0} pitch={-TURN_STEP}>
+          <Step area="down" label="Turn down" title={`Turn the camera${step} down${step || round ? ', to see more from below' : ''} (↓)`} keys="ArrowDown" yaw={0} pitch={-TURN_STEP}>
             <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
           </Step>
         </div>

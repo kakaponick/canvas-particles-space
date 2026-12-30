@@ -65,6 +65,7 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
   Orbit Angle, down raises Elevation, which Invert Vertical Drag turns round. Both go all the way round: over a pole
   the camera stands upside down on the far side, and a turn aside begun there (a drag, the gizmo, its steps, an arrow, a
   film's own) goes the other way round (`uprightAt`), so the picture follows the hand.
+- **Over the Earth the ground goes with the hand**: [scene/earth.md](scene/earth.md), "The ground goes with the hand".
 - **A long drag of the mouse goes on past the window's edge** (`askLock`): a turn, a slide or a carried hole
   whose pointer reaches the edge takes the pointer's lock, once a gesture, and from there the pointer's moves
   alone carry it on; the lock goes back at the lift, at Escape (which the browser keeps to itself under a
@@ -125,21 +126,7 @@ a key the words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SH
 
 ## The start of the flight
 
-- **The disc the flight begins in is placed on the scene itself** (`start_sight.ts`, `togglePlacing`): Place on scene in
-  the Particles card, its row in the card of controls or the palette stands it over the picture as the camera sees it,
-  its rim an ellipse and a knob at its middle. It is asked for, not shown by a resting pointer: at the
-  defaults it lies under the hole.
-- **While it is placed it alone answers**: the hole beneath is not picked up, sized or switched, and its handles do not
-  show. A drag of the knob lays Spawn X and Spawn Y on the plane the disc stands in, as one named step; within 8 px of the
-  line of flight it holds on to it, which Alt lets it pass, and Shift keeps it to one line. A drag of the rim lays Spawn
-  Radius. A drag beside it turns the camera, so the disc is reached from the side too.
-- **A middle outside the frame has its knob at the frame's edge**, hollow, 28 px in, and a drag brings it back in.
-- **It ends** by a click or a tap beside it, Escape on the scene, or the same button.
-- **Its keys, on the focused scene while it is placed**: W A S D move it by a hundredth of Field Depth, the square brackets
-  widen and narrow it by a tenth, with Shift a fifth of that, each step told to a screen reader.
-- **A move of its rows alone shows the disc for 1.2 s**, a preset or a link does not.
-- **What a drag did is said**, since a slow flight shows its new start only as it comes: "New particles start here". Refill
-  makes the field anew from the start as it stands (`sceneHand.fillField`).
+The disc the flight begins in, placed over the picture by hand, has a file of its own: `docs/ux_start.md`.
 
 ## The wheel
 

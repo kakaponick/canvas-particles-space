@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useParticleStore } from '../store/particle_store'
 import { frameSeconds } from '../lib/particle_simulation'
-import { DEGREE, REFERENCE_FPS } from '../lib/units'
+import { DEGREE, EARTH_KM, REFERENCE_FPS } from '../lib/units'
 import { getRenderingContext } from '../lib/particle_renderer'
 import { NEEDS_WEBGL2 } from '../lib/gl_program'
 import { createScene, type Scene, type SceneInput, type ZoomSeen } from '../lib/scene'
@@ -18,10 +18,10 @@ import { createFramePacer, pacedFrameMs } from '../lib/frame_pacing'
 import { randomSeed } from '../lib/random'
 import {
   cameraKeyChange, describeCamera, describeSlide, framesHole, holeKeyOf, homeChange, slideChange, slideOf, viewAngles, viewOf, descends, CAMERA_KEYS, DESCENT_KEYS,
-  HOLE_KEY_STEPS, CAMERA_KEY_SHORTCUTS, VIEW_NAMES, type CameraKey
+  groundStep, GROUND_KEY_PIXELS, TURN_DEGREES, HOLE_KEY_STEPS, CAMERA_KEY_SHORTCUTS, VIEW_NAMES, type CameraKey, type Slide
 } from '../lib/camera_keys'
 import {
-  fitLook, fitMove, fitTurn, fitZoom, lookHolding, lookTurn, pairLook, panFor, pictureAt, uprightAt, wrapDegrees, zoomToward, type Across, type Pan
+  FINE_TURN_GRAIN, fitLook, fitMove, fitTurn, fitZoom, lookHolding, lookTurn, pairLook, panFor, pictureAt, uprightAt, wrapDegrees, zoomToward, type Across, type Pan
 } from '../lib/camera_hand'
 import { isDescending } from '../lib/descent_camera'
 import { SIMULATION_SETTING_KEYS } from '../lib/simulation_presets'
@@ -31,7 +31,7 @@ import {
   alongRail, axisKeys, createHandles, firstOnScreen, handleAt, layHandles, leanBy, planetAtCentre, AXIS_AT_CAMERA, HANDLE_SLOP, HANDLE_SLOP_TOUCH, type AxisKeys, type Handle
 } from '../lib/hole_handles'
 import { createStartSeen, offRim } from '../lib/start_sight'
-import { NOTHING_FLIES, NOTHING_PLACED, capital, fullNameOf, placeMoves, placedOf, steadOf, whyNoHole } from '../lib/stead_words'
+import { NOTHING_FLIES, NOTHING_PLACED, capital, fliesRound, fullNameOf, placeMoves, placedOf, steadOf, whyNoHole } from '../lib/stead_words'
 import KeysHelp from './keys_help'
 import { markUsed, sayOverScene, sayValues, sayWords, sceneHand, sceneSeen, useScenePointerStore, type SaidValue, type ViewSide } from '../store/scene_pointer_store'
 import { byHand, holdStep, lastStep, recordAs, sealStep, undo, viewAgain, viewBack } from '../store/setting_history'
@@ -49,6 +49,7 @@ import { afterFilm } from '../lib/film_first'
 import { opensOnFilm } from '../lib/film_page'
 import { cameraHome } from '../store/preset_store'
 import { actsNow } from '../store/setting_inert'
+import type { GroundUnderHand } from '../lib/earth'
 import { createEarthLoad } from '../lib/earth_load'
 import { steadDepth, steadRim } from '../lib/hole_stead'
 import { bodyInStead, wearsMap } from '../lib/star_system'
@@ -555,6 +556,12 @@ function ParticleCanvas () {
     const heading = { x: 0, y: 0 }
     // Where the last frame laid its zoom: scratch. The point of the picture a zoom holds and where on the
     // screen it holds it; the look being laid, a pair's part of it, and what the hand writes of it
+    // How the ground goes under the hand where the camera flies round the Earth (scene.seeGround)
+    const ground: GroundUnderHand = { degrees: 0, radius: 1 }
+    const groundAt = (x: number, y: number) => scene.seeGround(x, y, ground)
+    const overGround = () => fliesRound(useParticleStore.getState())
+    // Degrees a pixel, no faster than a turn round the hole
+    const groundDegrees = () => Math.min(Math.max(ground.degrees, -ORBIT_DEGREES_PER_PIXEL), ORBIT_DEGREES_PER_PIXEL)
     const zoomSeen: ZoomSeen = { zoom: 1, x: 0, y: 0, centreX: 0, centreY: 0, radius: 0, width: 0, height: 0 }
     const anchor: Across = { x: 0, y: 0 }
     const anchorAt: Across = { x: NaN, y: NaN }
@@ -1060,8 +1067,12 @@ function ParticleCanvas () {
       say(said, saidValue, ms)
     }
     const sayZoom = (zoom: number) => sayMoved(saidOf(SIMULATION_SETTING_SPECS.cameraZoom, zoom))
-    const sayTurn = (yaw: number, pitch: number) => sayMoved(saidOf(SIMULATION_SETTING_SPECS.cameraYaw, yaw), saidOf(SIMULATION_SETTING_SPECS.cameraPitch, pitch))
-    const saySlide = (right: number, up: number) => sayMoved(saidOf(SIMULATION_SETTING_SPECS.cameraMoveRight, right), saidOf(SIMULATION_SETTING_SPECS.cameraMoveUp, up))
+    const sayTurn = (yaw: number, pitch: number) => overGround() ? sayMoved(...groundTurn(yaw, pitch)) : sayMoved(saidOf(SIMULATION_SETTING_SPECS.cameraYaw, yaw), saidOf(SIMULATION_SETTING_SPECS.cameraPitch, pitch))
+    // Over the Earth a slider's own digits stand still through a long lens: a turn is said finer there, and a move in kilometres of the ground
+    const groundTurn = (yaw: number, pitch: number): SaidValue[] => [['Orbit Angle', `${yaw.toFixed(2)}°`], ['Elevation', `${pitch.toFixed(2)}°`]]
+    const groundMove = (right: number, up: number): SaidValue[] => [['Move Right', `${Math.round(right * EARTH_KM)} km`], ['Move Up', `${Math.round(up * EARTH_KM)} km`]]
+    const inWords = (values: SaidValue[]) => values.map(value => value.join(' ')).join(', ')
+    const saySlide = (right: number, up: number) => overGround() ? sayMoved(...groundMove(right, up)) : sayMoved(saidOf(SIMULATION_SETTING_SPECS.cameraMoveRight, right), saidOf(SIMULATION_SETTING_SPECS.cameraMoveUp, up))
 
     // Where the last frame drew what stands at the main hole, into `out` (scene.seeHole): a body of the list in
     // its stead is drawn wider than the shadow under it, and its rim is what the hand sees and takes
@@ -1375,7 +1386,9 @@ function ParticleCanvas () {
         lookAt.cameraYaw = state.cameraYaw
         lookAt.cameraPitch = state.cameraPitch
       }
-      lookTurn(lookAt, x, y)
+      // Over the Earth as much slower as the lens is longer, as a game's scope is
+      const slower = overGround() ? 1 / useParticleStore.getState().cameraZoom : 1
+      lookTurn(lookAt, x * slower, y * slower)
       fitLook(lookAt, lookWrote)
       if (movedElsewhere(lookWrote)) writeByHand(lookWrote)
       markUsed('orbit')
@@ -1451,7 +1464,7 @@ function ParticleCanvas () {
     // it back with the turn). An end of a move is said once a gesture
     const turnTo = (yaw: number, pitch: number) => {
       const state = useParticleStore.getState()
-      fitTurn(yaw, pitch, turn)
+      fitTurn(yaw, pitch, turn, overGround() ? FINE_TURN_GRAIN : undefined)
       orbitShift(
         (orbitFromYaw + turnSpin) * DEGREE, orbitFromPitch * DEGREE, (turn.cameraYaw + turnSpin) * DEGREE, turn.cameraPitch * DEGREE,
         turnAtX, turnAtY, 0, shift, turnScratch
@@ -1500,7 +1513,7 @@ function ParticleCanvas () {
       yawPace *= fade
       pitchPace *= fade
       turnTo(askedYaw, askedPitch)
-      if (Math.hypot(yawPace, pitchPace) * GLIDE_SECONDS < GLIDE_LEFT_LEAST) return stopMotion(false)
+      if (Math.hypot(yawPace, pitchPace) * GLIDE_SECONDS < GLIDE_LEFT_LEAST * Math.abs(orbitRate) / ORBIT_DEGREES_PER_PIXEL) return stopMotion(false)
       glideId = requestAnimationFrame(glide)
     }
 
@@ -1508,7 +1521,8 @@ function ParticleCanvas () {
     // the drag's own step (holdStep), which a press, a wheel or a key ends where it stands
     const startGlide = (at: number) => {
       if (!useWorkspace.getState().hand.glide || input.reducedMotion || at - movedAt > GLIDE_FRESH_MS) return
-      if (Math.hypot(yawPace, pitchPace) < GLIDE_FROM) return
+      // Of a view that turns slower under the hand, by as much
+      if (Math.hypot(yawPace, pitchPace) < GLIDE_FROM * Math.abs(orbitRate) / ORBIT_DEGREES_PER_PIXEL) return
       glideRelease = holdStep()
       glideAt = performance.now()
       glideId = requestAnimationFrame(glide)
@@ -2179,8 +2193,9 @@ function ParticleCanvas () {
     const drags = () => gesture === 'orbit' || gesture === 'gaze' || gesture === 'slide' || gesture === 'hole' || gesture === 'second'
 
     // The CSS pixels a slide carries the picture by for each radius the camera moves across its own axes: as
-    // many as the hole's shadow is drawn in, so the hole stays under the pointer
-    const readSlideUnit = () => {
+    // many as the hole's shadow is drawn in, so the hole stays under the pointer; over the Earth, as the ground there goes
+    const readSlideUnit = (x: number, y: number) => {
+      if (groundAt(x, y)) return ground.radius
       seeHole(holeSeen)
       if (holeSeen.radius > 0) return holeSeen.radius
       scene.seeZoom(zoomSeen)
@@ -2194,7 +2209,7 @@ function ParticleCanvas () {
       const state = useParticleStore.getState()
       slideFromRight = state.cameraMoveRight
       slideFromUp = state.cameraMoveUp
-      slideUnit = readSlideUnit()
+      slideUnit = readSlideUnit(pressX, pressY)
     }
 
     // The camera moved across its own axes to `right`, `up`, radii, as far as its sliders go, which is said
@@ -2220,7 +2235,7 @@ function ParticleCanvas () {
       if (!sceneIsLive() || descending()) return false
       takeFromLoops(SLID_KEYS)
       const state = useParticleStore.getState()
-      const unit = readSlideUnit()
+      const unit = readSlideUnit(scene.width / 2, scene.height / 2)
       slid.right = (fitMove(slid.right) === state.cameraMoveRight ? slid.right : state.cameraMoveRight) - dx / unit
       slid.up = (fitMove(slid.up) === state.cameraMoveUp ? slid.up : state.cameraMoveUp) + dy / unit
       moveBy(slid.right, slid.up)
@@ -2385,7 +2400,8 @@ function ParticleCanvas () {
       movedAt = event.timeStamp
       const state = useParticleStore.getState()
       const hand = useWorkspace.getState().hand
-      orbitRate = ORBIT_DEGREES_PER_PIXEL * hand.orbit
+      // The ground goes with the pointer over the Earth
+      orbitRate = (groundAt(event.clientX, event.clientY) ? groundDegrees() : ORBIT_DEGREES_PER_PIXEL) * hand.orbit
       orbitFlip = hand.invertOrbit ? -1 : 1
       orbitAcross = uprightAt(state.cameraPitch)
       orbitFromYaw = state.cameraYaw
@@ -2887,6 +2903,15 @@ function ParticleCanvas () {
       const slide = slideOf(event.code)
       if (slide) {
         event.preventDefault()
+        if (groundAt(scene.width / 2, scene.height / 2)) {
+          takeFromLoops(SLID_KEYS)
+          const state = useParticleStore.getState()
+          const { across, up } = groundStep(slide, event.shiftKey)
+          moveBy(state.cameraMoveRight + across / ground.radius, state.cameraMoveUp + up / ground.radius)
+          markUsed('pan')
+          if (status) status.textContent = inWords(groundMove(moved.cameraMoveRight, moved.cameraMoveUp))
+          return
+        }
         const change = slideChange(slide, event.shiftKey, useParticleStore.getState())
         if (Object.keys(change).length > 0) writeByHand(change)
         markUsed('pan')
@@ -2938,6 +2963,15 @@ function ParticleCanvas () {
       if (!change) return
       // An arrow's turn of the camera goes the hand's own way (turnBy), so it circles the hole where the hole
       // stands, as a drag does
+      if (event.key.startsWith('Arrow') && groundAt(scene.width / 2, scene.height / 2)) {
+        const { across, up } = groundStep(event.key.slice(5).toLowerCase() as Slide, event.shiftKey)
+        // The camera looks the way the arrow points where it turns its head, and goes over the Earth's top where it circles it
+        const degrees = groundDegrees()
+        turnBy(across * Math.abs(degrees) * uprightAt(before.cameraPitch), up * degrees, false)
+        markUsed('orbit')
+        if (status) status.textContent = inWords(groundTurn(turned.cameraYaw, turned.cameraPitch))
+        return
+      }
       if (event.key.startsWith('Arrow')) {
         turnBy((change.cameraYaw ?? before.cameraYaw) - before.cameraYaw, (change.cameraPitch ?? before.cameraPitch) - before.cameraPitch, false)
       } else if (Object.keys(change).length > 0) writeByHand(change)
@@ -2999,7 +3033,12 @@ function ParticleCanvas () {
     sceneHand.putHole = putHole
     sceneHand.resetView = resetView
     sceneHand.easeView = easeView
-    sceneHand.turnBy = turnBy
+    // A step of the buttons is three of an arrow's, over the Earth too
+    sceneHand.turnBy = (yaw, pitch, eased = true) => {
+      if (!eased || !groundAt(scene.width / 2, scene.height / 2)) return turnBy(yaw, pitch, eased)
+      const pixels = GROUND_KEY_PIXELS / TURN_DEGREES
+      turnBy(yaw * pixels * Math.abs(groundDegrees()), pitch * pixels * groundDegrees())
+    }
     sceneHand.zoomBy = zoomBy
     sceneHand.lookFrom = lookFromSide
     sceneHand.frameHole = frameHole

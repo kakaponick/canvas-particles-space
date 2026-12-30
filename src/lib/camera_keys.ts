@@ -14,7 +14,10 @@ export type CameraKey = typeof CAMERA_KEYS[number]
 export type CameraSettings = Record<CameraKey, number>
 export type CameraChange = Partial<Record<CameraKey, number>>
 
-const TURN_DEGREES = 5
+// Over the Earth a key turns and slides the view by so many CSS pixels of the ground, whatever the zoom: as much of the frame, near or far
+export const GROUND_KEY_PIXELS = 80
+export const FINE_GROUND_KEY_PIXELS = 16
+export const TURN_DEGREES = 5
 const FINE_TURN_DEGREES = 1
 const ZOOM_SHARE = 1.1
 
@@ -147,6 +150,12 @@ export function slideChange (way: Slide, fine: boolean, camera: CameraSettings):
     if (change[name] === camera[name]) delete change[name]
   }
   return change
+}
+
+/** An arrow's or a slide key's way over the ground: 1 right or up, -1 left or down */
+export const groundStep = (way: Slide, fine: boolean) => {
+  const step = fine ? FINE_GROUND_KEY_PIXELS : GROUND_KEY_PIXELS
+  return { across: way === 'left' ? -step : way === 'right' ? step : 0, up: way === 'up' ? step : way === 'down' ? -step : 0 }
 }
 
 /** Where the camera is after a slide, in the sliders' words */

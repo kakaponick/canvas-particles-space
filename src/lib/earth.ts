@@ -482,6 +482,30 @@ export function carryCamera (frame: EarthFrame, laid: CameraLaid, later = 0) {
   laid.roll = Math.atan2(work[33] * sp * sy + work[34] * Math.cos(lookPitch) + work[35] * sp * cy, work[33] * cy - work[35] * sy)
 }
 
+/** How the picture of the Earth goes under the viewer's hand at one point of it */
+export interface GroundUnderHand {
+  // Degrees of Orbit Angle or Elevation that carry it right or down by a CSS pixel, below 0 where the camera turns its head, and the CSS pixels a radius of a move across carries it by
+  degrees: number
+  radius: number
+}
+
+/**
+ * Lays into `out` how fast the ground goes where the camera sees it `across` and `up` of the lens's axis, tangents, by a picture of
+ * `focal` CSS pixels to a tangent, its zoom in it: what a hand turns and slides the view by so the ground goes with it, near or far,
+ * through whatever lens. Over a place the camera turns its head, over the whole Earth it goes round the middle; past the edge the
+ * ground is as far as the edge is.
+ */
+export function layUnderHand (frame: EarthFrame, across: number, up: number, focal: number, out: GroundUnderHand) {
+  const { eye } = frame.views[0]
+  const one = 1 / Math.sqrt(1 + across * across + up * up)
+  const back = (eye[2] - eye[0] * across - eye[1] * up) * one
+  const over = EARTH_KM * EARTH_KM + back * back - eye[0] * eye[0] - eye[1] * eye[1] - eye[2] * eye[2]
+  // Along the lens's axis, by which a move across is seen
+  const far = Math.max((back - Math.sqrt(Math.max(over, 0))) * one, 1)
+  out.radius = focal * EARTH_KM / far
+  out.degrees = 1 / DEGREE / (frame.place > 0 ? -focal : out.radius)
+}
+
 /**
  * Takes the flight along with its row, which stands `x`, `y`, `z` CSS pixels at the pivot's distance from where the camera of
  * `laid` and `pose` was laid to have it: the camera moves by as much, in the scene's own axes, and sees the row where it was to be.

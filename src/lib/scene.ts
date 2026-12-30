@@ -78,7 +78,7 @@ import { createSupernovaLaid, laySupernova } from './supernova'
 import { layDonors } from './donor'
 import { SYSTEM_MOST, readStarSystem } from './star_system'
 import { laySun } from './sun'
-import { carryCamera, createEarthFrame, layEarth, rideRow, standEarth } from './earth'
+import { carryCamera, createEarthFrame, layEarth, layUnderHand, rideRow, standEarth, type GroundUnderHand } from './earth'
 import type { EarthPainter } from './earth_painter'
 import { discHeatPeak } from './disc_heat'
 import { createShadowShape, updateShadowShape, type ShadowShape } from './kerr_shadow'
@@ -211,6 +211,9 @@ export interface Scene {
   // Where the last frame laid its zoom, CSS pixels, into `out`: what a wheel or a drag of the picture reads to
   // hold a point of it under the pointer (camera_hand.ts). Asked by the page's pointer between frames
   seeZoom: (out: ZoomSeen) => void
+  // How the ground goes under a hand at (`x`, `y`) on the screen, CSS pixels, into `out` (layUnderHand of earth.ts); false where the camera
+  // flies round no Earth
+  seeGround: (x: number, y: number, out: GroundUnderHand) => boolean
   // The place the hole's spring heads for (pointer) to be drawn at (`x`, `y`) on the screen, CSS pixels, into
   // `out`, through the camera of the last frame (holeHeadingFor of camera_pose.ts): a hand carrying the hole
   // keeps it under the pointer, moving it in its own plane, however the camera has turned
@@ -1711,6 +1714,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       out.radius = twoHoles.shadowRadius
       out.width = clocks.viewportWidth
       out.height = clocks.viewportHeight
+    },
+    seeGround: (x, y, out) => {
+      const { earth, step, vanishX, vanishY } = frame
+      if (!earth.flies) return false
+      const { zoomX, zoomY, cameraZoom } = parts.made.zoomed
+      const zoom = Math.max(cameraZoom, 1)
+      layUnderHand(earth, (zoomX + (x - zoomX) / zoom - vanishX) / step.focal, (vanishY - zoomY - (y - zoomY) / zoom) / step.focal, step.focal * zoom, out)
+      return true
     },
     headHoleFor: (x, y, out) => {
       holeOnScreen(holeDrawn, frame.composite)

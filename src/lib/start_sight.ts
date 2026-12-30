@@ -1,7 +1,7 @@
 // Where the flight begins, as the camera sees it: the birth disc (Spawn X, Spawn Y, Spawn Radius) standing across the
 // line of flight at the field's far end, Field Depth away (docs/scene/birth.md, "The flight begins in a disc off the
 // line of flight"), and the place on that plane a point of the screen shows. The scene's marks draw it and the hand
-// drags it (docs/ux_scene.md, "The start of the flight"). It is drawn where it stands: the bend of light by a hole on
+// drags it (docs/ux_start.md). It is drawn where it stands: the bend of light by a hole on
 // the way is the picture's, not the mark's. Allocates nothing
 import { NEAR_DEPTH, type HoleSight, type ZoomDrawn } from './camera_pose'
 

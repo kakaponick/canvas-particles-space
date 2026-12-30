@@ -197,6 +197,56 @@ export default function earth ({ law }, m) {
     }
   })
 
+  // The place of the ground seen at a point of the screen, and the point it is seen at, by the frame's own view, pan and zoom
+  law('A hand that turns or slides the view over the Earth has the ground go with it, near or far and however long the lens', t => {
+    const R = EARTH
+    for (const [what, sets] of [
+      ['a place, at rest', {}], ['a place at Zoom 6.5, the frame off the axis', { cameraZoom: 6.5, cameraX: -0.3, cameraY: -0.19 }], ['a place at Zoom 40', { cameraZoom: 40, cameraY: -0.2 }],
+      ['the whole Earth', { earthPlace: 0, earthHeight: 30000, earthDown: 90 }], ['the whole Earth at Zoom 8', { earthPlace: 0, earthHeight: 30000, earthDown: 90, cameraZoom: 8 }]
+    ]) {
+      const { scene, input } = sceneOf(m, { ...AT_REST, ...realEarth(m), earthTime: 0, ...sets })
+      const seen = { zoom: 1, x: 0, y: 0, centreX: 0, centreY: 0, radius: 0, width: 0, height: 0 }
+      const ground = { degrees: 0, radius: 0 }
+      const at = [900, 600]
+      scene.advance(1 / 60, input)
+      const lens = () => {
+        scene.seeZoom(seen)
+        const { frame } = scene
+        return { view: frame.earth.views[0], x: seen.x, y: seen.y, zoom: seen.zoom, vx: frame.vanishX, vy: frame.vanishY, focal: frame.step.focal }
+      }
+      const placeAt = (x, y) => {
+        const { view: { turn, eye }, ...l } = lens()
+        const ray = [(l.x + (x - l.x) / l.zoom - l.vx) / l.focal, (l.vy - l.y - (y - l.y) / l.zoom) / l.focal, -1]
+        const a = ray[0] ** 2 + ray[1] ** 2 + 1
+        const b = eye[0] * ray[0] + eye[1] * ray[1] - eye[2]
+        const far = (-b - Math.sqrt(b * b - a * (eye[0] ** 2 + eye[1] ** 2 + eye[2] ** 2 - R * R))) / a
+        const p = ray.map((v, k) => eye[k] + far * v)
+        return [0, 1, 2].map(k => turn[3 * k] * p[0] + turn[3 * k + 1] * p[1] + turn[3 * k + 2] * p[2])
+      }
+      const shownAt = place => {
+        const { view: { turn, eye }, ...l } = lens()
+        const p = [0, 1, 2].map(k => turn[k] * place[0] + turn[3 + k] * place[1] + turn[6 + k] * place[2] - eye[k])
+        const x = l.vx - p[0] / p[2] * l.focal
+        const y = l.vy + p[1] / p[2] * l.focal
+        return [l.x + (x - l.x) * l.zoom, l.y + (y - l.y) * l.zoom]
+      }
+      const place = placeAt(...at)
+      scene.seeGround(...at, ground)
+      const { cameraYaw, cameraPitch } = input.settings
+      const goes = sets => {
+        Object.assign(input.settings, { cameraYaw, cameraPitch, cameraMoveRight: 0, cameraMoveUp: 0, ...sets })
+        scene.advance(1 / 60, input)
+        const now = shownAt(place)
+        return [now[0] - at[0], now[1] - at[1]]
+      }
+      const near = (words, went, to) => t.below(`${what}: ${words}, how far off the hand's 40 px, px`, Math.hypot(went[0] - to[0], went[1] - to[1]), 8)
+      near('turned right', goes({ cameraYaw: cameraYaw + 40 * ground.degrees }), [40, 0])
+      near('turned down', goes({ cameraPitch: cameraPitch + 40 * ground.degrees }), [0, 40])
+      near('slid right', goes({ cameraMoveRight: -40 / ground.radius }), [40, 0])
+      near('slid down', goes({ cameraMoveUp: 40 / ground.radius }), [0, 40])
+    }
+  })
+
   // Where the painter's camera is over the ground, from the turn it sees the Earth by
   law('Orbit Angle turns the camera\'s head over a place, whose fine maps end near by, and carries it round the whole Earth', t => {
     const under = sets => {

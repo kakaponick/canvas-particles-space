@@ -48,6 +48,21 @@ Changes with it: the presets that start before a photograph's place are aimed an
 Checked: `scripts/laws/earth.mjs`, against `globeView`, the station's and two satellites' periods, and a sidereal day; the painter's
 camera against the scene's pose under the viewer's turns, a lap and a long lens; the month, the year and light's speed on the Earth's own mass; one sky seen from an Earth at the centre and from one on its orbit round the Sun.
 
+## The ground goes with the hand
+
+`layUnderHand` of `earth.ts`, asked by the page through `scene.seeGround`: how fast the ground goes where the hand holds it, at any Zoom, height
+and lens.
+
+- **A drag turns the view and a slide moves it** by what keeps the place under the pointer there, a turn never faster than round the
+  hole. Over a place the camera turns its head, so the angles go the other way than over the whole Earth, which it circles.
+- **A key's step is as much of the frame at any Zoom**: 80 CSS pixels of the ground (`GROUND_KEY_PIXELS`), with Shift 16, a step of the
+  cluster's buttons 240. An arrow looks the way it points. Mouse Look slows as the Zoom grows.
+- **What is said is finer than the sliders' digits**, which stand still through a long lens: hundredths of a degree, kilometres.
+
+Changes with it: a new way to turn or slide the view asks it too.
+
+Checked: `scripts/laws/earth.mjs`: a place of the ground after a turn and a slide, over a place and the whole Earth, up to Zoom 40.
+
 ## The list's star lights it, and its air colours the list
 
 - **The star that throws the most light on it is its sun** (`sunOfEarth`), where it is drawn: the painter's, and the one matter's shadow goes by. Its strength and its colour over the Sun's go into the print.
