@@ -365,6 +365,8 @@ export const SUN_KELVIN = 5772
 // astronomical unit in km (exact, by its definition of 2012)
 export const SUN_GM = 1.3271244e11
 export const SUN_KM = 695700
+/** A granule's life on the Sun, seconds: the unit its near picture's clock counts in (sunLife, sunAge) */
+export const GRANULE_LIFE_S = 480
 export const AU_KM = 149597870.7
 
 /** What a Schwarzschild radius of the scene is in life: its kilometres, and the seconds light takes over it */

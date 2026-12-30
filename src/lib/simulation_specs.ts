@@ -14,7 +14,7 @@ import { LONGEST_RUN, MAX_PHOTONS } from './photons'
 import { TITLE_ENTRANCES, TITLE_EXITS, TITLE_FONT_NAMES, TITLE_TEXT_MAX_LENGTH } from './title_life'
 import { EARTH_CAMERAS, EARTH_CLOUDS, EARTH_LOWEST, EARTH_PLACES } from './earth'
 import { sunsShort, sunsText } from './life_size'
-import { COSMIC_KELVIN, LIGHT_SPEED, REFERENCE_FPS, SUN_KM, lifeSize } from './units'
+import { COSMIC_KELVIN, GRANULE_LIFE_S, LIGHT_SPEED, REFERENCE_FPS, SUN_KM, lifeSize } from './units'
 
 // The categories of the Settings panel by id, in the rail's order (settings_categories.ts gives each its name,
 // its icon and its state): the thing of the scene a setting changes, and the pane its row stands in
@@ -45,6 +45,7 @@ export const SETTING_UNITS = {
   share: 'a share of one, shown in percent',
   percent: 'percent of what the hint names (the frame\'s short side, Field Depth): 50 is 50%',
   times: 'a multiple of what the hint names; of nature\'s law, 1 is the real thing',
+  solarPace: 'lives of a granule a second, shown as times the Sun\'s own pace: 1 is 480×, its eight minutes in a second',
   count: 'a whole number of things',
   stops: 'stops of exposure, each a doubling of the light',
   metres: 'a length in metres, as the power of ten it is',
@@ -167,6 +168,8 @@ const UNIT_FORMATS: Record<SettingUnit, (value: number, digits: number) => strin
   share: (value, digits) => `${fix(value * 100, digits)}%`,
   percent: (value, digits) => `${fix(value, digits)}%`,
   times: (value, digits) => `${fix(value, digits)}×`,
+  // A tenth shows under ten alone, where a second beside life is told apart
+  solarPace: value => `${fix(value * GRANULE_LIFE_S, value * GRANULE_LIFE_S < 9.95 ? 1 : 0)}×`,
   count: whole,
   // With the sign: each stop is a doubling of the light
   stops: (value, digits) => `${value > 0 ? '+' : ''}${fix(value, digits)} EV`,
@@ -238,6 +241,7 @@ const lightSpeeds = measure('lightSpeeds')
 const em = measure('em')
 const cells = measure('cells')
 const plain = measure('none')
+const solarPace: Measure = ['solarPace', 4]
 const count: Measure = ['count', 0]
 const scene: Measure = ['scene', 0]
 const stops: Measure = ['stops', 2]
@@ -963,7 +967,7 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, its own range; 365, its own range: fourteen turns
     sunClock: spoken(spec('Days', 0, 365, 0.01, plain(2), 'Days it has turned; a film moves it', { default: 0, gate: ['starSystem=sun'] }), 'Sun Days'),
     // Ends: 0, still; 10, the frame rate: a granule's whole life in six frames
-    sunLife: curved(spoken(spec('Boiling', 0, 10, 0.001, perSecond(3), 'Lives of its granules a second', { default: 0.08, gate: ['starSystem=sun', 'sunSeen|sunGranules|sunActivity'] }), 'Sun Boiling'), 3),
+    sunLife: curved(spoken(spec('Time Speed', 0, 10, 0.0001, solarPace, 'Of all but its turning; 1 = as in life', { default: 0.08, real: 0.0021, gate: ['starSystem=sun', 'sunSeen|sunGranules|sunActivity'] }), 'Sun Time Speed'), 3),
     // Ends: 0 and 1 000, its own range: lives past it are other granules of the same kind
     sunAge: curved(spoken(spec('Granule Clock', 0, 1000, 0.01, plain(2), 'In a granule\'s lives; a film moves it', { default: 0, gate: ['starSystem=sun', 'sunSeen|sunGranules|sunActivity'] }), 'Sun Granule Clock'), 2),
     // Ends: 0, a flat disc, as telescopes' pictures are often levelled; 128, where the picture stops: four times it

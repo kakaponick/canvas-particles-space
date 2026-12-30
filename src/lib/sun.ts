@@ -43,7 +43,7 @@
 
 import { createRandom, nextRandom, streamSeed, type Random } from './random'
 import { hasFace } from './star_system'
-import { SUN_KM } from './units'
+import { GRANULE_LIFE_S, SUN_KM } from './units'
 import type { SimulationSettings } from './simulation_presets'
 
 const DEGREE = Math.PI / 180
@@ -58,8 +58,6 @@ export const PENUMBRA_GAUSS = 900
 // Gauss at a grown spot's middle; with its flux it sets the charge's depth
 const SPOT_GAUSS = 3000
 
-// A granule's life, seconds, the unit of the star's clock (sunLife, sunAge)
-const GRANULE_LIFE_S = 480
 /** A speed in km/s as granules' widths in one of their lives */
 const inGranules = (speed: number) => speed * GRANULE_LIFE_S / 1300
 const inLives = (minutes: number) => minutes * 60 / GRANULE_LIFE_S

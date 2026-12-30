@@ -3,6 +3,7 @@
 // (simulation_specs.ts); this is that spelling read back, so what a row shows, typed into it, is its value.
 import type { SettingUnit, SimulationSettingSpec } from './simulation_specs'
 import { SCALES } from './life_size'
+import { GRANULE_LIFE_S } from './units'
 
 export type EntrySpec = Pick<SimulationSettingSpec, 'min' | 'max' | 'step' | 'unit' | 'digits' | 'format' | 'default'> & { options?: readonly string[] }
 
@@ -97,7 +98,7 @@ export function typedValue (spec: EntrySpec, text: string): number | null {
   // The number, with whatever unit follows it left off
   const number = readNumber(typed.replace(/[^\d.,]+$/i, '').replace(/^[^\d.,+\-\u2212]+/, ''))
   if (number === null) return null
-  return fit(spec, spec.unit === 'share' ? number / 100 : number)
+  return fit(spec, spec.unit === 'share' ? number / 100 : spec.unit === 'solarPace' ? number / GRANULE_LIFE_S : number)
 }
 
 /** What a row's number field starts with: the value as the row shows it, without its unit */

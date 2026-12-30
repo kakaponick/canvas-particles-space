@@ -157,7 +157,7 @@ laid.
 
 ## Its turn counts from its last aiming
 
-- **It turns by Days** (`sunClock`) and Turning (`sunPace`), and its granules and spots live by the Granule Clock and Boiling; a film
+- **It turns by Days** (`sunClock`) and Turning (`sunPace`), and its granules and spots live by the Granule Clock and Time Speed; a film
   moves the two clocks and holds the paces at 0. The turn Turning adds counts while the star is drawn, and from its last
   aiming (`aimed`: Longitude, Days, Seed), so a preset shows the spot it names whatever the page showed before.
 - **It is aimed in the scene's axes** (`laySunAxes`), so the place named faces the camera at rest and a camera that circles sees the
