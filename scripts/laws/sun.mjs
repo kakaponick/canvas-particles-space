@@ -65,8 +65,6 @@ export default function sun ({ law }, m) {
     t.below('the widest gap between the field twice as far out and a quarter of it', thinned, 1e-12)
   })
 
-  // The potential's fall between a line's two ends is the field summed over its length. The card's `followed`
-  // (SUN_LINE_POINTS steps, its text from the shader) against steps a hundred times finer
   // Two plane waves, one up and its share back from one height: what a string tied to a heavier one does. Any slip of a sign or
   // of the way back moves the dark place
   law('A spot\'s wave that turns back leaves its line dark a quarter of a wave under the height it turns at, and goes on whole over it', t => {
@@ -82,6 +80,8 @@ export default function sun ({ law }, m) {
     t.near('the share that turns back by default', m.simulation_specs.SIMULATION_SETTING_SPECS.sunFieldReflection.default, TURNED_BACK, 0.005)
   })
 
+  // The potential's fall between a line's two ends is the field summed over its length. The card's `followed`
+  // (SUN_LINE_POINTS steps, its text from the shader) against steps a hundred times finer
   law('A line of a star\'s field followed on the card comes down where the potential says, and at the other pole', t => {
     const field = createSunField()
     const pole = [0.05, -0.05].map(a => [0.97 * Math.sin(a), 0, 0.97 * Math.cos(a)])
@@ -92,17 +92,23 @@ export default function sun ({ law }, m) {
     let fell = 0
     let apart = 0
     let most = 0
+    // Radians the line turns at one of its places: a corner to the eye from some 10 degrees up
+    let turned = 0
     for (const a of [0.01, 0.02, 0.03, 0.04]) {
       const foot = [Math.sin(a), 0, Math.cos(a)]
       let p = foot
       let sum = 0
       let points = 1
+      let before = null
       while (points < m.sun_corona.SUN_LINE_POINTS) {
         const next = run({ x: p[0], y: p[1], z: p[2] }, 'vec3 q = followed(vec3(x, y, z), 1.0);', ['q.x', 'q.y', 'q.z'], handed)
         const share = size(next) < 1 ? (size(p) - 1) / (size(p) - size(next)) : 1
         const q = next.map((v, k) => p[k] + (v - p[k]) * share)
         const middle = q.map((v, k) => (v + p[k]) / 2)
         sum += size(q.map((v, k) => v - p[k])) * (size(at(field, p)) + 4 * size(at(field, middle)) + size(at(field, q))) / 6
+        const way = q.map((v, k) => (v - p[k]) / size(q.map((v, k) => v - p[k])))
+        if (before) turned = Math.max(turned, size(way.map((v, k) => v - before[k])))
+        before = way
         p = q
         points++
         if (share < 1) break
@@ -119,6 +125,7 @@ export default function sun ({ law }, m) {
       apart = Math.max(apart, size(p.map((v, k) => v - fine[k])) / size(fine.map((v, k) => v - foot[k])))
     }
     t.below('the places the longest of them takes', most, m.sun_corona.SUN_LINE_POINTS)
+    t.below('the widest turn at one place, radians', turned, 0.15)
     t.below('the widest gap between the field summed along a line and the fall of the potential, as a share', fell, 0.02)
     t.below('the widest gap between its end and that of a line followed finely, as a share of the way between its feet', apart, 0.02)
   })

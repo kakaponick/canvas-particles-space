@@ -43,7 +43,7 @@ export const SUN_REACH = 160
 export const SUN_SKIN = 1024
 /** Lines a side of their textures, and the places of each */
 export const SUN_LINES_SIDE = 128
-export const SUN_LINE_POINTS = 80
+export const SUN_LINE_POINTS = 96
 /** Prominences, and threads of each, drawn after the lines */
 export const SUN_PROMINENCES = 9
 export const PROMINENCE_THREADS = 150
@@ -76,9 +76,15 @@ const FACE_GLSL = `
 const STEP_GLSL = `
   vec3 followed (vec3 at, float side) {
     float high = length(at) - 1.0;
-    float step_ = clamp(0.17 * (high + 0.020), 0.0022, 0.110 + 0.35 * max(high + 1.0 - u_sunMore_source, 0.0));
-    vec3 way = normalize(sunField(at)) * side;
-    way = normalize(sunField(at + 0.5 * step_ * way)) * side;
+    float step_ = clamp(0.17 * (high + 0.020), 0.0022, 0.110 + 0.35 * max(high + 1.0 - u_sunMore_source, 0.0)) * (1.0 + 0.5 * min(10.0 * high, 1.0));
+    vec3 from = normalize(sunField(at)) * side, way = normalize(sunField(at + 0.5 * step_ * from)) * side;
+    // Where the line bends the step is shorter, so that no more than some 7 degrees are turned at one place: high up a loop turns
+    // over in a few steps, and where the field is weak a line turns at once
+    float bend = length(way - from);
+    if (bend > 0.06) {
+      step_ *= max(0.06 / bend, 0.1);
+      way = normalize(sunField(at + 0.5 * step_ * from)) * side;
+    }
     return at + step_ * way;
   }
 `
@@ -404,6 +410,25 @@ ${WAVES_MET_GLSL}
     sum += 0.14 * (placeAt(max(point - 4, 0)).xyz + placeAt(min(point + 4, ${SUN_LINE_POINTS - 1})).xyz);
     return mix(at, sum, share);
   }
+  // How many of its places a line takes: past the last it stands still
+  int endOf (float whole) {
+    int low = 0, top = ${SUN_LINE_POINTS - 1};
+    for (int i = 0; i < 7 && low < top; i++) { int middle = (low + top) / 2; if (abs(placeAt(middle).w) < whole) low = middle + 1; else top = middle; }
+    return top;
+  }
+  // A line's place and length between two of its points, and its way there: a cubic through them, each point's way the mean of the
+  // two beside it, the nearer the more, as their steps are of unlike lengths
+  vec4 bentAt (float along, int last, out vec3 way) {
+    int point = clamp(int(along), 0, max(last - 1, 0));
+    vec4 a = placeAt(max(point - 1, 0)), b = placeAt(point), c = placeAt(min(point + 1, last)), d = placeAt(min(point + 2, last));
+    float t = along - float(point), before = abs(b.w - a.w), here = max(abs(c.w - b.w), 1e-7), after = abs(d.w - c.w);
+    vec3 chord = c.xyz - b.xyz;
+    vec3 from = before > 0.0 ? ((b.xyz - a.xyz) * here * here / before + chord * before) / (before + here) : chord;
+    vec3 to = after > 0.0 ? ((d.xyz - c.xyz) * here * here / after + chord * after) / (after + here) : chord;
+    float u = 1.0 - t;
+    way = 6.0 * t * u * chord + u * (1.0 - 3.0 * t) * from + t * (3.0 * t - 2.0) * to;
+    return vec4(b.xyz + t * t * (3.0 - 2.0 * t) * chord + t * u * (u * from - t * to), mix(b.w, c.w, t));
+  }
   // From the star's own directions to the camera's
   vec3 seenFrom (vec3 star) { return star.x * u_bodyTurn[0] + star.y * u_bodyTurn[1] + star.z * u_bodyTurn[2]; }
   // How far off the star's middle the camera's ray to a place passes it
@@ -472,11 +497,22 @@ ${WAVES_MET_GLSL}
     } else {
       // The lines are strewn over their texture, so any count of them takes a share of every kind
       id = gl_InstanceID;
-      vec4 now = placeAt(point);
-      vec4 foot = placeAt(0), end = placeAt(${SUN_LINE_POINTS - 1});
-      here = eased(point);
-      ahead = eased(min(point + 1, ${SUN_LINE_POINTS - 1}));
-      behind = eased(max(point - 1, 0));
+      vec4 now, foot = placeAt(0), end = placeAt(${SUN_LINE_POINTS - 1});
+      int last = ${SUN_LINE_POINTS - 1};
+      if (u_sunLine_seen > 3.5 && u_sunLine_seen < 4.5) {
+        now = placeAt(point);
+        here = eased(point);
+        ahead = eased(min(point + 1, last));
+        behind = eased(max(point - 1, 0));
+      } else {
+        // All its corners go to the part it takes, so a loop of half as many places has two to each
+        last = endOf(abs(end.w));
+        vec3 way;
+        now = bentAt(float(point * last) / ${SUN_LINE_POINTS - 1}.0, last, way);
+        here = now.xyz;
+        behind = here - 0.5 * way;
+        ahead = here + 0.5 * way;
+      }
       float high = max(length(here) - 1.0, 0.0);
       vec4 own = chance(uvec4(id, 11, 12, uint(u_sunMore_seed) + 41u)), more = chance(uvec4(id, 13, 14, uint(u_sunMore_seed) + 43u));
       bool region = abs(foot.w) < 2e-4;
@@ -499,10 +535,7 @@ ${WAVES_MET_GLSL}
         if (u_sunFieldShow_waves > 0.0) {
           v_met.xy = wavesMet(foot.xyz, v_line.x);
           if (down > 0.5) {
-            // Its other foot is where its length stops growing
-            int low = 0, top = ${SUN_LINE_POINTS - 1};
-            for (int i = 0; i < 7 && low < top; i++) { int middle = (low + top) / 2; if (abs(placeAt(middle).w) < whole_) low = middle + 1; else top = middle; }
-            v_line.y = max(dot(normalize(placeAt(max(top - 2, 0)).xyz - end.xyz), normalize(end.xyz)), 0.45);
+            v_line.y = max(dot(normalize(placeAt(max(last - 2, 0)).xyz - end.xyz), normalize(end.xyz)), 0.45);
             v_met.zw = wavesMet(end.xyz, v_line.y);
           }
         }

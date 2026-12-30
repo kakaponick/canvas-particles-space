@@ -280,7 +280,7 @@ node scripts/bench.mjs passes dist --readback 8 --readback-passes "composite,sun
 |---|---|---|---|---|
 | White light, the disc fills the frame (the line above) | 1 526 | | | |
 | A spot from near: the preset `Sunspot`, on an RTX 3070, Direct3D | 3 669 | | | |
-| Its field's lines over it: the preset `Sunspot Field`, the same card; without them 2 310; the lines with no waves and no sway 294, with waves alone 472 | 2 368 | | 538 | 67 |
+| Its field's lines over it: the preset `Sunspot Field`, the same card; without them 2 310; the lines with no waves and no sway 294, with waves alone 472 | 2 368 | | 575 | 67 |
 | A giant: `sunCells` 33, `sunBands` 1.1; the blur at `sunSoft` 7 | 734 | 468 | | |
 | 171 Å, `sunSeen` 1, `sunLongitude` 73 | | | 764 | 356 |
 | 304 Å, `sunSeen` 3, the same | | | 398 | 359 |

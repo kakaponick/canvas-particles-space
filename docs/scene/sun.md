@@ -72,6 +72,8 @@ over the moat. The rest by eye, beside photographs
   through the surface puts it (`sunLineFragment`), so they crowd where the field is strong.
 - **They share the lines' textures with the gas's**, laid anew as one takes the other's place: the two are never on one frame, since the
   corona shows once the face is covered.
+- **They have no corners**: the step is shorter where a line bends (`followed`), some 7 degrees a place at most but where the
+  field all but vanishes, and the ribbon is a cubic through the places (`bentAt`), all its corners given to the part the line takes.
 - **Waves run up them by the cutoff's law** (`SPOT_WAVES`): 3 minutes on an upright line, longer by the cosine of its lean; 13 km/s
   up to 2 000 km, sound's 107 km/s over that. A line's two feet both send them.
 - **They meet** (`wavesMet`): a foot takes the sum of what the sources under its neighbourhood send, each as late as it is far, so
