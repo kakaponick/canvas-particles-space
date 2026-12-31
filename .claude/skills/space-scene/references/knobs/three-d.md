@@ -37,7 +37,20 @@ Keys: the circle `cameraYaw`, `cameraPitch`, `cameraSpin`; off the circle `camer
 - A hand: `cameraFloat` 1 for a nervous close shot, `cameraBank` 0.2 for a drone's swoop, both 0 for a
   locked-off tripod.
 - A fly-by: `cameraMoveRight` held at a few radii while `cameraMoveIn` runs from below 0 to past the camera's
-  distance, `cameraLookYaw` turning up to 180 to keep the hole in frame, so once past it looks back at it.
+  distance D, the head on the bearing to the hole, so once past it looks back at it. The bearing turns fastest as
+  the camera passes, so a linear turn loses the hole for seconds; with the camera moved right the head turns
+  left, below 0. With the field off (next point), at `blackHoleSize` 8 in 16:9:
+
+  ```js
+  const D = 11.1, aside = 3, inAt = u => -6 + 24 * u, bearing = u => -Math.atan2(aside, D - inAt(u)) * 180 / Math.PI
+  set({ fieldEnabled: false, cameraMoveRight: aside, cameraMoveIn: inAt(0), cameraLookYaw: bearing(0) })
+  drive({ cameraMoveIn: (s, u) => inAt(u), cameraLookYaw: (s, u) => bearing(u) }, 8)
+  ```
+- A head turned square to the flight burns the whole frame white while the field is on: `cameraLookYaw` or
+  `cameraLookPitch` from 84 to 89 degrees either way at `cameraYaw` and `cameraPitch` 0 (83 and 90 draw), from
+  about 70 in the fly-by above at `cameraPitch` -72 (docs/artifacts, "The whole frame white at a head turn").
+  Keep the head short of it, or draw the shot with `fieldEnabled` false; the render's picture lines call such a frame
+  all burnt to white.
 - A blast that bears the field (`blastBirth`) reveals it in a sphere growing from the blast.
 
 ## The camera flown by formulas

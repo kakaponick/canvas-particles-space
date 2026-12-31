@@ -30,6 +30,19 @@ Done when the entry has its four lines and its picture shows the artifact to one
 
 ## The gallery
 
+### The whole frame white at a head turn (2026-12-31)
+![Left, a frame white from edge to edge; right, the same view three degrees less turned: stars and strokes on black](white_frame_at_a_head_turn.webp)
+- Shows: the page's defaults with `cameraFloat` and `cameraBank` 0, at 1280 by 720 on this machine's card under
+  `SPACE_HERE=operator`, `cameraLookYaw` 86 on the left, 83 on the right; 84 to 89 either way, and `cameraLookPitch` 88, are
+  white, 82, 83, 90, 98 and 105 are not. In a fly-by of the `Traced Disc` preset at `cameraPitch` -72 it comes from a look of
+  about 70 and stays for seconds. `fieldEnabled` false takes it off; the traced disc, its flows and `cameraOwnSpeed` do
+  not.
+- Told by: `Picture:` `light 100%, its middle at 0.50, 0.50; 0% black; 100% burnt to white`, every pixel white, with no
+  shape in it.
+- Cause: not found. The field's particles make it (it goes with `fieldEnabled`), when the view lies nearly square to the
+  flight; where in the field's stroke the projection runs away was not traced.
+- Cure: none yet. Meanwhile three-d.md, "A head turned square to the flight".
+
 ### Straight edges and a white arc through clouds (2026-12-30)
 ![On the right a white band with a straight side stands on the clouds, and a smooth grey field lies before it](straight_edges_through_clouds.webp)
 - Shows: the preset Pacific Dawn once the wheel backs the camera off by a thirtieth, at 960 by 540 on an RTX 3070 laptop, with Photographed

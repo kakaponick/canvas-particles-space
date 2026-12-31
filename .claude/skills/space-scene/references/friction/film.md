@@ -2,6 +2,12 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on what a film shows and says: its looks, words, bodies, narration and the operator's notes, newest first.
 
+### A fly-by that looks back through the field (2026-12-31)
+- Missing: a field that a head turned square to the flight draws, where it now burns the whole frame white; and a check that
+  names the frame before a render, as the descent's jerk is named.
+- Where: the field's strokes (cause not traced, docs/artifacts, "The whole frame white at a head turn"); knobs/three-d.md,
+  "A head turned square to the flight" (the habit).
+
 ### A picture panned with no hole in the scene (2026-12-27)
 - Missing: a check that calls `cameraX` and `cameraY` inert at `blackHoleSize` 0, where they count in radii of nothing, and a pan
   told in shares of the frame.

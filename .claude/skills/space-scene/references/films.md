@@ -112,6 +112,41 @@ them. The engine already shoots as an operator would (the keys' default ease, th
 - Vertical frame: the hole a little above the middle (`blackHoleY` near 0.42), the lower third for
   captions.
 
+### The moves, and what each tells the viewer
+
+Every move has a reason in the shot's sentence: it follows the subject, reveals it or presses on it. A shot whose
+camera has none holds still, `cameraFloat` 0 and no camera key, and the film's head says so. One camera idea a
+shot, a move of the table with the turns that keep its subject framed; neighbouring shots differ in the
+shadow's size or the angle, and the film's closest framing is kept for its one moment that cannot be undone (the
+capture, the merger, the horizon). How a shot joins the next is reels.md's.
+
+The size of a shot is the shadow's share of the frame: `blackHoleSize` sets it, a move or the zoom changes it.
+A move counts in radii and the camera stands half the frame's long side over the shadow's radius away (in a wide
+frame 11 at `blackHoleSize` 8, the default, and 35 at 2.5; 6 at 8 in a square one), so a move's size is its share of
+that distance: halving it doubles the hole, and 7 radii in at 2.5 barely changes the frame. Each line below was
+drawn in 16:9 from the `Traced Disc` preset at `blackHoleSize` 8, `cameraZoom` 1, `cameraPitch` -72, the field on,
+five seconds a move (`films/out/camera_words/`
+in the main checkout):
+
+| The move | Its line | What the viewer takes from it | What the frame does |
+|---|---|---|---|
+| Push in | `to({ cameraMoveIn: 6 }, 5)` | Look here; we go there | The shadow grows 2.2 times and the perspective opens: the far side's arch over the shadow rises, the strokes thin |
+| Zoom | `to({ cameraZoom: 3 }, 5)` | Seen through an instrument from where we stand | All of it magnified alike: the disc keeps its shape, the strokes thicken into one pale mass |
+| Pull back | `to({ cameraMoveIn: -22 }, 5)` | Context, scale, the subject alone in it | The shadow a third its size, the field becomes the setting; over orders of magnitude, `powers` |
+| Orbit | `to({ cameraYaw: 120 }, 5)`, `cameraSpin`, `loop()` | The subject is a body in space, with a far side | The disc turns toward its edge, the arch moves round the shadow, the whole field sweeps across: the busiest move, given a calm subject |
+| Over the plane | `to({ cameraPitch: -86 }, 5)` from -20 | The face of a thing turned into its shape | A face-on bright ring opens into the disc edge on, its far side arched over the shadow and its underside under it |
+| Rise | `to({ cameraMoveUp: 4 }, 5)` | Leaving, an ending | The hole sinks toward the frame's foot and sky opens over it |
+| Turn of the head | `to({ cameraLookYaw: 35 }, 5)`, `cameraLookPitch` | The gaze moves while the body stays: bring in a second subject or let the first go | The hole slides across unchanged in shape, as far as three-d.md's tangent puts it; three-d.md, "A head turned square to the flight" |
+| Truck | `cameraMoveRight` | Travel past | From 21 radii back, 6 radii aside move the hole 0.16 of the width and turn its disc a little: weak alone, half of a fly-by |
+| Fly-by | three-d.md, "A fly-by" | Passing a thing at speed and looking back | The disc swells, the camera skims it under the arch, and looks back at its underside |
+| Roll | `to({ cameraRoll: 30 }, 5)` | Unease; the level is lost | The disc, the frame's horizon, leans |
+| Hand or tripod | `cameraFloat` 1 or 0 (three-d.md) | Someone is there; or a calm, measuring look | The frame sways a little each second, or stands while the field moves alone |
+| Tracking | `cameraPair` 1 or -1 (above) | We go with one body | One hole of a pair held in the middle, turning with the orbit |
+| The faller's eye | `cameraFall`, camera.md, "Down into the hole" | What the one falling sees | The dark closes over the sky to a point |
+
+The angle round a disc, the familiar view's: face on near `cameraPitch` 0 reads as a map, about -70 as the picture
+everyone knows of a black hole, -86 to -89 edge on, where the lens itself is the subject.
+
 ## Sound
 
 A film is silent unless the request names sound; then the audio file named last on `space.mjs
