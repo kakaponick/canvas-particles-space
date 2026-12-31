@@ -152,7 +152,7 @@ shot('fourteen rhythms, one Sun', () => {
     draw({ kind: 'line', points: [[0.5, MIDDLE + 0.02], [0.5, MIDDLE + 0.135]], color: '#ffe3a8', width: 0.003, draw: 0.4, fade: 0.2 }, END - found)
     caption('Солнце', END - found - 0.05, { at: [0.5, MIDDLE + 0.158], font: 'unbounded', size: 0.06, weight: 700, color: '#ffe3a8', fade: 0.35 })
   })
-  small('к центру Галактики →', END - start - 1.6, { at: [0.855, MIDDLE + 0.014], anchor: 'right', size: 0.023, color: GOLD, plate: 'auto' })
+  small('к центру Галактики →', END - start - 1.6, { at: [0.93, MIDDLE + 0.025], anchor: 'right', size: 0.023, color: GOLD, plate: 'auto' })
   say('home')
   until(END)
 })

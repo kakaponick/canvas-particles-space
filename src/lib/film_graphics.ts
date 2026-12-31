@@ -3,7 +3,7 @@
 // hole, and any of its numbers can be read from the film as it plays, so a ring follows the setting it marks
 // and a dot walks along a curve with the number a caption counts. A film without shapes never comes here.
 import type { CompositeSettings } from './particle_renderer'
-import { captionAlpha, captionValue, type FilmGraphic, type FilmNumber, type FilmPlace, type FilmPlan, type FilmPoint, graphicPictures } from './film'
+import { LEAST_SIZE, captionAlpha, captionValue, type FilmGraphic, type FilmNumber, type FilmPlace, type FilmPlan, type FilmPoint, graphicPictures } from './film'
 import { drawMarked, fillRounded, placeOnFrame, plainFont, type FrameCrowd } from './film_captions'
 import { drawGlobe } from './film_globe'
 import { ORBIT_LEAST } from './globe_view'
@@ -533,7 +533,8 @@ export function drawGraphics (
       }
     } else if (graphic.kind === 'plot') {
       const [left, top, wide, tall] = [graphic.box[0] * width, graphic.box[1] * height, graphic.box[2] * width, graphic.box[3] * height]
-      const letters = graphic.labelSize * shortSide
+      // Its smallest words, the numbers at the axes' ends, no smaller than a caption's least
+      const letters = Math.max(graphic.labelSize, LEAST_SIZE / 0.85) * shortSide
       const [xMin, xMax] = graphic.xRange
       const [yMin, yMax] = graphic.yRange
       const onPlot = ([x, y]: Point): Point => [left + (x - xMin) / (xMax - xMin) * wide, top + tall - (y - yMin) / (yMax - yMin) * tall]

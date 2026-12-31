@@ -1,10 +1,10 @@
 // A film's captions, drawn on a 2D canvas over a finished frame: text at a place on the frame, or a label with a line
 // to the black hole's shadow or Einstein ring, wherever the camera has put them. Raised and lowered parts, stressed
 // terms, numbers read from the film as it plays, Greek and mathematics, words arriving one at a time.
-import { TITLE_FONTS } from './title_sprite'
+import { TITLE_FONTS, type TitleFontKey } from './title_sprite'
 import type { CompositeSettings } from './particle_renderer'
 import { shadowScaleAt } from './kerr_shadow'
-import { MIN_CONTRAST, PLATE_CONTRAST, captionAlpha, captionLife, captionValue, type FilmCaption, type FilmNumber, type FilmPlace, type FilmPlan, type FilmPoint } from './film'
+import { DISPLAY_FROM, LEAST_SIZE, MIN_CONTRAST, PLATE_CONTRAST, TEXT_LEAST_WEIGHT, TEXT_WEIGHT, captionAlpha, captionLife, captionValue, type FilmCaption, type FilmNumber, type FilmPlace, type FilmPlan, type FilmPoint } from './film'
 
 export type CaptionFrame = Pick<CompositeSettings, 'letterbox' | 'cameraZoom' | 'holeShownX' | 'holeShownY' | 'horizon' | 'einstein' |
   'companionRadius' | 'companionShownX' | 'companionShownY' | 'shakeX' | 'shakeY' | 'zoomX' | 'zoomY' | 'shadowShape' | 'spinAxis'>
@@ -13,7 +13,13 @@ import { sheetAroundPoint, sheetPoint, sheetSpacePoint, type GridSettings } from
 import { MARK_POINTS, MARK_ROW_LIGHT, MARK_ROW_STRAIGHT, lightPoint, markPoint, type SheetMarks } from './sheet_marks'
 import { PLATFORMS, zonesOnFrame, type PlatformName, type PlatformZone } from './platform_zones'
 
+// Lines of a display face sit close, the text face's at its reading measure; a line of capitals is spaced by
+// CAPS_TRACKING of its size
+const DISPLAY_LEADING = 1.12
 const LINE_HEIGHT = 1.3
+const CAPS_TRACKING = 0.06
+// The blur of a plate's edge, in letter heights
+const PLATE_FEATHER = 0.9
 // Shares of the frame's short side
 const SAFE_MARGIN = 0.06
 const LABEL_REACH = 0.09
@@ -236,12 +242,20 @@ function crosses (block: Block, [ax, ay]: readonly [number, number], [bx, by]: r
 const captionName = (index: number, caption: FilmCaption) =>
   `${caption.subtitle ? `the subtitle at ${Number(caption.from.toFixed(2))} s` : `captions[${index}]`} "${caption.text.replace(/\n/g, ' ').slice(0, 32)}"`
 
+// Whether a caption is drawn in its display face: one given a display face at DISPLAY_FROM or more
+const displayed = (caption: FilmCaption) => caption.font !== 'noto' && caption.font !== 'system' && caption.size >= DISPLAY_FROM
+
 function captionFont (caption: FilmCaption, size: number) {
   // No italic is bundled: the browser leans the upright face
-  const style = `${caption.italic ? 'italic ' : ''}${caption.weight} ${size}px`
-  if (caption.font === 'system') return `${style} system-ui, sans-serif`
-  return caption.font === 'noto' ? `${style} ${BEHIND}` : `${style} "${TITLE_FONTS[caption.font].family}", ${BEHIND}`
+  const lean = caption.italic ? 'italic ' : ''
+  if (caption.font === 'system') return `${lean}${caption.weight} ${size}px system-ui, sans-serif`
+  if (!displayed(caption)) return `${lean}${Math.max(caption.weight, caption.font === 'noto' ? TEXT_LEAST_WEIGHT : TEXT_WEIGHT)} ${size}px ${BEHIND}`
+  return `${lean}${caption.weight} ${size}px "${TITLE_FONTS[caption.font as TitleFontKey].family}", ${BEHIND}`
 }
+
+// A caption whose every line has capitals and no small letters (a heading in capitals, an "UPPERCASE" subtitle)
+const allCapitals = (caption: FilmCaption) => /\p{Lu}/u.test(caption.text) && !/\p{Ll}/u.test(caption.text)
+const trackingOf = (caption: FilmCaption, size: number) => allCapitals(caption) ? `${(CAPS_TRACKING * size).toFixed(2)}px` : '0px'
 
 // Where the composite pass put a black hole, and its radius there, video pixels
 export function holeOnFrame (composite: CaptionFrame, pixel: number, second: boolean) {
@@ -421,6 +435,7 @@ function layOut (ctx: CanvasRenderingContext2D, caption: FilmCaption, size: numb
   let words = 0
   let letters = 0
   for (let tries = 0; ; tries++) {
+    ctx.letterSpacing = trackingOf(caption, fit)
     const whole = captionFont(caption, fit)
     const small = captionFont(caption, fit * SCRIPT_SIZE)
     const measure = (text: string, shift: number) => {
@@ -473,6 +488,7 @@ function layOut (ctx: CanvasRenderingContext2D, caption: FilmCaption, size: numb
     if (widest <= room || tries === 5) break
     fit *= Math.max(room / widest, 0.5)
   }
+  ctx.letterSpacing = '0px'
   return { size: fit, lines, width: widest, words, letters }
 }
 
@@ -552,19 +568,21 @@ export function drawCaptions (
     const alpha = alphaOf(caption)
     if (alpha <= 0) continue
 
-    const { size, lines, width: widest, words, letters } = fitCaption(ctx, plan, caption, time, caption.subtitle ? Math.max(caption.size * shortSide, least) : caption.size * shortSide, (width - 2 * margin) * caption.width, composite)
-    const lineHeight = size * LINE_HEIGHT
+    const asked = Math.max(caption.size, LEAST_SIZE) * shortSide
+    const { size, lines, width: widest, words, letters } = fitCaption(ctx, plan, caption, time, caption.subtitle ? Math.max(asked, least) : asked, (width - 2 * margin) * caption.width, composite)
+    const lineHeight = size * (displayed(caption) ? DISPLAY_LEADING : LINE_HEIGHT)
     const blockHeight = lineHeight * lines.length
     const whole = captionFont(caption, size)
     ctx.save()
     ctx.globalAlpha = alpha
     ctx.font = whole
+    ctx.letterSpacing = trackingOf(caption, size)
     ctx.textBaseline = 'middle'
     ctx.fillStyle = caption.color
     ctx.strokeStyle = caption.color
-    // A soft dark edge keeps the letters readable over bright stars
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.85)'
-    ctx.shadowBlur = size * 0.35
+    // A soft dark edge half a letter wide keeps the letters readable over bright stars and gas without a plate
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.9)'
+    ctx.shadowBlur = size * 0.45
 
     let x = width / 2
     let y = height / 2
@@ -667,11 +685,18 @@ export function drawCaptions (
       if (contrast < MIN_CONTRAST) noteFaint(crowd, index, captionName(index, caption), contrast, cure, time)
     }
     if (plate > 0) {
+      // A shade with feathered edges, part of the picture rather than a card laid on it: the block, grown by half its
+      // feather so the words keep the full dark, drawn off the canvas and only its blurred shadow brought onto it
+      const feather = size * PLATE_FEATHER
+      const grow = feather / 2
+      const away = width + (plateBlock.right - plateBlock.left) + 4 * feather
       ctx.save()
-      ctx.shadowColor = 'transparent'
       ctx.globalAlpha = alpha * plate
+      ctx.shadowColor = '#000000'
+      ctx.shadowBlur = feather
+      ctx.shadowOffsetX = away
       ctx.fillStyle = '#000000'
-      fillRounded(ctx, plateBlock.left, plateBlock.top, plateBlock.right - plateBlock.left, plateBlock.bottom - plateBlock.top, size * 0.4)
+      fillRounded(ctx, plateBlock.left - grow - away, plateBlock.top - grow, plateBlock.right - plateBlock.left + 2 * grow, plateBlock.bottom - plateBlock.top + 2 * grow, size * 0.4)
       ctx.restore()
     }
 

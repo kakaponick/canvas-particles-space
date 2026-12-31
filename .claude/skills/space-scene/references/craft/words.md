@@ -44,11 +44,29 @@ A caption's keys and marks are FILM_GUIDE's ("captions"); this is what each is f
   whole frame (its light, contrast, colour, white) is the grade, knobs/grade.md: one look for a film, moved
   where the story turns; the same file says what breaks the bands of a dark gradient in the video.
 
+## The type
+
+A frame is read at a glance on a phone: one thing is plainly first, and every word reads at 12 points.
+
+- Three steps, set by `size`, a share of the frame's short side:
+
+  | Step | Size | Face | For |
+  |---|---|---|---|
+  | Headline | 0.05 and up | a display face (`unbounded`) | a chapter's heading, the number that is the shot's subject |
+  | Text | 0.04 to 0.05 | `noto` | a sentence, a definition, a formula; the subtitles |
+  | Label | 0.032 to 0.036 | `noto` | a name on the picture, a value beside a line, a source |
+
+- One headline a frame; while the voice speaks the subtitles are its only words at the text step, the others a
+  headline or labels.
+- Words are white; secondary words a quieter grey (`#c3cede`) at the label step. One accent colour a film, for the
+  stressed term of captions and subtitles alike; a second colour only for a second thing the film names in it
+  (`films/fourth_dimension_pop`, clip 8: red for the hypothesis, gold for known physics).
+- The scene lays a soft dark edge round every letter, enough over stars and dim gas with no plate.
+- A label stands beside its thing; a sentence at the top line (0.135 of the height in a vertical frame) or in the
+  subtitles' band; a source under its picture, clear of the subtitles' band.
+
 ## Text that explains
 
-- Two voices. `unbounded` is the display face: a label on the scene, a heading, three words. `noto` is the
-  text face: a sentence, a definition, a formula, anything read rather than glanced at; a caption of more
-  than about eight words is `noto`.
 - A formula is written in the text (`r_{s} = 2GM / c^{2}`, `M_{☉}`, `10^{-35} m`) with the real signs (λ, Δ,
   ∞, ≈, √, →, ·, ×, −), on a line of its own under the words that name it, on screen as long as it takes to
   read twice.
@@ -67,13 +85,34 @@ A caption's keys and marks are FILM_GUIDE's ("captions"); this is what each is f
   word.
 - A column of text beside the picture: `at: [0.74, 0.4]`, `width: 0.4`, `align: 'left'`, the hole moved to
   the other side (`blackHoleX` near 0.36).
-- `plate` is for words over a bright picture (a sheet at full strength, a zoom into the ring); on the dark
-  scene a plate reads as a card from 0.6. `"plate": "auto"` darkens only as much as the picture under the
-  words needs, at a cost of about 4 ms a frame while it shows; it is the cure for a contrast `Crowded:`
-  line, or a darker place.
+- `plate` is for words over a bright picture (a sheet at full strength, a zoom into the ring). `"plate": "auto"`
+  darkens only as much as the picture under the words needs, at a cost of about 4 ms a frame while it shows; it is
+  the cure for a contrast `Crowded:` line, or a darker place.
 - Words on black (a caption while `fade` is 1): a quotation, a date, a question before the picture answers.
 - Say the physics exactly, and check a claim's wording against it before drawing it: pieces of a ruler deep
   in a well are not equal, the space in them is, so draw unequal lengths with the same count of dots in each.
 - An experiment is the instrument a lab builds today, named and drawn plainly: two mirrors on a block a few
   centimetres apart (an optical cavity), round trips of light counted in an atomic clock's second, the same
   count on Earth and on a satellite; the ruler a lab could build, never "a wire many kilometres long".
+
+## How a line is written
+
+A film's lines explain: plain statements built on checked facts, each with its number. The plan's `wording` note
+names three slips by itself (a word of wonder, a line about the film, two questions in one line); the rest is read
+line by line before the voice is made.
+
+- Open on the first fact, or on the one question the film goes on to answer (`films/flat_galaxy`: «Где у
+  Галактики верх, а где низ?»).
+- A sentence gives the fact with its number and unit: «тяжелее Солнца, но уместилась бы внутри МКАД», where an
+  advert would say «невероятно плотная».
+- One question a line, answered by the next picture.
+- The film speaks of its subject from the first line, the film itself unnamed.
+- «Не X, а Y» where both halves are facts the film shows: «не рисунок, а карта».
+- A belief corrected is named with whose it was and when; with no such holder it is left out, and the fact said.
+- «Представьте» opens a thought experiment the next picture carries out (`films/sponge`, clip 7: paint for the
+  sponge's walls).
+- Effort is told by its facts: the years, the measurements, the names.
+- A claim at its source's strength: measured, predicted, a hypothesis, each said as such
+  (`films/fourth_dimension_pop`, clip 8, keeps the two apart on screen).
+- The last line is the film's own: its last fact, or the sentence of its strongest picture; a slogan or a moral adds
+  nothing the film showed.

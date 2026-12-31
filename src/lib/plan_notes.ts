@@ -30,6 +30,8 @@ export type NoteCode =
   | 'speech' | 'subtitles'
   // Words on the frame that ask more time to read than they are shown for
   | 'reading'
+  // Words written as an advert's, not an explanation's: a word of wonder, a line about the film itself, stacked questions
+  | 'wording'
   // A shape drawn over the frame, a caption, the platforms' interface, the second hole a part rides with
   | 'graphic' | 'caption' | 'platform' | 'companion'
   // The title's words, drawn when they are set

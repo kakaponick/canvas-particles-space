@@ -74,7 +74,7 @@ shot('a star the size of a city', () => {
     draw({ kind: 'line', arrow: 'both', points: [{ hole: [-RIM, 0] }, { hole: [RIM, 0] }], color: '#16244d', width: 0.005, draw: 0.5, fade: 0.2 }, END - now())
     caption('24 км', END - now() - 0.3, { at: { hole: [0, RIM * 0.17] }, font: 'unbounded', size: 0.05, weight: 700, color: '#16244d', fade: 0.3 })
   })
-  small('Москва ночью, снимок с МКС. Фото: NASA', END - now() - 0.2, { at: [0.5, 0.735], size: 0.022, color: '#9aa6b8' })
+  small('Москва ночью, снимок с МКС. Фото: NASA', END - now() - 0.2, { at: [0.5, 0.665], size: 0.022, color: '#9aa6b8' })
   say('city')
   until(END)
 })

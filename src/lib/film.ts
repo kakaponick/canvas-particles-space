@@ -37,6 +37,7 @@ import { formulaFault, loopTracks, readLoops } from './knob_loops'
 import { NEAR_MOST } from './globe_near'
 import type { GlobePhotoPlace } from './globe_photo'
 import { ORBIT_LEAST } from './globe_view'
+import { noteWording } from './film_wording'
 
 export const FILM_SIZES: Record<string, readonly [number, number]> = {
   '1080p': [1920, 1080],
@@ -606,6 +607,16 @@ const GRAPHIC_WIDTH = 0.004
 const GRAPHIC_DASH = [0.012, 0.009] as const
 // The weight a caption's letters are drawn at when it names none
 export const CAPTION_WEIGHT = 500
+// The type of the film's words, three steps of one scale: a display face (a heading, a number that is the shot's
+// subject) from DISPLAY_FROM of the frame's short side up; under it the text face, Noto, at TEXT_WEIGHT at least where
+// a display face was asked for, since a wide display face's letters run together at a label's size; and nothing under
+// LEAST_SIZE, 12.5 points on a phone that shows a 9:16 frame 390 points wide (0.032 × 390). How they are drawn:
+// film_captions.ts.
+export const LEAST_SIZE = 0.032
+export const DISPLAY_FROM = 0.05
+export const TEXT_WEIGHT = 600
+// The text face's lightest: thinner letters fade into the stars at a label's size
+export const TEXT_LEAST_WEIGHT = 500
 export const CAPTION_KEYS = ['text', 'from', 'to', 'at', 'angle', 'size', 'color', 'font', 'fade', 'accent', 'align', 'anchor', 'width', 'plate', 'weight', 'italic', 'reveal', 'revealOver', 'values', 'radius', 'opacity',
   'revealAt', 'spoken', 'emphasis', 'emphasisOver', 'emphasisAt']
 // The switches a film can flip along its tracks
@@ -1922,6 +1933,7 @@ function readPlan (source: Patch, events: FilmEvent[]): FilmPlan {
   const subtitleStyle = attempt(() => readSubtitles(source.subtitles, attempt), null)
   // The subtitles are drawn last, over every other word of the film
   const subtitles = speech.length > 0 && subtitleStyle ? planSubtitles(speech, subtitleStyle, width, height, duration, platforms, notes) : []
+  noteWording([...speech.map((line, index) => ({ where: `speech[${index}]`, text: line.text })), ...captions.map((caption, index) => ({ where: `captions[${index}]`, text: caption.text }))], notes)
   noteRounds([
     ...tracks.map(track => [`tracks.${track.key}`, track] as [string, FilmTrack]),
     ...(inset ? inset.tracks.map(track => [`inset.tracks.${track.key}`, track] as [string, FilmTrack]) : []),
@@ -2390,7 +2402,9 @@ export const captionLife = (plan: Pick<FilmPlan, 'settings'>, key: string, value
 export function captionAlpha (caption: { from: number, to: number, fade: number }, time: number) {
   if (time < caption.from || time > caption.to) return 0
   if (caption.fade <= 0) return 1
-  return clamp(Math.min(time - caption.from, caption.to - time) / caption.fade, 0, 1)
+  // In fast and settling, out speeding up into its end: a cubic over the fade's seconds either way
+  const near = clamp(Math.min(time - caption.from, caption.to - time) / caption.fade, 0, 1)
+  return 1 - (1 - near) ** 3
 }
 
 export const FILM_GUIDE = `A film is one JSON object; the scene renders it to an mp4, the same video for the same film.
@@ -2548,7 +2562,9 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              read below ${MIN_CONTRAST}:1 among their Crowded lines);
                              "weight", 100-900 (500 when left out; orbitron has 400 alone), "italic": true; size,
                              color and accent '#rrggbb', fade; font: ${CAPTION_FONTS.join(' | ')}
-                             (noto is a plain text face, for sentences and formulas). A line too long is
+                             (noto is a plain text face, for sentences and formulas). A display face is
+                             drawn from size 0.05 up, under it noto at weight 600 at least; noto no lighter
+                             than 500; no letters under size 0.032. A line too long is
                              broken at its spaces; Cyrillic in a display face without it goes to unbounded.
                              "at": { "hole": [3, 0] } centres the words on a point of the scene, with no line.
                              A place's numbers may be names of its "values", as a shape's are, so a label
